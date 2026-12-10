@@ -1,0 +1,10 @@
+attribute vec3 aMat;
+attribute vec4 aFacade;
+attribute vec2 aFaceUv;
+attribute vec2 aFace;
+varying vec3 vMat;
+varying vec4 vFacade;
+varying vec2 vFaceUv;
+varying vec2 vFace;
+varying vec3 vCityPos;
+varying vec3 vCityNormal;

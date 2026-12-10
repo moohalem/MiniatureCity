@@ -1,0 +1,707 @@
+{
+  "date": "2026-12-10T14:23:30.815Z",
+  "viewport": "1600x1000",
+  "chrome": "headless, vsync off",
+  "rows": [
+    {
+      "city": "8×8",
+      "condition": "day",
+      "quality": "high",
+      "pedestriansOut": 1677,
+      "residents": 6847,
+      "vehiclesDriving": 167,
+      "vehicles": 234,
+      "rainDrops": 0,
+      "frameMs": {
+        "avg": 8.84,
+        "p50": 8.8,
+        "p95": 9.8,
+        "p99": 12.5,
+        "max": 12.9
+      },
+      "cpuMs": {
+        "avg": 8.57,
+        "p50": 8.5,
+        "p95": 9.4,
+        "p99": 9.6,
+        "max": 10.4
+      },
+      "tickMs": {
+        "avg": 2.31,
+        "p50": 2.3,
+        "p95": 2.6,
+        "p99": 3,
+        "max": 3.5
+      },
+      "tickPedMs": {
+        "avg": 2.07,
+        "p50": 2.1,
+        "p95": 2.3,
+        "p99": 2.6,
+        "max": 2.8
+      },
+      "tickTrafficMs": {
+        "avg": 0.22,
+        "p50": 0.2,
+        "p95": 0.3,
+        "p99": 0.7,
+        "max": 1.3
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 0,
+      "staffOut": 33,
+      "drawCalls": 125,
+      "triangles": 3122365,
+      "heapMB": 108.5,
+      "geometries": 70,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 907
+    },
+    {
+      "city": "8×8",
+      "condition": "night",
+      "quality": "high",
+      "pedestriansOut": 1664,
+      "residents": 17812,
+      "vehiclesDriving": 118,
+      "vehicles": 234,
+      "rainDrops": 0,
+      "frameMs": {
+        "avg": 9.25,
+        "p50": 9,
+        "p95": 11.1,
+        "p99": 13.4,
+        "max": 14.9
+      },
+      "cpuMs": {
+        "avg": 8.96,
+        "p50": 8.8,
+        "p95": 10.6,
+        "p99": 11,
+        "max": 14.5
+      },
+      "tickMs": {
+        "avg": 2.62,
+        "p50": 2.6,
+        "p95": 3.1,
+        "p99": 3.7,
+        "max": 4.1
+      },
+      "tickPedMs": {
+        "avg": 2.41,
+        "p50": 2.4,
+        "p95": 2.8,
+        "p99": 3.6,
+        "max": 3.8
+      },
+      "tickTrafficMs": {
+        "avg": 0.19,
+        "p50": 0.2,
+        "p95": 0.3,
+        "p99": 0.7,
+        "max": 0.9
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 0,
+      "staffOut": 23,
+      "drawCalls": 126,
+      "triangles": 3116085,
+      "heapMB": 114.4,
+      "geometries": 71,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 867
+    },
+    {
+      "city": "8×8",
+      "condition": "rain",
+      "quality": "high",
+      "pedestriansOut": 1662,
+      "residents": 12587,
+      "vehiclesDriving": 172,
+      "vehicles": 234,
+      "rainDrops": 9548,
+      "frameMs": {
+        "avg": 9.12,
+        "p50": 9.2,
+        "p95": 10.7,
+        "p99": 12.6,
+        "max": 13.9
+      },
+      "cpuMs": {
+        "avg": 8.85,
+        "p50": 8.9,
+        "p95": 10,
+        "p99": 10.6,
+        "max": 11
+      },
+      "tickMs": {
+        "avg": 2.52,
+        "p50": 2.5,
+        "p95": 3,
+        "p99": 3.3,
+        "max": 3.6
+      },
+      "tickPedMs": {
+        "avg": 2.29,
+        "p50": 2.2,
+        "p95": 2.7,
+        "p99": 3,
+        "max": 3.1
+      },
+      "tickTrafficMs": {
+        "avg": 0.22,
+        "p50": 0.2,
+        "p95": 0.4,
+        "p99": 0.8,
+        "max": 1.2
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 3,
+      "staffOut": 33,
+      "drawCalls": 128,
+      "triangles": 3117827,
+      "heapMB": 93.6,
+      "geometries": 73,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 877
+    },
+    {
+      "city": "8×8",
+      "condition": "heavy rain",
+      "quality": "high",
+      "pedestriansOut": 1649,
+      "residents": 17785,
+      "vehiclesDriving": 173,
+      "vehicles": 234,
+      "rainDrops": 14000,
+      "frameMs": {
+        "avg": 9.7,
+        "p50": 9.4,
+        "p95": 12.2,
+        "p99": 13.8,
+        "max": 16
+      },
+      "cpuMs": {
+        "avg": 9.43,
+        "p50": 9.2,
+        "p95": 11.8,
+        "p99": 12.5,
+        "max": 13.6
+      },
+      "tickMs": {
+        "avg": 2.64,
+        "p50": 2.6,
+        "p95": 3.2,
+        "p99": 3.9,
+        "max": 4
+      },
+      "tickPedMs": {
+        "avg": 2.39,
+        "p50": 2.3,
+        "p95": 3,
+        "p99": 3.6,
+        "max": 3.8
+      },
+      "tickTrafficMs": {
+        "avg": 0.23,
+        "p50": 0.2,
+        "p95": 0.4,
+        "p99": 0.9,
+        "max": 1.1
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 2,
+      "staffOut": 30,
+      "drawCalls": 128,
+      "triangles": 3111565,
+      "heapMB": 125.3,
+      "geometries": 73,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 826
+    },
+    {
+      "city": "8×8",
+      "condition": "events",
+      "quality": "high",
+      "pedestriansOut": 1470,
+      "residents": 10703,
+      "vehiclesDriving": 95,
+      "vehicles": 234,
+      "rainDrops": 0,
+      "frameMs": {
+        "avg": 10.35,
+        "p50": 10.4,
+        "p95": 12.3,
+        "p99": 14.9,
+        "max": 15.9
+      },
+      "cpuMs": {
+        "avg": 10.06,
+        "p50": 10.2,
+        "p95": 11.5,
+        "p99": 12.1,
+        "max": 13.1
+      },
+      "tickMs": {
+        "avg": 1.85,
+        "p50": 1.8,
+        "p95": 2.3,
+        "p99": 2.5,
+        "max": 2.7
+      },
+      "tickPedMs": {
+        "avg": 1.65,
+        "p50": 1.6,
+        "p95": 2.1,
+        "p99": 2.2,
+        "max": 2.4
+      },
+      "tickTrafficMs": {
+        "avg": 0.18,
+        "p50": 0.2,
+        "p95": 0.3,
+        "p99": 0.3,
+        "max": 0.4
+      },
+      "tickEnvMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 4,
+      "attending": 97,
+      "riding": 0,
+      "staffOut": 38,
+      "drawCalls": 126,
+      "triangles": 3028053,
+      "heapMB": 109.5,
+      "geometries": 71,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 773
+    },
+    {
+      "city": "14×14",
+      "condition": "day",
+      "quality": "high",
+      "pedestriansOut": 1761,
+      "residents": 7071,
+      "vehiclesDriving": 477,
+      "vehicles": 691,
+      "rainDrops": 0,
+      "frameMs": {
+        "avg": 11.19,
+        "p50": 10.9,
+        "p95": 13.5,
+        "p99": 14.3,
+        "max": 16.1
+      },
+      "cpuMs": {
+        "avg": 10.91,
+        "p50": 10.7,
+        "p95": 12.8,
+        "p99": 13.4,
+        "max": 14.5
+      },
+      "tickMs": {
+        "avg": 2.71,
+        "p50": 2.5,
+        "p95": 3.6,
+        "p99": 7.5,
+        "max": 8.1
+      },
+      "tickPedMs": {
+        "avg": 2.07,
+        "p50": 2,
+        "p95": 2.6,
+        "p99": 2.9,
+        "max": 3.7
+      },
+      "tickTrafficMs": {
+        "avg": 0.61,
+        "p50": 0.5,
+        "p95": 1.2,
+        "p99": 5.2,
+        "max": 5.9
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 0,
+      "staffOut": 118,
+      "drawCalls": 191,
+      "triangles": 7454309,
+      "heapMB": 177.5,
+      "geometries": 103,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 717
+    },
+    {
+      "city": "14×14",
+      "condition": "night",
+      "quality": "high",
+      "pedestriansOut": 1682,
+      "residents": 18036,
+      "vehiclesDriving": 326,
+      "vehicles": 691,
+      "rainDrops": 0,
+      "frameMs": {
+        "avg": 11.31,
+        "p50": 11.2,
+        "p95": 13.5,
+        "p99": 14.5,
+        "max": 15.5
+      },
+      "cpuMs": {
+        "avg": 11.02,
+        "p50": 11,
+        "p95": 12.6,
+        "p99": 13.3,
+        "max": 15.1
+      },
+      "tickMs": {
+        "avg": 2.75,
+        "p50": 2.7,
+        "p95": 3.5,
+        "p99": 4.4,
+        "max": 5.8
+      },
+      "tickPedMs": {
+        "avg": 2.25,
+        "p50": 2.2,
+        "p95": 2.7,
+        "p99": 3.4,
+        "max": 3.5
+      },
+      "tickTrafficMs": {
+        "avg": 0.48,
+        "p50": 0.4,
+        "p95": 0.6,
+        "p99": 2,
+        "max": 3.3
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 0,
+      "staffOut": 32,
+      "drawCalls": 192,
+      "triangles": 7417131,
+      "heapMB": 166.2,
+      "geometries": 104,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 708
+    },
+    {
+      "city": "14×14",
+      "condition": "rain",
+      "quality": "high",
+      "pedestriansOut": 1743,
+      "residents": 12811,
+      "vehiclesDriving": 514,
+      "vehicles": 691,
+      "rainDrops": 9548,
+      "frameMs": {
+        "avg": 11.68,
+        "p50": 11.5,
+        "p95": 13.6,
+        "p99": 15.1,
+        "max": 17.5
+      },
+      "cpuMs": {
+        "avg": 11.38,
+        "p50": 11.3,
+        "p95": 13.1,
+        "p99": 13.9,
+        "max": 14.4
+      },
+      "tickMs": {
+        "avg": 2.98,
+        "p50": 2.8,
+        "p95": 3.8,
+        "p99": 7.8,
+        "max": 9.3
+      },
+      "tickPedMs": {
+        "avg": 2.27,
+        "p50": 2.2,
+        "p95": 2.7,
+        "p99": 3.2,
+        "max": 3.4
+      },
+      "tickTrafficMs": {
+        "avg": 0.69,
+        "p50": 0.5,
+        "p95": 1.3,
+        "p99": 5.1,
+        "max": 6.6
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 0,
+      "staffOut": 111,
+      "drawCalls": 194,
+      "triangles": 7452329,
+      "heapMB": 178.5,
+      "geometries": 106,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 686
+    },
+    {
+      "city": "14×14",
+      "condition": "heavy rain",
+      "quality": "high",
+      "pedestriansOut": 1739,
+      "residents": 18009,
+      "vehiclesDriving": 538,
+      "vehicles": 691,
+      "rainDrops": 14000,
+      "frameMs": {
+        "avg": 15.88,
+        "p50": 16.2,
+        "p95": 33.4,
+        "p99": 34.4,
+        "max": 35.5
+      },
+      "cpuMs": {
+        "avg": 15.52,
+        "p50": 16.1,
+        "p95": 18.6,
+        "p99": 20.2,
+        "max": 22.1
+      },
+      "tickMs": {
+        "avg": 3.28,
+        "p50": 3,
+        "p95": 5.1,
+        "p99": 8.2,
+        "max": 9.9
+      },
+      "tickPedMs": {
+        "avg": 2.52,
+        "p50": 2.4,
+        "p95": 3.3,
+        "p99": 4.2,
+        "max": 4.6
+      },
+      "tickTrafficMs": {
+        "avg": 0.74,
+        "p50": 0.6,
+        "p95": 1.3,
+        "p99": 5.4,
+        "max": 7.1
+      },
+      "tickEnvMs": {
+        "avg": 0.01,
+        "p50": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 1,
+      "attending": 0,
+      "riding": 0,
+      "staffOut": 101,
+      "drawCalls": 194,
+      "triangles": 7450979,
+      "heapMB": 157.7,
+      "geometries": 106,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 505
+    },
+    {
+      "city": "14×14",
+      "condition": "events",
+      "quality": "high",
+      "pedestriansOut": 1513,
+      "residents": 10927,
+      "vehiclesDriving": 279,
+      "vehicles": 691,
+      "rainDrops": 0,
+      "frameMs": {
+        "avg": 12.02,
+        "p50": 11.8,
+        "p95": 16.1,
+        "p99": 18.9,
+        "max": 34.3
+      },
+      "cpuMs": {
+        "avg": 11.69,
+        "p50": 11.5,
+        "p95": 15.5,
+        "p99": 17.1,
+        "max": 19.7
+      },
+      "tickMs": {
+        "avg": 2.38,
+        "p50": 2.3,
+        "p95": 2.9,
+        "p99": 3.4,
+        "max": 3.9
+      },
+      "tickPedMs": {
+        "avg": 1.91,
+        "p50": 1.8,
+        "p95": 2.4,
+        "p99": 2.8,
+        "max": 3.4
+      },
+      "tickTrafficMs": {
+        "avg": 0.46,
+        "p50": 0.4,
+        "p95": 0.6,
+        "p99": 1.1,
+        "max": 1.2
+      },
+      "tickEnvMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "tickEventsMs": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0.1,
+        "max": 0.1
+      },
+      "eventsActive": 4,
+      "attending": 90,
+      "riding": 0,
+      "staffOut": 41,
+      "drawCalls": 192,
+      "triangles": 7340667,
+      "heapMB": 169.6,
+      "geometries": 104,
+      "textures": 19,
+      "contextLost": false,
+      "frames": 668
+    }
+  ]
+}
