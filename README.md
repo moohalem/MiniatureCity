@@ -52,7 +52,9 @@ src/
 │                           Calendar (weekday / weekend / holiday, seeded holidays)
 │   └── traffic/            TrafficNetwork (lane + turn edges, conflicts, parking, bus lines),
 │                           TrafficSystem (demand, trips, IDM, reservations, emergencies),
-│                           Signals (actuated two-phase), Routing (Dijkstra), Vehicle (kinds, IDM)
+│                           Signals (actuated two-phase), Routing (Dijkstra), Vehicle (kinds, IDM),
+│                           VehicleMechanics (dimensions, axles, steering & suspension specs),
+│                           VehicleDynamics (derived Ackermann steering, spin, springs, render pose)
 │   ├── pedestrians/        PedNetwork (sidewalk/crossing/door/park-path graph, A*, obstacles),
 │   │                       PedestrianSystem (households, schedules, trips, groups, crossings,
 │   │                       avoidance, activities), Pedestrian (record, states, looks)
@@ -65,6 +67,8 @@ src/
 │                           GeometryBuilder, Materials (facade shader), Lighting, Shadows,
 │                           PostProcessing, QualitySettings (+ adaptive resolution), Models,
 │                           TrafficView + VehicleModels (instanced vehicles, signals, shelters),
+│                           vehicles/ (BodyGeometry, BodyStyles, BodyMotion, WheelGeometry,
+│                           WheelLayout, VehicleWheels, RenderPose),
 │                           PedestrianView (instanced, shader-animated people),
 │                           WeatherView (rain streaks, wet-road light glints),
 │                           EventView (instanced stalls, stages, cones, barriers, tape)
@@ -135,6 +139,44 @@ behind them.
 Each edge keeps its occupants ordered front to back, which works as the spatial index, so
 there are no all-pairs checks. Emergency vehicles pre-empt signals and take top reservation
 priority. See `CHANGELOG.md` for the full list and the test coverage.
+
+### Vehicles (Phases 6A–6D)
+
+Detailed vehicle geometry, articulation and motion are built as a derived layer on top of
+`TrafficSystem` so traffic rules, routing, IDM and the v0.5.2 golden simulation hashes remain
+unchanged (and `src/simulation/` remains free of Three.js):
+
+- **Mechanics & derived dynamics (Phase 6A):** `VehicleMechanics` is the single source of truth
+  for all 10 classes (sedan, hatchback, SUV, pickup, taxi, police, ambulance, bus, truck and
+  fire engine), defining dimensions, axles, wheelbases, tracks, wheel/tyre sizes, steering
+  limits and suspension parameters. `VehicleDynamics` runs after each 30 Hz traffic tick and
+  stores double-buffered state (`DYN_STRIDE = 14`) for smooth frame interpolation and clean
+  resets on teleport, computing Ackermann front-wheel steering (bicycle model with low-speed
+  path fallback, curvature- and rate-limited), distance-based wheel spin, yaw rate,
+  accelerations, and damped body roll, pitch and heave.
+- **Circular wheels & steering articulation (Phase 6B):** `WheelGeometry`, `WheelLayout` and
+  `VehicleWheels` build instanced lathed tyres (shoulders, tread, sidewall), recessed rims with
+  spokes or vent holes, and hubs in alloy, steel and heavy styles (including twin rear tyres on
+  buses, trucks and fire engines). Front wheels articulate at their individual Ackermann angles
+  and hold steering lock at standstill; every wheel rolls by the distance its own axle travels.
+  Radial detail scales per quality preset (10/12/16/20 segments; wheel shadows on Ultra).
+- **Body geometry, wheel arches & suspension (Phase 6C):** `BodyGeometry`, `BodyStyles` and
+  `BodyMotion` build distinct extruded, bevelled bodies for all 10 classes (bonnets, boots,
+  tapered greenhouses, bumpers, grilles, lamp housings, mirrors, door seams and class-specific
+  equipment) with curved wheel arches and dark liners maintaining ≥ 2 cm tyre clearance across
+  full lock and suspension limits. Per-vertex roughness and metalness separate paint, glass,
+  trim, chrome, metal, liner and rubber in one material. Moving bodies roll, pitch and heave on
+  their suspension while wheels stay planted on the road (parked bodies stay level), and shadow
+  passes use Low-detail silhouettes on a dedicated shadow-only layer.
+- **Motion continuity & non-holonomic cornering (Phase 6D):** Front axles follow the lane while
+  rear axles trail as a non-holonomic tractrix (`ye = yHold + u·tan ψ`) with curvature-limited
+  lateral braking envelopes, eliminating rear-wheel crabbing in turns and sideways body sliding
+  in pull-ins, pull-outs, bus stops and siren yields (rear-axle slip `< 1°` city-wide and
+  `≤ 0.03°` in tested bus/taxi scenarios). Short overlapping pull-out/pull-in trips use a C¹
+  product blend (`1 − a·b`) to remove slope-reversal kinks, non-teleport dwells preserve tracking
+  across departure, and stationary vehicles hold a bit-identical pose without sideways sliding.
+  Body, wheels, contact shadow, headlight pool and wet-road glints share one interpolated
+  `RenderPose`. See `docs/phase-6-vehicle-architecture.md` for full details and measurements.
 
 ### Pedestrians
 
@@ -304,7 +346,14 @@ fails on any network request.
 
 ## Status
 
-Phases 0, 1, 3, 4 (pedestrians), 5A (environment) and 5B (city life) are complete, plus the 0.2.1 traffic tuning and the 0.2.2
-diorama polish. Part of Phase 2 (lighting and post) is done. 0.5.1 is a stabilization release after a full audit of
-Phases 1–5, and 0.5.2 resolves its last open finding (L3, group members walking through other people): see `docs/audit-phase-1-to-5.md` for the findings, fixes, measurements and remaining limitations, and
-`CHANGELOG.md` for the history.
+Phases 0, 1, 3, 4 (pedestrians), 5A (environment), 5B (city life), and 6A–6D (vehicle mechanics
+and derived dynamics, circular articulated wheels with Ackermann steering, distinct vehicle bodies
+with curved arches and suspension, and non-holonomic motion continuity) are complete, along with
+the 0.2.1 traffic tuning, 0.2.2 diorama polish, and part of Phase 2 (baseline lighting and post).
+0.5.1 is a stabilization release after a full audit of Phases 1–5, and 0.5.2 resolves its last
+open finding (L3, group members walking through other people). Phase 7 (advanced lighting and
+optical realism) has not started.
+
+See `docs/audit-phase-1-to-5.md` for the Phase 1–5 audit findings and measurements,
+`docs/phase-6-vehicle-architecture.md` for the Phase 6A–6D architecture and verification data,
+and `CHANGELOG.md` for the complete history.
