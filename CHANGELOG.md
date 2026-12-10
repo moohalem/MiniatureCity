@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased — Phase 7A: lighting architecture and day/night foundation (2026-12-11)
+
+Establishes a unified, allocation-free lighting architecture and continuous day/night + weather
+foundation on top of the existing renderer, without modifying `TrafficSystem`, Phase 6 vehicle
+systems, `Environment` simulation determinism, or v0.5.2 golden hashes. Phase 7B–7D features
+(vehicle/street-lamp/window lighting and wet-surface reflections) are not started. Full design
+notes and benchmark tables are in `docs/phase-7a-lighting-architecture.md`.
+
+### Added
+
+- **Coherent lighting architecture (`src/renderer/Lighting.ts`, `src/environment/DayNight.ts`):**
+  - Explicit 9-phase time-of-day classification (`pre-dawn`, `sunrise`, `morning`, `midday`,
+    `afternoon`, `golden-hour`, `sunset`, `dusk`, `night`) driven by the existing 30 Hz
+    simulation clock (`sunDirection` preserved identically for simulation determinism).
+  - Allocation-free `computeLightingInto`, `applyWeatherInto`, and `evaluateLightingInto`
+    pipelines with monotonic `C¹` smoothstep curve interpolation.
+  - `Lighting.evaluate()`, `Lighting.setQuality()`, inspectable `Lighting.state` and
+    `Lighting.shadowConfig`, and live `Lighting` telemetry row + `perf.push('lighting', ...)`
+    timing in `Application.ts`.
+- **Quality-integrated lighting & atmosphere tiers (`src/renderer/QualitySettings.ts`):**
+  - Low: `weatherLighting: 'basic'`, `atmosphereQuality: 'reduced'` (2 cloud octaves, 0.50 h IBL refresh), `1024²` hard shadows.
+  - Medium: `weatherLighting: 'full'`, `atmosphereQuality: 'standard'` (3 cloud octaves, twilight horizon scattering, 0.25 h IBL refresh), `2048²` 16-tap soft shadows.
+  - High / Ultra: `weatherLighting: 'full'`, `atmosphereQuality: 'enhanced'` (4 cloud octaves, sun-lit cloud silver lining, 0.18 h IBL refresh), `4096²` 16-tap soft shadows + tree casters.
+- **Shadow stability (`src/renderer/Shadows.ts`):** Zero-allocation `fitShadowCamera` with
+  shadow-texel snapping to stop shadow-edge crawl during continuous sun motion, plus texel- and
+  grazing-angle-aware `bias` and `normalBias` (`shadowBiasFor`).
+- **Sky & fog integration (`src/environment/Atmosphere.ts`, `src/assets/shaders/sky.frag.glsl`):**
+  Smooth solar disc extinction (`uSunDisc`), twilight horizon scattering (`uHorizonGlow`),
+  seamless fog-to-sky horizon blending (`uFogColor`, `uFogBlend`), per-frame smooth
+  `scene.environmentIntensity`, and zero per-frame allocations.
+- **Tests (`tests/lighting.test.ts`):** 9 new tests covering continuous 24 h sun motion and
+  midnight wrap, all 9 time-of-day phases, zero-discontinuity horizon handover, distinct
+  day/golden-hour/night identities, all 7 weather kinds across day and night, allocation-free
+  equivalence, quality preset switches mid-transition, and bounded shadow frustums/biases
+  (**192 passed, 1 skipped** across 16 test files).
+- **Visual evidence:** 14 acceptance scenarios (19 screenshots + `telemetry.json`) in
+  `snapshots/phase-7a/`.
+
+### Fixed
+
+- **Horizon lighting & shadow discontinuities:** Eliminated the abrupt `-1°` key-light jump
+  (`sunI = 0.225 → 0`) and `-6°` `sunGlow` cutoff by fading solar intensity and shadows cleanly
+  to `0` at `-1.5°` before lunar illumination fades in at `-2.0°` (zero-energy deadband
+  `[-2.0°, -1.5°]`).
+- **Over-bright stormy nights & washed-out daytime bloom:** Replaced the `2.1×` nocturnal cloud
+  hemisphere boost so rainy/foggy nights remain moodier and darker than clear nights while
+  preserving readable silhouettes; lowered clear daytime bloom (`0.10 → 0.06`) and balanced
+  midday hemisphere fill (`1.15 → 0.94`) for crisper architectural contrast.
+- **Per-frame allocations** removed from `DayNight.ts`, `Lighting.ts`, `Shadows.ts`, and
+  `Atmosphere.ts`.
+
+### Performance
+
+- Apple M1 Pro, headless Chrome, 1600×1000, vsync off, 24-cell matrix (`8×8` & `14×14` ×
+  `day`, `night`, `rain-day`, `rain-night` × `Low`, `Medium`, `High`):
+  - **+0 draw calls**, **+0 triangles**, **0.1 ms p95** lighting CPU.
+  - `14×14 High` frame times: `10.9–11.5 ms` p50 / `12.7–13.2 ms` p95 / `14.4–15.2 ms` p99
+    (vs `11.5–12.0` / `14.2–14.9` / `15.4–16.3 ms` Phase 6D baseline).
+
 ## Unreleased — Phase 6D final corrections: non-holonomic lateral continuity (2026-12-10)
 
 Completes the remaining Phase 6D vehicle-pose corrections without modifying `TrafficSystem`, routes,

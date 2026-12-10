@@ -1,4 +1,7 @@
 import type { QualityName } from '../core/Config';
+import type { WeatherLightingTier } from '../environment/DayNight';
+
+export type AtmosphereQuality = 'reduced' | 'standard' | 'enhanced';
 
 export interface QualityPreset {
   name: QualityName;
@@ -11,6 +14,14 @@ export interface QualityPreset {
   shadowMapSize: number;
   softShadows: boolean;
   treeShadows: boolean;
+  /** Snap orthographic shadow frustum to shadow-map texels to prevent edge shimmer. */
+  shadowTexelSnap: boolean;
+  /** Weather lighting fidelity: 'basic' on Low, 'full' on Medium and up. */
+  weatherLighting: WeatherLightingTier;
+  /** Sky cloud detail, horizon scattering, and fog-sky blending tier. */
+  atmosphereQuality: AtmosphereQuality;
+  /** Game-hour delta before re-capturing the PMREM sky environment map. */
+  envRefreshHours: number;
   msaaSamples: number;
   postProcessing: boolean;
   bloom: boolean;
@@ -34,6 +45,10 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     shadowMapSize: 1024,
     softShadows: false,
     treeShadows: false,
+    shadowTexelSnap: true,
+    weatherLighting: 'basic',
+    atmosphereQuality: 'reduced',
+    envRefreshHours: 0.5,
     msaaSamples: 0,
     postProcessing: false,
     bloom: false,
@@ -50,6 +65,10 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     shadowMapSize: 2048,
     softShadows: true,
     treeShadows: false,
+    shadowTexelSnap: true,
+    weatherLighting: 'full',
+    atmosphereQuality: 'standard',
+    envRefreshHours: 0.25,
     msaaSamples: 2,
     postProcessing: true,
     bloom: true,
@@ -66,6 +85,10 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     shadowMapSize: 4096,
     softShadows: true,
     treeShadows: true,
+    shadowTexelSnap: true,
+    weatherLighting: 'full',
+    atmosphereQuality: 'enhanced',
+    envRefreshHours: 0.18,
     msaaSamples: 4,
     postProcessing: true,
     bloom: true,
@@ -82,6 +105,10 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     shadowMapSize: 4096,
     softShadows: true,
     treeShadows: true,
+    shadowTexelSnap: true,
+    weatherLighting: 'full',
+    atmosphereQuality: 'enhanced',
+    envRefreshHours: 0.18,
     msaaSamples: 4,
     postProcessing: true,
     bloom: true,

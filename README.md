@@ -62,9 +62,12 @@ src/
 │   │                       stages, roadworks and incident cordons)
 │   ├── Environment.ts      weather state machine, surface water, visibility, lights-on (pure)
 │   └── Weather.ts          weather kinds and their target conditions
-├── environment/            DayNight (pure sun/lighting model), Atmosphere (sky, fog, IBL)
+├── environment/            DayNight (pure 9-phase sun/day-night/weather lighting model),
+│                           Atmosphere (quality-scaled sky, fog-horizon blend, PMREM IBL)
 ├── renderer/               Renderer (WebGL, sizing, context loss), SceneManager (batching + instancing),
-│                           GeometryBuilder, Materials (facade shader), Lighting, Shadows,
+│                           GeometryBuilder, Materials (facade shader),
+│                           Lighting (allocation-free directional/hemi controller + quality tiers),
+│                           Shadows (texel-snapped frustum, adaptive bias, 16-tap PCF),
 │                           PostProcessing, QualitySettings (+ adaptive resolution), Models,
 │                           TrafficView + VehicleModels (instanced vehicles, signals, shelters),
 │                           vehicles/ (BodyGeometry, BodyStyles, BodyMotion, WheelGeometry,
@@ -346,14 +349,15 @@ fails on any network request.
 
 ## Status
 
-Phases 0, 1, 3, 4 (pedestrians), 5A (environment), 5B (city life), and 6A–6D (vehicle mechanics
+Phases 0, 1, 3, 4 (pedestrians), 5A (environment), 5B (city life), 6A–6D (vehicle mechanics
 and derived dynamics, circular articulated wheels with Ackermann steering, distinct vehicle bodies
-with curved arches and suspension, and non-holonomic motion continuity) are complete, along with
-the 0.2.1 traffic tuning, 0.2.2 diorama polish, and part of Phase 2 (baseline lighting and post).
-0.5.1 is a stabilization release after a full audit of Phases 1–5, and 0.5.2 resolves its last
-open finding (L3, group members walking through other people). Phase 7 (advanced lighting and
-optical realism) has not started.
+with curved arches and suspension, and non-holonomic motion continuity), and **Phase 7A (lighting
+architecture, continuous 9-phase day/night transitions, weather-integrated lighting, texel-snapped
+shadows, and quality-tiered atmosphere)** are complete, along with the 0.2.1 traffic tuning,
+0.2.2 diorama polish, and 0.5.1/0.5.2 audit stabilization. Phases 7B–7D (dynamic vehicle/street/window
+illumination and wet-surface reflections) have not started.
 
 See `docs/audit-phase-1-to-5.md` for the Phase 1–5 audit findings and measurements,
 `docs/phase-6-vehicle-architecture.md` for the Phase 6A–6D architecture and verification data,
+`docs/phase-7a-lighting-architecture.md` for the Phase 7A lighting architecture and benchmarks,
 and `CHANGELOG.md` for the complete history.

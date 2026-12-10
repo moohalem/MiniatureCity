@@ -23,7 +23,6 @@ import { VEHICLE_LABEL } from '../simulation/traffic/Vehicle';
 import { AdaptiveResolution, QUALITY_PRESETS, togglesFor } from '../renderer/QualitySettings';
 import type { GraphicsToggles, QualityPreset } from '../renderer/QualitySettings';
 import { Atmosphere } from '../environment/Atmosphere';
-import { applyWeather, computeLighting } from '../environment/DayNight';
 import type { Backdrop } from '../environment/Atmosphere';
 import type { WeatheredLighting } from '../environment/DayNight';
 import { CameraController } from '../camera/CameraController';
@@ -114,7 +113,7 @@ export class Application implements UiActions {
     this.clock = new FixedStepClock(config.sim.hz, config.sim.maxStepsPerFrame);
     this.adaptive = new AdaptiveResolution(this.preset.minRenderScale);
     this.adaptive.enabled = config.render.adaptiveResolution;
-    this.lightState = applyWeather(computeLighting(this.sim.time.hour), this.sim.environment.state);
+    this.lightState = this.lighting.evaluate(this.sim.time.hour, this.sim.environment.state);
 
     this.scene.add(this.atmosphere.sky, this.atmosphere.floor, this.lighting.group, this.highlight.object);
     this.lighting.margin = 40;
@@ -218,7 +217,9 @@ export class Application implements UiActions {
     const alpha = this.speed > 0 ? this.clock.alpha : 1;
     const hour = this.sim.renderHour(this.speed > 0 ? this.clock.alpha : 0);
     const env = this.sim.environment.state;
-    this.lightState = applyWeather(computeLighting(hour), env);
+    const tEval0 = performance.now();
+    this.lightState = this.lighting.evaluate(hour, env);
+    const evalMs = performance.now() - tEval0;
     const st = this.lightState;
     this.trafficView?.update(alpha, st.lights);
     this.pedView?.update(alpha);
@@ -240,13 +241,13 @@ export class Application implements UiActions {
       this.elapsed,
       alpha,
     );
+    const tApply0 = performance.now();
     this.lighting.apply(st);
-    this.atmosphere.update(st, cam.position, this.cameraCtl.distance);
+    this.atmosphere.update(st, cam.position, this.cameraCtl.distance, this.elapsed);
     this.atmosphere.updateEnvironment(this.renderer.webgl, this.scene, st);
     this.renderer.webgl.toneMappingExposure = st.exposure;
-    const e = st.sunElevationDeg;
-    const warmth = (Math.max(0, 1 - Math.abs(e - 4) / 14) * (1 - st.night) - 0.5 * st.night) * (1 - 0.8 * env.cloud);
-    this.post.setFrameParams(st.bloom, warmth, st.night);
+    this.post.setFrameParams(st.bloom, st.warmth, st.night);
+    this.perf.push('lighting', evalMs + (performance.now() - tApply0));
 
     this.renderer.webgl.info.reset();
     this.post.render(realDt);
@@ -338,6 +339,7 @@ export class Application implements UiActions {
       ['Parking', `${t.awaitingDriver} cars waiting for drivers · ${p.drivers} drivers on foot`],
       ['Deliveries', `${t.deliveriesActive} unloading · ${p.couriers} couriers · ${t.deliveriesDone} done`],
       ['Weather', `${WEATHER_LABEL[env.weather]}${this.sim.environment.mode === 'auto' ? ' (auto)' : ''} · cloud ${pct(env.cloud)} · rain ${pct(env.rain)} · fog ${pct(env.fog)}`],
+      ['Lighting', `${this.lightState.phase} · sun ${this.lightState.sunElevationDeg.toFixed(1)}° · shadow ${this.lighting.shadowConfig.mapSize}px`],
       ['Surfaces', `wet ${pct(env.wetness)} · puddles ${pct(env.puddles)} · visibility ${pct(env.visibility)} · lights ${pct(env.lights)}`],
       ['Driving', `speed ×${this.traffic.conditions.speed.toFixed(2)} · headway ×${this.traffic.conditions.headway.toFixed(2)}`],
       ['Vehicles', `${t.driving} moving · ${t.parked} parked · ${t.dwelling} stopped`],
@@ -478,7 +480,8 @@ export class Application implements UiActions {
     const p = this.preset;
     this.renderer.setMaxPixelRatio(p.maxPixelRatio);
     this.adaptive.min = p.minRenderScale;
-    this.lighting.setShadowQuality(this.toggles.shadows, p.shadowMapSize, p.softShadows);
+    this.lighting.setQuality(p, this.toggles.shadows);
+    this.atmosphere.setQuality(p.atmosphereQuality, p.envRefreshHours);
     this.renderer.webgl.shadowMap.enabled = this.toggles.shadows;
     this.view?.setShadowCasting(this.toggles.shadows, this.toggles.shadows && p.treeShadows);
     this.trafficView?.setQuality(this.config.render.quality);
