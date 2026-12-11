@@ -45,6 +45,24 @@ are in `docs/phase-7c-wet-surfaces-reflections.md`.
 - **Visual evidence:** Before (`snapshots/phase-7c-baseline/`) and after (`snapshots/phase-7c/`)
   captures across all 17 acceptance scenarios (18 frames + `telemetry.json`).
 
+### Fixed (Vehicle Ground Contact & Street-Lamp Volumetric Integration)
+
+- **Eliminated 18 cm tyre waterline (`Models.ts`, `SceneManager.ts`, `lightPool.{vert,frag}.glsl`):**
+  Replaced floating `y = 0.18 m` street-lamp quads with conformed 2-step `streetLampPoolGeometry`
+  (road `y = 0.016 m`, sidewalk `y = curb + 0.012 m`, soft back-edge fade clear of building
+  facades) so lamp pools never cut across vehicle tyres or bleed through walls.
+- **Preserved reflected wheels & lowered road decals (`TrafficView.ts`, `WeatherView.ts`):**
+  Kept `VehicleWheels` visible in planar reflections across all planar quality tiers so vehicles
+  in wet puddles reflect complete tyres meeting `y = 0`; lowered and tightened contact shadows
+  (`y = 0.014 m`), headlight beams (`0.017 m`), rear/emergency spills (`0.018–0.020 m`), and
+  fallback glints (`0.021 m`).
+- **Added restrained street-lamp atmospheric scattering beams (`Models.ts`, `Materials.ts`,
+  `SceneManager.ts`, `lampBeam.{vert,frag}.glsl`):** Single instanced mesh (0 draw calls in
+  clear daylight) connecting each luminaire lens (`y = 4.73 m`) softly down into its conformed
+  road illumination pool with Fresnel edge fade, rain/fog scattering, and near-camera fade.
+- **Tests (`tests/wet-surfaces-reflections.test.ts`):** Added 3 geometry & ground-contact tests
+  (**213 passed, 1 skipped** across 18 test files).
+
 ## Unreleased — Phase 7B: vehicle lights and street illumination (2026-12-11)
 
 Adds per-class vehicle lighting, steering-aligned headlight road beams, smooth brake lights and

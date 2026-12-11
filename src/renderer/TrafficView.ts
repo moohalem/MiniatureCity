@@ -170,7 +170,6 @@ export class TrafficView {
   private savedBeamsVisible = false;
   private savedSpillsVisible = false;
   private savedBlobsVisible = true;
-  private savedWheelsVisible = true;
 
   constructor(
     private readonly traffic: TrafficSystem,
@@ -300,6 +299,9 @@ export class TrafficView {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -1,
     });
     this.owned.push(beamGeo, this.beamMat);
     this.beams = new THREE.InstancedMesh(beamGeo, this.beamMat, Math.max(1, nVehicles));
@@ -332,6 +334,9 @@ export class TrafficView {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -1,
     });
     this.owned.push(spillGeo, this.spillMat);
     this.spills = new THREE.InstancedMesh(spillGeo, this.spillMat, maxSpills);
@@ -343,7 +348,8 @@ export class TrafficView {
     this.spills.visible = false;
     this.group.add(this.spills);
 
-    // soft contact shadows: keep vehicles grounded even where shadow maps are coarse or off
+    // soft contact shadows: hug the asphalt plane (y = 0.014 m) cleanly beneath chassis & tyres
+    // without slicing across tyre sidewalls or obscuring wheel-ground contact
     const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const blobMat = new THREE.ShaderMaterial({
       uniforms: { uNight: mats.uniforms.uNight },
@@ -352,15 +358,15 @@ export class TrafficView {
       fragmentShader: `varying vec2 vUv; uniform float uNight;
         void main() {
           vec2 q = abs(vUv - 0.5) * 2.0;
-          vec2 d = max(q - vec2(0.6, 0.5), 0.0) / vec2(0.4, 0.5);
+          vec2 d = max(q - vec2(0.68, 0.58), 0.0) / vec2(0.32, 0.42);
           float a = 1.0 - smoothstep(0.0, 1.0, length(d));
-          gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * mix(0.55, 0.35, uNight));
+          gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * mix(0.58, 0.42, uNight));
         }`,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -0.25,
+      polygonOffsetUnits: -0.5,
     });
     this.owned.push(blobGeo, blobMat);
     this.blobs = new THREE.InstancedMesh(blobGeo, blobMat, Math.max(1, nVehicles));
@@ -566,13 +572,13 @@ export class TrafficView {
 
     this.wheels.update(a);
 
-    // contact shadows follow the interpolated pose
+    // contact shadows follow the interpolated pose at road-paint height (y = 0.014 m)
     {
       const arr = this.blobs.instanceMatrix.array as Float32Array;
       for (let i = 0; i < vs.length; i++) {
         const v = vs[i] as Vehicle;
         const ps = vehiclePose(this.traffic, v, a, this.tmpPose);
-        flatMatrix(arr, i * 16, ps.x, ps.z, ps.hx, ps.hz, v.spec.length + 2.2, 1, v.spec.width + 1.8, 0, 0.04);
+        flatMatrix(arr, i * 16, ps.x, ps.z, ps.hx, ps.hz, v.spec.length + 0.9, 1, v.spec.width + 0.65, 0, 0.014);
       }
       this.blobs.count = vs.length;
       this.blobs.instanceMatrix.needsUpdate = true;
@@ -609,7 +615,7 @@ export class TrafficView {
         // Origin at vehicle front bumper centre, extending along steering-aligned aim
         const fx = ps.x + ps.hx * spec.headX;
         const fz = ps.z + ps.hz * spec.headX;
-        flatMatrix(arr, count * 16, fx, fz, aim.hx, aim.hz, len, 1, wid, len * 0.5, 0.032);
+        flatMatrix(arr, count * 16, fx, fz, aim.hx, aim.hz, len, 1, wid, len * 0.5, 0.017);
         const bo = count * 4;
         bAttr[bo] = spec.beamIntensity;
         bAttr[bo + 1] = Math.min(0.42, (spec.headZ * 2) / Math.max(1, wid));
@@ -663,7 +669,7 @@ export class TrafficView {
           const rx = ps.x + ps.hx * spec.tailX;
           const rz = ps.z + ps.hz * spec.tailX;
           // Quad sits behind rear bumper (centre at -len * 0.5 along heading)
-          flatMatrix(arr, count * 16, rx, rz, ps.hx, ps.hz, len, 1, wid, -len * 0.5, 0.028);
+          flatMatrix(arr, count * 16, rx, rz, ps.hx, ps.hz, len, 1, wid, -len * 0.5, 0.018);
           const so = count * 4;
           sAttr[so] = 1.0 * tailGlow;
           sAttr[so + 1] = 0.035 * tailGlow;
@@ -678,7 +684,7 @@ export class TrafficView {
           const rad = em.spillRadius * emergScale;
           const ex = ps.x + ps.hx * em.lightX;
           const ez = ps.z + ps.hz * em.lightX;
-          flatMatrix(arr, count * 16, ex, ez, 1, 0, rad * 2, 1, rad * 2, 0, 0.036);
+          flatMatrix(arr, count * 16, ex, ez, 1, 0, rad * 2, 1, rad * 2, 0, 0.02);
           c.setRGB(smp.r, smp.g, smp.b, THREE.SRGBColorSpace);
           const strength = smp.intensity * (0.14 + lightLevel * 0.38) * emergScale;
           const so = count * 4;
@@ -716,26 +722,22 @@ export class TrafficView {
   }
 
   /**
-   * Hide ground-plane decals (headlight beams, spill quads, contact blobs) and
-   * optionally wheels during the y = 0 planar reflection pass so the reflection
-   * captures true 3D vehicle bodies, headlights, taillights, emergency beacons,
-   * and signals without double-reflecting ground decals.
+   * Hide ground-plane decals (headlight beams, spill quads, contact blobs) during
+   * the y = 0 planar reflection pass while ALWAYS keeping 3D vehicle bodies AND
+   * wheels visible so reflected vehicles never appear wheel-less or sunken.
    */
-  setReflectionPass(active: boolean, includeDetails: boolean): void {
+  setReflectionPass(active: boolean, _includeDetails: boolean): void {
     if (active) {
       this.savedBeamsVisible = this.beams.visible;
       this.savedSpillsVisible = this.spills.visible;
       this.savedBlobsVisible = this.blobs.visible;
-      this.savedWheelsVisible = this.wheels.group.visible;
       this.beams.visible = false;
       this.spills.visible = false;
       this.blobs.visible = false;
-      if (!includeDetails) this.wheels.group.visible = false;
     } else {
       this.beams.visible = this.savedBeamsVisible;
       this.spills.visible = this.savedSpillsVisible;
       this.blobs.visible = this.savedBlobsVisible;
-      this.wheels.group.visible = this.savedWheelsVisible;
     }
   }
 

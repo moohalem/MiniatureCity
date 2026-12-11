@@ -128,3 +128,21 @@ All 17 acceptance scenarios (plus Low vs. Ultra comparison pair, 18 frames total
 - **Sidewalk & rooftop planar reflections:** The bounded planar mirror lies strictly on the `y = 0` roadway plane; raised sidewalks (`y = 0.15 m`) and rooftops receive continuous wet darkening, micro-roughness, and PMREM sky reflections rather than separate height-offset planar passes.
 - **Single-height mirror approximation for road markings (`y = 0.012 m`):** Painted crosswalks and lane lines sit `1.2 cm` above `y = 0`, which is visually imperceptible at street and diorama scales.
 - **Phase 7D not started:** Post-processing upgrades, advanced atmospheric/volumetric lighting, or final lighting polish belong to Phase 7D and have not begun.
+
+---
+
+## 9. Vehicle Ground Contact & Street-Lamp Volumetric Integration Addendum
+
+A focused visual follow-up addressed two defects observed in rainy close-ups:
+
+1. **Tyre-ground contact on wet roads:** Physically, every vehicle's tyres already rest at `y = 0.000 m`. The apparent partial submersion was caused by:
+   - `lightPools` floating at `y = curbHeight + 0.03 = 0.18 m` across the entire roadway (slicing across the lower 55% of a `0.33 m` car wheel whenever street lamps activated during night or rainy daytime gloom).
+   - `TrafficView.setReflectionPass` hiding `wheels.group` on Medium/High planar reflections, leaving reflected vehicles wheel-less in puddles.
+   - Vehicle contact shadows (`blobs`, `y = 0.04 m`, `polygonOffset: -2`), beams (`0.032 m`), spills (`0.028/0.036 m`), and fallback glints (`0.035 m`) sitting 3–4 cm above the road.
+   - **Fix:** Replaced flat `y = 0.18 m` lamp quads with conformed 2-step `streetLampPoolGeometry` (road `y = 0.016 m`, sidewalk `y = curbHeight + 0.012 m`, fading to `0` at `x = -2.25 m` clear of building walls); kept `wheels.group` always visible in planar reflections (`+3` instanced draws); lowered `blobs` (`0.014 m`, tightened footprint, `polygonOffset: -0.25/-0.5`), `beams` (`0.017 m`), `spills` (`0.018/0.020 m`), and `glints` (`0.021 m`).
+2. **Street-lamp atmospheric beam & ground integration:** Added 1 instanced draw call (`lampBeams`, `streetLampBeamGeometry` + `lampBeam.{vert,frag}.glsl`, hidden in clear daylight) anchoring a restrained, Fresnel-softened scattering cone from each luminaire lens (`y = 4.73 m`) down to its road pool centre (`y = 0.016 m`), harmonized with the ground-conformed pool and planar luminaire reflection.
+3. **Unloaded M1 Pro benchmark verification (`1600×1000`, vsync off):**
+   - `8×8 day-dry High`: `9.7 ms` p50 / `12.8 ms` p99 (vs Phase 7B `10.1 / 13.4 ms`).
+   - `8×8 night-rain High`: `11.3 ms` p50 / `14.6 ms` p99 (`+0.9 ms` vs Phase 7B `10.4 / 13.5 ms`).
+   - `14×14 night-dry High`: `12.3 ms` p50 / `16.1 ms` p99 (`+0.2 ms` vs Phase 7B `12.1 / 15.4 ms`).
+   - `14×14 night-rain Medium`: `12.0 ms` p50 / `15.2 ms` p99; `14×14 night-rain High`: `17.9 ms` p50 (reflecting 16-segment wheels on all vehicles adds `+1.67M` tris at `14×14`).

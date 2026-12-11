@@ -74,7 +74,7 @@ void main() {
   vKind = iLight.w;
   vI = iLight.z;
   vDist = d;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 0.035, p.y, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 0.021, p.y, 1.0);
 }`;
 const GLINT_FRAG = /* glsl */ `
 uniform float uStrength;
@@ -204,8 +204,8 @@ export class WeatherView {
       blending: THREE.AdditiveBlending,
       fog: false,
       polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     this.glints = new THREE.InstancedMesh(quad, this.glintMat, Math.max(1, n));
     this.glints.name = 'wet road glints';

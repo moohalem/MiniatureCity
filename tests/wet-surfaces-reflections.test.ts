@@ -11,6 +11,11 @@ import {
 import type { RoadGridSpec } from '../src/renderer/WetSurface';
 import { PlanarReflection, mirrorCameraAcrossPlane } from '../src/renderer/PlanarReflection';
 import type { PlanarReflectionHooks } from '../src/renderer/PlanarReflection';
+import { streetLampBeamGeometry, streetLampPoolGeometry } from '../src/renderer/Models';
+import { wheelLayout } from '../src/renderer/vehicles/WheelLayout';
+import { MECH_VARIANTS, mechanicsFor } from '../src/simulation/traffic/VehicleMechanics';
+import { VEHICLE_KINDS } from '../src/simulation/traffic/Vehicle';
+import { CURB_H } from '../src/world/CityGenerator';
 import { Environment } from '../src/simulation/Environment';
 
 const GRID: RoadGridSpec = {
@@ -376,5 +381,71 @@ describe('Phase 7C: quality preset budgets, reflection lifecycle & fallback', ()
     expect(Number.isFinite(sz.width) && Number.isFinite(sz.height)).toBe(true);
     expect(sz.width).toBeGreaterThanOrEqual(64);
     expect(sz.height).toBeGreaterThanOrEqual(64);
+  });
+});
+
+describe('Vehicle ground contact & conformed street-lamp geometry', () => {
+  it('places every vehicle class tyre bottom at y = 0 with positive wheel radius', () => {
+    for (const kind of VEHICLE_KINDS) {
+      for (let v = 0; v < MECH_VARIANTS[kind]; v++) {
+        const m = mechanicsFor(kind, v);
+        const slots = wheelLayout(m);
+        expect(slots.length).toBeGreaterThanOrEqual(4);
+        for (const s of slots) {
+          expect(s.y).toBeCloseTo(s.radius, 6);
+          expect(s.y - s.radius).toBeCloseTo(0, 6);
+        }
+      }
+    }
+  });
+
+  it('conforms street-lamp ground pools to road (y = 0.016 m) and sidewalk without floating over tyres or clipping walls', () => {
+    const geo = streetLampPoolGeometry(CURB_H);
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    const back = geo.getAttribute('aBackFade') as THREE.BufferAttribute;
+    expect(pos.count).toBeGreaterThanOrEqual(8);
+
+    let roadVerts = 0;
+    let walkVerts = 0;
+    let minX = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      minX = Math.min(minX, x);
+      if (x > 0.55) {
+        // Road sheet must hug asphalt (never float at curb height 0.18 m!)
+        expect(y).toBeCloseTo(0.016, 4);
+        expect(y).toBeLessThan(0.03);
+        roadVerts++;
+      } else {
+        // Sidewalk sheet hugs sidewalk and fades to 0 before building walls
+        expect(y).toBeCloseTo(CURB_H + 0.012, 4);
+        if (x < -2.2) expect(back.getX(i)).toBe(0);
+        walkVerts++;
+      }
+    }
+    expect(roadVerts).toBeGreaterThanOrEqual(4);
+    expect(walkVerts).toBeGreaterThanOrEqual(4);
+    // Building front walls sit at x <= -2.45 m in lamp-local space (3.0 m sidewalk - 0.55 m lamp inset)
+    expect(minX).toBeGreaterThan(-2.45);
+    geo.dispose();
+  });
+
+  it('anchors street-lamp atmospheric scattering cones from luminaire to road clear of building facades', () => {
+    const geo = streetLampBeamGeometry(CURB_H);
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let minX = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      minY = Math.min(minY, pos.getY(i));
+      maxY = Math.max(maxY, pos.getY(i));
+      minX = Math.min(minX, pos.getX(i));
+    }
+    expect(minY).toBeCloseTo(0.016, 4);
+    expect(maxY).toBeCloseTo(CURB_H + 4.58, 4);
+    // Must stay clear of building walls (x <= -2.45 m)
+    expect(minX).toBeGreaterThan(-2.45);
+    geo.dispose();
   });
 });

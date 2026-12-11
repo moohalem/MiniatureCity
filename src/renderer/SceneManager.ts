@@ -15,7 +15,8 @@ import {
   hydrantGeometry,
   lampHeadGeometry,
   lampPostGeometry,
-  lightPoolGeometry,
+  streetLampBeamGeometry,
+  streetLampPoolGeometry,
   treeModels,
   trunkGeometry,
 } from './Models';
@@ -43,6 +44,7 @@ export class CityView {
   private readonly owned: THREE.BufferGeometry[] = [];
   private readonly ownedOther: { dispose(): void }[] = [];
   private lightPools: THREE.InstancedMesh | null = null;
+  private lampBeams: THREE.InstancedMesh | null = null;
   private groundMesh: THREE.Mesh | null = null;
   private plinthMesh: THREE.Mesh | null = null;
   private nameplateMesh: THREE.Mesh | null = null;
@@ -67,10 +69,11 @@ export class CityView {
     for (const o of this.treeCasters) o.castShadow = trees;
   }
 
-  /** Hide street-lamp ground pools during clear daylight to skip empty draws. */
+  /** Hide street-lamp ground pools and atmospheric beams during clear daylight to skip empty draws. */
   setLampPoolsVisible(visible: boolean): void {
     this.savedLampPoolsVisible = visible;
     if (this.lightPools) this.lightPools.visible = visible;
+    if (this.lampBeams) this.lampBeams.visible = visible;
   }
 
   /**
@@ -82,6 +85,7 @@ export class CityView {
     if (this.plinthMesh) this.plinthMesh.visible = !active;
     if (this.nameplateMesh) this.nameplateMesh.visible = !active;
     if (this.lightPools) this.lightPools.visible = active ? false : this.savedLampPoolsVisible;
+    if (this.lampBeams) this.lampBeams.visible = active ? false : this.savedLampPoolsVisible;
     const showTrees = !active || includeTrees;
     for (const t of this.treeMeshes) t.visible = showTrees;
     const showDetails = !active || includeDetails;
@@ -275,18 +279,31 @@ export class CityView {
     const bins = this.instanced(binGeometry(), this.mats.bin, kinds.bin.length, 'bins');
     place(bins, kinds.bin, false);
     this.detailPropMeshes.push(benches, hydrants, bins);
-    // pools of light under the lamps
-    const pools = this.instanced(lightPoolGeometry(), this.mats.lightPool, kinds.lamp.length, 'light pools');
+    // Ground-conformed street-lamp illumination pools (road y = 0.016 m, sidewalk y = curb + 0.012 m)
+    const pools = this.instanced(streetLampPoolGeometry(this.city.curbHeight), this.mats.lightPool, kinds.lamp.length, 'light pools');
     this.lightPools = pools;
     pools.receiveShadow = false;
     kinds.lamp.forEach((p, i) => {
-      _p.set(p.x + Math.cos(p.rot) * 1.3, this.city.curbHeight + 0.03, p.z - Math.sin(p.rot) * 1.3);
-      _q.identity();
-      _s.set(11.5, 1, 11.5);
+      _p.set(p.x, 0, p.z);
+      _q.setFromAxisAngle(UP, p.rot);
+      _s.setScalar(1);
       pools.setMatrixAt(i, _m.compose(_p, _q, _s));
     });
     pools.computeBoundingSphere();
     pools.renderOrder = 2;
+
+    // Restrained atmospheric scattering cones connecting luminaire heads down to the road pools
+    const beams = this.instanced(streetLampBeamGeometry(this.city.curbHeight), this.mats.lampBeam, kinds.lamp.length, 'lamp beams');
+    this.lampBeams = beams;
+    beams.receiveShadow = false;
+    kinds.lamp.forEach((p, i) => {
+      _p.set(p.x, 0, p.z);
+      _q.setFromAxisAngle(UP, p.rot);
+      _s.setScalar(1);
+      beams.setMatrixAt(i, _m.compose(_p, _q, _s));
+    });
+    beams.computeBoundingSphere();
+    beams.renderOrder = 4;
   }
 }
 

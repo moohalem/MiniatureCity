@@ -119,6 +119,124 @@ export function lightPoolGeometry(): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * Conformed 2-step street-lamp ground illumination pool in lamp-local space
+ * (+x toward street, curb edge at x = +0.55 m, luminaire head at x = +1.10 m).
+ *
+ * - Road sheet sits at y = 0.016 m (4 mm above road markings, never slicing car tyres).
+ * - Sidewalk sheet sits at y = curbHeight + 0.012 m and stops cleanly at x = -2.25 m
+ *   (inside the 3.0 m sidewalk) with a smooth back-edge fade (`aBackFade`) so light
+ *   never bleeds through building facades.
+ * - Both sheets share the exact same radial UV centred at (1.55, 0) where the
+ *   atmospheric scattering cone meets the road.
+ */
+export function streetLampPoolGeometry(curbHeight: number): THREE.BufferGeometry {
+  const cx = 1.55;
+  const radius = 6.2;
+  const roadY = 0.016;
+  const walkY = curbHeight + 0.012;
+
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const backFade: number[] = [];
+  const idx: number[] = [];
+
+  const addSheet = (x0: number, x1: number, z0: number, z1: number, y: number, f0: number, f1: number) => {
+    const base = pos.length / 3;
+    const pts: [number, number, number][] = [
+      [x0, z0, f0],
+      [x1, z0, f1],
+      [x1, z1, f1],
+      [x0, z1, f0],
+    ];
+    for (const [x, z, f] of pts) {
+      pos.push(x, y, z);
+      uv.push(0.5 + (x - cx) / (2 * radius), 0.5 + z / (2 * radius));
+      backFade.push(f);
+    }
+    // CCW when viewed from +y (upward normal)
+    idx.push(base, base + 3, base + 2, base, base + 2, base + 1);
+  };
+
+  // Road sheet: curb edge (+0.56 m) out into the street (+7.75 m)
+  addSheet(0.56, cx + radius, -radius, radius, roadY, 1, 1);
+  // Sidewalk sheet: two strips so illumination fades smoothly to 0 before the building wall
+  addSheet(-1.15, 0.54, -4.8, 4.8, walkY, 0.72, 1);
+  addSheet(-2.25, -1.15, -4.8, 4.8, walkY, 0, 0.72);
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aBackFade', new THREE.Float32BufferAttribute(backFade, 1));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/**
+ * Restrained open-ended tapered atmospheric scattering cone in lamp-local space.
+ * Anchored directly beneath the luminaire lens (1.10, curbHeight + 4.58, 0) and
+ * terminating smoothly at the road illumination centre (1.55, 0.016, 0). Rear
+ * edge at x = -1.50 m remains well clear of building facades (x <= -2.45 m).
+ */
+export function streetLampBeamGeometry(curbHeight: number, segments = 16): THREE.BufferGeometry {
+  const topX = 1.1;
+  const topY = curbHeight + 4.58;
+  const topR = 0.24;
+  const botX = 1.3;
+  const botY = 0.016;
+  const botR = 2.05;
+  const rings = [0, 0.35, 0.7, 1];
+
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+
+  const dy = topY - botY;
+  const dr = botR - topR;
+  const slopeLen = Math.hypot(dy, dr) || 1;
+  const nyBase = dr / slopeLen;
+  const nrBase = dy / slopeLen;
+
+  for (let r = 0; r < rings.length; r++) {
+    const h = rings[r]!;
+    const cx = botX + (topX - botX) * h;
+    const cy = botY + (topY - botY) * h;
+    const rad = botR + (topR - botR) * h;
+    for (let s = 0; s <= segments; s++) {
+      const u = s / segments;
+      const a = u * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      pos.push(cx + ca * rad, cy, sa * rad);
+      nrm.push(ca * nrBase, nyBase, sa * nrBase);
+      uv.push(u, h);
+    }
+  }
+
+  const stride = segments + 1;
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let s = 0; s < segments; s++) {
+      const i0 = r * stride + s;
+      const i1 = i0 + 1;
+      const i2 = (r + 1) * stride + s;
+      const i3 = i2 + 1;
+      // Outward-facing CCW winding
+      idx.push(i0, i2, i1, i1, i2, i3);
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
 export const FOLIAGE_TINTS: readonly (readonly [number, number, number])[] = [
   [0.36, 0.56, 0.24],
   [0.3, 0.5, 0.22],

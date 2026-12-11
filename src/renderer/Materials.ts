@@ -13,6 +13,8 @@ import groundWet from '../assets/shaders/groundWet.glsl?raw';
 import cityRefl from '../assets/shaders/cityRefl.glsl?raw';
 import lightPoolVert from '../assets/shaders/lightPool.vert.glsl?raw';
 import lightPoolFrag from '../assets/shaders/lightPool.frag.glsl?raw';
+import lampBeamVert from '../assets/shaders/lampBeam.vert.glsl?raw';
+import lampBeamFrag from '../assets/shaders/lampBeam.frag.glsl?raw';
 import { puddleSeedOffset } from './WetSurface';
 
 export interface SharedUniforms {
@@ -62,6 +64,7 @@ export class Materials {
   readonly paintRed: THREE.MeshStandardMaterial;
   readonly bin: THREE.MeshStandardMaterial;
   readonly lightPool: THREE.ShaderMaterial;
+  readonly lampBeam: THREE.ShaderMaterial;
 
   constructor() {
     this.defaultReflTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
@@ -233,11 +236,35 @@ export class Materials {
         uFogFar: u.uFogFar,
         uFogDensity: u.uFogDensity,
         uRain: u.uRain,
+        uWet: u.uWet,
       },
       vertexShader: lightPoolVert,
       fragmentShader: lightPoolFrag,
       transparent: true,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -1,
+    });
+    this.lampBeam = new THREE.ShaderMaterial({
+      uniforms: {
+        uLampLevel: u.uLampLevel,
+        uLampScale: u.uLampScale,
+        uColor: { value: new THREE.Color().setRGB(1.0, 0.78, 0.48, THREE.SRGBColorSpace) },
+        uTime: u.uTime,
+        uFogNear: u.uFogNear,
+        uFogFar: u.uFogFar,
+        uFogDensity: u.uFogDensity,
+        uRain: u.uRain,
+      },
+      vertexShader: lampBeamVert,
+      fragmentShader: lampBeamFrag,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.FrontSide,
       blending: THREE.AdditiveBlending,
       fog: false,
     });
@@ -309,6 +336,6 @@ export class Materials {
 
   dispose(): void {
     this.defaultReflTex.dispose();
-    for (const m of [this.city, this.ground, this.foliage, this.trunk, this.streetMetal, this.lampHead, this.wood, this.paintRed, this.bin, this.lightPool]) m.dispose();
+    for (const m of [this.city, this.ground, this.foliage, this.trunk, this.streetMetal, this.lampHead, this.wood, this.paintRed, this.bin, this.lightPool, this.lampBeam]) m.dispose();
   }
 }
