@@ -214,6 +214,69 @@ describe('P2 · authoritative game-clock plumbing', () => {
       expect(s.ps.absHour).toBeCloseTo(25, 3);
     }
   });
+
+  it('delegates setHour() through setAbsHour() and notifies all registered TimeJumpAware subsystems cleanly', () => {
+    const { sim, ps } = setup(10, 0, 60);
+    const absCalls: number[] = [];
+    const origSetAbsHour = sim.setAbsHour.bind(sim);
+    sim.setAbsHour = (absH: number) => {
+      absCalls.push(absH);
+      origSetAbsHour(absH);
+    };
+
+    const logA: [number, number, number][] = [];
+    const logB: [number, number, number][] = [];
+    let pedCalls = 0;
+    const origPedJump = ps.onTimeJump.bind(ps);
+    ps.onTimeJump = (before, after, clock) => {
+      pedCalls++;
+      origPedJump(before, after, clock);
+    };
+
+    const offA = sim.registerTimeJumpAware({
+      onTimeJump(before, after, clock) {
+        logA.push([before, after, clock.day]);
+      },
+    });
+    const offB = sim.registerTimeJumpAware({
+      onTimeJump(before, after, clock) {
+        logB.push([before, after, clock.day]);
+      },
+    });
+    // Registering pedestrians again must not double-notify it
+    const offPed = sim.registerTimeJumpAware(ps);
+
+    sim.setHour(18.5);
+    expect(absCalls).toEqual([18.5]);
+    expect(pedCalls).toBe(1);
+    expect(logA).toEqual([[10, 18.5, 0]]);
+    expect(logB).toEqual([[10, 18.5, 0]]);
+
+    // Unsubscribe A, then jump forward across midnight via forwardOnly
+    offA();
+    sim.setHour(6, true);
+    expect(absCalls).toEqual([18.5, 30]);
+    expect(pedCalls).toBe(2);
+    expect(logA).toEqual([[10, 18.5, 0]]);
+    expect(logB).toEqual([
+      [10, 18.5, 0],
+      [18.5, 30, 1],
+    ]);
+
+    // Non-finite inputs are ignored; negative absHour clamps cleanly to 0
+    const beforeInvalid = sim.clock.absHour;
+    sim.setHour(Number.NaN);
+    sim.setAbsHour(Number.POSITIVE_INFINITY);
+    expect(sim.clock.absHour).toBe(beforeInvalid);
+
+    sim.setAbsHour(-5);
+    expect(sim.clock.absHour).toBe(0);
+    expect(sim.clock.day).toBe(0);
+    expect(sim.clock.hour).toBe(0);
+
+    offB();
+    offPed();
+  });
 });
 
 // ------------------------------------------------------------------ P3

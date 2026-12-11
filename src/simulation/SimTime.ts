@@ -79,6 +79,7 @@ export class SimTime {
 
   /** Jump to an absolute game hour since day 0, 00:00 (clamped to ≥ 0). */
   setAbsHour(absHour: number): void {
+    if (!Number.isFinite(absHour)) return;
     this.seconds = Math.max(0, absHour * 3600);
   }
 

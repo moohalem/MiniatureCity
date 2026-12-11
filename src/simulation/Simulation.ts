@@ -50,6 +50,7 @@ export class Simulation {
   cityEvents: EventSystem | null = null;
   /** Reusable, frozen, authoritative view of the simulation clock (zero per-tick allocation). */
   readonly clock: ClockView;
+  private readonly timeJumpSubs = new Set<TimeJumpAware>();
 
   constructor(cfg: SimConfig) {
     this.time = new SimTime(cfg.startHour, cfg.startDayOfWeek, cfg.timeScale);
@@ -117,26 +118,36 @@ export class Simulation {
     this.environment.mode = mode;
   }
 
-  /** Move the clock to an hour of the current day (or next day if `forwardOnly`); notifies subsystems of the jump. */
+  /** Register a subsystem to receive explicit `onTimeJump` notifications; returns an unsubscribe function. */
+  registerTimeJumpAware(sub: TimeJumpAware): () => void {
+    this.timeJumpSubs.add(sub);
+    return () => {
+      this.timeJumpSubs.delete(sub);
+    };
+  }
+
+  /** Move the clock to an hour of the current day (or next day if `forwardOnly`); delegates to `setAbsHour`. */
   setHour(hour: number, forwardOnly = false): void {
-    const before = this.absHour;
-    this.time.setHour(hour, forwardOnly);
-    this.applyTimeJump(before);
+    if (!Number.isFinite(hour)) return;
+    const h = ((hour % 24) + 24) % 24;
+    let targetAbsH = this.time.day * 24 + h;
+    if (forwardOnly && targetAbsH < this.absHour) targetAbsH += 24;
+    this.setAbsHour(targetAbsH);
   }
 
-  /** Move the clock to an absolute game hour since day 0, 00:00; notifies subsystems of the jump. */
+  /** Authoritative clock jump to an absolute game hour since day 0, 00:00; notifies all time-aware subsystems. */
   setAbsHour(absHour: number): void {
-    const before = this.absHour;
+    if (!Number.isFinite(absHour)) return;
+    const beforeAbsH = this.absHour;
     this.time.setAbsHour(absHour);
-    this.applyTimeJump(before);
-  }
-
-  private applyTimeJump(beforeAbsH: number): void {
     const afterAbsH = this.absHour;
     this.environment.settle(afterAbsH);
     if (afterAbsH < beforeAbsH) this.cityEvents?.rewind(afterAbsH);
     this.planEvents();
     this.pedestrians?.onTimeJump(beforeAbsH, afterAbsH, this.clock);
+    for (const sub of this.timeJumpSubs) {
+      if (sub !== this.pedestrians) sub.onTimeJump(beforeAbsH, afterAbsH, this.clock);
+    }
     this.events.emit('timeJump', { beforeAbsH, afterAbsH, clock: this.clock });
   }
 
