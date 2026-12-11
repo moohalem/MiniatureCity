@@ -63,6 +63,24 @@ are in `docs/phase-7c-wet-surfaces-reflections.md`.
 - **Tests (`tests/wet-surfaces-reflections.test.ts`):** Added 3 geometry & ground-contact tests
   (**213 passed, 1 skipped** across 18 test files).
 
+### Optimized (Reflection Wheel Geometry LOD)
+
+- **Reflection-specific wheel LOD (`WheelGeometry.ts`, `QualitySettings.ts`, `WetSurface.ts`,
+  `PlanarReflection.ts`):** Added `reflectionWheelGeometry` (`6 × N` tris/wheel: outer tread,
+  sidewall annulus, metallic rim disc, inner back disc at unit radius `1.0`) with quality-tiered
+  segment budgets (`Low: 0`, `Medium: 8` = `48` tris / `-87.5%`, `High: 10` = `60` tris / `-88.3%`,
+  `Ultra: 12` = `72` tris / `-88.8%`). Full primary-camera `wheelGeometry` is unchanged.
+- **Zero-copy reflection mesh swap (`VehicleWheels.ts`, `TrafficView.ts`):** Added 3 fleet-wide
+  reflection `InstancedMesh`es aliasing `instanceMatrix`, `iBlur`, `iRim`, and `material` from
+  the primary wheel meshes; `TrafficView.setReflectionPass(active)` swaps visibility with zero
+  per-frame allocations, zero extra draw calls, and zero extra reflection render targets.
+- **Performance (3-run median, M1 Pro `1600×1000`, vsync off):** Reduced `14×14 High night-rain`
+  by `-1.25M` tris (`11,491k → 10,241k`), p50 `16.5 → 15.8 ms`, and p95 `33.9 → 18.1 ms`
+  (`-15.8 ms`, eliminating the Metal double-frame backpressure cliff); `14×14 Medium night-rain`
+  dropped `-949k` tris (`7,890k → 6,941k`) and p50 `11.0 → 10.5 ms`.
+- **Tests (`tests/wet-surfaces-reflections.test.ts`):** Added 2 reflection wheel LOD & zero-copy
+  sharing tests (**215 passed, 1 skipped** across 18 test files).
+
 ## Unreleased — Phase 7B: vehicle lights and street illumination (2026-12-11)
 
 Adds per-class vehicle lighting, steering-aligned headlight road beams, smooth brake lights and

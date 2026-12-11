@@ -54,12 +54,12 @@ Every asphalt road surface and road puddle in Miniature City 2.0 lies on one exa
 
 ## 5. Quality Preset Budgets (`src/renderer/QualitySettings.ts`)
 
-| Preset | Wet Asphalt | Puddles (`puddleQuality`) | Planar Reflection Target | Reflected Content | Anisotropic Filter | Ripples (`rippleQuality`) | Fallback Glints |
-| --- | --- | --- | --- | --- | :---: | --- | :---: |
-| **Low** | Basic continuous wet darkening & dielectric sheen | Limited (`0`) | **Off** (`0×0`, `0` targets) | PMREM sky + upgraded directional glints (lamps, headlights, tail/brake, emergency) | `1` tap (off) | Minimal (`0`, 1-layer shimmer) | `1.00×` (active fallback) |
-| **Medium** | Full wet response + micro-variation | Moderate (`1`, domain-warped) | `0.25×` (cap `480×300`, `1` HalfFloat RT) | Buildings/windows, lamps, vehicles/lights, signals, sky | `3` taps | Simplified (`1`, 2-layer + decay) | `0.08×` (subtle grazing) |
-| **High** | Full wet response + micro-variation | Full (`2`, multi-scale organic + rim) | `0.40×` (cap `768×480`, `1` HalfFloat RT) | Buildings/windows, lamps, vehicles/lights, signals, trees, sky | `5` taps | Full (`2`, 3-layer + wet-film impacts + decay) | `0.00×` (pure planar) |
-| **Ultra** | Full wet response + micro-variation | Full (`2`, multi-scale organic + rim) | `0.50×` (cap `1024×640`, `1` HalfFloat RT) | Full scene above `y = 0` (adds wheels, pedestrians, props) | `7` taps | Highest (`3`, 4-layer + micro-shimmer + decay) | `0.00×` (pure planar) |
+| Preset | Wet Asphalt | Puddles (`puddleQuality`) | Planar Reflection Target | Reflected Content | Reflected Wheels (`wheelSegments`) | Anisotropic Filter | Ripples (`rippleQuality`) | Fallback Glints |
+| --- | --- | --- | --- | --- | :---: | :---: | --- | :---: |
+| **Low** | Basic continuous wet darkening & dielectric sheen | Limited (`0`) | **Off** (`0×0`, `0` targets) | PMREM sky + upgraded directional glints (lamps, headlights, tail/brake, emergency) | Off (`0`) | `1` tap (off) | Minimal (`0`, 1-layer shimmer) | `1.00×` (active fallback) |
+| **Medium** | Full wet response + micro-variation | Moderate (`1`, domain-warped) | `0.25×` (cap `480×300`, `1` HalfFloat RT) | Buildings/windows, lamps, vehicles/lights, LOD wheels, signals, sky | `8` seg (`48` tris/wheel) | `3` taps | Simplified (`1`, 2-layer + decay) | `0.08×` (subtle grazing) |
+| **High** | Full wet response + micro-variation | Full (`2`, multi-scale organic + rim) | `0.40×` (cap `768×480`, `1` HalfFloat RT) | Buildings/windows, lamps, vehicles/lights, LOD wheels, signals, trees, sky | `10` seg (`60` tris/wheel) | `5` taps | Full (`2`, 3-layer + wet-film impacts + decay) | `0.00×` (pure planar) |
+| **Ultra** | Full wet response + micro-variation | Full (`2`, multi-scale organic + rim) | `0.50×` (cap `1024×640`, `1` HalfFloat RT) | Full scene above `y = 0` (LOD wheels, pedestrians, props) | `12` seg (`72` tris/wheel) | `7` taps | Highest (`3`, 4-layer + micro-shimmer + decay) | `0.00×` (pure planar) |
 
 ---
 
@@ -146,3 +146,58 @@ A focused visual follow-up addressed two defects observed in rainy close-ups:
    - `8×8 night-rain High`: `11.3 ms` p50 / `14.6 ms` p99 (`+0.9 ms` vs Phase 7B `10.4 / 13.5 ms`).
    - `14×14 night-dry High`: `12.3 ms` p50 / `16.1 ms` p99 (`+0.2 ms` vs Phase 7B `12.1 / 15.4 ms`).
    - `14×14 night-rain Medium`: `12.0 ms` p50 / `15.2 ms` p99; `14×14 night-rain High`: `17.9 ms` p50 (reflecting 16-segment wheels on all vehicles adds `+1.67M` tris at `14×14`).
+
+---
+
+## 10. Reflection Wheel Geometry Optimization
+
+### Architecture & Quality Budgets
+
+To eliminate the ~1.25–1.67M reflected wheel triangle overhead introduced by reflecting full primary wheels on `8×8` and `14×14` cities without regressing tyre-ground contact or wheel silhouette quality:
+
+- **Primary camera untouched:** `wheelGeometry(...)` in `src/renderer/vehicles/WheelGeometry.ts` is unchanged. All primary-camera wheels keep their full multi-ring rounded tread, inset dishes, lug nuts, and alloy spokes/vented discs.
+- **Reflection-specific wheel LOD (`reflectionWheelGeometry`):** Builds a compact closed cylinder of `6 × N` triangles (`2N` outer tread + `2N` outer rubber sidewall annulus + `N` metallic rim disc + `N` inner rubber back disc) at the exact unit outer radius (`1.0`) with matching vertex attributes (`position`, `normal`, `color`, `aMat`, `aBlur`, `aRim`) so it shares the existing wheel shader material.
+- **Quality budgets (`REFLECTION_WHEEL_SEGMENTS`, wired into `QUALITY_PRESETS[*].wetReflection.wheelSegments`):**
+  - **Low:** `0` (planar reflections off).
+  - **Medium:** `8` segments → `48` tris/wheel (vs. `384` primary = **-87.5%**).
+  - **High:** `10` segments → `60` tris/wheel (vs. `512` primary = **-88.3%**).
+  - **Ultra:** `12` segments → `72` tris/wheel (vs. `640` primary = **-88.8%**).
+- **Zero-copy reflection pass swap (`VehicleWheels.ts`, `TrafficView.ts`):** Each of the 3 fleet-wide wheel sets (`alloy`, `steel`, `heavy`) owns a paired `reflMesh: THREE.InstancedMesh` (`castShadow = false`, `receiveShadow = false`) that aliases `reflMesh.instanceMatrix = mesh.instanceMatrix`, `iBlur`, `iRim`, and `material`. `TrafficView.setReflectionPass(active)` calls `wheels.setReflectionPass(active)` to flip `.visible` flags and sync `.count` with zero per-frame matrix copies, zero heap allocations, zero extra draw calls, and zero extra reflection render targets.
+
+### Visual Acceptance (Before `87ef6de` vs. After LOD)
+
+All 8 required scenarios captured at identical camera positions (`snapshots/refl-lod-before/` vs. `snapshots/refl-lod-after/`):
+
+1. `01-yellow-car-rain-night.png` — Circular reflected wheels & metallic rims match `87ef6de`; `-395k` tris (`4,119k → 3,724k`).
+2. `02-puddle-yellow-car-close.png` — Close-up puddle reflection preserves tyre-ground contact and circular silhouette.
+3. `03-steered-front-wheels.png` — Reflected front wheel tracks Ackermann steering angle (`-0.38 rad`) accurately.
+4. `04-bus-reflection.png` — Dual-axle bus reflection complete (`-426k` tris).
+5. `05-truck-reflection.png` — Heavy truck reflection complete (`-426k` tris).
+6. `06-emergency-vehicle-reflection.png` — Police cruiser + red/blue emergency reflections intact.
+7. `07-14x14-high-rain-night.png` — Dense `14×14 High` avenue reflection intact (`11,206k → 9,956k`, **`-1,250k` tris**).
+8. `08-14x14-medium-rain-night.png` — Dense `14×14 Medium` avenue reflection intact (`7,605k → 6,655k`, **`-950k` tris**).
+
+### 3-Repetition Benchmark Validation (`1600×1000`, vsync off, adaptive resolution off)
+
+Three independent repetitions with settle pauses on an unloaded Apple M1 Pro (16 GB RAM), comparing:
+- **Phase 7B (`27a61f5`):** Prior single-run unloaded baseline (no planar reflection).
+- **Pre-LOD (`87ef6de`):** 3-run baseline immediately prior to LOD on identical machine conditions.
+- **Post-LOD:** 3-run measurement immediately after LOD on identical machine conditions.
+
+> **CPU vs. GPU measurement note:** `CPU p95` and `Refl CPU p95` measure JavaScript/WebGL submission wall-clock time, not isolated Metal GPU execution time. On `8×8 High night-rain`, the WebGL driver periodically flushes the Metal command queue inside the reflection pass submit call (making `Refl CPU p95` read ~`10.8 ms` while `14×14` reads `0.4 ms` because the flush occurs later at main-pass present). End-to-end `frameMs` (`p50`/`p95`/`p99`) reflects total combined GPU+CPU pacing.
+
+| Scenario | Phase 7B p50 / p95 / p99 (ms) | `87ef6de` p50 runs (med ± rng) | Post-LOD p50 runs (med ± rng) | `87ef6de` → Post p95 med (ms) | `87ef6de` → Post p99 runs (med) | CPU p95 (ms) | Refl CPU p95 (ms) | Refl RT | Calls | Tris k (`7B` / `87ef6de` → Post) |
+| --- | --- | --- | --- | --- | --- | :---: | :---: | :---: | :---: | --- |
+| **8×8 High day-dry** | 10.1 / 11.7 / 13.4 | `10.5, 10.2, 10.3` (**10.3**, `0.3`) | `10.3, 10.1, 10.1` (**10.1**, `0.2`) | 11.1 → **11.6** | `13.5, 13.2, 13.6` (13.5) → `13.7, 13.3, 13.4` (**13.4**) | 10.9 | 0.0 | off | 125 | `2,548` / `2,585` → **2,585** (`0k`) |
+| **8×8 High night-rain** | 10.4 / 11.8 / 13.5 | `11.0, 10.9, 11.0` (**11.0**, `0.1`) | `10.9, 10.8, 10.9` (**10.9**, `0.1`) | 12.3 → **12.4** | `14.4, 14.5, 14.5` (14.5) → `14.1, 14.4, 13.8` (**14.1**) | 11.8 | 10.8 | 640×400 | 172 | `2,383` / `4,011` → **3,584** (`-427k`) |
+| **14×14 Medium day-dry** | 8.4 / 10.0 / 11.8 | `8.3, 8.3, 8.4` (**8.3**, `0.1`) | `8.2, 8.3, 8.3` (**8.3**, `0.1`) | 9.9 → **10.2** | `11.3, 11.5, 11.3` (11.3) → `11.7, 11.8, 11.3` (**11.7**) | 9.4 | 0.0 | off | 187 | `5,565` / `5,641` → **5,641** (`0k`) |
+| **14×14 Medium night-rain** | 9.0 / 11.4 / 12.9 | `11.0, 11.0, 11.0` (**11.0**, `0.0`) | `10.5, 10.5, 10.5` (**10.5**, `0.0`) | 12.6 → **12.2** | `13.9, 13.9, 14.7` (13.9) → `13.7, 14.2, 13.9` (**13.9**) | 11.7 | 0.4 | 400×250 | 263 | `5,026` / `7,890` → **6,941** (`-949k`) |
+| **14×14 High day-dry** | 12.1 / 13.8 / 15.7 | `12.0, 12.0, 11.9` (**12.0**, `0.1`) | `11.9, 11.9, 11.7` (**11.9**, `0.2`) | 13.7 → **13.9** | `15.1, 15.8, 15.5` (15.5) → `14.6, 15.1, 14.6` (**14.6**) | 13.0 | 0.0 | off | 191 | `7,326` / `7,424` → **7,424** (`0k`) |
+| **14×14 High night-rain** | 13.2 / 15.4 / 17.3 | `16.6, 16.4, 16.5` (**16.5**, `0.2`) | `15.8, 15.8, 15.5` (**15.8**, `0.3`) | 33.9 → **18.1** (`-15.8 ms`) | `34.8, 34.6, 34.8` (34.8) → `33.1, 33.9, 18.6` (**33.1**) | 16.9 | 0.4 | 640×400 | 271 | `6,810` / `11,491` → **10,241** (`-1,250k`) |
+
+### Key Takeaways & Remaining Cost
+
+- **Triangle reduction:** `-1.25M` tris on `14×14 High night-rain` (`11,491k → 10,241k`), `-949k` tris on `14×14 Medium night-rain` (`7,890k → 6,941k`), and `-427k` tris on `8×8 High night-rain` (`4,011k → 3,584k`) with zero added draw calls.
+- **`14×14 High night-rain` p95 cliff eliminated:** Reducing p50 from `16.5 ms` → `15.8 ms` brought median frame time back under the 60 Hz (`16.67 ms`) Metal swapchain cadence across all 3 runs, collapsing p95 from **`33.9 ms` → `18.1 ms` (`-15.8 ms`)** and dropping Run 3 p99 to `18.6 ms` (Runs 1–2 still show rare 1% tail frames crossing `16.67 ms` into a `33.1–33.9 ms` swap stall).
+- **`14×14 Medium night-rain`:** Improved cleanly from `11.0 ms` → `10.5 ms` p50 (`0.0 ms` spread across all 3 runs) and `12.6 ms` → `12.2 ms` p95.
+- **Remaining gap vs. Phase 7B (`+2.6 ms` on `14×14 High`, `+1.5 ms` on `14×14 Medium`):** Expected baseline cost of rendering the mirrored `640×400` / `400×250` planar reflection pass (buildings, illuminated windows, street lamps, trees on High, vehicles, and 10-/8-segment LOD wheels) plus the atmospheric street-lamp scattering beams. Further reductions would require culling distant buildings/trees or shrinking the planar reflection target below `640×400`, which would visibly degrade reflection fidelity.

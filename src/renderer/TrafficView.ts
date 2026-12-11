@@ -376,7 +376,12 @@ export class TrafficView {
     this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(this.blobs);
 
-    this.wheels = new VehicleWheels(traffic, WHEEL_SEGMENTS[quality], tickDt);
+    this.wheels = new VehicleWheels(
+      traffic,
+      WHEEL_SEGMENTS[quality],
+      tickDt,
+      QUALITY_PRESETS[quality].wetReflection.wheelSegments,
+    );
     this.wheelShadows = wheelShadowsFor(quality);
     this.wheels.setShadowCasting(this.wheelShadows);
     this.group.add(this.wheels.group);
@@ -518,6 +523,7 @@ export class TrafficView {
       }
     }
     this.wheels.setSegments(WHEEL_SEGMENTS[quality]);
+    this.wheels.setReflectionSegments(QUALITY_PRESETS[quality].wetReflection.wheelSegments);
     this.wheelShadows = wheelShadowsFor(quality);
     this.wheels.setShadowCasting(this.shadowsOn && this.wheelShadows);
   }
@@ -723,10 +729,11 @@ export class TrafficView {
 
   /**
    * Hide ground-plane decals (headlight beams, spill quads, contact blobs) during
-   * the y = 0 planar reflection pass while ALWAYS keeping 3D vehicle bodies AND
-   * wheels visible so reflected vehicles never appear wheel-less or sunken.
+   * the y = 0 planar reflection pass and swap primary wheels for their simplified
+   * reflection LOD (zero-copy shared instanceMatrix, zero allocations).
    */
   setReflectionPass(active: boolean, _includeDetails: boolean): void {
+    this.wheels.setReflectionPass(active);
     if (active) {
       this.savedBeamsVisible = this.beams.visible;
       this.savedSpillsVisible = this.spills.visible;

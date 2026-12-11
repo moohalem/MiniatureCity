@@ -14,7 +14,7 @@ import type { Vehicle } from '../../simulation/traffic/Vehicle';
 import { DYN, DYN_STRIDE } from '../../simulation/traffic/VehicleDynamics';
 import type { VehicleMechanics, WheelStyle } from '../../simulation/traffic/VehicleMechanics';
 import { mechanicsFor } from '../../simulation/traffic/VehicleMechanics';
-import { STYLE_RIM, wheelGeometry } from './WheelGeometry';
+import { STYLE_RIM, reflectionWheelGeometry, wheelGeometry } from './WheelGeometry';
 import { wheelLayout } from './WheelLayout';
 import type { Pose } from './RenderPose';
 import { vehiclePose } from './RenderPose';
@@ -60,6 +60,8 @@ varying vec2 vMat;
 interface WheelSet {
   style: WheelStyle;
   mesh: THREE.InstancedMesh;
+  /** Simplified reflection-only wheel mesh sharing `mesh.instanceMatrix`, `blur`, `rim`, and `material`. */
+  reflMesh: THREE.InstancedMesh;
   blur: THREE.InstancedBufferAttribute;
   /** Per wheel: its rim ratio / the style's geometry rim ratio. */
   rim: THREE.InstancedBufferAttribute;
@@ -138,6 +140,7 @@ export class VehicleWheels {
   private readonly still: Uint8Array;
   private readonly tmpPose: Pose = { x: 0, z: 0, hx: 1, hz: 0 };
   private segments: number;
+  private reflSegments: number;
   private lastTime = Number.NaN;
   private shadows = false;
   /** Write every wheel on the next update (first frame, new geometry). */
@@ -147,9 +150,11 @@ export class VehicleWheels {
     private readonly traffic: TrafficSystem,
     segments: number,
     private readonly tickDt = 1 / 30,
+    reflSegments = 10,
   ) {
     this.group.name = 'vehicle wheels';
     this.segments = segments;
+    this.reflSegments = Math.max(6, reflSegments || 8);
     const vs = traffic.vehicles;
     this.pose = new Float32Array(vs.length * POSE_STRIDE);
     this.still = new Uint8Array(vs.length);
@@ -207,7 +212,21 @@ export class VehicleWheels {
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       this.group.add(mesh);
-      this.sets.push({ style: g.style, mesh, blur, rim: rimAttr, owner, local, count: n });
+
+      const reflGeo = reflectionWheelGeometry(g.style, STYLE_RIM[g.style], this.reflSegments);
+      reflGeo.setAttribute('iBlur', blur);
+      reflGeo.setAttribute('iRim', rimAttr);
+      const reflMesh = new THREE.InstancedMesh(reflGeo, this.material, n);
+      reflMesh.name = `wheels reflection ${g.style}`;
+      // Share primary instanceMatrix zero-copy: identical world pose, Ackermann steering & spin, zero extra CPU/uploads
+      reflMesh.instanceMatrix = mesh.instanceMatrix;
+      reflMesh.frustumCulled = false;
+      reflMesh.castShadow = false;
+      reflMesh.receiveShadow = false;
+      reflMesh.visible = false;
+      this.group.add(reflMesh);
+
+      this.sets.push({ style: g.style, mesh, reflMesh, blur, rim: rimAttr, owner, local, count: n });
     }
     this.update(1);
   }
@@ -224,6 +243,11 @@ export class VehicleWheels {
     return this.sets.map((s) => s.mesh);
   }
 
+  /** The simplified reflection-LOD instanced meshes (one per wheel style). */
+  get reflectionMeshes(): readonly THREE.InstancedMesh[] {
+    return this.sets.map((s) => s.reflMesh);
+  }
+
   /** Rebuild the shared wheel geometries with a different number of segments around. */
   setSegments(segments: number): void {
     if (segments === this.segments) return;
@@ -235,6 +259,30 @@ export class VehicleWheels {
       geo.setAttribute('iRim', s.rim);
       s.mesh.geometry = geo;
       old.dispose();
+    }
+  }
+
+  /** Rebuild the simplified reflection-LOD wheel geometries when quality preset changes. */
+  setReflectionSegments(segments: number): void {
+    if (segments <= 0) return;
+    const next = Math.max(6, Math.round(segments));
+    if (next === this.reflSegments) return;
+    this.reflSegments = next;
+    for (const s of this.sets) {
+      const old = s.reflMesh.geometry;
+      const geo = reflectionWheelGeometry(s.style, STYLE_RIM[s.style], next);
+      geo.setAttribute('iBlur', s.blur);
+      geo.setAttribute('iRim', s.rim);
+      s.reflMesh.geometry = geo;
+      old.dispose();
+    }
+  }
+
+  /** Swap primary wheels for simplified reflection-LOD wheels during the planar reflection pass (zero allocations). */
+  setReflectionPass(active: boolean): void {
+    for (const s of this.sets) {
+      s.mesh.visible = !active;
+      s.reflMesh.visible = active;
     }
   }
 
@@ -347,7 +395,9 @@ export class VehicleWheels {
   dispose(): void {
     for (const s of this.sets) {
       s.mesh.geometry.dispose();
+      s.reflMesh.geometry.dispose();
       s.mesh.dispose();
+      s.reflMesh.dispose();
     }
     this.material.dispose();
     this.group.removeFromParent();

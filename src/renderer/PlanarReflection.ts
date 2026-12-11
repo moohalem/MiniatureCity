@@ -66,6 +66,7 @@ const DEFAULT_BUDGET: WetReflectionBudget = {
   filterTaps: 1,
   includeTrees: false,
   includeDetails: false,
+  wheelSegments: 0,
   puddleQuality: 0,
   rippleQuality: 0,
   glintFallbackScale: 1,

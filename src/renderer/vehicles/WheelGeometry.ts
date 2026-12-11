@@ -66,6 +66,9 @@ export const STYLE_RIM: Record<WheelStyle, number> = { alloy: 0.62, steel: 0.55,
 /** Segments around the wheel per quality preset. */
 export const WHEEL_SEGMENTS: Record<QualityName, number> = { low: 10, medium: 12, high: 16, ultra: 20 };
 
+/** Radial segments for the simplified reflection wheel LOD per quality preset (0 = planar off). */
+export const REFLECTION_WHEEL_SEGMENTS: Record<QualityName, number> = { low: 0, medium: 8, high: 10, ultra: 12 };
+
 /** Spokes or vent holes on a wheel of `segments` segments (5 when it divides, else 4). */
 export function wheelPattern(segments: number): number {
   return segments % 5 === 0 ? 5 : 4;
@@ -291,5 +294,100 @@ export function wheelGeometry(style: WheelStyle, rimRatio: number, segments: num
     const f = b.vertex(hubR * c1, hubR * s1, R.hubZ, 0, 0, 1, R.hub);
     b.tri(o, e, f, up);
   }
+  return b.geometry();
+}
+
+/**
+ * Simplified circular wheel geometry for planar reflections (6 * N triangles total):
+ * outer tread cylinder + outer sidewall annulus + metallic rim disc + flat inner back disc.
+ * Preserves exact outer radius (1.0), tyre width (±0.46), per-vehicle `aRim` scaling,
+ * and `aBlur` spin tint while omitting internal barrel/spoke-window/hub recess triangles.
+ */
+export function reflectionWheelGeometry(style: WheelStyle, rimRatio: number, segments: number): THREE.BufferGeometry {
+  const N = Math.max(6, Math.round(segments));
+  const R = RIMS[style];
+  const q = rimRatio;
+  const b = new Builder();
+  const cs = new Float64Array(N + 1);
+  const sn = new Float64Array(N + 1);
+  for (let j = 0; j <= N; j++) {
+    const t = (j / N) * Math.PI * 2;
+    cs[j] = j === N ? 1 : Math.cos(t);
+    sn[j] = j === N ? 0 : Math.sin(t);
+  }
+
+  const hz = 0.46;
+  const winShare = 1 - R.spoke;
+  const rimCol: RGB = [
+    R.rim.c[0] * (1 - winShare * 0.45) + WELL.c[0] * (winShare * 0.45),
+    R.rim.c[1] * (1 - winShare * 0.45) + WELL.c[1] * (winShare * 0.45),
+    R.rim.c[2] * (1 - winShare * 0.45) + WELL.c[2] * (winShare * 0.45),
+  ];
+  const rimSurf: Surface = { c: rimCol, rough: R.rim.rough, metal: R.rim.metal };
+  const blur: RGB = [
+    R.rim.c[0] * (1 - winShare) + WELL.c[0] * winShare,
+    R.rim.c[1] * (1 - winShare) + WELL.c[1] * winShare,
+    R.rim.c[2] * (1 - winShare) + WELL.c[2] * winShare,
+  ];
+
+  // 1. Outer tread cylinder (2 * N tris, aRim = 0, exact radius 1.0)
+  b.rimFlag = 0;
+  const tBack: number[] = [];
+  const tFront: number[] = [];
+  for (let j = 0; j <= N; j++) {
+    const c = cs[j] as number;
+    const s = sn[j] as number;
+    tBack.push(b.vertex(c, s, -hz, c, s, 0, TREAD));
+    tFront.push(b.vertex(c, s, hz, c, s, 0, TREAD));
+  }
+  for (let j = 0; j < N; j++) {
+    const c = cs[j] as number;
+    const s = sn[j] as number;
+    b.quad(tBack[j] as number, tFront[j] as number, tFront[j + 1] as number, tBack[j + 1] as number, [c, s, 0]);
+  }
+
+  // 2. Outer tyre sidewall annulus (2 * N tris: outer edge aRim = 0, bead aRim = 1)
+  const frontNrm = [0, 0, 1];
+  const swOut: number[] = [];
+  const swIn: number[] = [];
+  for (let j = 0; j <= N; j++) {
+    const c = cs[j] as number;
+    const s = sn[j] as number;
+    b.rimFlag = 0;
+    swOut.push(b.vertex(c, s, hz, 0, 0, 1, SIDEWALL));
+    b.rimFlag = 1;
+    swIn.push(b.vertex(q * c, q * s, hz, 0, 0, 1, SIDEWALL));
+  }
+  for (let j = 0; j < N; j++) {
+    b.quad(swIn[j] as number, swOut[j] as number, swOut[j + 1] as number, swIn[j + 1] as number, frontNrm);
+  }
+
+  // 3. Outer metallic rim disc (N tris, aRim = 1)
+  b.rimFlag = 1;
+  const rimCtr = b.vertex(0, 0, hz, 0, 0, 1, rimSurf, blur);
+  const rimRing: number[] = [];
+  for (let j = 0; j <= N; j++) {
+    const c = cs[j] as number;
+    const s = sn[j] as number;
+    rimRing.push(b.vertex(q * c, q * s, hz, 0, 0, 1, rimSurf, blur));
+  }
+  for (let j = 0; j < N; j++) {
+    b.tri(rimCtr, rimRing[j] as number, rimRing[j + 1] as number, frontNrm);
+  }
+
+  // 4. Flat inner back disc (N tris, aRim = 0)
+  b.rimFlag = 0;
+  const backNrm = [0, 0, -1];
+  const backCtr = b.vertex(0, 0, -hz, 0, 0, -1, BACK);
+  const backRing: number[] = [];
+  for (let j = 0; j <= N; j++) {
+    const c = cs[j] as number;
+    const s = sn[j] as number;
+    backRing.push(b.vertex(c, s, -hz, 0, 0, -1, BACK));
+  }
+  for (let j = 0; j < N; j++) {
+    b.tri(backCtr, backRing[j] as number, backRing[j + 1] as number, backNrm);
+  }
+
   return b.geometry();
 }

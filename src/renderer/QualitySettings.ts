@@ -2,6 +2,7 @@ import type { QualityName } from '../core/Config';
 import type { WeatherLightingTier } from '../environment/DayNight';
 import type { DynamicLightBudget } from './DynamicLightPool';
 import type { WetReflectionBudget } from './WetSurface';
+import { REFLECTION_WHEEL_SEGMENTS } from './vehicles/WheelGeometry';
 
 export type AtmosphereQuality = 'reduced' | 'standard' | 'enhanced';
 
@@ -73,6 +74,7 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       filterTaps: 1,
       includeTrees: false,
       includeDetails: false,
+      wheelSegments: REFLECTION_WHEEL_SEGMENTS.low,
       puddleQuality: 0,
       rippleQuality: 0,
       glintFallbackScale: 1.0,
@@ -115,6 +117,7 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       filterTaps: 3,
       includeTrees: false,
       includeDetails: false,
+      wheelSegments: REFLECTION_WHEEL_SEGMENTS.medium,
       puddleQuality: 1,
       rippleQuality: 1,
       glintFallbackScale: 0.08,
@@ -157,6 +160,7 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       filterTaps: 5,
       includeTrees: true,
       includeDetails: false,
+      wheelSegments: REFLECTION_WHEEL_SEGMENTS.high,
       puddleQuality: 2,
       rippleQuality: 2,
       glintFallbackScale: 0,
@@ -199,6 +203,7 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       filterTaps: 7,
       includeTrees: true,
       includeDetails: true,
+      wheelSegments: REFLECTION_WHEEL_SEGMENTS.ultra,
       puddleQuality: 2,
       rippleQuality: 3,
       glintFallbackScale: 0,

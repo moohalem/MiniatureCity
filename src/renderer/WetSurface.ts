@@ -19,8 +19,10 @@ export interface WetReflectionBudget {
   filterTaps: number;
   /** Include trees in the planar reflection pass (High+). */
   includeTrees: boolean;
-  /** Include fine details (wheels, pedestrians, props) in the planar reflection pass (Ultra). */
+  /** Include fine details (pedestrians, small props) in the planar reflection pass (Ultra). */
   includeDetails: boolean;
+  /** Radial segment count for simplified reflected wheel LOD (0 when planar reflection is off). */
+  wheelSegments: number;
   /** Puddle geometry/detail tier: 0 = limited (Low), 1 = moderate (Med), 2 = full organic (High/Ultra). */
   puddleQuality: 0 | 1 | 2;
   /** Rain ripple tier: 0 = minimal shimmer (Low), 1 = 2-layer (Med), 2 = 3-layer (High), 3 = 4-layer + micro-impacts (Ultra). */

@@ -12,7 +12,18 @@ import type { RoadGridSpec } from '../src/renderer/WetSurface';
 import { PlanarReflection, mirrorCameraAcrossPlane } from '../src/renderer/PlanarReflection';
 import type { PlanarReflectionHooks } from '../src/renderer/PlanarReflection';
 import { streetLampBeamGeometry, streetLampPoolGeometry } from '../src/renderer/Models';
+import {
+  REFLECTION_WHEEL_SEGMENTS,
+  STYLE_RIM,
+  WHEEL_SEGMENTS,
+  reflectionWheelGeometry,
+  wheelGeometry,
+} from '../src/renderer/vehicles/WheelGeometry';
+import { VehicleWheels } from '../src/renderer/vehicles/VehicleWheels';
 import { wheelLayout } from '../src/renderer/vehicles/WheelLayout';
+import { cloneConfig } from '../src/core/Config';
+import { generateCity } from '../src/world/CityGenerator';
+import { TrafficSystem } from '../src/simulation/traffic/TrafficSystem';
 import { MECH_VARIANTS, mechanicsFor } from '../src/simulation/traffic/VehicleMechanics';
 import { VEHICLE_KINDS } from '../src/simulation/traffic/Vehicle';
 import { CURB_H } from '../src/world/CityGenerator';
@@ -447,5 +458,87 @@ describe('Vehicle ground contact & conformed street-lamp geometry', () => {
     // Must stay clear of building walls (x <= -2.45 m)
     expect(minX).toBeGreaterThan(-2.45);
     geo.dispose();
+  });
+});
+
+describe('Phase 7C: reflection wheel LOD geometry & zero-copy swap', () => {
+  it('cuts reflected wheel triangle count by >80% while preserving exact outer radius 1.0 and attributes', () => {
+    const styles = ['alloy', 'steel', 'heavy'] as const;
+    const tiers = [
+      ['medium', WHEEL_SEGMENTS.medium, REFLECTION_WHEEL_SEGMENTS.medium],
+      ['high', WHEEL_SEGMENTS.high, REFLECTION_WHEEL_SEGMENTS.high],
+      ['ultra', WHEEL_SEGMENTS.ultra, REFLECTION_WHEEL_SEGMENTS.ultra],
+    ] as const;
+
+    expect(QUALITY_PRESETS.low.wetReflection.wheelSegments).toBe(0);
+    expect(QUALITY_PRESETS.medium.wetReflection.wheelSegments).toBe(8);
+    expect(QUALITY_PRESETS.high.wetReflection.wheelSegments).toBe(10);
+    expect(QUALITY_PRESETS.ultra.wetReflection.wheelSegments).toBe(12);
+
+    for (const style of styles) {
+      for (const [_tier, fullSegs, reflSegs] of tiers) {
+        const full = wheelGeometry(style, STYLE_RIM[style], fullSegs);
+        const refl = reflectionWheelGeometry(style, STYLE_RIM[style], reflSegs);
+        const fullTris = full.getIndex()!.count / 3;
+        const reflTris = refl.getIndex()!.count / 3;
+
+        expect(reflTris).toBe(6 * reflSegs);
+        expect(reflTris).toBeLessThan(fullTris * 0.2);
+
+        const pos = refl.getAttribute('position') as THREE.BufferAttribute;
+        const nrm = refl.getAttribute('normal') as THREE.BufferAttribute;
+        let maxR = 0;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          expect(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)).toBe(true);
+          expect(Number.isFinite(nrm.getX(i)) && Number.isFinite(nrm.getY(i)) && Number.isFinite(nrm.getZ(i))).toBe(true);
+          maxR = Math.max(maxR, Math.hypot(x, y));
+        }
+        expect(maxR).toBeCloseTo(1.0, 5);
+        for (const attr of ['position', 'normal', 'color', 'aMat', 'aBlur', 'aRim']) {
+          expect(refl.getAttribute(attr)).toBeDefined();
+        }
+        full.dispose();
+        refl.dispose();
+      }
+    }
+  });
+
+  it('shares instanceMatrix zero-copy between primary and reflection wheels and swaps cleanly', () => {
+    const cfg = cloneConfig();
+    cfg.city.blocksX = cfg.city.blocksZ = 4;
+    const city = generateCity(cfg.city);
+    const traffic = new TrafficSystem(city, { incidents: false });
+    const wheels = new VehicleWheels(traffic, WHEEL_SEGMENTS.high, 1 / 30, REFLECTION_WHEEL_SEGMENTS.high);
+
+    expect(wheels.meshes.length).toBe(wheels.reflectionMeshes.length);
+    for (let i = 0; i < wheels.meshes.length; i++) {
+      const prim = wheels.meshes[i]!;
+      const refl = wheels.reflectionMeshes[i]!;
+      expect(refl.instanceMatrix).toBe(prim.instanceMatrix);
+      expect(refl.material).toBe(prim.material);
+      expect(prim.visible).toBe(true);
+      expect(refl.visible).toBe(false);
+      expect(refl.geometry.getIndex()!.count).toBeLessThan(prim.geometry.getIndex()!.count * 0.2);
+    }
+
+    wheels.setReflectionPass(true);
+    for (let i = 0; i < wheels.meshes.length; i++) {
+      expect(wheels.meshes[i]!.visible).toBe(false);
+      expect(wheels.reflectionMeshes[i]!.visible).toBe(true);
+    }
+
+    wheels.setReflectionPass(false);
+    for (let i = 0; i < wheels.meshes.length; i++) {
+      expect(wheels.meshes[i]!.visible).toBe(true);
+      expect(wheels.reflectionMeshes[i]!.visible).toBe(false);
+    }
+
+    const oldPrimCount = wheels.meshes[0]!.geometry.getIndex()!.count;
+    wheels.setReflectionSegments(REFLECTION_WHEEL_SEGMENTS.medium);
+    expect(wheels.meshes[0]!.geometry.getIndex()!.count).toBe(oldPrimCount);
+    expect(wheels.reflectionMeshes[0]!.geometry.getIndex()!.count / 3).toBe(6 * REFLECTION_WHEEL_SEGMENTS.medium);
+
+    wheels.dispose();
   });
 });
