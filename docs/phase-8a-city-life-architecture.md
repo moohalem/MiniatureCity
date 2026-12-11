@@ -1,8 +1,8 @@
 # Phase 8A: City Life & Behavioral Intelligence Architecture
 
-**Status:** Architecture Specification (Phase 8A Complete · Foundation P1–P4 Complete · **Phase 8B Implemented** · Phase 8C Not Started)  
+**Status:** Architecture Specification (Phase 8A Complete · Foundation P1–P4 Complete · Phase 8B Implemented · **Phase 8C Implemented** · Phase 8D Not Started)  
 **Target Branch Baseline:** `phase-8-city-life`  
-**Related Design Specs:** `docs/phase-8a-city-life-audit.md`, `docs/phase-8-park-events-design.md`, `docs/phase-8-roadmap.md`, `docs/phase-8-foundation-prerequisites.md`, `docs/phase-8b-building-functionality.md`  
+**Related Design Specs:** `docs/phase-8a-city-life-audit.md`, `docs/phase-8-park-events-design.md`, `docs/phase-8-roadmap.md`, `docs/phase-8-foundation-prerequisites.md`, `docs/phase-8b-building-functionality.md`, `docs/phase-8c-citizens-routines.md`  
 **Constraints:** Zero Three.js in `src/simulation/` and `src/world/`; fixed 30 Hz deterministic simulation; rendering strictly decoupled; Phases 6A–7D frozen; single-file offline HTML distribution preserved.
 
 ---
@@ -112,20 +112,20 @@ All new simulation modules live under **`src/simulation/citylife/`** with zero i
 
 ```text
 src/simulation/citylife/
-├── index.ts                    # Barrel exports (Implemented in 8B)
+├── index.ts                    # Barrel exports (Implemented in 8B/8C)
 ├── types.ts                    # Shared enums, bitmasks, cultural policy, IDs, read-only snapshots (Implemented in 8B)
 ├── BuildingProfiles.ts         # Pure deterministic derivation: Building -> BuildingProfile (Implemented in 8B)
 ├── ParkVenueProfiles.ts        # Deterministic park/plaza/school-grounds facility, capacity & availability policy (Implemented in 8B)
 ├── BuildingRegistry.ts         # Live indoor occupancy, operating hours, capacity, reservations, inspection (Implemented in 8B)
 ├── DestinationIndex.ts         # Flat CSR spatial buckets (buildings, mixed shops, parks, plazas, school grounds, bus stops) (Implemented in 8B)
-├── CitizenTypes.ts             # Archetypes, traits, ScheduleBlock, Needs, CitizenRecord (Planned 8C)
-├── ScheduleTemplates.ts        # Deterministic archetype schedules (weekday, weekend, holiday, shift) (Planned 8C)
-├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, car access (Planned 8C)
-├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + events -> ActivityIntent (Planned 8C/8F)
+├── CitizenTypes.ts             # Archetypes, traits, ScheduleBlock, Needs, CitizenRecord, 9x11 event affinities (Implemented in 8C)
+├── ScheduleTemplates.ts        # Deterministic archetype schedules (weekday, weekend, holiday, shift) (Implemented in 8C)
+├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, conservation check (Implemented in 8C)
+├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + fallbacks + 8F eligibility (Implemented in 8C; extended 8F)
 ├── TrafficDemandCoordinator.ts # Translates citizen, commercial & event intents into bounded TrafficSystem requests (Planned 8E/8F)
 ├── EventCatalogue.ts           # Data-driven EventDefinition templates & reusable behavior profiles (Planned 8F)
 ├── EventScheduler.ts           # Deterministic recurring/special/spontaneous scheduler & venue reservations (Planned 8F)
-└── CityLifeSystem.ts           # Orchestrator stepped by Simulation; manages LOD buckets, clock jumps & stats (Planned 8C–8F)
+└── CityLifeSystem.ts           # Orchestrator stepped by Simulation; staggered slices, TimeJumpAware & stats (Implemented in 8C; extended 8D–8F)
 ```
 
 ### Fixed-Step Integration Order in `Simulation.step()`

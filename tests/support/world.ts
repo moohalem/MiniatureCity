@@ -8,10 +8,13 @@ import { EventSystem } from '../../src/simulation/events/CityEvents';
 import type { WeatherMode } from '../../src/simulation/Weather';
 import {
   BuildingRegistry,
+  CitizenRegistry,
+  CityLifeSystem,
   DestinationIndex,
   deriveBuildingProfiles,
   deriveParkVenueProfiles,
 } from '../../src/simulation/citylife';
+import { PedNetwork } from '../../src/simulation/pedestrians/PedNetwork';
 
 export interface WorldOptions {
   /**
@@ -47,23 +50,35 @@ export function world(
   sim.traffic = tr;
   sim.cityEvents = ev;
   const attach = (p: number) => {
-    const ps = new PedestrianSystem(city, tr, { population: p, connectPublicVenues: cityLife });
+    if (cityLife) {
+      const net = new PedNetwork(city, tr.net);
+      const profiles = deriveBuildingProfiles(city);
+      const venues = deriveParkVenueProfiles(city, net, tr.net);
+      const registry = new BuildingRegistry(city, profiles, venues);
+      const destinations = new DestinationIndex(city, registry, venues, net, tr.net);
+      const citizens = new CitizenRegistry(city, registry, destinations, net, p, sim.absHour);
+      const ps = new PedestrianSystem(city, tr, {
+        population: p,
+        net,
+        citizens: citizens.toPedestrianInitSpecs(),
+      });
+      tr.crosswalks = ps;
+      tr.life = ps;
+      ps.events = ev;
+      ev.standable = (x, z, r) => ps.net.standableDry(x, z, r);
+      sim.pedestrians = ps;
+      const cl = new CityLifeSystem(city, registry, destinations, citizens);
+      cl.attachPedestrians(ps, sim.clock);
+      sim.setCityLifeFoundation(registry, destinations, venues, cl);
+      return ps;
+    }
+    const ps = new PedestrianSystem(city, tr, { population: p, connectPublicVenues: false });
     tr.crosswalks = ps;
     tr.life = ps;
     ps.events = ev;
     ev.standable = (x, z, r) => ps.net.standableDry(x, z, r);
     sim.pedestrians = ps;
-    if (cityLife) {
-      const profiles = deriveBuildingProfiles(city);
-      const venues = deriveParkVenueProfiles(city, ps.net, tr.net);
-      const registry = new BuildingRegistry(city, profiles, venues);
-      registry.reconstructFromPedestrians(ps.peds);
-      ps.buildingObserver = registry.createPedestrianObserver();
-      const destinations = new DestinationIndex(city, registry, venues, ps.net, tr.net);
-      sim.setCityLifeFoundation(registry, destinations, venues);
-    } else {
-      sim.clearCityLifeFoundation();
-    }
+    sim.clearCityLifeFoundation();
     return ps;
   };
   const ps = attach(pop);

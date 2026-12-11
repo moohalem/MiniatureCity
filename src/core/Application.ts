@@ -56,11 +56,15 @@ import { EventView } from '../renderer/EventView';
 import type { EventLine } from '../ui/Controls';
 import { streetLampActivation } from '../renderer/vehicles/VehicleLights';
 import {
+  ARCHETYPE_LABEL,
   BuildingRegistry,
+  CitizenRegistry,
+  CityLifeSystem,
   DestinationIndex,
   deriveBuildingProfiles,
   deriveParkVenueProfiles,
 } from '../simulation/citylife';
+import { PedNetwork } from '../simulation/pedestrians/PedNetwork';
 
 export class Application implements UiActions {
   readonly config: AppConfig;
@@ -406,6 +410,15 @@ export class Application implements UiActions {
     const cats = Object.entries(s.buildingsByCategory)
       .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
       .map(([k, v]) => `${CATEGORY_LABEL[k as keyof typeof CATEGORY_LABEL]} ${v}`);
+    const cl = this.sim.cityLife ? this.sim.cityLife.stats() : null;
+    const archSummary = cl
+      ? (Object.entries(cl.byArchetype) as [keyof typeof ARCHETYPE_LABEL, number][])
+          .filter(([, n]) => n > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([k, n]) => `${ARCHETYPE_LABEL[k]} ${n}`)
+          .join(' · ')
+      : '—';
     return [
       ['Frame', `${this.frameStats.fps.toFixed(0)} fps · ${this.frameStats.avgFrameMs.toFixed(1)} ms`],
       ['CPU / frame', `${this.frameStats.avgCpuMs.toFixed(2)} ms`],
@@ -416,6 +429,13 @@ export class Application implements UiActions {
       ['Traffic step', `${this.trafficMs.toFixed(2)} ms / tick`],
       ['Pedestrian step', `${this.pedMs.toFixed(2)} ms / tick`],
       ['Pedestrians', `${p.outdoors.toLocaleString()} outdoors · ${p.target} target · ${p.population.toLocaleString()} residents`],
+      ...(cl
+        ? ([
+            ['Citizens', `${cl.totalCitizens.toLocaleString()} total · ${cl.indoor} indoors · ${cl.outdoor} outdoors · ${cl.inVehicle} transit`],
+            ['Routines', `${cl.routinesCompleted.toLocaleString()} done · ${cl.parkVisitsCompleted.toLocaleString()} park visits · ${cl.socialOutingsCompleted.toLocaleString()} social`],
+            ['Archetypes', archSummary],
+          ] as [string, string][])
+        : []),
       ['On foot', `${p.byState.walking} walking · ${p.byState.waiting} waiting · ${p.byState.crossing} crossing`],
       ['Activities', `${p.byState.shopping} shopping · ${p.byState.resting} resting · ${p.byState.socializing} socializing · ${p.inParks} in parks`],
       ['Groups', `${p.groups} (${p.inGroups} people)`],
@@ -496,7 +516,19 @@ export class Application implements UiActions {
   }
 
   private buildPedestrians(): void {
-    const peds = new PedestrianSystem(this.city, this.traffic, { population: this.population });
+    // Phase 8B + 8C: single PedNetwork -> BuildingProfiles, ParkVenueProfiles, BuildingRegistry,
+    // DestinationIndex, CitizenRegistry (1:1), PedestrianSystem, CityLifeSystem
+    const net = new PedNetwork(this.city, this.traffic.net);
+    const profiles = deriveBuildingProfiles(this.city);
+    const venues = deriveParkVenueProfiles(this.city, net, this.traffic.net);
+    const registry = new BuildingRegistry(this.city, profiles, venues);
+    const destinations = new DestinationIndex(this.city, registry, venues, net, this.traffic.net);
+    const citizens = new CitizenRegistry(this.city, registry, destinations, net, this.population, this.sim.absHour);
+    const peds = new PedestrianSystem(this.city, this.traffic, {
+      population: this.population,
+      net,
+      citizens: citizens.toPedestrianInitSpecs(),
+    });
     this.traffic.crosswalks = peds;
     this.traffic.life = peds;
     peds.events = this.cityEvents;
@@ -504,15 +536,25 @@ export class Application implements UiActions {
     // events already under way when the city opens are set up straight away
     this.sim.planEvents();
     this.cityEvents.step(this.sim.absHour, this.sim.environment.state);
-    peds.warmUp(20, this.sim.time.hour, this.sim.dayKind !== 'weekday', this.sim.environment.state.rain);
-    // Phase 8B: building functionality, park/plaza/school venue profiles & spatial destination index
-    const profiles = deriveBuildingProfiles(this.city);
-    const venues = deriveParkVenueProfiles(this.city, peds.net, this.traffic.net);
-    const registry = new BuildingRegistry(this.city, profiles, venues);
-    registry.reconstructFromPedestrians(peds.peds);
-    peds.buildingObserver = registry.createPedestrianObserver();
-    const destinations = new DestinationIndex(this.city, registry, venues, peds.net, this.traffic.net);
-    this.sim.setCityLifeFoundation(registry, destinations, venues);
+    const cityLife = new CityLifeSystem(this.city, registry, destinations, citizens);
+    cityLife.attachPedestrians(peds, this.sim.clock);
+    this.sim.setCityLifeFoundation(registry, destinations, venues, cityLife);
+    // Warm up citizen routines & movement so the city opens alive
+    const warmTicks = 20 * 30;
+    const env = this.sim.environment.state;
+    const weekend = this.sim.dayKind !== 'weekday';
+    for (let i = 0; i < warmTicks; i++) {
+      cityLife.step(this.sim.clock, env);
+      peds.step(this.sim.stepDt, this.sim.time.hour, weekend, env.rain, this.sim.clock);
+    }
+    for (const p of peds.peds) {
+      p.px = p.x;
+      p.pz = p.z;
+      p.py = p.y;
+      p.phx = p.hx;
+      p.phz = p.hz;
+      p.pphase = p.phase;
+    }
     this.pedView?.dispose();
     this.pedestrians = peds;
     this.sim.pedestrians = peds;

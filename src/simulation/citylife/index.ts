@@ -3,3 +3,8 @@ export * from './BuildingProfiles';
 export * from './ParkVenueProfiles';
 export * from './BuildingRegistry';
 export * from './DestinationIndex';
+export * from './CitizenTypes';
+export * from './ScheduleTemplates';
+export * from './CitizenRegistry';
+export * from './ActivityPlanner';
+export * from './CityLifeSystem';

@@ -22,12 +22,18 @@ import { BOTTOMS, HAIRS, PED_MODELS, PED_STATES, SKINS, TOPS, makePedestrian } f
 import type { CurbAccess, Crossing, PEdge, PNode, Seat, Spot } from './PedNetwork';
 import { PedNetwork, WALK_C } from './PedNetwork';
 import type { PedestrianBuildingObserver } from '../citylife/BuildingRegistry';
+import type { CitizenPedInit } from '../citylife/CitizenTypes';
+import type { PedestrianCitizenLifecycle } from '../citylife/CityLifeSystem';
 
 export interface PedestrianOptions {
   /** Population multiplier (1 ≈ 30 residents per block). */
   population?: number;
   /** Connect civic-plaza & school-grounds public venue walkways in PedNetwork (default true; false for legacy v0.5.2 hashes). */
   connectPublicVenues?: boolean;
+  /** Optional pre-built PedNetwork to reuse without reconstructing the graph. */
+  net?: PedNetwork;
+  /** Optional Phase 8C 1:1 citizen initialization specs from CitizenRegistry. */
+  citizens?: readonly CitizenPedInit[];
 }
 
 export interface PedestrianStats {
@@ -144,6 +150,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   onCrossingStart: ((p: Pedestrian, c: Crossing) => void) | null = null;
   /** Narrow Phase 8B observer hook for resident building enter/exit accounting. */
   buildingObserver: PedestrianBuildingObserver | null = null;
+  /** Phase 8C CityLifeSystem lifecycle delegate; when non-null, resident trip initiation is driven by CityLifeSystem. */
+  private citizenLifecycle: PedestrianCitizenLifecycle | null = null;
 
   private readonly rng: Rng;
   private readonly homes: number[] = [];
@@ -200,9 +208,11 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     this.traffic = traffic;
     this.population = opts.population ?? 1;
     this.rng = new Rng(`${city.seed}:pedestrians`);
-    this.net = new PedNetwork(city, traffic ? traffic.net : null, {
-      connectPublicVenues: opts.connectPublicVenues ?? true,
-    });
+    this.net =
+      opts.net ??
+      new PedNetwork(city, traffic ? traffic.net : null, {
+        connectPublicVenues: opts.connectPublicVenues ?? true,
+      });
     this.sirenNode = new Uint8Array(city.roads.nodes.length);
     for (const c of this.net.crossings) {
       let a = this.byJunction.get(c.junction);
@@ -234,7 +244,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       if (!a) this.doorsByBlock.set(b.blockId, (a = []));
       a.push(b.id);
     }
-    this.populate();
+    if (opts.citizens) this.populateFromCitizens(opts.citizens);
+    else this.populate();
     this.residents = this.peds.length;
     this.createStaff();
     this.cellItems = new Int32Array(this.peds.length);
@@ -287,15 +298,33 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     this.cellOf = new Int32Array(this.peds.length);
   }
 
+  /** Populate resident Pedestrians 1:1 from Phase 8C CitizenRegistry specs. */
+  private populateFromCitizens(specs: readonly CitizenPedInit[]): void {
+    const rng = this.rng.fork('citizen-appearance');
+    for (let i = 0; i < specs.length; i++) {
+      const s = specs[i] as CitizenPedInit;
+      const p = this.makeDressed(s.id, s.role, s.household, s.home, rng, s.baseV0);
+      p.work = s.work;
+      p.until = 0;
+      this.peds.push(p);
+      if (s.household >= 0) {
+        while (this.households.length <= s.household) this.households.push([]);
+        (this.households[s.household] as number[]).push(p.id);
+      }
+    }
+    this.cellItems = new Int32Array(this.peds.length);
+    this.cellOf = new Int32Array(this.peds.length);
+  }
+
   /** Construct a pedestrian with immutable `baseV0` and seeded appearance (preserving exact RNG draw order). */
-  private makeDressed(id: number, role: PedRole, household: number, home: number, rng: Rng): Pedestrian {
+  private makeDressed(id: number, role: PedRole, household: number, home: number, rng: Rng, fixedBaseV0?: number): Pedestrian {
     const model = rng.int(0, PED_MODELS - 1);
     const top = rng.int(0, TOPS.length - 1);
     const bottom = rng.int(0, BOTTOMS.length - 1);
     const skin = rng.int(0, SKINS.length - 1);
     const hair = role === 'retiree' && rng.chance(0.75) ? 4 : rng.int(0, HAIRS.length - 1);
     const scale = role === 'child' ? rng.range(0.56, 0.7) : rng.range(0.93, 1.07);
-    const baseV0 = role === 'retiree' ? rng.range(0.95, 1.2) : role === 'child' ? 1.25 : rng.range(1.2, 1.55);
+    const baseV0 = fixedBaseV0 ?? (role === 'retiree' ? rng.range(0.95, 1.2) : role === 'child' ? 1.25 : rng.range(1.2, 1.55));
     const latPref = rng.range(0.15, 0.55);
     const phase = rng.range(0, Math.PI * 2);
     const p = makePedestrian(id, role, household, home, baseV0);
@@ -372,7 +401,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     this.manageTimer -= dt;
     if (this.manageTimer <= 0) {
       this.manageTimer = 0.5;
-      this.manageTrips(this.hour, this.weekend);
+      if (!this.citizenLifecycle) this.manageTrips(this.hour, this.weekend);
+      else this.target = this.outdoors();
       this.manageStaff();
       this.manageEvents();
     }
@@ -561,6 +591,117 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     return this.startTrip(p, ids, 'home', { kind: 'enter', building: p.home }) || this.goHomeQuietly(p);
   }
 
+  /** Attach Phase 8C CityLifeSystem delegate (replaces legacy demand-curve resident dispatch). */
+  attachCityLife(lifecycle: PedestrianCitizenLifecycle): void {
+    this.citizenLifecycle = lifecycle;
+  }
+
+  /** Detach CityLifeSystem and restore standalone legacy fallback behavior. */
+  detachCityLife(): void {
+    this.citizenLifecycle = null;
+  }
+
+  /** Dispatch a citizen-planned trip (solo or group) through existing operational routing & group mechanics. */
+  dispatchCitizenTrip(pedId: number, memberIds: readonly number[], purpose: Purpose, goal: Goal): boolean {
+    const p = this.peds[pedId];
+    if (!p || p.agent !== 'resident') return false;
+    const ids = memberIds.length > 0 ? Array.from(memberIds) : [pedId];
+    return this.startTrip(p, ids, purpose, goal) > 0;
+  }
+
+  /** Find an unoccupied reachable bench seat inside `blockId` nearest to `(x, z)`, or -1. */
+  pickSeatInBlock(blockId: number, x: number, z: number): number {
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < this.net.seats.length; i++) {
+      const s = this.net.seats[i] as Seat;
+      if (s.block !== blockId || s.occupant >= 0 || s.node < 0) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** Find a reachable park/plaza talking spot inside `blockId` with room for `size` people, or -1. */
+  pickSpotInBlock(blockId: number, x: number, z: number, size: number): number {
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < this.net.spots.length; i++) {
+      const s = this.net.spots[i] as Spot;
+      if (s.block !== blockId || s.node < 0) continue;
+      let free = 0;
+      for (let m = 0; m < s.members.length; m++) if ((s.members[m] as number) < 0) free++;
+      if (free < size) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Reconcile one citizen cleanly indoors at `buildingId` on authoritative clock jump
+   * or initialization, releasing any active route, group, seat, spot, stop, or bus ride.
+   */
+  reconcileCitizenAtBuilding(pedId: number, buildingId: number, pedState: 'inside' | 'working' | 'shopping'): void {
+    const p = this.peds[pedId];
+    if (!p || p.agent !== 'resident') return;
+    this.releasePlace(p);
+    if (p.state === 'atStop' || p.goal?.kind === 'bus') {
+      for (const st of this.stops.values()) {
+        if (st.queue.includes(p.id) || (p.place >= 0 && st.used[p.place] === p.id)) {
+          this.leaveStop(p, st);
+        }
+      }
+    }
+    if (p.ride >= 0) {
+      const busId = p.ride;
+      const list = this.riders.get(busId);
+      if (list) {
+        const k = list.indexOf(p.id);
+        if (k >= 0) list.splice(k, 1);
+        const bus = this.traffic?.vehicles[busId];
+        if (bus) bus.passengers = list.length;
+      }
+      p.ride = -1;
+    }
+    if (p.job >= 0) {
+      const b = this.boarding.get(p.job);
+      if (b !== undefined && b > 0 && p.local?.then === 'board') {
+        this.boarding.set(p.job, b - 1);
+      }
+      p.job = -1;
+    }
+    if (p.group >= 0) this.leaveGroup(p);
+    p.local = null;
+    p.goal = null;
+    p.path = [];
+    p.cum = [];
+    p.pi = 0;
+    p.s = 0;
+    p.lat = 0;
+    p.latAvoid = 0;
+    p.v = 0;
+    p.amp = 0;
+    p.sit = 0;
+    p.talk = 0;
+    p.onRoad = false;
+    p.crossing = -1;
+    p.crossOk = false;
+    p.waitT = 0;
+    p.stuck = 0;
+    p.ghost = 0;
+    p.fromNode = -1;
+    p.building = buildingId;
+    p.state = pedState;
+    p.purpose = pedState === 'working' ? 'work' : 'home';
+  }
+
   private goHomeQuietly(p: Pedestrian): number {
     for (const id of this.groupOf(p)) {
       const q = this.peds[id] as Pedestrian;
@@ -569,9 +710,13 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       q.state = 'inside';
       q.purpose = 'home';
       q.until = this.time + 30;
-      if (this.buildingObserver && q.agent === 'resident' && prevBld !== q.home) {
-        if (prevBld >= 0) this.buildingObserver.onBuildingExit(q, prevBld);
-        if (q.home >= 0) this.buildingObserver.onBuildingEnter(q, q.home);
+      if (q.agent === 'resident') {
+        if (this.citizenLifecycle) {
+          this.citizenLifecycle.onCitizenEnteredBuilding(q.id, q.home);
+        } else if (this.buildingObserver && prevBld !== q.home) {
+          if (prevBld >= 0) this.buildingObserver.onBuildingExit(q, prevBld);
+          if (q.home >= 0) this.buildingObserver.onBuildingEnter(q, q.home);
+        }
       }
     }
     if (p.group >= 0) this.disband(p.group);
@@ -764,8 +909,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     q.state = 'walking';
     q.local = { x: N.x + dz * off * 0.4, z: N.z - dx * off * 0.4, hx: dx, hz: dz, then: 'path', speed: this.rng.range(0.6, 1.1) };
     this.counters.exits++;
-    if (this.buildingObserver && q.agent === 'resident' && prevBuilding >= 0) {
-      this.buildingObserver.onBuildingExit(q, prevBuilding);
+    if (q.agent === 'resident' && prevBuilding >= 0) {
+      if (this.citizenLifecycle) this.citizenLifecycle.onCitizenExitedBuilding(q.id, prevBuilding);
+      else if (this.buildingObserver) this.buildingObserver.onBuildingExit(q, prevBuilding);
     }
   }
 
@@ -855,6 +1001,10 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     }
     if (p.state === 'resting' || p.state === 'socializing' || p.state === 'shopping' || (p.state === 'working' && p.agent !== 'resident')) {
       p.v = 0;
+      // Under Phase 8C CityLifeSystem, resident outdoor resting/socializing/shopping stays are governed by game-hour activityEndAbsH
+      if (this.citizenLifecycle && p.agent === 'resident' && (p.state === 'resting' || p.state === 'socializing' || p.state === 'shopping')) {
+        return;
+      }
       if (this.time >= p.until) this.finishActivity(p);
       return;
     }
@@ -1292,12 +1442,15 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         break;
       case 'sit':
         p.state = 'resting';
+        if (this.citizenLifecycle && p.agent === 'resident') this.citizenLifecycle.onCitizenArrivedOutdoor(p.id, 'resting');
         break;
       case 'stand':
         p.state = 'socializing';
+        if (this.citizenLifecycle && p.agent === 'resident') this.citizenLifecycle.onCitizenArrivedOutdoor(p.id, 'socializing');
         break;
       case 'browse':
         p.state = 'shopping';
+        if (this.citizenLifecycle && p.agent === 'resident') this.citizenLifecycle.onCitizenArrivedOutdoor(p.id, 'shopping');
         break;
       case 'enter':
         this.enterBuilding(p);
@@ -1431,7 +1584,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.crossing = -1;
     p.goal = null;
     this.counters.entries++;
-    if (this.buildingObserver) {
+    if (this.citizenLifecycle) {
+      this.citizenLifecycle.onCitizenEnteredBuilding(p.id, b);
+    } else if (this.buildingObserver) {
       if (prevBuilding >= 0 && prevBuilding !== b) this.buildingObserver.onBuildingExit(p, prevBuilding);
       if (b >= 0 && prevBuilding !== b) this.buildingObserver.onBuildingEnter(p, b);
     }
@@ -2123,6 +2278,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     q.ride = -1;
     q.job = -1;
     this.counters.alightings++;
+    if (this.citizenLifecycle && q.agent === 'resident') this.citizenLifecycle.onCitizenAlightedBus(q.id);
     this.appearAt(q, door.x, door.z, ROAD_Y, st.acc.inx, st.acc.inz);
     q.fromNode = st.acc.node;
     const before = q.path;
@@ -2150,6 +2306,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         this.riders.set(v.id, list);
         v.passengers = list.length;
         this.counters.boardings++;
+        if (this.citizenLifecycle) this.citizenLifecycle.onCitizenBoardedBus(p.id, v.id);
         return;
       }
       // missed it: back to the stop
@@ -2261,6 +2418,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
    * on their way) reaches its expected size. Rain thins the crowd.
    */
   private inviteToEvents(): void {
+    if (this.citizenLifecycle) return;
     // invitations start while the set goes up, so the crowd is there when it opens
     const open = (this.events?.events ?? []).filter((e) => e.public && e.places.length > 0 && (e.phase === 'active' || (e.phase === 'setup' && e.progress > 0.15)));
     if (open.length === 0) return;

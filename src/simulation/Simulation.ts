@@ -13,6 +13,7 @@ import { hashString } from '../core/Random';
 import type { EventSystem } from './events/CityEvents';
 import type { BuildingRegistry } from './citylife/BuildingRegistry';
 import type { DestinationIndex } from './citylife/DestinationIndex';
+import type { CityLifeSystem } from './citylife/CityLifeSystem';
 import type { VenueProfile } from './citylife/types';
 
 export type { ClockView, TimeJumpAware };
@@ -58,10 +59,13 @@ export class Simulation {
   destinationIndex: DestinationIndex | null = null;
   /** Phase 8B public venue profiles (parks, civic plazas, eligible outdoor school grounds). */
   parkVenues: readonly VenueProfile[] = [];
+  /** Phase 8C citizen identity, archetypes, and daily routines coordinator. */
+  cityLife: CityLifeSystem | null = null;
   /** Reusable, frozen, authoritative view of the simulation clock (zero per-tick allocation). */
   readonly clock: ClockView;
   private readonly timeJumpSubs = new Set<TimeJumpAware>();
   private unsubBuildingRegistry: (() => void) | null = null;
+  private unsubCityLife: (() => void) | null = null;
 
   constructor(cfg: SimConfig) {
     this.time = new SimTime(cfg.startHour, cfg.startDayOfWeek, cfg.timeScale);
@@ -138,30 +142,42 @@ export class Simulation {
   }
 
   /**
-   * Attach Phase 8B building registry, destination index, and public venue
-   * profiles, cleanly disposing and unsubscribing any previous foundation state.
+   * Attach Phase 8B/8C building registry, destination index, public venue
+   * profiles, and optional CityLifeSystem, cleanly disposing and unsubscribing
+   * any previous city-life state.
    */
   setCityLifeFoundation(
     registry: BuildingRegistry,
     destinationIndex: DestinationIndex,
     parkVenues: readonly VenueProfile[],
+    cityLife: CityLifeSystem | null = null,
   ): void {
     this.clearCityLifeFoundation();
     this.buildingRegistry = registry;
     this.destinationIndex = destinationIndex;
     this.parkVenues = parkVenues;
+    this.cityLife = cityLife;
     registry.syncClock(this.clock);
     this.unsubBuildingRegistry = this.registerTimeJumpAware(registry);
+    if (cityLife) {
+      this.unsubCityLife = this.registerTimeJumpAware(cityLife);
+    }
   }
 
-  /** Dispose and clear Phase 8B foundation references (safe on regeneration or teardown). */
+  /** Dispose and clear Phase 8B/8C city-life references (safe on regeneration or teardown). */
   clearCityLifeFoundation(): void {
+    if (this.unsubCityLife) {
+      this.unsubCityLife();
+      this.unsubCityLife = null;
+    }
     if (this.unsubBuildingRegistry) {
       this.unsubBuildingRegistry();
       this.unsubBuildingRegistry = null;
     }
+    this.cityLife?.dispose();
     this.buildingRegistry?.dispose();
     this.destinationIndex?.dispose();
+    this.cityLife = null;
     this.buildingRegistry = null;
     this.destinationIndex = null;
     this.parkVenues = [];
@@ -208,26 +224,28 @@ export class Simulation {
     const env = this.environment.state;
     const t1 = performance.now();
     this.environmentMs += t1 - t0;
+    if (this.buildingRegistry || this.cityLife) {
+      const tc0 = performance.now();
+      this.buildingRegistry?.syncClock(this.clock);
+      this.cityLife?.step(this.clock, env);
+      this.cityLifeMs += performance.now() - tc0;
+    }
     if (this.traffic) {
+      const tt0 = performance.now();
       this.traffic.conditions = drivingConditions(env.wetness, env.rain, env.visibility);
       this.traffic.step(this.stepDt, this.time.hour, weekend);
-      this.trafficMs += performance.now() - t1;
+      this.trafficMs += performance.now() - tt0;
     }
     if (this.cityEvents) {
-      const t0 = performance.now();
+      const te0 = performance.now();
       if (this.time.day !== prevDay || this.tick === 1) this.planEvents();
       this.cityEvents.step(this.absHour, env);
-      this.eventsMs += performance.now() - t0;
-    }
-    if (this.buildingRegistry) {
-      const t0 = performance.now();
-      this.buildingRegistry.syncClock(this.clock);
-      this.cityLifeMs += performance.now() - t0;
+      this.eventsMs += performance.now() - te0;
     }
     if (this.pedestrians) {
-      const t0 = performance.now();
+      const tp0 = performance.now();
       this.pedestrians.step(this.stepDt, this.time.hour, weekend, env.rain, this.clock);
-      this.pedestrianMs += performance.now() - t0;
+      this.pedestrianMs += performance.now() - tp0;
     }
   }
 

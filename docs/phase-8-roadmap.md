@@ -1,12 +1,13 @@
 # Phase 8 Implementation Roadmap: City Life & Behavioral Intelligence
 
-**Status:** Phase 8A Complete · Foundation Prerequisites P1–P4 Complete · **Phase 8B Complete** · Phase 8C Not Started  
+**Status:** Phase 8A Complete · Foundation Prerequisites P1–P4 Complete · Phase 8B Complete · **Phase 8C Complete** · Phase 8D Not Started  
 **Audit & Design References:**
 - `docs/phase-8a-city-life-audit.md`
 - `docs/phase-8a-city-life-architecture.md`
 - `docs/phase-8-foundation-prerequisites.md`
 - `docs/phase-8-park-events-design.md`
 - `docs/phase-8b-building-functionality.md`
+- `docs/phase-8c-citizens-routines.md`
 
 ---
 
@@ -39,7 +40,7 @@ The roadmap below uses the **recommended sequence** (noting the original outline
 flowchart LR
     P8A["Phase 8A\nAudit & Design\n(Complete)"] --> PRE["Prereqs P1–P4\nGolden Policy, Clock,\nZero-Alloc Hash, baseV0\n(Done)"]
     PRE --> P8B["Phase 8B\nBuilding Functionality &\nDestination System\n(Complete)"]
-    P8B --> P8C["Phase 8C\nCitizens, Archetypes &\nDaily Routines"]
+    P8B --> P8C["Phase 8C\nCitizens, Archetypes &\nDaily Routines\n(Complete)"]
     P8C --> P8D["Phase 8D\nPedestrian Intelligence &\nBehavior LOD"]
     P8D --> P8E["Phase 8E\nUrban Economy &\nTraffic Demand Integration"]
     P8E --> P8F["Phase 8F\nCity Events, Park Hubs &\nEmergent Urban Behavior"]
@@ -102,7 +103,7 @@ flowchart LR
 
 ---
 
-### Phase 8C: Citizens, Archetypes & Daily Routines *(Originally 8B)*
+### Phase 8C: Citizens, Archetypes & Daily Routines *(Originally 8B — Completed; see `docs/phase-8c-citizens-routines.md`)*
 
 **Scope:**
 - Introduce `CitizenRecord`, 9 citizen archetypes (office workers, service/shopkeepers, industrial/shift workers, students, retirees, children, shoppers, tourists, delivery workers), household/companion links, personal favorite venues, and 4 lightweight analytical needs (`hunger`, `restNeed`, `leisureNeed`, `errandNeed`).
