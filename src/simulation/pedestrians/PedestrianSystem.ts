@@ -21,10 +21,13 @@ import type { Agent, Goal, LocalMove, Pedestrian, PedRole, PedState, Purpose } f
 import { BOTTOMS, HAIRS, PED_MODELS, PED_STATES, SKINS, TOPS, makePedestrian } from './Pedestrian';
 import type { CurbAccess, Crossing, PEdge, PNode, Seat, Spot } from './PedNetwork';
 import { PedNetwork, WALK_C } from './PedNetwork';
+import type { PedestrianBuildingObserver } from '../citylife/BuildingRegistry';
 
 export interface PedestrianOptions {
   /** Population multiplier (1 ≈ 30 residents per block). */
   population?: number;
+  /** Connect civic-plaza & school-grounds public venue walkways in PedNetwork (default true; false for legacy v0.5.2 hashes). */
+  connectPublicVenues?: boolean;
 }
 
 export interface PedestrianStats {
@@ -139,6 +142,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   onRescue: ((p: Pedestrian, e: PEdge) => void) | null = null;
   /** Debug/test hook: called when someone steps off the curb onto a crossing. */
   onCrossingStart: ((p: Pedestrian, c: Crossing) => void) | null = null;
+  /** Narrow Phase 8B observer hook for resident building enter/exit accounting. */
+  buildingObserver: PedestrianBuildingObserver | null = null;
 
   private readonly rng: Rng;
   private readonly homes: number[] = [];
@@ -195,7 +200,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     this.traffic = traffic;
     this.population = opts.population ?? 1;
     this.rng = new Rng(`${city.seed}:pedestrians`);
-    this.net = new PedNetwork(city, traffic ? traffic.net : null);
+    this.net = new PedNetwork(city, traffic ? traffic.net : null, {
+      connectPublicVenues: opts.connectPublicVenues ?? true,
+    });
     this.sirenNode = new Uint8Array(city.roads.nodes.length);
     for (const c of this.net.crossings) {
       let a = this.byJunction.get(c.junction);
@@ -464,9 +471,14 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       if (budget <= 0) {
         // late at night people who are still out at work or shops have gone home by other means
         if (late && p.building !== p.home && p.group < 0) {
+          const prevBld = p.building;
           p.building = p.home;
           p.state = 'inside';
           p.purpose = 'home';
+          if (this.buildingObserver && p.agent === 'resident') {
+            if (prevBld >= 0) this.buildingObserver.onBuildingExit(p, prevBld);
+            if (p.home >= 0) this.buildingObserver.onBuildingEnter(p, p.home);
+          }
         }
         continue;
       }
@@ -552,10 +564,15 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   private goHomeQuietly(p: Pedestrian): number {
     for (const id of this.groupOf(p)) {
       const q = this.peds[id] as Pedestrian;
+      const prevBld = q.building;
       q.building = q.home;
       q.state = 'inside';
       q.purpose = 'home';
       q.until = this.time + 30;
+      if (this.buildingObserver && q.agent === 'resident' && prevBld !== q.home) {
+        if (prevBld >= 0) this.buildingObserver.onBuildingExit(q, prevBld);
+        if (q.home >= 0) this.buildingObserver.onBuildingEnter(q, q.home);
+      }
     }
     if (p.group >= 0) this.disband(p.group);
     return 0;
@@ -725,7 +742,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   }
 
   private exitBuilding(q: Pedestrian, doorNode: number): void {
-    const b = this.city.buildings[q.building] as Building;
+    const prevBuilding = q.building;
+    const b = this.city.buildings[prevBuilding] as Building;
     const [dx, dz] = SIDE_DIR[b.front] as readonly [number, number];
     const N = this.net.nodes[doorNode] as PNode;
     const off = q.group >= 0 ? q.slot * 0.35 * (q.slot % 2 ? 1 : -1) : this.rng.range(-0.5, 0.5);
@@ -746,6 +764,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     q.state = 'walking';
     q.local = { x: N.x + dz * off * 0.4, z: N.z - dx * off * 0.4, hx: dx, hz: dz, then: 'path', speed: this.rng.range(0.6, 1.1) };
     this.counters.exits++;
+    if (this.buildingObserver && q.agent === 'resident' && prevBuilding >= 0) {
+      this.buildingObserver.onBuildingExit(q, prevBuilding);
+    }
   }
 
   private makeGroup(ids: number[]): void {
@@ -1401,6 +1422,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     }
     const g = p.goal;
     const b = g && g.kind === 'enter' ? g.building : g && g.kind === 'browse' ? g.building : p.home;
+    const prevBuilding = p.building;
     p.building = b;
     p.local = null;
     p.v = 0;
@@ -1409,6 +1431,10 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.crossing = -1;
     p.goal = null;
     this.counters.entries++;
+    if (this.buildingObserver) {
+      if (prevBuilding >= 0 && prevBuilding !== b) this.buildingObserver.onBuildingExit(p, prevBuilding);
+      if (b >= 0 && prevBuilding !== b) this.buildingObserver.onBuildingEnter(p, b);
+    }
     const rng = this.rng;
     if (b === p.home) {
       p.state = 'inside';

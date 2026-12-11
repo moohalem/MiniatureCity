@@ -11,11 +11,20 @@
  * Each crossing knows the traffic lanes it cuts (the lane arriving at the junction
  * and the lane leaving it) so pedestrians and vehicles can give way to each other.
  */
-import type { Block, City, Rect } from '../../world/City';
+import type { Block, City, Rect, Walkway } from '../../world/City';
 import { rectHas } from '../../world/City';
-import { primitiveFootprint } from '../../world/LotFrame';
+import { LotFrame, primitiveFootprint } from '../../world/LotFrame';
 import type { TrafficNetwork } from '../traffic/TrafficNetwork';
 import { PARK_OFFSET } from '../traffic/TrafficNetwork';
+
+export interface PedNetworkOptions {
+  /**
+   * Connect civic-plaza forecourts (benches + plaza spots) and outdoor school
+   * grounds entry paths to the sidewalk graph. Defaults to `true`; set to `false`
+   * only for frozen v0.5.2 legacy golden-hash compatibility tests.
+   */
+  connectPublicVenues?: boolean;
+}
 
 /** Distance of the walking line from the curb. */
 export const WALK_C = 2.25;
@@ -243,8 +252,10 @@ export class PedNetwork {
   constructor(
     readonly city: City,
     traffic: TrafficNetwork | null,
+    opts: PedNetworkOptions = {},
   ) {
     const curbY = city.curbHeight;
+    const connectPublicVenues = opts.connectPublicVenues ?? true;
     this.doorNode = city.buildings.map(() => -1);
     this.doorFoot = city.buildings.map(() => -1);
     this.collectObstacles();
@@ -303,8 +314,8 @@ export class PedNetwork {
       this.doorFoot[bld.id] = foot;
     }
 
-    // park paths
-    this.buildParks(attach);
+    // park paths (and optional civic-plaza / school-grounds public venue access)
+    this.buildParks(attach, connectPublicVenues);
 
     // chain every side: corner → attach points → corner
     for (const b of city.blocks) {
@@ -380,12 +391,87 @@ export class PedNetwork {
     return [r.x1, r.z0 + t];
   }
 
-  private buildParks(attach: { t: number; node: number }[][][]): void {
+  /**
+   * Synthesize obstacle-free interior walkways for `civic-plaza` forecourts
+   * (linking existing Town Hall benches & plaza spots) and outdoor `school`
+   * sports grounds (providing a connected entry node without touching interiors).
+   */
+  private synthesizePublicVenueWalkways(): Walkway[] {
+    const out: Walkway[] = [];
+    const y = this.city.curbHeight + 0.015;
+    for (const blk of this.city.blocks) {
+      if (blk.kind === 'civic-plaza') {
+        const hall = this.city.buildings.find((b) => b.blockId === blk.id && b.category === 'civic');
+        if (!hall) continue;
+        const f = new LotFrame(blk.inner, hall.front, y);
+        const pad = 0.45;
+        // Side promenades alongside the avenues of trees and benches (benches sit at |u| = f.W/2 - 4.3)
+        const uProm = Math.max(0, f.W / 2 - 6.1);
+        const promXs: number[] = [];
+        for (const side of [-1, 1]) {
+          const u = side * uProm;
+          const [ax, az] = f.pt(u, 0.25);
+          const [bx, bz] = f.pt(u, f.D - 0.25);
+          if (this.obstacles.clear(ax, az, bx, bz, pad)) {
+            out.push({ block: blk.id, ax, az, bx, bz });
+            promXs.push(u);
+          } else {
+            // Try shorter forecourt-only promenade up to just ahead of Town Hall
+            const vStop = Math.max(8, f.D * 0.36 - 5.2);
+            const [cx, cz] = f.pt(u, vStop);
+            if (this.obstacles.clear(ax, az, cx, cz, pad)) {
+              out.push({ block: blk.id, ax, az, bx: cx, bz: cz });
+              promXs.push(u);
+            }
+          }
+        }
+        // Optional forecourt cross-walk connecting both side promenades behind the fountain
+        if (promXs.length === 2) {
+          const vCross = Math.min(f.D * 0.36 - 5.0, 10.4);
+          if (vCross > 9.3) {
+            const [ax, az] = f.pt(promXs[0] as number, vCross);
+            const [bx, bz] = f.pt(promXs[1] as number, vCross);
+            if (this.obstacles.clear(ax, az, bx, bz, pad)) {
+              out.push({ block: blk.id, ax, az, bx, bz });
+            }
+          }
+        }
+      } else if (blk.kind === 'school') {
+        const sch = this.city.buildings.find((b) => b.blockId === blk.id && b.category === 'school');
+        if (!sch) continue;
+        const f = new LotFrame(blk.inner, sch.front, y);
+        const u0 = -f.W / 2 + 1.5;
+        const u1 = f.W / 2 - 1.5;
+        const fu0 = u0 + 13.5;
+        const fu1 = u1;
+        const fieldV0 = 17;
+        const fv1 = f.D - 1.5;
+        if (fu1 - fu0 < 6 || fv1 - fieldV0 < 6) continue;
+        const mu = (fu0 + fu1) / 2;
+        const mv = (fieldV0 + fv1) / 2;
+        // Connect right sidewalk edge (u = f.W/2) or rear sidewalk edge (v = f.D) onto the outdoor sports field perimeter
+        const [rx0, rz0] = f.pt(f.W / 2 - 0.25, mv);
+        const [rx1, rz1] = f.pt(Math.max(fu0 + 1, f.W / 2 - 3.6), mv);
+        if (this.obstacles.clear(rx0, rz0, rx1, rz1, 0.45)) {
+          out.push({ block: blk.id, ax: rx0, az: rz0, bx: rx1, bz: rz1 });
+        } else {
+          const [bx0, bz0] = f.pt(mu, f.D - 0.25);
+          const [bx1, bz1] = f.pt(mu, Math.max(fieldV0 + 1, f.D - 3.6));
+          if (this.obstacles.clear(bx0, bz0, bx1, bz1, 0.45)) {
+            out.push({ block: blk.id, ax: bx0, az: bz0, bx: bx1, bz: bz1 });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  private buildParks(attach: { t: number; node: number }[][][], connectPublicVenues: boolean): void {
     const city = this.city;
     const y = city.curbHeight + 0.015;
     // benches: split their path at the foot point
     const splits = new Map<number, { t: number; x: number; z: number; seat: number[] }[]>();
-    const walkways = city.walkways;
+    const walkways = connectPublicVenues ? [...city.walkways, ...this.synthesizePublicVenueWalkways()] : city.walkways;
     for (const p of city.props) {
       if (p.kind !== 'bench') continue;
       let best = -1;
@@ -393,6 +479,7 @@ export class PedNetwork {
       let bt = 0;
       walkways.forEach((w, i) => {
         const len = Math.hypot(w.bx - w.ax, w.bz - w.az);
+        if (len < 1e-3) return;
         const t = Math.max(0, Math.min(len, ((p.x - w.ax) * (w.bx - w.ax) + (p.z - w.az) * (w.bz - w.az)) / len));
         const d = Math.hypot(w.ax + ((w.bx - w.ax) * t) / len - p.x, w.az + ((w.bz - w.az) * t) / len - p.z);
         if (d < bd && t > 1 && t < len - 1) {
@@ -418,24 +505,26 @@ export class PedNetwork {
       if (!a) splits.set(best, (a = []));
       a.push({ t: bt, x: fx, z: fz, seat: seats });
     }
-    // talking spots on the lawn beside long paths
+    // talking spots on the lawn/forecourt beside long park & civic-plaza paths (never on school grounds)
     const spotSplits = new Map<number, { t: number; x: number; z: number; spot: number }[]>();
     walkways.forEach((w, i) => {
+      const blk = city.blocks[w.block] as Block;
+      if (blk.kind === 'school') return;
       const len = Math.hypot(w.bx - w.ax, w.bz - w.az);
       if (len < 10) return;
       const ux = (w.bx - w.ax) / len;
       const uz = (w.bz - w.az) / len;
+      const spotKind: SpotKind = blk.kind === 'civic-plaza' ? 'plaza' : 'park';
       for (let t = 6; t < len - 4; t += 13) {
         for (const side of [1, -1]) {
           const fx = w.ax + ux * t;
           const fz = w.az + uz * t;
           const sx = fx - uz * side * 3.1;
           const sz = fz + ux * side * 3.1;
-          const blk = city.blocks[w.block] as Block;
           if (!rectHas(inset(blk.inner, 1.4), sx, sz)) continue;
           if (this.obstacles.hit(sx, sz, 1.3) || !this.obstacles.clear(fx - uz * side * 1.2, fz + ux * side * 1.2, sx, sz, 0.3)) continue;
           if (this.spots.some((s) => Math.hypot(s.x - sx, s.z - sz) < 5)) continue;
-          const id = this.spots.push({ id: this.spots.length, x: sx, z: sz, y, node: -1, block: w.block, kind: 'park', members: [] }) - 1;
+          const id = this.spots.push({ id: this.spots.length, x: sx, z: sz, y, node: -1, block: w.block, kind: spotKind, members: [] }) - 1;
           let a = spotSplits.get(i);
           if (!a) spotSplits.set(i, (a = []));
           a.push({ t, x: fx, z: fz, spot: id });

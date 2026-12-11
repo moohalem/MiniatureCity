@@ -55,6 +55,12 @@ import type { CityEvent } from '../simulation/events/CityEvents';
 import { EventView } from '../renderer/EventView';
 import type { EventLine } from '../ui/Controls';
 import { streetLampActivation } from '../renderer/vehicles/VehicleLights';
+import {
+  BuildingRegistry,
+  DestinationIndex,
+  deriveBuildingProfiles,
+  deriveParkVenueProfiles,
+} from '../simulation/citylife';
 
 export class Application implements UiActions {
   readonly config: AppConfig;
@@ -349,6 +355,10 @@ export class Application implements UiActions {
       this.controls.setStats(this.statsRows());
       this.controls.setTrafficLog(this.traffic.log);
       this.controls.setCityLife(this.dayLine(), this.sim.holiday !== null, this.eventLines());
+      if (this.selected) {
+        const insp = this.sim.buildingRegistry?.inspectBuilding(this.selected.id, this.sim.clock) ?? null;
+        this.inspector.show(this.selected, this.city, insp);
+      }
     }
   }
 
@@ -495,6 +505,14 @@ export class Application implements UiActions {
     this.sim.planEvents();
     this.cityEvents.step(this.sim.absHour, this.sim.environment.state);
     peds.warmUp(20, this.sim.time.hour, this.sim.dayKind !== 'weekday', this.sim.environment.state.rain);
+    // Phase 8B: building functionality, park/plaza/school venue profiles & spatial destination index
+    const profiles = deriveBuildingProfiles(this.city);
+    const venues = deriveParkVenueProfiles(this.city, peds.net, this.traffic.net);
+    const registry = new BuildingRegistry(this.city, profiles, venues);
+    registry.reconstructFromPedestrians(peds.peds);
+    peds.buildingObserver = registry.createPedestrianObserver();
+    const destinations = new DestinationIndex(this.city, registry, venues, peds.net, this.traffic.net);
+    this.sim.setCityLifeFoundation(registry, destinations, venues);
     this.pedView?.dispose();
     this.pedestrians = peds;
     this.sim.pedestrians = peds;
@@ -612,7 +630,8 @@ export class Application implements UiActions {
   select(b: Building | null): void {
     this.selected = b;
     this.highlight.show(b, LOT_Y);
-    this.inspector.show(b, this.city);
+    const insp = b ? (this.sim.buildingRegistry?.inspectBuilding(b.id, this.sim.clock) ?? null) : null;
+    this.inspector.show(b, this.city, insp);
   }
 
   private flyTo(b: Building): void {
@@ -897,5 +916,23 @@ export class Application implements UiActions {
 
   get selection(): Building | null {
     return this.selected;
+  }
+
+  /** Cleanly dispose simulation foundation and views (prevents stale references on teardown). */
+  dispose(): void {
+    this.stop();
+    this.select(null);
+    if (this.pedestrians) this.pedestrians.buildingObserver = null;
+    this.sim.clearCityLifeFoundation();
+    this.view?.dispose();
+    this.trafficView?.dispose();
+    this.pedView?.dispose();
+    this.eventView?.dispose();
+    this.weatherView?.dispose();
+    this.view = null;
+    this.trafficView = null;
+    this.pedView = null;
+    this.eventView = null;
+    this.weatherView = null;
   }
 }

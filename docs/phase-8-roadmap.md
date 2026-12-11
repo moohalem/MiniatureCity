@@ -1,11 +1,12 @@
 # Phase 8 Implementation Roadmap: City Life & Behavioral Intelligence
 
-**Status:** Proposed Roadmap (Phase 8A Deliverable + Foundation P1–P4 Complete + Park Social Hubs & Public Events Extension — Phase 8B Not Started)  
+**Status:** Phase 8A Complete · Foundation Prerequisites P1–P4 Complete · **Phase 8B Complete** · Phase 8C Not Started  
 **Audit & Design References:**
 - `docs/phase-8a-city-life-audit.md`
 - `docs/phase-8a-city-life-architecture.md`
 - `docs/phase-8-foundation-prerequisites.md`
 - `docs/phase-8-park-events-design.md`
+- `docs/phase-8b-building-functionality.md`
 
 ---
 
@@ -37,7 +38,7 @@ The roadmap below uses the **recommended sequence** (noting the original outline
 ```mermaid
 flowchart LR
     P8A["Phase 8A\nAudit & Design\n(Complete)"] --> PRE["Prereqs P1–P4\nGolden Policy, Clock,\nZero-Alloc Hash, baseV0\n(Done)"]
-    PRE --> P8B["Phase 8B\nBuilding Functionality &\nDestination System"]
+    PRE --> P8B["Phase 8B\nBuilding Functionality &\nDestination System\n(Complete)"]
     P8B --> P8C["Phase 8C\nCitizens, Archetypes &\nDaily Routines"]
     P8C --> P8D["Phase 8D\nPedestrian Intelligence &\nBehavior LOD"]
     P8D --> P8E["Phase 8E\nUrban Economy &\nTraffic Demand Integration"]
@@ -52,7 +53,7 @@ flowchart LR
 
 ---
 
-### Phase 8B: Building Activity & Destination System *(Originally 8C — Recommended First)*
+### Phase 8B: Building Activity & Destination System *(Originally 8C — Completed; see `docs/phase-8b-building-functionality.md`)*
 
 **Scope:**
 - Transform buildings, parks, plazas, and transit stops from static visual props into typed, capacity-bounded functional destinations with operating hours, attraction scores, and live indoor/park occupancy counters.
@@ -248,7 +249,7 @@ flowchart LR
 
 **Scope:**
 - **Principal implementation phase for the Park Social Hubs & Public Gathering Event System**, unifying existing `EventSystem` events (markets, concerts, festivals, roadworks, active emergency incidents + onlooker ring) with a data-driven, template-based public event architecture:
-  - **Event definitions & reusable templates (`EventCatalogue.ts`):** Data-driven `EventDefinition` templates spanning the 11-category event catalogue (Music & Entertainment, Food & Social, Markets & Exhibitions, Sports & Fitness, Cultural/Civic/Religious including extensible regional packs, Family & Children, Educational, Environmental & Community, Special-Interest Meetups, Seasonal & Spectacular, Fundraising & Community Support) — zero bespoke per-event simulation classes.
+  - **Event definitions & reusable templates (`EventCatalogue.ts`):** Data-driven `EventDefinition` templates spanning the 11-category event catalogue under the **approved cultural calendar policy** (culturally neutral default calendar, optional opt-in Muslim cultural pack covering Ramadan activities/bazaars and Eid al-Fitr / Eid al-Adha community activities, no Christian-specific cultural pack) and reusing existing `EventView.ts` / `EventPropKind` instanced primitives — zero bespoke per-event simulation classes and no parallel event renderer.
   - **Deterministic event scheduling (`EventScheduler.ts`):** Clean separation of `EventDefinition` (template) → `ScheduledEvent` (booked occurrence) → `EventInstance` (active runtime state), supporting all three occurrence classes: **recurring** (weekly markets, Sunday exercise, cycling meetups), **scheduled special** (concerts, festivals, holidays, tournaments), and **spontaneous community activities** (lightweight bounded picnics, informal sports, street musicians, meetups).
   - **Venue capability matching, fallback & reservations:** Evaluate `ParkVenueProfiles` (facilities, area, capacity, access, lighting, noise limits), reserve venues by `priority` without double-booking, relocate/downscale deterministically on conflict, and support `civic-plaza` as an eligible public venue.
   - **12-stage event lifecycle, interruption & teardown:** Candidate selection → venue compatibility → reservation → scheduling → setup → citizen attraction & arrival → active event → attendance/activity updates → completion/interruption (weather, capacity, competition, low interest, disruption) → teardown → **zero-teleportation staggered citizen dispersal** → venue release & stats.

@@ -11,6 +11,9 @@ import { Calendar } from './Calendar';
 import type { ScheduleDay } from './Calendar';
 import { hashString } from '../core/Random';
 import type { EventSystem } from './events/CityEvents';
+import type { BuildingRegistry } from './citylife/BuildingRegistry';
+import type { DestinationIndex } from './citylife/DestinationIndex';
+import type { VenueProfile } from './citylife/types';
 
 export type { ClockView, TimeJumpAware };
 
@@ -44,13 +47,21 @@ export class Simulation {
   trafficMs = 0;
   environmentMs = 0;
   eventsMs = 0;
+  cityLifeMs = 0;
   /** Weekdays, weekends and holidays. */
   calendar = new Calendar(hashString('miniature'));
   /** City events and incidents for the current city. */
   cityEvents: EventSystem | null = null;
+  /** Phase 8B building functionality registry (replaced cleanly on city regeneration/disposal). */
+  buildingRegistry: BuildingRegistry | null = null;
+  /** Phase 8B spatial destination index (replaced cleanly on city regeneration/disposal). */
+  destinationIndex: DestinationIndex | null = null;
+  /** Phase 8B public venue profiles (parks, civic plazas, eligible outdoor school grounds). */
+  parkVenues: readonly VenueProfile[] = [];
   /** Reusable, frozen, authoritative view of the simulation clock (zero per-tick allocation). */
   readonly clock: ClockView;
   private readonly timeJumpSubs = new Set<TimeJumpAware>();
+  private unsubBuildingRegistry: (() => void) | null = null;
 
   constructor(cfg: SimConfig) {
     this.time = new SimTime(cfg.startHour, cfg.startDayOfWeek, cfg.timeScale);
@@ -126,6 +137,36 @@ export class Simulation {
     };
   }
 
+  /**
+   * Attach Phase 8B building registry, destination index, and public venue
+   * profiles, cleanly disposing and unsubscribing any previous foundation state.
+   */
+  setCityLifeFoundation(
+    registry: BuildingRegistry,
+    destinationIndex: DestinationIndex,
+    parkVenues: readonly VenueProfile[],
+  ): void {
+    this.clearCityLifeFoundation();
+    this.buildingRegistry = registry;
+    this.destinationIndex = destinationIndex;
+    this.parkVenues = parkVenues;
+    registry.syncClock(this.clock);
+    this.unsubBuildingRegistry = this.registerTimeJumpAware(registry);
+  }
+
+  /** Dispose and clear Phase 8B foundation references (safe on regeneration or teardown). */
+  clearCityLifeFoundation(): void {
+    if (this.unsubBuildingRegistry) {
+      this.unsubBuildingRegistry();
+      this.unsubBuildingRegistry = null;
+    }
+    this.buildingRegistry?.dispose();
+    this.destinationIndex?.dispose();
+    this.buildingRegistry = null;
+    this.destinationIndex = null;
+    this.parkVenues = [];
+  }
+
   /** Move the clock to an hour of the current day (or next day if `forwardOnly`); delegates to `setAbsHour`. */
   setHour(hour: number, forwardOnly = false): void {
     if (!Number.isFinite(hour)) return;
@@ -177,6 +218,11 @@ export class Simulation {
       if (this.time.day !== prevDay || this.tick === 1) this.planEvents();
       this.cityEvents.step(this.absHour, env);
       this.eventsMs += performance.now() - t0;
+    }
+    if (this.buildingRegistry) {
+      const t0 = performance.now();
+      this.buildingRegistry.syncClock(this.clock);
+      this.cityLifeMs += performance.now() - t0;
     }
     if (this.pedestrians) {
       const t0 = performance.now();

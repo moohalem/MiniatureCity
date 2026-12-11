@@ -1,8 +1,8 @@
 # Phase 8A: City Life & Behavioral Intelligence Architecture
 
-**Status:** Design Proposal (Phase 8A — Audit & Design; Updated with Park Social Hubs & Public Events Planning)  
-**Target Branch Baseline:** `phase-8-city-life` (Foundation Prerequisites P1–P4 Complete)  
-**Related Design Specs:** `docs/phase-8a-city-life-audit.md`, `docs/phase-8-park-events-design.md`, `docs/phase-8-roadmap.md`, `docs/phase-8-foundation-prerequisites.md`  
+**Status:** Architecture Specification (Phase 8A Complete · Foundation P1–P4 Complete · **Phase 8B Implemented** · Phase 8C Not Started)  
+**Target Branch Baseline:** `phase-8-city-life`  
+**Related Design Specs:** `docs/phase-8a-city-life-audit.md`, `docs/phase-8-park-events-design.md`, `docs/phase-8-roadmap.md`, `docs/phase-8-foundation-prerequisites.md`, `docs/phase-8b-building-functionality.md`  
 **Constraints:** Zero Three.js in `src/simulation/` and `src/world/`; fixed 30 Hz deterministic simulation; rendering strictly decoupled; Phases 6A–7D frozen; single-file offline HTML distribution preserved.
 
 ---
@@ -112,19 +112,20 @@ All new simulation modules live under **`src/simulation/citylife/`** with zero i
 
 ```text
 src/simulation/citylife/
-├── types.ts                    # Shared enums, bitmasks, IDs, read-only snapshots
-├── BuildingProfiles.ts         # Pure deterministic derivation: Building -> BuildingProfile (8B)
-├── ParkVenueProfiles.ts        # Deterministic park/plaza facility, area, capacity & venue suitability metadata (8B)
-├── BuildingRegistry.ts         # Live indoor/park occupancy, operating hours, capacity, attraction, delivery demand (8B)
-├── DestinationIndex.ts         # Pre-indexed spatial & tag buckets (buildings, parks, plazas, stops, active events) (8B/8F)
-├── CitizenTypes.ts             # Archetypes, traits, ScheduleBlock, Needs, CitizenRecord (8C)
-├── ScheduleTemplates.ts        # Deterministic archetype schedules (weekday, weekend, holiday, shift) (8C)
-├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, car access (8C)
-├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + events -> ActivityIntent (8C/8F)
-├── TrafficDemandCoordinator.ts # Translates citizen, commercial & event intents into bounded TrafficSystem requests (8E/8F)
-├── EventCatalogue.ts           # Data-driven EventDefinition templates & reusable behavior profiles (8F)
-├── EventScheduler.ts           # Deterministic recurring/special/spontaneous scheduler & venue reservations (8F)
-└── CityLifeSystem.ts           # Orchestrator stepped by Simulation; manages LOD buckets, clock jumps & stats (8C–8F)
+├── index.ts                    # Barrel exports (Implemented in 8B)
+├── types.ts                    # Shared enums, bitmasks, cultural policy, IDs, read-only snapshots (Implemented in 8B)
+├── BuildingProfiles.ts         # Pure deterministic derivation: Building -> BuildingProfile (Implemented in 8B)
+├── ParkVenueProfiles.ts        # Deterministic park/plaza/school-grounds facility, capacity & availability policy (Implemented in 8B)
+├── BuildingRegistry.ts         # Live indoor occupancy, operating hours, capacity, reservations, inspection (Implemented in 8B)
+├── DestinationIndex.ts         # Flat CSR spatial buckets (buildings, mixed shops, parks, plazas, school grounds, bus stops) (Implemented in 8B)
+├── CitizenTypes.ts             # Archetypes, traits, ScheduleBlock, Needs, CitizenRecord (Planned 8C)
+├── ScheduleTemplates.ts        # Deterministic archetype schedules (weekday, weekend, holiday, shift) (Planned 8C)
+├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, car access (Planned 8C)
+├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + events -> ActivityIntent (Planned 8C/8F)
+├── TrafficDemandCoordinator.ts # Translates citizen, commercial & event intents into bounded TrafficSystem requests (Planned 8E/8F)
+├── EventCatalogue.ts           # Data-driven EventDefinition templates & reusable behavior profiles (Planned 8F)
+├── EventScheduler.ts           # Deterministic recurring/special/spontaneous scheduler & venue reservations (Planned 8F)
+└── CityLifeSystem.ts           # Orchestrator stepped by Simulation; manages LOD buckets, clock jumps & stats (Planned 8C–8F)
 ```
 
 ### Fixed-Step Integration Order in `Simulation.step()`
@@ -569,5 +570,7 @@ Rather than camera-dependent LOD (which would break determinism), Phase 8 uses *
    - Should Phase 8 include lightweight read-only Inspector upgrades (live building occupancy, open/closed status, role, daily visits) and optional citizen click-inspection, or defer citizen click-picking to a later UI polish pass? *(Recommendation: Include read-only building live occupancy in `Inspector.ts` in Phase 8B/8C; defer individual citizen picking/following UI to post-8F.)*
 5. **Q5 — Roadmap Ordering (8B vs. 8C):**
    - Should we adopt our recommended swap — building **Building Functionality & Destination Registry** first (so citizens can immediately bind to typed cafés/shops/offices/plazas with zero throwaway stubs), followed by **Citizens & Daily Routines** — or strictly keep the original 8B → 8C order with a minimal static building stub in 8B? *(Both options are detailed in `docs/phase-8-roadmap.md`.)*
-6. **Q6 — Park Events Calendar, Cultural Packs & Relocation Rules:**
-   - Open design questions specific to park venues and public events (cultural event calendar toggles, indoor relocation fallback scope, and spontaneous activity frequency caps) are tracked in `docs/phase-8-park-events-design.md` (Section 12).
+6. **Q6 — Park Events Policy Decisions *(Approved in Phase 8B)*:**
+   - **Cultural calendar:** Neutral default calendar (`'neutral'`); optional opt-in Muslim cultural pack (`'muslim'`: Ramadan activities, Ramadan bazaars, Eid al-Fitr gatherings, Eid al-Adha community activities); no Christian-specific pack; no full event scheduler in 8B.
+   - **Event props:** Reuse existing `EventView.ts` / `EventPropKind` instanced primitives (`stall`, `stage`, `speaker`, `lightpole`, `cone`, `barrier`, `tape`); no parallel event-prop renderer.
+   - **School grounds:** Eligible outdoor sports/play grounds may open for community use on weekends and holidays under explicit availability policy (`evaluateSchoolGroundsAvailability`), while school building interiors remain strictly restricted.
