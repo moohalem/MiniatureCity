@@ -3,6 +3,8 @@ import type { LightingState, WeatherLight, WeatherLightingTier, WeatheredLightin
 import { createLightingState, createWeatheredLighting, evaluateLightingInto } from '../environment/DayNight';
 import type { Rect } from '../world/City';
 import type { QualityPreset } from './QualitySettings';
+import type { DynamicLightStats, DynamicLightUpdate } from './DynamicLightPool';
+import { DynamicLightPool } from './DynamicLightPool';
 import { fitShadowCamera, installSoftShadows } from './Shadows';
 import { SHADOW_ONLY_LAYER } from './layers';
 
@@ -28,6 +30,7 @@ export interface ShadowConfig {
 export class Lighting {
   readonly key: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
+  readonly dynamicLights = new DynamicLightPool();
   readonly group = new THREE.Group();
 
   private readonly bounds: Rect = { x0: -200, z0: -200, x1: 200, z1: 200 };
@@ -55,7 +58,7 @@ export class Lighting {
     // shadow-only casters (low-detail vehicle bodies) live on their own layer
     this.key.shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
     this.hemi = new THREE.HemisphereLight(0xbcd0ff, 0x6b5a48, 1);
-    this.group.add(this.key, this.key.target, this.hemi);
+    this.group.add(this.key, this.key.target, this.hemi, this.dynamicLights.group);
     this.group.name = 'lighting';
   }
 
@@ -78,6 +81,26 @@ export class Lighting {
     };
   }
 
+  /** Current dynamic light pool budgets and active counts. */
+  get dynamicStats(): Readonly<DynamicLightStats> {
+    return this.dynamicLights.stats;
+  }
+
+  /** Helper returning current dynamic light stats (benchmarks/inspection). */
+  dynamicLightStats(): Readonly<DynamicLightStats> {
+    return this.dynamicLights.stats;
+  }
+
+  /** Cache city street-lamp head positions for the dynamic light pool. */
+  setStreetLamps(lamps: readonly { x: number; y: number; z: number; rot: number }[], curbHeight: number): void {
+    this.dynamicLights.setStreetLamps(lamps, curbHeight);
+  }
+
+  /** Update bounded pooled dynamic lights (headlights, street lamps, emergency beacons). */
+  updateDynamicLights(params: DynamicLightUpdate): void {
+    this.dynamicLights.update(params);
+  }
+
   setCityBounds(bounds: Rect, maxHeight: number): void {
     this.bounds.x0 = bounds.x0;
     this.bounds.z0 = bounds.z0;
@@ -86,10 +109,11 @@ export class Lighting {
     this.maxHeight = maxHeight;
   }
 
-  /** Apply lighting & shadow settings from a quality preset and user shadows toggle. */
+  /** Apply lighting, dynamic-light budgets & shadow settings from a quality preset. */
   setQuality(preset: QualityPreset, shadowsEnabled: boolean): void {
     this.weatherTier = preset.weatherLighting;
     this.texelSnap = preset.shadowTexelSnap;
+    this.dynamicLights.setBudget(preset.dynamicLights);
     this.setShadowQuality(shadowsEnabled, preset.shadowMapSize, preset.softShadows);
   }
 

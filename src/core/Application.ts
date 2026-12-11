@@ -9,6 +9,7 @@ import { FixedStepClock, FrameStats } from './Clock';
 import { Renderer } from '../renderer/Renderer';
 import { Materials } from '../renderer/Materials';
 import { Lighting } from '../renderer/Lighting';
+import type { DynamicLightUpdate } from '../renderer/DynamicLightPool';
 import { PostProcessing } from '../renderer/PostProcessing';
 import { CityView, SelectionHighlight } from '../renderer/SceneManager';
 import { TrafficView } from '../renderer/TrafficView';
@@ -40,6 +41,7 @@ import { EventSystem, EVENT_LABEL } from '../simulation/events/CityEvents';
 import type { CityEvent } from '../simulation/events/CityEvents';
 import { EventView } from '../renderer/EventView';
 import type { EventLine } from '../ui/Controls';
+import { streetLampActivation } from '../renderer/vehicles/VehicleLights';
 
 export class Application implements UiActions {
   readonly config: AppConfig;
@@ -216,12 +218,14 @@ export class Application implements UiActions {
     void ts;
     const alpha = this.speed > 0 ? this.clock.alpha : 1;
     const hour = this.sim.renderHour(this.speed > 0 ? this.clock.alpha : 0);
+    const simTimeSec = (this.sim.tick + (this.speed > 0 ? this.clock.alpha : 0)) * this.sim.stepDt;
     const env = this.sim.environment.state;
     const tEval0 = performance.now();
     this.lightState = this.lighting.evaluate(hour, env);
     const evalMs = performance.now() - tEval0;
     const st = this.lightState;
-    this.trafficView?.update(alpha, st.lights);
+    const lampLevel = streetLampActivation(st.night, st.lights);
+    this.trafficView?.update(alpha, st.lights, realDt, simTimeSec);
     this.pedView?.update(alpha);
     this.eventView?.update(st.lights);
     this.atmosphere.haze = this.userHaze;
@@ -231,7 +235,7 @@ export class Application implements UiActions {
     this.cameraCtl.update(realDt);
     const cam = this.cameraCtl.camera;
     // daytime gloom switches lights on, but they read far weaker against daylight than at night
-    this.materials.update(st.night + (st.lights - st.night) * 0.45, st.windowsLit, this.elapsed);
+    this.materials.update(st.night + (st.lights - st.night) * 0.45, st.windowsLit, this.elapsed, simTimeSec, lampLevel);
     this.materials.setWeather(env.wetness, env.puddles, env.rain, this.preset.ripples);
     this.weatherView?.update(
       { rain: env.rain, wind: env.wind, wetness: env.wetness, lights: st.lights, daylight: env.daylight * (1 - st.night) },
@@ -245,6 +249,21 @@ export class Application implements UiActions {
     this.lighting.apply(st);
     this.atmosphere.update(st, cam.position, this.cameraCtl.distance, this.elapsed);
     this.atmosphere.updateEnvironment(this.renderer.webgl, this.scene, st);
+    const fog = this.atmosphere.fog;
+    const dlBudget = this.preset.dynamicLights;
+    this.materials.setLightingContext(fog.near, fog.far, st.fogDensity, dlBudget.windowQuality, dlBudget.streetPoolScale);
+    this.view?.setLampPoolsVisible(lampLevel > 0.005);
+    this.dynLightReq.camera = cam;
+    this.dynLightReq.target = this.cameraCtl.target;
+    this.dynLightReq.traffic = this.traffic;
+    this.dynLightReq.alpha = alpha;
+    this.dynLightReq.simTimeSec = simTimeSec;
+    this.dynLightReq.night = st.night;
+    this.dynLightReq.lights = st.lights;
+    this.dynLightReq.visibility = st.visibility;
+    this.dynLightReq.fogDensity = st.fogDensity;
+    this.dynLightReq.rain = env.rain;
+    this.lighting.updateDynamicLights(this.dynLightReq);
     this.renderer.webgl.toneMappingExposure = st.exposure;
     this.post.setFrameParams(st.bloom, st.warmth, st.night);
     this.perf.push('lighting', evalMs + (performance.now() - tApply0));
@@ -339,7 +358,7 @@ export class Application implements UiActions {
       ['Parking', `${t.awaitingDriver} cars waiting for drivers · ${p.drivers} drivers on foot`],
       ['Deliveries', `${t.deliveriesActive} unloading · ${p.couriers} couriers · ${t.deliveriesDone} done`],
       ['Weather', `${WEATHER_LABEL[env.weather]}${this.sim.environment.mode === 'auto' ? ' (auto)' : ''} · cloud ${pct(env.cloud)} · rain ${pct(env.rain)} · fog ${pct(env.fog)}`],
-      ['Lighting', `${this.lightState.phase} · sun ${this.lightState.sunElevationDeg.toFixed(1)}° · shadow ${this.lighting.shadowConfig.mapSize}px`],
+      ['Lighting', `${this.lightState.phase} · sun ${this.lightState.sunElevationDeg.toFixed(1)}° · shadow ${this.lighting.shadowConfig.mapSize}px · dyn ${this.lighting.dynamicStats.activeTotal}/${this.lighting.dynamicStats.maxTotal}`],
       ['Surfaces', `wet ${pct(env.wetness)} · puddles ${pct(env.puddles)} · visibility ${pct(env.visibility)} · lights ${pct(env.lights)}`],
       ['Driving', `speed ×${this.traffic.conditions.speed.toFixed(2)} · headway ×${this.traffic.conditions.headway.toFixed(2)}`],
       ['Vehicles', `${t.driving} moving · ${t.parked} parked · ${t.dwelling} stopped`],
@@ -393,6 +412,7 @@ export class Application implements UiActions {
     this.scene.add(view.group);
     const maxH = Math.max(30, ...city.buildings.map((b) => b.height));
     this.lighting.setCityBounds(city.baseBounds, maxH + 5);
+    this.lighting.setStreetLamps(city.props.filter((p) => p.kind === 'lamp'), city.curbHeight);
     const bb = city.baseBounds;
     this.atmosphere.setPlinth(bb.x0 - 1.6, bb.z0 - 1.6, bb.x1 + 1.6, bb.z1 + 1.6);
     this.cameraCtl.setBounds(city.bounds);
@@ -427,6 +447,18 @@ export class Application implements UiActions {
   private readonly raycaster = new THREE.Raycaster();
   private readonly box = new THREE.Box3();
   private readonly hit = new THREE.Vector3();
+  private readonly dynLightReq: DynamicLightUpdate = {
+    camera: new THREE.PerspectiveCamera(),
+    target: new THREE.Vector3(),
+    traffic: null,
+    alpha: 0,
+    simTimeSec: 0,
+    night: 0,
+    lights: 0,
+    visibility: 1,
+    fogDensity: 0,
+    rain: 0,
+  };
 
   /** Nearest building under a screen point (ray against building bounds from the data model). */
   buildingAt(ndcX: number, ndcY: number): Building | null {

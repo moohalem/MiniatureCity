@@ -15,10 +15,19 @@ export interface SharedUniforms {
   uNight: { value: number };
   uLit: { value: number };
   uTime: { value: number };
+  /** Deterministic simulation clock time in seconds (for emergency flashes & indicators). */
+  uSimTime: { value: number };
+  /** Progressive street-lamp activation 0..1. */
+  uLampLevel: { value: number };
+  uLampScale: { value: number };
   uWet: { value: number };
   uPuddle: { value: number };
   uRain: { value: number };
   uRipples: { value: number };
+  uWinQuality: { value: number };
+  uFogNear: { value: number };
+  uFogFar: { value: number };
+  uFogDensity: { value: number };
   uRoadGrid: { value: THREE.Vector4 };
 }
 
@@ -32,10 +41,17 @@ export class Materials {
     uNight: { value: 0 },
     uLit: { value: 0 },
     uTime: { value: 0 },
+    uSimTime: { value: 0 },
+    uLampLevel: { value: 0 },
+    uLampScale: { value: 1 },
     uWet: { value: 0 },
     uPuddle: { value: 0 },
     uRain: { value: 0 },
     uRipples: { value: 0 },
+    uWinQuality: { value: 2 },
+    uFogNear: { value: 400 },
+    uFogFar: { value: 2000 },
+    uFogDensity: { value: 0 },
     uRoadGrid: { value: new THREE.Vector4(0, 0, 58, 5) },
   };
   readonly city: THREE.MeshStandardMaterial;
@@ -59,6 +75,8 @@ export class Materials {
       shader.uniforms.uPuddle = u.uPuddle;
       shader.uniforms.uRain = u.uRain;
       shader.uniforms.uRipples = u.uRipples;
+      shader.uniforms.uWinQuality = u.uWinQuality;
+      shader.uniforms.uFogDensity = u.uFogDensity;
       shader.uniforms.uRoadGrid = u.uRoadGrid;
       let vs = inject(shader.vertexShader, '#include <common>', cityVert);
       vs = inject(
@@ -138,7 +156,15 @@ export class Materials {
     this.paintRed = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.8, 0.14, 0.1, THREE.SRGBColorSpace), roughness: 0.5 });
     this.bin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.18, 0.32, 0.24, THREE.SRGBColorSpace), roughness: 0.6 });
     this.lightPool = new THREE.ShaderMaterial({
-      uniforms: { uNight: u.uNight, uColor: { value: new THREE.Color().setRGB(1.0, 0.72, 0.42, THREE.SRGBColorSpace) } },
+      uniforms: {
+        uLampLevel: u.uLampLevel,
+        uLampScale: u.uLampScale,
+        uColor: { value: new THREE.Color().setRGB(1.0, 0.74, 0.44, THREE.SRGBColorSpace) },
+        uFogNear: u.uFogNear,
+        uFogFar: u.uFogFar,
+        uFogDensity: u.uFogDensity,
+        uRain: u.uRain,
+      },
       vertexShader: lightPoolVert,
       fragmentShader: lightPoolFrag,
       transparent: true,
@@ -149,11 +175,24 @@ export class Materials {
   }
 
   /** Called every frame from the environment state. */
-  update(night: number, litFraction: number, time: number): void {
-    this.uniforms.uNight.value = night;
-    this.uniforms.uLit.value = litFraction;
-    this.uniforms.uTime.value = time;
-    this.lampHead.emissiveIntensity = night * 2.5;
+  update(night: number, litFraction: number, time: number, simTimeSec = time, lampLevel = night): void {
+    const u = this.uniforms;
+    u.uNight.value = night;
+    u.uLit.value = litFraction;
+    u.uTime.value = time;
+    u.uSimTime.value = simTimeSec;
+    u.uLampLevel.value = lampLevel;
+    this.lampHead.emissiveIntensity = lampLevel * 2.8;
+  }
+
+  /** Atmospheric fog and quality parameters for street lamps & building windows. */
+  setLightingContext(fogNear: number, fogFar: number, fogDensity: number, windowQuality: number, lampScale: number): void {
+    const u = this.uniforms;
+    u.uFogNear.value = fogNear;
+    u.uFogFar.value = fogFar;
+    u.uFogDensity.value = fogDensity;
+    u.uWinQuality.value = windowQuality;
+    u.uLampScale.value = lampScale;
   }
 
   /** Weather inputs for the city surfaces. */

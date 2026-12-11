@@ -57,12 +57,23 @@ float cityGlow = 0.0;
     vec3 glass = mix(vec3(0.045, 0.06, 0.08), vec3(0.2, 0.26, 0.32), 0.25 + 0.55 * r2);
     if (style > 1.5 && style < 2.5) glass = mix(glass, diffuseColor.rgb * 0.45, 0.3);
     diffuseColor.rgb = mix(diffuseColor.rgb, glass, m);
-    // lit windows at night
+    // Selective deterministic lit windows at night with smooth dusk/dawn transition
     float shop = (style > 2.5 && style < 3.5 && cellY < 0.5) ? 1.0 : 0.0;
-    float on = step(r, uLit * (1.0 + 0.6 * shop));
-    vec3 warm = mix(vec3(1.0, 0.7, 0.4), vec3(0.6, 0.7, 0.85), step(0.82, r2));
-    float curtain = (style > 1.5 && style < 2.5) ? 0.45 : 1.0;
-    cityEmit = warm * on * m * (0.3 + 0.5 * r2) * (1.0 + 0.2 * shop) * curtain;
+    float floorHash = cityHash(vec2(cellY * 1.9 + seed * 0.53, seed * 2.17));
+    float cluster = uWinQuality > 1.5 ? mix(0.82, 1.24, floorHash) : 1.0;
+    float occTarget = clamp(uLit * (1.0 + 0.55 * shop) * cluster, 0.0, 0.96);
+    float on = smoothstep(r - 0.035, r + 0.035, occTarget);
+    // Deterministic multi-tone warm tungsten, soft amber, neutral white, and cool office tint
+    float r3 = cityHash(vec2(cellX * 2.3 + seed * 1.9, cellY * 1.3 - seed * 0.4));
+    vec3 warmTone = mix(vec3(1.0, 0.66, 0.34), vec3(1.0, 0.84, 0.60), r3);
+    vec3 coolTone = mix(vec3(0.76, 0.86, 1.0), vec3(0.58, 0.72, 0.90), r3);
+    float coolChance = (style > 1.5 && style < 2.5) ? 0.58 : 0.84;
+    vec3 winCol = mix(warmTone, coolTone, step(coolChance, r2));
+    // Subtle vertical interior ceiling-to-sill gradient on Standard/Full tiers
+    float grad = uWinQuality > 0.5 ? (0.76 + 0.34 * smoothstep(0.15, 0.9, fy)) : 1.0;
+    float curtain = (style > 1.5 && style < 2.5) ? 0.52 : 1.0;
+    float fogSoft = 1.0 - 0.18 * uFogDensity;
+    cityEmit = winCol * on * m * grad * (0.28 + 0.48 * r2) * (1.0 + 0.22 * shop) * curtain * fogSoft;
   }
   // contact darkening at the foot of walls
   if (abs(vCityNormal.y) < 0.5) diffuseColor.rgb *= mix(0.7, 1.0, smoothstep(0.1, 1.4, vCityPos.y));

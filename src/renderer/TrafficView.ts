@@ -1,8 +1,9 @@
 /**
  * Draws the traffic simulation: one InstancedMesh per vehicle kind (poses
- * interpolated between simulation ticks), the wheels as separate instances
- * steered and spun by the vehicle dynamics, headlight pools at night, traffic
- * signals with live lamp states, and bus shelters. Reads simulation state only.
+ * interpolated between simulation ticks), circular wheels steered and spun by
+ * vehicle dynamics, steering-aligned dual headlight beams, rear tail/brake
+ * ground wash, deterministic emergency beacon patterns & light spill, traffic
+ * signals, and bus shelters. Reads simulation state only; zero per-frame allocations.
  */
 import * as THREE from 'three';
 import type { TrafficSystem } from '../simulation/traffic/TrafficSystem';
@@ -14,6 +15,14 @@ import { mechanicsFor } from '../simulation/traffic/VehicleMechanics';
 import { bodyMatrix, bodyPivot } from './vehicles/BodyMotion';
 import type { Pose } from './vehicles/RenderPose';
 import { vehiclePose } from './vehicles/RenderPose';
+import type { Aim2D, EmergencySample, VehicleLightSpec } from './vehicles/VehicleLights';
+import {
+  createEmergencySample,
+  headlightAimInto,
+  sampleEmergencyPattern,
+  smoothBrakeState,
+  vehicleLightSpecFor,
+} from './vehicles/VehicleLights';
 import { PARK_OFFSET } from '../simulation/traffic/TrafficNetwork';
 import type { Materials } from './Materials';
 import { lightPoolGeometry } from './Models';
@@ -21,8 +30,14 @@ import { CAR_VARIANTS, shelterGeometry, signalGeometry, signalLampGeometry, stop
 import { disposeInstances } from './dispose';
 import { SHADOW_ONLY_LAYER } from './layers';
 import type { QualityName } from '../core/Config';
+import type { DynamicLightBudget } from './DynamicLightPool';
+import { QUALITY_PRESETS } from './QualitySettings';
 import { VehicleWheels } from './vehicles/VehicleWheels';
 import { WHEEL_SEGMENTS } from './vehicles/WheelGeometry';
+import vehicleBeamVert from '../assets/shaders/vehicleBeam.vert.glsl?raw';
+import vehicleBeamFrag from '../assets/shaders/vehicleBeam.frag.glsl?raw';
+import vehicleSpillVert from '../assets/shaders/vehicleSpill.vert.glsl?raw';
+import vehicleSpillFrag from '../assets/shaders/vehicleSpill.frag.glsl?raw';
 
 const VEHICLE_VERT_DECL = /* glsl */ `
 attribute float aPaint;
@@ -30,34 +45,70 @@ attribute float aEmit;
 attribute vec2 aMat;
 attribute vec3 iColor;
 attribute vec4 iState;
+attribute float iId;
 varying float vEmit;
 varying vec4 vState;
-varying float vPhase;
+varying float vId;
 varying vec2 vMat;
 `;
 const VEHICLE_FRAG_DECL = /* glsl */ `
 uniform float uNight;
-uniform float uTime;
+uniform float uSimTime;
 varying float vEmit;
 varying vec4 vState;
-varying float vPhase;
+varying float vId;
 varying vec2 vMat;
 `;
 const VEHICLE_EMIT = /* glsl */ `
 {
   float vOn = vState.z;
-  float flash = sin(uTime * 14.0 + vPhase);
+  float ePat = vState.y;
+  float eRed = 0.0;
+  float eBlue = 0.0;
+  if (ePat > 0.5) {
+    float ep = fract(vId * 0.37);
+    if (ePat < 1.5) {
+      // Police: rapid alternating double-strobe red / blue (2.5 Hz)
+      float t = fract(uSimTime * 2.5 + ep);
+      eRed = (t < 0.14 || (t >= 0.22 && t < 0.36)) ? 1.0 : 0.06;
+      eBlue = ((t >= 0.50 && t < 0.64) || (t >= 0.72 && t < 0.86)) ? 1.0 : 0.06;
+    } else if (ePat < 2.5) {
+      // Ambulance: rhythmic high-visibility red / blue-white wig-wag (1.8 Hz)
+      float t = fract(uSimTime * 1.8 + ep);
+      eRed = t < 0.5 ? sin(t * 6.2831853) : 0.08;
+      eBlue = t >= 0.5 ? sin((t - 0.5) * 6.2831853) : 0.08;
+    } else {
+      // Fire engine: heavy crimson-amber double-wave with secondary blue flash (1.4 Hz)
+      float t = fract(uSimTime * 1.4 + ep);
+      float rw = 0.5 + 0.5 * sin(t * 12.5663706);
+      eRed = t < 0.65 ? (0.25 + 0.75 * rw) : 0.15;
+      eBlue = (t >= 0.65 && t < 0.94) ? sin(((t - 0.65) / 0.29) * 3.14159265) : 0.05;
+    }
+  }
   vec3 em = vec3(0.0);
-  if (vEmit > 0.5 && vEmit < 1.5) em = vec3(1.0, 0.93, 0.78) * vOn * (0.2 + uNight * 3.2);
-  else if (vEmit > 1.5 && vEmit < 2.5) em = vec3(1.0, 0.05, 0.03) * (vOn * (0.1 + uNight * 1.1) + vState.x * 2.4);
-  else if (vEmit > 2.5 && vEmit < 3.5) em = vec3(1.0, 0.06, 0.04) * vState.y * step(0.0, flash) * 6.0;
-  else if (vEmit > 3.5 && vEmit < 4.5) em = vec3(1.0, 0.72, 0.28) * (0.25 + uNight * 1.4);
-  else if (vEmit > 4.5 && vEmit < 5.5) em = vec3(0.08, 0.25, 1.0) * vState.y * step(0.0, -flash) * 8.0;
-  else if (vEmit > 5.5) {
-    // indicators blink at ~1.5 Hz on the side given by vState.w (−1 left, +1 right)
+  if (vEmit > 0.5 && vEmit < 1.5) {
+    // Headlights: controlled daytime DRL + warm-white night glow
+    em = vec3(1.0, 0.95, 0.83) * vOn * (0.24 + uNight * 3.3);
+  } else if (vEmit > 1.5 && vEmit < 2.5) {
+    // Tail lights + smooth brighter brake lights
+    float tail = vOn * (0.12 + uNight * 1.15);
+    float brake = vState.x * (2.6 + uNight * 1.2);
+    em = vec3(1.0, 0.055, 0.03) * (tail + brake);
+  } else if (vEmit > 2.5 && vEmit < 3.5) {
+    // Red emergency beacon (warmer crimson-amber on fire engine)
+    vec3 rCol = ePat > 2.5 ? vec3(1.0, 0.14, 0.04) : vec3(1.0, 0.06, 0.04);
+    em = rCol * eRed * (3.8 + uNight * 1.5);
+  } else if (vEmit > 3.5 && vEmit < 4.5) {
+    // Taxi roof sign / bus destination sign
+    em = vec3(1.0, 0.72, 0.28) * (0.25 + uNight * 1.4);
+  } else if (vEmit > 4.5 && vEmit < 5.5) {
+    // Blue emergency beacon (crisper cyan-blue on ambulance)
+    vec3 bCol = (ePat > 1.5 && ePat < 2.5) ? vec3(0.24, 0.56, 1.0) : vec3(0.10, 0.30, 1.0);
+    em = bCol * eBlue * (4.4 + uNight * 1.7);
+  } else if (vEmit > 5.5) {
+    // Indicators blink deterministically at 1.5 Hz on the side given by vState.w (−1 left, +1 right, 2 hazard)
     float side = vEmit < 6.5 ? -1.0 : 1.0;
-    // |w| = 2: hazard lights, both sides together
-    float on = max(step(1.5, abs(vState.w)), step(0.5, vState.w * side)) * step(0.5, fract(uTime * 1.5 + vPhase * 0.1));
+    float on = max(step(1.5, abs(vState.w)), step(0.5, vState.w * side)) * step(0.5, fract(uSimTime * 1.5 + vId * 0.1));
     em = vec3(1.0, 0.5, 0.06) * on * (2.0 + uNight * 2.5);
   }
   totalEmissiveRadiance += em;
@@ -72,10 +123,12 @@ interface KindMesh {
   shadow: THREE.InstancedMesh;
   color: THREE.InstancedBufferAttribute;
   state: THREE.InstancedBufferAttribute;
+  ids: THREE.InstancedBufferAttribute;
   vehicles: Vehicle[];
   /** Suspension pivot of this body: x along the body, height. */
   pivotX: number;
   pivotY: number;
+  patternId: number;
 }
 
 const SIGNAL_COLORS = [
@@ -89,18 +142,30 @@ export class TrafficView {
   readonly group = new THREE.Group();
   readonly material: THREE.MeshStandardMaterial;
   private readonly kinds: KindMesh[] = [];
-  private readonly pools: THREE.InstancedMesh;
+  private readonly beams: THREE.InstancedMesh;
+  private readonly beamMat: THREE.ShaderMaterial;
+  private readonly beamAttr: THREE.InstancedBufferAttribute;
+  private readonly spills: THREE.InstancedMesh;
+  private readonly spillMat: THREE.ShaderMaterial;
+  private readonly spillAttr: THREE.InstancedBufferAttribute;
   private readonly blobs: THREE.InstancedMesh;
   private readonly lamps: THREE.InstancedMesh[] = [];
   private readonly lampRefs: { node: number; axis: 0 | 1 }[] = [];
   private readonly owned: (THREE.BufferGeometry | THREE.Material)[] = [];
   private readonly casters: THREE.Object3D[] = [];
+  /** Cached per-vehicle light specs and smooth brake intensities (indexed by vehicle array index). */
+  private readonly lightSpecs: VehicleLightSpec[];
+  private readonly brakeLevels: Float32Array;
+  private readonly brakeById: Float32Array;
+  private lightBudget: DynamicLightBudget;
   /** Circular wheels, steered and spun from `TrafficSystem.dynamics`. */
   readonly wheels: VehicleWheels;
   private shadowsOn = true;
   private wheelShadows = false;
   private quality: QualityName;
   private readonly tmpPose: Pose = { x: 0, z: 0, hx: 1, hz: 0 };
+  private readonly tmpAim: Aim2D = { hx: 1, hz: 0, steerAngle: 0 };
+  private readonly tmpEmerg: EmergencySample = createEmergencySample();
   private readonly tmpColor = new THREE.Color();
 
   constructor(
@@ -111,19 +176,21 @@ export class TrafficView {
   ) {
     this.group.name = 'traffic';
     this.quality = quality;
+    this.lightBudget = QUALITY_PRESETS[quality].dynamicLights;
     const u = mats.uniforms;
+
     // roughness and metalness come per vertex (aMat): paint, glass, plastic, chrome, rubber
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 0.9 });
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.uNight = u.uNight;
-      shader.uniforms.uTime = u.uTime;
+      shader.uniforms.uSimTime = u.uSimTime;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${VEHICLE_VERT_DECL}`)
         .replace(
           '#include <color_vertex>',
           `#include <color_vertex>
            vColor.rgb = mix(vColor.rgb, vColor.rgb * iColor, aPaint);
-           vEmit = aEmit; vState = iState; vPhase = float(gl_InstanceID) * 1.37; vMat = aMat;`,
+           vEmit = aEmit; vState = iState; vId = iId; vMat = aMat;`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${VEHICLE_FRAG_DECL}`)
@@ -131,8 +198,20 @@ export class TrafficView {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * vMat.x;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * vMat.y;');
     };
-    this.material.customProgramCacheKey = () => 'vehicle-v3';
+    this.material.customProgramCacheKey = () => 'vehicle-v4';
     this.owned.push(this.material);
+
+    const vs = traffic.vehicles;
+    const nVehicles = vs.length;
+    let maxId = nVehicles;
+    this.lightSpecs = new Array<VehicleLightSpec>(nVehicles);
+    for (let i = 0; i < nVehicles; i++) {
+      const v = vs[i]!;
+      this.lightSpecs[i] = vehicleLightSpecFor(v.kind, v.variant);
+      if (v.id >= maxId) maxId = v.id + 1;
+    }
+    this.brakeLevels = new Float32Array(nVehicles);
+    this.brakeById = new Float32Array(maxId);
 
     const tmpC = new THREE.Color();
     const groups: [VehicleKind, number][] = [];
@@ -141,20 +220,24 @@ export class TrafficView {
       else groups.push([kind, 0]);
     }
     for (const [kind, variant] of groups) {
-      const list = traffic.vehicles.filter((v) => v.kind === kind && (kind !== 'car' || v.variant === variant));
+      const list = vs.filter((v) => v.kind === kind && (kind !== 'car' || v.variant === variant));
       if (list.length === 0) continue;
       const geo = vehicleGeometry(kind, variant, quality);
       const n = list.length;
       const colors = new Float32Array(n * 3);
+      const idArr = new Float32Array(n);
       list.forEach((v, i) => {
         tmpC.setRGB(v.color[0], v.color[1], v.color[2], THREE.SRGBColorSpace);
         colors.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+        idArr[i] = v.id;
       });
       const color = new THREE.InstancedBufferAttribute(colors, 3);
       geo.setAttribute('iColor', color);
       const state = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
       state.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('iState', state);
+      const ids = new THREE.InstancedBufferAttribute(idArr, 1);
+      geo.setAttribute('iId', ids);
       const mesh = new THREE.InstancedMesh(geo, this.material, n);
       mesh.name = `vehicles ${kind}`;
       mesh.userData = { kind, variant };
@@ -176,18 +259,85 @@ export class TrafficView {
       this.group.add(shadow);
       this.casters.push(shadow);
       const pivot = bodyPivot(mechanicsFor(kind, variant));
-      this.kinds.push({ kind, variant, mesh, shadow, color, state, vehicles: list, pivotX: pivot.x, pivotY: pivot.y });
+      const spec = vehicleLightSpecFor(kind, variant);
+      this.kinds.push({
+        kind,
+        variant,
+        mesh,
+        shadow,
+        color,
+        state,
+        ids,
+        vehicles: list,
+        pivotX: pivot.x,
+        pivotY: pivot.y,
+        patternId: spec.emergency ? spec.emergency.patternId : 0,
+      });
     }
 
-    // headlight pools on the road at night
-    const poolGeo = lightPoolGeometry();
-    this.owned.push(poolGeo);
-    this.pools = new THREE.InstancedMesh(poolGeo, mats.lightPool, traffic.vehicles.length);
-    this.pools.name = 'headlight pools';
-    this.pools.frustumCulled = false;
-    this.pools.renderOrder = 2;
-    this.pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.group.add(this.pools);
+    // Steering-aligned dual headlight beams on the road
+    const beamGeo = lightPoolGeometry();
+    const beamData = new Float32Array(Math.max(1, nVehicles) * 4);
+    this.beamAttr = new THREE.InstancedBufferAttribute(beamData, 4);
+    this.beamAttr.setUsage(THREE.DynamicDrawUsage);
+    beamGeo.setAttribute('iBeam', this.beamAttr);
+    this.beamMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uLightLevel: { value: 0 },
+        uFogNear: u.uFogNear,
+        uFogFar: u.uFogFar,
+        uFogDensity: u.uFogDensity,
+        uRain: u.uRain,
+        uTier: { value: this.lightBudget.emitterTier },
+      },
+      vertexShader: vehicleBeamVert,
+      fragmentShader: vehicleBeamFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    this.owned.push(beamGeo, this.beamMat);
+    this.beams = new THREE.InstancedMesh(beamGeo, this.beamMat, Math.max(1, nVehicles));
+    this.beams.name = 'headlight beams';
+    this.beams.frustumCulled = false;
+    this.beams.renderOrder = 2;
+    this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < nVehicles; i++) {
+      const bc = this.lightSpecs[i]!.beamColor;
+      this.beams.setColorAt(i, tmpC.setRGB(bc[0], bc[1], bc[2], THREE.SRGBColorSpace));
+    }
+    if (this.beams.instanceColor) this.beams.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.beams);
+
+    // Batched rear tail/brake wash + emergency red/blue ground spill
+    const maxSpills = Math.max(1, nVehicles + 16);
+    const spillGeo = lightPoolGeometry();
+    this.spillAttr = new THREE.InstancedBufferAttribute(new Float32Array(maxSpills * 4), 4);
+    this.spillAttr.setUsage(THREE.DynamicDrawUsage);
+    spillGeo.setAttribute('iSpill', this.spillAttr);
+    this.spillMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uFogNear: u.uFogNear,
+        uFogFar: u.uFogFar,
+        uFogDensity: u.uFogDensity,
+      },
+      vertexShader: vehicleSpillVert,
+      fragmentShader: vehicleSpillFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    this.owned.push(spillGeo, this.spillMat);
+    this.spills = new THREE.InstancedMesh(spillGeo, this.spillMat, maxSpills);
+    this.spills.name = 'vehicle light spills';
+    this.spills.frustumCulled = false;
+    this.spills.renderOrder = 2;
+    this.spills.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.spills.count = 0;
+    this.spills.visible = false;
+    this.group.add(this.spills);
 
     // soft contact shadows: keep vehicles grounded even where shadow maps are coarse or off
     const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -209,7 +359,7 @@ export class TrafficView {
       polygonOffsetUnits: -2,
     });
     this.owned.push(blobGeo, blobMat);
-    this.blobs = new THREE.InstancedMesh(blobGeo, blobMat, traffic.vehicles.length);
+    this.blobs = new THREE.InstancedMesh(blobGeo, blobMat, Math.max(1, nVehicles));
     this.blobs.name = 'vehicle contact shadows';
     this.blobs.frustumCulled = false;
     this.blobs.renderOrder = 1;
@@ -315,6 +465,7 @@ export class TrafficView {
     });
     mesh.computeBoundingSphere();
     mesh.castShadow = true;
+    mesh.receiveShadow = true;
     this.group.add(mesh);
     this.casters.push(mesh);
   }
@@ -335,8 +486,15 @@ export class TrafficView {
     this.wheels.setShadowCasting(on && this.wheelShadows);
   }
 
-  /** Body detail, wheel segments and wheel shadows for a quality preset. */
+  /** Update Phase 7B headlight/spill shader budgets live on quality switch. */
+  setLightBudget(budget: DynamicLightBudget): void {
+    this.lightBudget = budget;
+    this.beamMat.uniforms.uTier!.value = budget.emitterTier;
+  }
+
+  /** Body detail, wheel segments, wheel shadows and lighting tier for a quality preset. */
   setQuality(quality: QualityName): void {
+    this.setLightBudget(QUALITY_PRESETS[quality].dynamicLights);
     if (quality !== this.quality) {
       this.quality = quality;
       for (const km of this.kinds) {
@@ -344,6 +502,7 @@ export class TrafficView {
         const geo = vehicleGeometry(km.kind, km.variant, quality);
         geo.setAttribute('iColor', km.color);
         geo.setAttribute('iState', km.state);
+        geo.setAttribute('iId', km.ids);
         km.mesh.geometry = geo;
         old.dispose();
       }
@@ -354,16 +513,27 @@ export class TrafficView {
   }
 
   /** Write interpolated poses (alpha ∈ [0, 1] between the last two ticks) and light states. */
-  update(alpha: number, night = 0): void {
+  update(alpha: number, lights = 0, realDt = 0, simTimeSec = 0): void {
     const a = Math.max(0, Math.min(1, alpha));
     const dyn = this.traffic.dynamics;
+    const vs = this.traffic.vehicles;
+
+    // Update smooth renderer-side braking states once per vehicle (zero allocations).
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i]!;
+      const driving = v.state === 'driving';
+      const next = smoothBrakeState(this.brakeLevels[i]!, driving, v.braking, v.acc, realDt);
+      this.brakeLevels[i] = next;
+      this.brakeById[v.id] = next;
+    }
+
     for (const km of this.kinds) {
       const arr = km.mesh.instanceMatrix.array as Float32Array;
       const st = km.state.array as Float32Array;
       const list = km.vehicles;
+      const pat = km.patternId;
       for (let i = 0; i < list.length; i++) {
         const v = list[i] as Vehicle;
-        // the drawn pose (Phase 6D render pose), then the visual suspension: interpolated roll, pitch and heave of the dynamics (the wheels stay on the road)
         let roll = 0;
         let pitch = 0;
         let heave = 0;
@@ -381,8 +551,8 @@ export class TrafficView {
         const ps = vehiclePose(this.traffic, v, a, this.tmpPose);
         bodyMatrix(arr, i * 16, ps.x, ps.z, ps.hx, ps.hz, roll, pitch, heave, km.pivotX, km.pivotY);
         const driving = v.state === 'driving';
-        st[i * 4] = driving && v.braking ? 1 : 0;
-        st[i * 4 + 1] = v.siren ? 1 : 0;
+        st[i * 4] = this.brakeById[v.id] ?? 0;
+        st[i * 4 + 1] = v.siren ? pat : 0;
         st[i * 4 + 2] = driving ? 1 : 0;
         st[i * 4 + 3] = v.hazard ? 2 : v.blinker;
       }
@@ -395,28 +565,133 @@ export class TrafficView {
     // contact shadows follow the interpolated pose
     {
       const arr = this.blobs.instanceMatrix.array as Float32Array;
-      const vs = this.traffic.vehicles;
       for (let i = 0; i < vs.length; i++) {
         const v = vs[i] as Vehicle;
         const ps = vehiclePose(this.traffic, v, a, this.tmpPose);
-        flatMatrix(arr, i * 16, ps, v.spec.length + 2.2, 1, v.spec.width + 1.8, 0, 0.04);
+        flatMatrix(arr, i * 16, ps.x, ps.z, ps.hx, ps.hz, v.spec.length + 2.2, 1, v.spec.width + 1.8, 0, 0.04);
       }
+      this.blobs.count = vs.length;
       this.blobs.instanceMatrix.needsUpdate = true;
     }
 
-    // headlight pools
-    const showPools = night > 0.05;
-    this.pools.visible = showPools;
-    if (showPools) {
-      const arr = this.pools.instanceMatrix.array as Float32Array;
-      const vs = this.traffic.vehicles;
+    // Steering-aligned dual headlight beams on the road (compacted to driving vehicles only).
+    const lightLevel = Math.max(0, Math.min(1, lights));
+    this.beamMat.uniforms.uLightLevel!.value = lightLevel;
+    const showBeams = lightLevel > 0.03;
+    if (showBeams) {
+      const arr = this.beams.instanceMatrix.array as Float32Array;
+      const bAttr = this.beamAttr.array as Float32Array;
+      const colAttr = this.beams.instanceColor ? (this.beams.instanceColor.array as Float32Array) : null;
+      const rangeScale = this.lightBudget.headlightRangeScale;
+      const c = this.tmpColor;
+      let count = 0;
       for (let i = 0; i < vs.length; i++) {
         const v = vs[i] as Vehicle;
-        const on = v.state === 'driving' ? 1 : 0;
+        if (v.state !== 'driving') continue;
+        const spec = this.lightSpecs[i]!;
         const ps = vehiclePose(this.traffic, v, a, this.tmpPose);
-        flatMatrix(arr, i * 16, ps, 9 * on, on, 4.2 * on, v.spec.length / 2 + 4.5, 0.03);
+        let steerL = 0;
+        let steerR = 0;
+        if (dyn) {
+          const o = v.id * DYN_STRIDE;
+          const sl0 = dyn.prev[o + DYN.SteerL] as number;
+          const sr0 = dyn.prev[o + DYN.SteerR] as number;
+          steerL = sl0 + ((dyn.cur[o + DYN.SteerL] as number) - sl0) * a;
+          steerR = sr0 + ((dyn.cur[o + DYN.SteerR] as number) - sr0) * a;
+        }
+        const aim = headlightAimInto(ps.hx, ps.hz, steerL, steerR, this.tmpAim);
+        const len = spec.beamLength * rangeScale;
+        const wid = spec.beamWidth * (0.88 + 0.12 * rangeScale);
+        // Origin at vehicle front bumper centre, extending along steering-aligned aim
+        const fx = ps.x + ps.hx * spec.headX;
+        const fz = ps.z + ps.hz * spec.headX;
+        flatMatrix(arr, count * 16, fx, fz, aim.hx, aim.hz, len, 1, wid, len * 0.5, 0.032);
+        const bo = count * 4;
+        bAttr[bo] = spec.beamIntensity;
+        bAttr[bo + 1] = Math.min(0.42, (spec.headZ * 2) / Math.max(1, wid));
+        bAttr[bo + 2] = 0;
+        bAttr[bo + 3] = 0;
+        if (colAttr) {
+          c.setRGB(spec.beamColor[0], spec.beamColor[1], spec.beamColor[2], THREE.SRGBColorSpace);
+          const co = count * 3;
+          colAttr[co] = c.r;
+          colAttr[co + 1] = c.g;
+          colAttr[co + 2] = c.b;
+        }
+        count++;
       }
-      this.pools.instanceMatrix.needsUpdate = true;
+      this.beams.count = count;
+      this.beams.visible = count > 0;
+      if (count > 0) {
+        this.beams.instanceMatrix.needsUpdate = true;
+        this.beamAttr.needsUpdate = true;
+        if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
+      }
+    } else {
+      this.beams.count = 0;
+      this.beams.visible = false;
+    }
+
+    // Batched rear tail/brake wash + emergency red/blue ground spill (compacted).
+    {
+      const arr = this.spills.instanceMatrix.array as Float32Array;
+      const sAttr = this.spillAttr.array as Float32Array;
+      const maxCap = this.spills.instanceMatrix.count;
+      const emergScale = this.lightBudget.emergencySpillScale;
+      const c = this.tmpColor;
+      let count = 0;
+
+      for (let i = 0; i < vs.length; i++) {
+        const v = vs[i] as Vehicle;
+        const spec = this.lightSpecs[i]!;
+        const brake = this.brakeLevels[i]!;
+        const driving = v.state === 'driving';
+        const wantRear = driving && (lightLevel > 0.06 || brake > 0.08);
+        const wantEmerg = v.siren && spec.emergency !== null;
+        if (!wantRear && !wantEmerg) continue;
+
+        const ps = vehiclePose(this.traffic, v, a, this.tmpPose);
+
+        if (wantRear && count < maxCap) {
+          const tailGlow = lightLevel * 0.14 + brake * (0.28 + lightLevel * 0.32);
+          const len = spec.tailSpillLength * (0.8 + 0.35 * brake);
+          const wid = spec.tailSpillWidth * (0.9 + 0.15 * brake);
+          const rx = ps.x + ps.hx * spec.tailX;
+          const rz = ps.z + ps.hz * spec.tailX;
+          // Quad sits behind rear bumper (centre at -len * 0.5 along heading)
+          flatMatrix(arr, count * 16, rx, rz, ps.hx, ps.hz, len, 1, wid, -len * 0.5, 0.028);
+          const so = count * 4;
+          sAttr[so] = 1.0 * tailGlow;
+          sAttr[so + 1] = 0.035 * tailGlow;
+          sAttr[so + 2] = 0.02 * tailGlow;
+          sAttr[so + 3] = 0; // kind = rear brake wash
+          count++;
+        }
+
+        if (wantEmerg && spec.emergency && count < maxCap) {
+          const em = spec.emergency;
+          const smp = sampleEmergencyPattern(em.pattern, simTimeSec, v.id, this.tmpEmerg);
+          const rad = em.spillRadius * emergScale;
+          const ex = ps.x + ps.hx * em.lightX;
+          const ez = ps.z + ps.hz * em.lightX;
+          flatMatrix(arr, count * 16, ex, ez, 1, 0, rad * 2, 1, rad * 2, 0, 0.036);
+          c.setRGB(smp.r, smp.g, smp.b, THREE.SRGBColorSpace);
+          const strength = smp.intensity * (0.14 + lightLevel * 0.38) * emergScale;
+          const so = count * 4;
+          sAttr[so] = c.r * strength;
+          sAttr[so + 1] = c.g * strength;
+          sAttr[so + 2] = c.b * strength;
+          sAttr[so + 3] = 1; // kind = radial emergency spill
+          count++;
+        }
+      }
+
+      this.spills.count = count;
+      this.spills.visible = count > 0;
+      if (count > 0) {
+        this.spills.instanceMatrix.needsUpdate = true;
+        this.spillAttr.needsUpdate = true;
+      }
     }
 
     // signal lamps
@@ -428,7 +703,7 @@ export class TrafficView {
       for (let k = 0; k < 3; k++) {
         const lit = (k === 0 && state === SignalColor.Red) || (k === 1 && state === SignalColor.Yellow) || (k === 2 && state === SignalColor.Green);
         const base = SIGNAL_COLORS[k] as readonly [number, number, number];
-        const g = lit ? 2.2 + night * 3 : 0.06;
+        const g = lit ? 2.2 + lightLevel * 3 : 0.06;
         c.setRGB(base[0] * g, base[1] * g, base[2] * g);
         (this.lamps[k] as THREE.InstancedMesh).setColorAt(i, c);
       }
@@ -446,25 +721,37 @@ export class TrafficView {
 }
 
 /**
- * A flat quad's matrix on the ground under a vehicle pose: scaled sx along the heading, sy up and
- * sz across, centred `ahead` metres in front of the pose at height y.
+ * A flat quad's matrix on the ground: scaled sx along (hx, hz), sy up and sz across,
+ * centred `ahead` metres along (hx, hz) from (ox, oz) at height y.
  */
-function flatMatrix(arr: Float32Array, o: number, p: Pose, sx: number, sy: number, sz: number, ahead: number, y: number): void {
-  arr[o] = p.hx * sx;
+function flatMatrix(
+  arr: Float32Array,
+  o: number,
+  ox: number,
+  oz: number,
+  hx: number,
+  hz: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  ahead: number,
+  y: number,
+): void {
+  arr[o] = hx * sx;
   arr[o + 1] = 0;
-  arr[o + 2] = p.hz * sx;
+  arr[o + 2] = hz * sx;
   arr[o + 3] = 0;
   arr[o + 4] = 0;
   arr[o + 5] = sy;
   arr[o + 6] = 0;
   arr[o + 7] = 0;
-  arr[o + 8] = -p.hz * sz;
+  arr[o + 8] = -hz * sz;
   arr[o + 9] = 0;
-  arr[o + 10] = p.hx * sz;
+  arr[o + 10] = hx * sz;
   arr[o + 11] = 0;
-  arr[o + 12] = p.x + p.hx * ahead;
+  arr[o + 12] = ox + hx * ahead;
   arr[o + 13] = y;
-  arr[o + 14] = p.z + p.hz * ahead;
+  arr[o + 14] = oz + hz * ahead;
   arr[o + 15] = 1;
 }
 

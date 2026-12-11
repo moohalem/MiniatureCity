@@ -8,6 +8,8 @@ uniform float uWet;
 uniform float uPuddle;
 uniform float uRain;
 uniform float uRipples;
+uniform float uWinQuality;
+uniform float uFogDensity;
 uniform vec4 uRoadGrid;
 varying vec3 vMat;
 varying vec4 vFacade;

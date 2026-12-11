@@ -42,6 +42,7 @@ export class CityView {
   private readonly treeCasters: THREE.Object3D[] = [];
   private readonly owned: THREE.BufferGeometry[] = [];
   private readonly ownedOther: { dispose(): void }[] = [];
+  private lightPools: THREE.InstancedMesh | null = null;
 
   constructor(
     readonly city: City,
@@ -58,6 +59,11 @@ export class CityView {
   setShadowCasting(buildings: boolean, trees: boolean): void {
     for (const o of this.casters) o.castShadow = buildings;
     for (const o of this.treeCasters) o.castShadow = trees;
+  }
+
+  /** Hide street-lamp ground pools during clear daylight to skip empty draws. */
+  setLampPoolsVisible(visible: boolean): void {
+    if (this.lightPools) this.lightPools.visible = visible;
   }
 
   dispose(): void {
@@ -241,11 +247,12 @@ export class CityView {
     place(this.instanced(binGeometry(), this.mats.bin, kinds.bin.length, 'bins'), kinds.bin, false);
     // pools of light under the lamps
     const pools = this.instanced(lightPoolGeometry(), this.mats.lightPool, kinds.lamp.length, 'light pools');
+    this.lightPools = pools;
     pools.receiveShadow = false;
     kinds.lamp.forEach((p, i) => {
       _p.set(p.x + Math.cos(p.rot) * 1.3, this.city.curbHeight + 0.03, p.z - Math.sin(p.rot) * 1.3);
       _q.identity();
-      _s.set(10, 1, 10);
+      _s.set(11.5, 1, 11.5);
       pools.setMatrixAt(i, _m.compose(_p, _q, _s));
     });
     pools.computeBoundingSphere();

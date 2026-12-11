@@ -1,5 +1,57 @@
 # Changelog
 
+## Unreleased — Phase 7B: vehicle lights and street illumination (2026-12-11)
+
+Adds per-class vehicle lighting, steering-aligned headlight road beams, smooth brake lights and
+rear ground wash, distinct deterministic emergency beacon patterns and light spill, fog-aware
+warm street-lamp illumination, enhanced selective building windows, and a bounded shared
+dynamic-light pool integrated into the Phase 7A lighting controller. `TrafficSystem`, Phase 6
+vehicle dynamics, Phase 7A day/night transitions, and v0.5.2 golden hashes are unchanged.
+Phases 7C–7D (wet-surface / puddle / screen-space / planar reflections) have not started. Full
+architecture and 49-cell benchmarks are in `docs/phase-7b-vehicle-street-lighting.md`.
+
+### Added
+
+- **Per-class vehicle light specs & helpers (`src/renderer/vehicles/VehicleLights.ts`):**
+  Authoritative headlight, taillight, beam footprint/tint, and emergency beacon coordinates for
+  all 10 classes (`sedan`, `hatchback`, `suv`, `pickup`, `taxi`, `police`, `ambulance`, `bus`,
+  `truck`, `fire`), steering-aligned `headlightAimInto` from `VehicleDynamics`, renderer-side
+  `smoothBrakeState`, deterministic `sampleEmergencyPattern` (`police` 2.5 Hz double-strobe,
+  `ambulance` 1.8 Hz wig-wag, `fire` 1.4 Hz heavy crimson/blue pulse), and progressive
+  `streetLampActivation`.
+- **Bounded shared dynamic light pool (`src/renderer/DynamicLightPool.ts`, wired into `Lighting`):**
+  Pre-allocated, zero-allocation pool of non-shadowed `SpotLight`s (headlights) and shared
+  `PointLight`s (active emergency sirens with priority + nearest street lamps), frustum-culled
+  and strictly capped per preset (**Low: 1**, **Medium: 4**, **High: 6**, **Ultra: 8**).
+- **Dedicated vehicle & street light shaders:**
+  - `src/assets/shaders/vehicleBeam.{vert,frag}.glsl`: steering-aligned dual-headlight road beams
+    with smooth longitudinal/angular falloff, fog scatter widening, distance fog fade, and quality
+    tiers.
+  - `src/assets/shaders/vehicleSpill.{vert,frag}.glsl`: compacted single-draw rear red tail/brake
+    wash + phase-locked emergency red/blue ground spill with fog fade.
+  - `src/assets/shaders/lightPool.{vert,frag}.glsl`: dedicated warm street-lamp pools with
+    deterministic per-lamp sodium/LED warmth variation, two-layer soft falloff, rain sheen, and
+    fog distance attenuation (hidden during clear daylight).
+- **Enhanced selective building windows (`src/assets/shaders/cityFacade.glsl`):** Smooth
+  `smoothstep` dusk/dawn transitions, deterministic multi-tone warm/amber/neutral/cool office
+  colors, vertical interior shading (Standard+), floor-level clustering (Full), and fog glare
+  softening.
+- **Tests (`tests/vehicle-street-lights.test.ts`):** 8 tests covering all 10 vehicle light
+  placements & body geometry emitters, steering-aligned headlight aim, smooth brake transitions,
+  distinct deterministic emergency patterns, progressive dusk/dawn street-lamp activation,
+  selective window occupancy, per-quality budgets, and zero-creation light-pool reuse
+  (**200 passed, 1 skipped** across 17 test files).
+- **Visual evidence:** All 17 acceptance scenarios + `telemetry.json` in `snapshots/phase-7b/`.
+
+### Performance
+
+- Apple M1 Pro, headless Chrome, 1600×1000, vsync off, 49-cell matrix (`8×8` Low–Ultra, `14×14`
+  Low–High × `day`, `dusk`, `night`, `rain-night`, `fog-night`, `dense-night`, `emergency-night`):
+  - **Draw calls:** `+0` by day, `+1` at night (single batched `vehicleSpill` mesh).
+  - **Lighting CPU:** `0.1–0.2 ms` p95 across all 49 cells.
+  - **`14×14 High`:** `11.4–11.8 ms` p50 / `12.7–13.1 ms` p95 / `14.3–14.7 ms` p99 (`+0.1–0.6 ms`
+    vs Phase 7A baseline; zero 35 ms spikes).
+
 ## Unreleased — Phase 7A: lighting architecture and day/night foundation (2026-12-11)
 
 Establishes a unified, allocation-free lighting architecture and continuous day/night + weather

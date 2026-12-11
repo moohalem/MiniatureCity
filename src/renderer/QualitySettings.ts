@@ -1,5 +1,6 @@
 import type { QualityName } from '../core/Config';
 import type { WeatherLightingTier } from '../environment/DayNight';
+import type { DynamicLightBudget } from './DynamicLightPool';
 
 export type AtmosphereQuality = 'reduced' | 'standard' | 'enhanced';
 
@@ -22,6 +23,8 @@ export interface QualityPreset {
   atmosphereQuality: AtmosphereQuality;
   /** Game-hour delta before re-capturing the PMREM sky environment map. */
   envRefreshHours: number;
+  /** Phase 7B bounded dynamic-light and emissive budgets. */
+  dynamicLights: DynamicLightBudget;
   msaaSamples: number;
   postProcessing: boolean;
   bloom: boolean;
@@ -49,6 +52,16 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     weatherLighting: 'basic',
     atmosphereQuality: 'reduced',
     envRefreshHours: 0.5,
+    dynamicLights: {
+      maxHeadlights: 0,
+      maxPointLights: 1,
+      maxEmergency: 1,
+      headlightRangeScale: 0.72,
+      streetPoolScale: 0.75,
+      emergencySpillScale: 0.65,
+      windowQuality: 0,
+      emitterTier: 0,
+    },
     msaaSamples: 0,
     postProcessing: false,
     bloom: false,
@@ -69,6 +82,16 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     weatherLighting: 'full',
     atmosphereQuality: 'standard',
     envRefreshHours: 0.25,
+    dynamicLights: {
+      maxHeadlights: 1,
+      maxPointLights: 3,
+      maxEmergency: 2,
+      headlightRangeScale: 0.92,
+      streetPoolScale: 0.95,
+      emergencySpillScale: 0.9,
+      windowQuality: 1,
+      emitterTier: 1,
+    },
     msaaSamples: 2,
     postProcessing: true,
     bloom: true,
@@ -89,6 +112,16 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     weatherLighting: 'full',
     atmosphereQuality: 'enhanced',
     envRefreshHours: 0.18,
+    dynamicLights: {
+      maxHeadlights: 2,
+      maxPointLights: 4,
+      maxEmergency: 2,
+      headlightRangeScale: 1.0,
+      streetPoolScale: 1.0,
+      emergencySpillScale: 1.0,
+      windowQuality: 2,
+      emitterTier: 2,
+    },
     msaaSamples: 4,
     postProcessing: true,
     bloom: true,
@@ -109,6 +142,16 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
     weatherLighting: 'full',
     atmosphereQuality: 'enhanced',
     envRefreshHours: 0.18,
+    dynamicLights: {
+      maxHeadlights: 2,
+      maxPointLights: 6,
+      maxEmergency: 2,
+      headlightRangeScale: 1.08,
+      streetPoolScale: 1.08,
+      emergencySpillScale: 1.1,
+      windowQuality: 2,
+      emitterTier: 2,
+    },
     msaaSamples: 4,
     postProcessing: true,
     bloom: true,
