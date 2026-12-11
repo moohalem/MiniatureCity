@@ -1,16 +1,10 @@
-// Shared declarations for the city surface shader (injected into MeshStandardMaterial).
+// Slim declarations for building/plinth city chunks (Phase 7A/7B register budget).
 uniform float uNight;
 uniform float uLit;
 uniform float uTime;
-// Weather: surface wetness, puddle spread, rain intensity, ripples on/off,
-// and the road grid (origin x, origin z, pitch, half road width).
 uniform float uWet;
-uniform float uPuddle;
-uniform float uRain;
-uniform float uRipples;
 uniform float uWinQuality;
 uniform float uFogDensity;
-uniform vec4 uRoadGrid;
 varying vec3 vMat;
 varying vec4 vFacade;
 varying vec2 vFaceUv;

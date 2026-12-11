@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased — Phase 7C: wet surfaces, puddles, and reflections (2026-12-11)
+
+Adds continuous wet-asphalt shading, deterministic domain-warped drainage-guided road puddles,
+bounded `y = 0` planar reflections of real city light sources and architecture, multi-layer
+concentric rain ripples with smooth settling decay, and quality-tiered reflection budgets with
+directional glint/PMREM fallback on Low. `TrafficSystem`, Phase 6 vehicle dynamics/geometry,
+Phase 7A lighting, Phase 7B vehicle/street lights, and v0.5.2 golden hashes are unchanged.
+Phase 7D has not started. Full architecture, visual acceptance results, and 28-cell benchmarks
+are in `docs/phase-7c-wet-surfaces-reflections.md`.
+
+### Added
+
+- **Pure wet-surface & puddle math (`src/renderer/WetSurface.ts`):** Deterministic seed-keyed
+  road puddle field (`evaluatePuddleField`, `puddleSeedOffset`), continuous dielectric wet-asphalt
+  PBR response (`wetAsphaltResponse`), smooth rain-ripple settling decay (`stepRippleEnergy`),
+  and bounded reflection resolution sizing (`computeReflectionSize`).
+- **Bounded planar reflection pass (`src/renderer/PlanarReflection.ts`):** Single reusable
+  `HalfFloatType` `WebGLRenderTarget` driven by a right-handed `y = 0` mirrored camera
+  (`mirrorCameraAcrossPlane`, `det = +1`, zero winding flip, zero shadow-map re-renders, zero
+  shader recompilation, zero per-frame allocations). Captures street lamps, vehicle headlights,
+  tail/brake lights, flashing emergency lightbars, illuminated building windows, traffic signals,
+  trees (High+), full scene details (Ultra), and open sky/clouds. Skips completely (`0` draw
+  calls) when dry or on Low quality.
+- **Dedicated ground/road material & upgraded wet shaders (`Materials.ground`, `ground.frag.glsl`,
+  `groundWet.glsl`, `cityRefl.glsl`):** Split road/ground shading from `Materials.city` to keep
+  building fragments at their slim Phase 7B register budget while adding micro-aggregate and
+  wheel-track variation, organic puddles with basin depth and damp rims, multi-layer concentric
+  rain ripples perturbing both normals and reflection UVs, anisotropic wet-asphalt reflection
+  streaks, dielectric Fresnel, and a wet-road `directSpecular` soft-knee preventing grazing
+  headlight bloom blowouts.
+- **Upgraded Low-quality fallback glints (`src/renderer/WeatherView.ts`):** Extended directional
+  wet-road glints to use per-class vehicle light coordinates, phase-locked red/blue emergency
+  strobes, and fog attenuation as a deliberate fallback on Low (`1.0×`), tapering to `0.08×` on
+  Medium and `0×` (pure planar) on High/Ultra.
+- **Quality preset budgets (`src/renderer/QualitySettings.ts`):** Added `wetReflection` budgets
+  across Low (`0×0` fallback), Medium (`0.25×` cap `480×300`, 3-tap), High (`0.40×` cap `768×480`,
+  5-tap, trees), and Ultra (`0.50×` cap `1024×640`, 7-tap, full details).
+- **Tests (`tests/wet-surfaces-reflections.test.ts`):** 10 tests covering deterministic puddle
+  generation, road-only & gutter drainage placement constraints, continuous non-metallic wetness
+  transitions, drying behavior, ripple intensity & smooth decay, quality budgets & Low fallback,
+  right-handed mirror camera math, resource lifecycle & zero-creation reuse, and NaN/Infinity
+  guards (**210 passed, 1 skipped** across 18 test files).
+- **Visual evidence:** Before (`snapshots/phase-7c-baseline/`) and after (`snapshots/phase-7c/`)
+  captures across all 17 acceptance scenarios (18 frames + `telemetry.json`).
+
 ## Unreleased — Phase 7B: vehicle lights and street illumination (2026-12-11)
 
 Adds per-class vehicle lighting, steering-aligned headlight road beams, smooth brake lights and

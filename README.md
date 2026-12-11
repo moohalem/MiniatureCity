@@ -65,8 +65,9 @@ src/
 ├── environment/            DayNight (pure 9-phase sun/day-night/weather lighting model),
 │                           Atmosphere (quality-scaled sky, fog-horizon blend, PMREM IBL)
 ├── renderer/               Renderer (WebGL, sizing, context loss), SceneManager (batching + instancing),
-│                           GeometryBuilder, Materials (facade shader),
+│                           GeometryBuilder, Materials (slim building facade + wet/reflection ground shaders),
 │                           Lighting (allocation-free directional/hemi + DynamicLightPool),
+│                           PlanarReflection + WetSurface (bounded y = 0 planar reflections, organic puddles, ripples),
 │                           Shadows (texel-snapped frustum, adaptive bias, 16-tap PCF),
 │                           PostProcessing, QualitySettings (+ adaptive resolution & light budgets), Models,
 │                           TrafficView + VehicleModels (instanced vehicles, headlight beams, brake/emergency spills, signals, shelters),
@@ -353,14 +354,16 @@ Phases 0, 1, 3, 4 (pedestrians), 5A (environment), 5B (city life), 6A–6D (vehi
 and derived dynamics, circular articulated wheels with Ackermann steering, distinct vehicle bodies
 with curved arches and suspension, and non-holonomic motion continuity), **Phase 7A (lighting
 architecture, continuous 9-phase day/night transitions, weather-integrated lighting, texel-snapped
-shadows, and quality-tiered atmosphere)**, and **Phase 7B (per-class vehicle headlights/tail/brake
+shadows, and quality-tiered atmosphere)**, **Phase 7B (per-class vehicle headlights/tail/brake
 and deterministic emergency lighting, fog-aware street-lamp illumination, enhanced selective
-building windows, and bounded dynamic-light pooling)** are complete, along with the 0.2.1 traffic
-tuning, 0.2.2 diorama polish, and 0.5.1/0.5.2 audit stabilization. Phases 7C–7D (wet-surface /
-puddle / screen-space / planar reflections) have not started.
+building windows, and bounded dynamic-light pooling)**, and **Phase 7C (continuous wet asphalt,
+organic drainage-guided puddles, bounded `y = 0` planar reflections of city lights and buildings,
+and settling rain ripples)** are complete, along with the 0.2.1 traffic tuning, 0.2.2 diorama
+polish, and 0.5.1/0.5.2 audit stabilization. Phase 7D has not started.
 
 See `docs/audit-phase-1-to-5.md` for the Phase 1–5 audit findings and measurements,
 `docs/phase-6-vehicle-architecture.md` for the Phase 6A–6D architecture and verification data,
 `docs/phase-7a-lighting-architecture.md` for the Phase 7A lighting architecture and benchmarks,
 `docs/phase-7b-vehicle-street-lighting.md` for the Phase 7B vehicle/street lighting architecture
-and benchmarks, and `CHANGELOG.md` for the complete history.
+and benchmarks, `docs/phase-7c-wet-surfaces-reflections.md` for the Phase 7C wet-surface and
+planar-reflection report, and `CHANGELOG.md` for the complete history.

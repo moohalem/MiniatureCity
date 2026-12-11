@@ -17,6 +17,8 @@ import type { TrafficSystem } from '../simulation/traffic/TrafficSystem';
 import { disposeInstances } from './dispose';
 import type { Pose } from './vehicles/RenderPose';
 import { vehiclePose } from './vehicles/RenderPose';
+import type { EmergencySample, VehicleLightSpec } from './vehicles/VehicleLights';
+import { createEmergencySample, sampleEmergencyPattern, vehicleLightSpecFor } from './vehicles/VehicleLights';
 
 const RAIN_VERT = /* glsl */ `
 attribute vec4 aSeed;
@@ -51,41 +53,52 @@ void main() {
 }`;
 
 const GLINT_VERT = /* glsl */ `
-attribute vec4 iLight;   // x, z, intensity, kind (0 lamp, 1 headlight, 2 tail light)
+attribute vec4 iLight;   // x, z, intensity, kind (0 lamp, 1 headlight, 2 tail/brake, 3 emerg red, 4 emerg blue)
 uniform vec3 uCam;
 uniform float uLen;
 varying vec2 vUv;
 varying float vKind;
 varying float vI;
+varying float vDist;
 void main() {
   vec2 base = iLight.xy;
   vec2 toCam = uCam.xz - base;
   float d = length(toCam);
   vec2 a = d > 1e-3 ? toCam / d : vec2(0.0, 1.0);
   vec2 s = vec2(-a.y, a.x);
-  float len = uLen * (iLight.w < 0.5 ? 1.0 : 0.6);
-  float wid = iLight.w < 0.5 ? 0.9 : 0.45;
+  float len = uLen * (iLight.w < 0.5 ? 1.0 : iLight.w > 2.5 ? 0.85 : 0.62);
+  float wid = iLight.w < 0.5 ? 0.82 : iLight.w > 2.5 ? 0.72 : 0.44;
   // quad from the light toward the camera along the ground
   vec2 p = base + a * (position.y * len) + s * (position.x * wid);
   vUv = vec2(position.x, position.y);
   vKind = iLight.w;
   vI = iLight.z;
+  vDist = d;
   gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 0.035, p.y, 1.0);
 }`;
 const GLINT_FRAG = /* glsl */ `
 uniform float uStrength;
 uniform float uTime;
+uniform float uFogDensity;
+uniform float uRain;
 varying vec2 vUv;
 varying float vKind;
 varying float vI;
+varying float vDist;
 void main() {
-  float across = exp(-vUv.x * vUv.x * 9.0);
-  float along = smoothstep(0.0, 0.08, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6);
-  // broken up by the wet surface
-  float shimmer = 0.75 + 0.25 * sin(vUv.y * 38.0 + uTime * 3.0 + vI * 11.0);
-  vec3 c = vKind < 0.5 ? vec3(1.0, 0.72, 0.42) : vKind < 1.5 ? vec3(1.0, 0.93, 0.8) : vec3(1.0, 0.08, 0.04);
-  float k = vKind < 0.5 ? 0.9 : vKind < 1.5 ? 0.7 : 0.55;
-  gl_FragColor = vec4(c * across * along * shimmer * uStrength * k * min(vI, 1.0), 1.0);
+  float across = exp(-vUv.x * vUv.x * 10.5);
+  float along = smoothstep(0.0, 0.09, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.75);
+  // Broken up by wet asphalt & rain shimmer
+  float waveAmp = 0.16 + 0.14 * uRain;
+  float shimmer = (1.0 - waveAmp) + waveAmp * sin(vUv.y * 36.0 + uTime * (2.6 + 2.4 * uRain) + vI * 11.0);
+  vec3 c = vKind < 0.5 ? vec3(1.0, 0.74, 0.42)
+         : vKind < 1.5 ? vec3(1.0, 0.94, 0.82)
+         : vKind < 2.5 ? vec3(1.0, 0.07, 0.04)
+         : vKind < 3.5 ? vec3(1.0, 0.08, 0.04)
+         : vec3(0.14, 0.42, 1.0);
+  float k = vKind < 0.5 ? 0.82 : vKind < 1.5 ? 0.68 : vKind < 2.5 ? 0.62 : 0.85;
+  float fogFade = exp(-vDist * uFogDensity * 0.0085);
+  gl_FragColor = vec4(c * across * along * shimmer * uStrength * k * fogFade * min(vI, 1.35), 1.0);
 }`;
 
 export interface WeatherVisuals {
@@ -94,12 +107,16 @@ export interface WeatherVisuals {
   wetness: number;
   lights: number;
   daylight: number;
+  fogDensity?: number;
+  simTimeSec?: number;
 }
 
 export class WeatherView {
   readonly group = new THREE.Group();
   private readonly rain: THREE.LineSegments;
   private readonly tmpPose: Pose = { x: 0, z: 0, hx: 1, hz: 0 };
+  private readonly tmpEmerg: EmergencySample = createEmergencySample();
+  private readonly lightSpecs: VehicleLightSpec[] = [];
   private readonly rainMat: THREE.ShaderMaterial;
   private readonly maxDrops: number;
   private dropCap: number;
@@ -109,6 +126,7 @@ export class WeatherView {
   private readonly lamps: [number, number][] = [];
   private readonly owned: (THREE.BufferGeometry | THREE.Material)[] = [];
   reflections = true;
+  glintScale = 1;
 
   constructor(
     city: City,
@@ -161,16 +179,24 @@ export class WeatherView {
     this.owned.push(rainGeo, this.rainMat);
     this.group.add(this.rain);
 
-    // wet-road glints: street lamps (static) and vehicle lights (per frame)
+    // wet-road glints: street lamps (static) and vehicle lights + emergency strobes (per frame)
     for (const p of city.props) if (p.kind === 'lamp') this.lamps.push([p.x + Math.cos(p.rot) * 1.1, p.z - Math.sin(p.rot) * 1.1]);
-    const n = this.lamps.length + traffic.vehicles.length * 2;
+    for (const v of traffic.vehicles) this.lightSpecs.push(vehicleLightSpecFor(v.kind, v.variant));
+    const n = this.lamps.length + traffic.vehicles.length * 3;
     const quad = new THREE.BufferGeometry();
     quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
     this.glintAttr = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 4), 4);
     this.glintAttr.setUsage(THREE.DynamicDrawUsage);
     quad.setAttribute('iLight', this.glintAttr);
     this.glintMat = new THREE.ShaderMaterial({
-      uniforms: { uCam: { value: new THREE.Vector3() }, uLen: { value: 8 }, uStrength: { value: 0 }, uTime: { value: 0 } },
+      uniforms: {
+        uCam: { value: new THREE.Vector3() },
+        uLen: { value: 8 },
+        uStrength: { value: 0 },
+        uTime: { value: 0 },
+        uFogDensity: { value: 0 },
+        uRain: { value: 0 },
+      },
       vertexShader: GLINT_VERT,
       fragmentShader: GLINT_FRAG,
       transparent: true,
@@ -191,10 +217,16 @@ export class WeatherView {
     this.group.add(this.glints);
   }
 
-  /** Quality: how many streaks at most, and whether wet-road glints are drawn. */
-  configure(maxDrops: number, reflections: boolean): void {
+  /** Quality: rain streak cap and wet-road glint fallback scale (1.0 on Low, reduced accent on planar tiers). */
+  configure(maxDrops: number, reflections: boolean | number): void {
     this.dropCap = Math.min(this.maxDrops, maxDrops);
-    this.reflections = reflections;
+    if (typeof reflections === 'number') {
+      this.glintScale = Math.max(0, reflections);
+      this.reflections = this.glintScale > 0.005;
+    } else {
+      this.reflections = reflections;
+      this.glintScale = reflections ? 1 : 0;
+    }
   }
 
   /** Number of rain streaks drawn last frame. */
@@ -223,41 +255,64 @@ export class WeatherView {
       this.rain.geometry.setDrawRange(0, this.drops * 2);
     }
 
-    // --- glints on wet roads (lights on, surfaces wet)
-    const strength = w.wetness * w.lights;
-    this.glints.visible = this.reflections && strength > 0.02;
+    // --- glints on wet roads (fallback on Low quality; subtle grazing accent on planar tiers)
+    const strength = w.wetness * Math.max(w.lights, 0.08) * this.glintScale;
+    this.glints.visible = this.reflections && strength > 0.015;
     if (!this.glints.visible) return;
     const u = this.glintMat.uniforms;
     (u.uCam!.value as THREE.Vector3).copy(camera.position);
     u.uLen!.value = 4 + 7 * w.wetness;
-    u.uStrength!.value = strength * 1.4;
+    u.uStrength!.value = strength * 1.15;
     u.uTime!.value = time;
+    u.uFogDensity!.value = w.fogDensity ?? 0;
+    u.uRain!.value = w.rain;
     const arr = this.glintAttr.array as Float32Array;
     let k = 0;
-    for (const [x, z] of this.lamps) {
-      arr[k * 4] = x;
-      arr[k * 4 + 1] = z;
-      arr[k * 4 + 2] = 1;
-      arr[k * 4 + 3] = 0;
-      k++;
+    if (w.lights > 0.02) {
+      for (const [x, z] of this.lamps) {
+        arr[k * 4] = x;
+        arr[k * 4 + 1] = z;
+        arr[k * 4 + 2] = w.lights;
+        arr[k * 4 + 3] = 0;
+        k++;
+      }
     }
     const a = Math.max(0, Math.min(1, alpha));
-    for (const v of this.traffic.vehicles) {
-      if (v.state !== 'driving') continue;
+    const simT = w.simTimeSec ?? time;
+    const vs = this.traffic.vehicles;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i]!;
+      const driving = v.state === 'driving';
+      if (!driving && !v.siren) continue;
       const ps = vehiclePose(this.traffic, v, a, this.tmpPose);
-      const half = v.spec.length / 2;
-      let o = k * 4;
-      arr[o] = ps.x + ps.hx * (half + 0.4);
-      arr[o + 1] = ps.z + ps.hz * (half + 0.4);
-      arr[o + 2] = 1;
-      arr[o + 3] = 1;
-      k++;
-      o = k * 4;
-      arr[o] = ps.x - ps.hx * (half + 0.2);
-      arr[o + 1] = ps.z - ps.hz * (half + 0.2);
-      arr[o + 2] = v.braking ? 1 : 0.55;
-      arr[o + 3] = 2;
-      k++;
+      const spec = this.lightSpecs[i]!;
+      if (driving && w.lights > 0.02) {
+        let o = k * 4;
+        arr[o] = ps.x + ps.hx * (spec.headX + 0.25);
+        arr[o + 1] = ps.z + ps.hz * (spec.headX + 0.25);
+        arr[o + 2] = w.lights;
+        arr[o + 3] = 1;
+        k++;
+        o = k * 4;
+        arr[o] = ps.x + ps.hx * (spec.tailX - 0.15);
+        arr[o + 1] = ps.z + ps.hz * (spec.tailX - 0.15);
+        arr[o + 2] = v.braking ? 1.3 : 0.55 * w.lights;
+        arr[o + 3] = 2;
+        k++;
+      }
+      if (v.siren && spec.emergency) {
+        sampleEmergencyPattern(spec.emergency.pattern, simT, v.id, this.tmpEmerg);
+        const dominant = this.tmpEmerg.red >= this.tmpEmerg.blue;
+        const level = dominant ? this.tmpEmerg.red : this.tmpEmerg.blue;
+        if (level > 0.12) {
+          const o = k * 4;
+          arr[o] = ps.x + ps.hx * spec.emergency.lightX;
+          arr[o + 1] = ps.z + ps.hz * spec.emergency.lightX;
+          arr[o + 2] = level * 1.25;
+          arr[o + 3] = dominant ? 3 : 4;
+          k++;
+        }
+      }
     }
     this.glints.count = k;
     this.glintAttr.needsUpdate = true;

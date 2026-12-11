@@ -1,6 +1,7 @@
 import type { QualityName } from '../core/Config';
 import type { WeatherLightingTier } from '../environment/DayNight';
 import type { DynamicLightBudget } from './DynamicLightPool';
+import type { WetReflectionBudget } from './WetSurface';
 
 export type AtmosphereQuality = 'reduced' | 'standard' | 'enhanced';
 
@@ -25,6 +26,8 @@ export interface QualityPreset {
   envRefreshHours: number;
   /** Phase 7B bounded dynamic-light and emissive budgets. */
   dynamicLights: DynamicLightBudget;
+  /** Phase 7C bounded wet-surface, puddle, ripple, and planar-reflection budgets. */
+  wetReflection: WetReflectionBudget;
   msaaSamples: number;
   postProcessing: boolean;
   bloom: boolean;
@@ -62,12 +65,24 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       windowQuality: 0,
       emitterTier: 0,
     },
+    wetReflection: {
+      planarEnabled: false,
+      planarScale: 0,
+      maxWidth: 0,
+      maxHeight: 0,
+      filterTaps: 1,
+      includeTrees: false,
+      includeDetails: false,
+      puddleQuality: 0,
+      rippleQuality: 0,
+      glintFallbackScale: 1.0,
+    },
     msaaSamples: 0,
     postProcessing: false,
     bloom: false,
     tiltShift: false,
     ambientOcclusion: false,
-    rainDrops: 2500, wetReflections: false, ripples: false,
+    rainDrops: 2500, wetReflections: true, ripples: true,
   },
   medium: {
     name: 'medium',
@@ -92,12 +107,24 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       windowQuality: 1,
       emitterTier: 1,
     },
+    wetReflection: {
+      planarEnabled: true,
+      planarScale: 0.25,
+      maxWidth: 480,
+      maxHeight: 300,
+      filterTaps: 3,
+      includeTrees: false,
+      includeDetails: false,
+      puddleQuality: 1,
+      rippleQuality: 1,
+      glintFallbackScale: 0.08,
+    },
     msaaSamples: 2,
     postProcessing: true,
     bloom: true,
     tiltShift: true,
     ambientOcclusion: false,
-    rainDrops: 7000, wetReflections: true, ripples: false,
+    rainDrops: 7000, wetReflections: true, ripples: true,
   },
   high: {
     name: 'high',
@@ -121,6 +148,18 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       emergencySpillScale: 1.0,
       windowQuality: 2,
       emitterTier: 2,
+    },
+    wetReflection: {
+      planarEnabled: true,
+      planarScale: 0.4,
+      maxWidth: 768,
+      maxHeight: 480,
+      filterTaps: 5,
+      includeTrees: true,
+      includeDetails: false,
+      puddleQuality: 2,
+      rippleQuality: 2,
+      glintFallbackScale: 0,
     },
     msaaSamples: 4,
     postProcessing: true,
@@ -151,6 +190,18 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       emergencySpillScale: 1.1,
       windowQuality: 2,
       emitterTier: 2,
+    },
+    wetReflection: {
+      planarEnabled: true,
+      planarScale: 0.5,
+      maxWidth: 1024,
+      maxHeight: 640,
+      filterTaps: 7,
+      includeTrees: true,
+      includeDetails: true,
+      puddleQuality: 2,
+      rippleQuality: 3,
+      glintFallbackScale: 0,
     },
     msaaSamples: 4,
     postProcessing: true,

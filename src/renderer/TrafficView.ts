@@ -167,6 +167,10 @@ export class TrafficView {
   private readonly tmpAim: Aim2D = { hx: 1, hz: 0, steerAngle: 0 };
   private readonly tmpEmerg: EmergencySample = createEmergencySample();
   private readonly tmpColor = new THREE.Color();
+  private savedBeamsVisible = false;
+  private savedSpillsVisible = false;
+  private savedBlobsVisible = true;
+  private savedWheelsVisible = true;
 
   constructor(
     private readonly traffic: TrafficSystem,
@@ -709,6 +713,30 @@ export class TrafficView {
       }
     });
     for (const l of this.lamps) if (l.instanceColor) l.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * Hide ground-plane decals (headlight beams, spill quads, contact blobs) and
+   * optionally wheels during the y = 0 planar reflection pass so the reflection
+   * captures true 3D vehicle bodies, headlights, taillights, emergency beacons,
+   * and signals without double-reflecting ground decals.
+   */
+  setReflectionPass(active: boolean, includeDetails: boolean): void {
+    if (active) {
+      this.savedBeamsVisible = this.beams.visible;
+      this.savedSpillsVisible = this.spills.visible;
+      this.savedBlobsVisible = this.blobs.visible;
+      this.savedWheelsVisible = this.wheels.group.visible;
+      this.beams.visible = false;
+      this.spills.visible = false;
+      this.blobs.visible = false;
+      if (!includeDetails) this.wheels.group.visible = false;
+    } else {
+      this.beams.visible = this.savedBeamsVisible;
+      this.spills.visible = this.savedSpillsVisible;
+      this.blobs.visible = this.savedBlobsVisible;
+      this.wheels.group.visible = this.savedWheelsVisible;
+    }
   }
 
   dispose(): void {

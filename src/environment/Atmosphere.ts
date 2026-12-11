@@ -35,6 +35,9 @@ export class Atmosphere {
   private readonly envSky: THREE.Mesh;
   private readonly tmpPaper = new THREE.Color();
   private readonly tmpTint = new THREE.Color();
+  private readonly savedSkyPos = new THREE.Vector3();
+  private savedStudio = 1;
+  private savedFloorVisible = true;
   private pmrem: THREE.PMREMGenerator | null = null;
   private envRT: THREE.WebGLRenderTarget | null = null;
   private lastEnvHour = -999;
@@ -132,6 +135,23 @@ export class Atmosphere {
   /** Footprint of the diorama's plinth, for the contact shadow on the tabletop. */
   setPlinth(x0: number, z0: number, x1: number, z1: number): void {
     this.plinthRect.set(x0, z0, x1, z1);
+  }
+
+  /** Temporarily configure sky dome and tabletop for the y = 0 planar reflection pass. */
+  beginReflection(mirrorPos: THREE.Vector3): void {
+    this.savedSkyPos.copy(this.sky.position);
+    this.savedStudio = this.skyMat.uniforms.uStudio!.value as number;
+    this.savedFloorVisible = this.floor.visible;
+    this.sky.position.copy(mirrorPos);
+    this.skyMat.uniforms.uStudio!.value = 0;
+    this.floor.visible = false;
+  }
+
+  /** Restore sky dome position, studio sweep, and tabletop after the reflection pass. */
+  endReflection(): void {
+    this.sky.position.copy(this.savedSkyPos);
+    this.skyMat.uniforms.uStudio!.value = this.savedStudio;
+    this.floor.visible = this.savedFloorVisible;
   }
 
   update(state: WeatheredLighting, cameraPos: THREE.Vector3, cameraDistance: number, elapsedSec = 0): void {

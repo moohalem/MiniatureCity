@@ -43,6 +43,12 @@ export class CityView {
   private readonly owned: THREE.BufferGeometry[] = [];
   private readonly ownedOther: { dispose(): void }[] = [];
   private lightPools: THREE.InstancedMesh | null = null;
+  private groundMesh: THREE.Mesh | null = null;
+  private plinthMesh: THREE.Mesh | null = null;
+  private nameplateMesh: THREE.Mesh | null = null;
+  private readonly treeMeshes: THREE.Object3D[] = [];
+  private readonly detailPropMeshes: THREE.Object3D[] = [];
+  private savedLampPoolsVisible = true;
 
   constructor(
     readonly city: City,
@@ -63,7 +69,23 @@ export class CityView {
 
   /** Hide street-lamp ground pools during clear daylight to skip empty draws. */
   setLampPoolsVisible(visible: boolean): void {
+    this.savedLampPoolsVisible = visible;
     if (this.lightPools) this.lightPools.visible = visible;
+  }
+
+  /**
+   * Toggle visibility of ground-plane / below-plane / tier-culled meshes during
+   * the bounded y = 0 planar reflection pass (zero allocations).
+   */
+  setReflectionPass(active: boolean, includeTrees: boolean, includeDetails: boolean): void {
+    if (this.groundMesh) this.groundMesh.visible = !active;
+    if (this.plinthMesh) this.plinthMesh.visible = !active;
+    if (this.nameplateMesh) this.nameplateMesh.visible = !active;
+    if (this.lightPools) this.lightPools.visible = active ? false : this.savedLampPoolsVisible;
+    const showTrees = !active || includeTrees;
+    for (const t of this.treeMeshes) t.visible = showTrees;
+    const showDetails = !active || includeDetails;
+    for (const d of this.detailPropMeshes) d.visible = showDetails;
   }
 
   dispose(): void {
@@ -125,16 +147,17 @@ export class CityView {
     plate.name = 'nameplate';
     plate.position.set((base.x0 + base.x1) / 2, -2.75, base.z1 + 0.09);
     plate.receiveShadow = true;
+    this.nameplateMesh = plate;
     this.group.add(plate);
   }
 
-  private addStatic(prims: Primitive[], name: string, cast: boolean): void {
-    if (prims.length === 0) return;
+  private addStatic(prims: Primitive[], name: string, cast: boolean, mat: THREE.Material = this.mats.city): THREE.Mesh | null {
+    if (prims.length === 0) return null;
     const gb = new GeometryBuilder();
     for (const p of prims) gb.add(p);
     const geo = gb.build();
     this.owned.push(geo);
-    const mesh = new THREE.Mesh(geo, this.mats.city);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.name = name;
     mesh.receiveShadow = true;
     mesh.castShadow = cast;
@@ -143,13 +166,14 @@ export class CityView {
     this.group.add(mesh);
     this.stats.staticMeshes++;
     this.stats.staticVertices += gb.vertexCount;
+    return mesh;
   }
 
   private buildStatic(): void {
     const { city } = this;
-    // the plinth casts a shadow onto the studio tabletop; road-level surfaces only receive
-    this.addStatic(city.ground.filter((p) => p.y < -1), 'plinth', true);
-    this.addStatic(city.ground.filter((p) => p.y >= -1), 'ground', false);
+    // the plinth casts a shadow onto the studio tabletop; road-level surfaces use the dedicated wet/reflection ground material
+    this.plinthMesh = this.addStatic(city.ground.filter((p) => p.y < -1), 'plinth', true, this.mats.city);
+    this.groundMesh = this.addStatic(city.ground.filter((p) => p.y >= -1), 'ground', false, this.mats.ground);
     // Buildings and details batched into spatial chunks of 2×2 blocks.
     const pitch = city.roads.pitch;
     const chunk = pitch * 2;
@@ -206,6 +230,7 @@ export class CityView {
     });
     trunks.computeBoundingSphere();
     this.casters.push(trunks);
+    this.treeMeshes.push(trunks);
     for (const [kind, list] of byKind) {
       const mesh = this.instanced(models[kind].canopy, this.mats.foliage, list.length, `canopy ${kind}`);
       const tints = kind === 'conifer' ? CONIFER_TINTS : FOLIAGE_TINTS;
@@ -219,6 +244,7 @@ export class CityView {
       });
       mesh.computeBoundingSphere();
       this.treeCasters.push(mesh);
+      this.treeMeshes.push(mesh);
     }
   }
 
@@ -242,9 +268,13 @@ export class CityView {
     };
     place(this.instanced(lampPostGeometry(), this.mats.streetMetal, kinds.lamp.length, 'lamp posts'), kinds.lamp, true);
     place(this.instanced(lampHeadGeometry(), this.mats.lampHead, kinds.lamp.length, 'lamp heads'), kinds.lamp, false);
-    place(this.instanced(benchGeometry(), this.mats.wood, kinds.bench.length, 'benches'), kinds.bench, true);
-    place(this.instanced(hydrantGeometry(), this.mats.paintRed, kinds.hydrant.length, 'hydrants'), kinds.hydrant, false);
-    place(this.instanced(binGeometry(), this.mats.bin, kinds.bin.length, 'bins'), kinds.bin, false);
+    const benches = this.instanced(benchGeometry(), this.mats.wood, kinds.bench.length, 'benches');
+    place(benches, kinds.bench, true);
+    const hydrants = this.instanced(hydrantGeometry(), this.mats.paintRed, kinds.hydrant.length, 'hydrants');
+    place(hydrants, kinds.hydrant, false);
+    const bins = this.instanced(binGeometry(), this.mats.bin, kinds.bin.length, 'bins');
+    place(bins, kinds.bin, false);
+    this.detailPropMeshes.push(benches, hydrants, bins);
     // pools of light under the lamps
     const pools = this.instanced(lightPoolGeometry(), this.mats.lightPool, kinds.lamp.length, 'light pools');
     this.lightPools = pools;

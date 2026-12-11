@@ -10,6 +10,8 @@ import { Renderer } from '../renderer/Renderer';
 import { Materials } from '../renderer/Materials';
 import { Lighting } from '../renderer/Lighting';
 import type { DynamicLightUpdate } from '../renderer/DynamicLightPool';
+import type { PlanarReflectionHooks, PlanarReflectionRenderParams, PlanarReflectionStats } from '../renderer/PlanarReflection';
+import { PlanarReflection } from '../renderer/PlanarReflection';
 import { PostProcessing } from '../renderer/PostProcessing';
 import { CityView, SelectionHighlight } from '../renderer/SceneManager';
 import { TrafficView } from '../renderer/TrafficView';
@@ -49,6 +51,7 @@ export class Application implements UiActions {
   readonly renderer: Renderer;
   readonly materials = new Materials();
   readonly lighting = new Lighting();
+  readonly planarReflection = new PlanarReflection();
   readonly atmosphere = new Atmosphere();
   readonly post: PostProcessing;
   readonly cameraCtl: CameraController;
@@ -236,9 +239,18 @@ export class Application implements UiActions {
     const cam = this.cameraCtl.camera;
     // daytime gloom switches lights on, but they read far weaker against daylight than at night
     this.materials.update(st.night + (st.lights - st.night) * 0.45, st.windowsLit, this.elapsed, simTimeSec, lampLevel);
-    this.materials.setWeather(env.wetness, env.puddles, env.rain, this.preset.ripples);
+    const rippleEnergy = this.planarReflection.stepRipples(env.rain, env.puddles, env.wetness, realDt);
+    this.materials.setWeather(env.wetness, env.puddles, env.rain, this.preset.ripples, rippleEnergy);
     this.weatherView?.update(
-      { rain: env.rain, wind: env.wind, wetness: env.wetness, lights: st.lights, daylight: env.daylight * (1 - st.night) },
+      {
+        rain: env.rain,
+        wind: env.wind,
+        wetness: env.wetness,
+        lights: st.lights,
+        daylight: env.daylight * (1 - st.night),
+        fogDensity: st.fogDensity,
+        simTimeSec,
+      },
       cam,
       this.cameraCtl.target,
       this.cameraCtl.distance,
@@ -269,6 +281,18 @@ export class Application implements UiActions {
     this.perf.push('lighting', evalMs + (performance.now() - tApply0));
 
     this.renderer.webgl.info.reset();
+    this.renderer.webgl.getDrawingBufferSize(this.drawSizeScratch);
+    this.reflReq.renderer = this.renderer.webgl;
+    this.reflReq.scene = this.scene;
+    this.reflReq.camera = cam;
+    this.reflReq.drawingWidth = this.drawSizeScratch.x;
+    this.reflReq.drawingHeight = this.drawSizeScratch.y;
+    this.reflReq.wetness = env.wetness;
+    this.reflReq.puddles = env.puddles;
+    this.reflReq.rain = env.rain;
+    this.reflReq.dt = 0; // already stepped above for shader uniforms
+    this.planarReflection.render(this.reflReq);
+    this.perf.push('reflection', this.planarReflection.stats.lastMs);
     this.post.render(realDt);
     const cpu = performance.now() - t0;
     this.frameStats.push(realDt * 1000, cpu);
@@ -359,7 +383,7 @@ export class Application implements UiActions {
       ['Deliveries', `${t.deliveriesActive} unloading · ${p.couriers} couriers · ${t.deliveriesDone} done`],
       ['Weather', `${WEATHER_LABEL[env.weather]}${this.sim.environment.mode === 'auto' ? ' (auto)' : ''} · cloud ${pct(env.cloud)} · rain ${pct(env.rain)} · fog ${pct(env.fog)}`],
       ['Lighting', `${this.lightState.phase} · sun ${this.lightState.sunElevationDeg.toFixed(1)}° · shadow ${this.lighting.shadowConfig.mapSize}px · dyn ${this.lighting.dynamicStats.activeTotal}/${this.lighting.dynamicStats.maxTotal}`],
-      ['Surfaces', `wet ${pct(env.wetness)} · puddles ${pct(env.puddles)} · visibility ${pct(env.visibility)} · lights ${pct(env.lights)}`],
+      ['Surfaces', `wet ${pct(env.wetness)} · puddles ${pct(env.puddles)} · refl ${this.planarReflection.stats.active ? `${this.planarReflection.stats.width}×${this.planarReflection.stats.height}` : this.planarReflection.stats.fallbackOnly ? 'fallback' : 'dry'}`],
       ['Driving', `speed ×${this.traffic.conditions.speed.toFixed(2)} · headway ×${this.traffic.conditions.headway.toFixed(2)}`],
       ['Vehicles', `${t.driving} moving · ${t.parked} parked · ${t.dwelling} stopped`],
       ['Demand', `${t.target} target · ${(t.avgSpeed * 3.6).toFixed(0)} km/h avg · ${t.waiting} queued`],
@@ -402,9 +426,10 @@ export class Application implements UiActions {
     this.trafficView = new TrafficView(traffic, this.materials, this.config.render.quality, this.sim.stepDt);
     const roads = city.roads;
     this.materials.setRoadGrid(roads.originX, roads.originZ, roads.pitch, roads.roadWidth / 2);
+    this.materials.setPuddleSeed(city.seed);
     this.weatherView?.dispose();
     this.weatherView = new WeatherView(city, traffic);
-    this.weatherView.configure(this.preset.rainDrops, this.preset.wetReflections);
+    this.weatherView.configure(this.preset.rainDrops, this.preset.wetReflection.glintFallbackScale);
     this.scene.add(this.weatherView.group);
     this.trafficView.setShadowCasting(this.toggles.shadows);
     this.scene.add(this.trafficView.group);
@@ -447,6 +472,58 @@ export class Application implements UiActions {
   private readonly raycaster = new THREE.Raycaster();
   private readonly box = new THREE.Box3();
   private readonly hit = new THREE.Vector3();
+  private readonly drawSizeScratch = new THREE.Vector2();
+  private savedWeatherVisible = true;
+  private savedPedVisible = true;
+  private savedEventVisible = true;
+  private savedZoningVisible = false;
+  private savedHighlightVisible = false;
+  private readonly reflHooks: PlanarReflectionHooks = {
+    beginReflection: (includeTrees, includeDetails) => {
+      this.view?.setReflectionPass(true, includeTrees, includeDetails);
+      this.trafficView?.setReflectionPass(true, includeDetails);
+      if (this.weatherView) {
+        this.savedWeatherVisible = this.weatherView.group.visible;
+        this.weatherView.group.visible = false;
+      }
+      if (this.pedView) {
+        this.savedPedVisible = this.pedView.group.visible;
+        if (!includeDetails) this.pedView.group.visible = false;
+      }
+      if (this.eventView) {
+        this.savedEventVisible = this.eventView.group.visible;
+        if (!includeDetails) this.eventView.group.visible = false;
+      }
+      this.savedZoningVisible = this.zoning.object.visible;
+      this.zoning.object.visible = false;
+      this.savedHighlightVisible = this.highlight.object.visible;
+      this.highlight.object.visible = false;
+    },
+    endReflection: () => {
+      this.view?.setReflectionPass(false, true, true);
+      this.trafficView?.setReflectionPass(false, true);
+      if (this.weatherView) this.weatherView.group.visible = this.savedWeatherVisible;
+      if (this.pedView) this.pedView.group.visible = this.savedPedVisible;
+      if (this.eventView) this.eventView.group.visible = this.savedEventVisible;
+      this.zoning.object.visible = this.savedZoningVisible;
+      this.highlight.object.visible = this.savedHighlightVisible;
+    },
+    beginSkyReflection: (mirrorPos) => this.atmosphere.beginReflection(mirrorPos),
+    endSkyReflection: () => this.atmosphere.endReflection(),
+    bindReflection: (tex, mat, tx, ty, str, taps) => this.materials.setPlanarReflection(tex, mat, tx, ty, str, taps),
+  };
+  private readonly reflReq: PlanarReflectionRenderParams = {
+    renderer: null as unknown as THREE.WebGLRenderer,
+    scene: this.scene,
+    camera: new THREE.PerspectiveCamera(),
+    drawingWidth: 1,
+    drawingHeight: 1,
+    wetness: 0,
+    puddles: 0,
+    rain: 0,
+    dt: 0,
+    hooks: this.reflHooks,
+  };
   private readonly dynLightReq: DynamicLightUpdate = {
     camera: new THREE.PerspectiveCamera(),
     target: new THREE.Vector3(),
@@ -513,12 +590,14 @@ export class Application implements UiActions {
     this.renderer.setMaxPixelRatio(p.maxPixelRatio);
     this.adaptive.min = p.minRenderScale;
     this.lighting.setQuality(p, this.toggles.shadows);
+    this.planarReflection.setBudget(p.wetReflection);
+    this.materials.setWetSurfaceQuality(p.wetReflection.puddleQuality, p.wetReflection.rippleQuality);
     this.atmosphere.setQuality(p.atmosphereQuality, p.envRefreshHours);
     this.renderer.webgl.shadowMap.enabled = this.toggles.shadows;
     this.view?.setShadowCasting(this.toggles.shadows, this.toggles.shadows && p.treeShadows);
     this.trafficView?.setQuality(this.config.render.quality);
     this.trafficView?.setShadowCasting(this.toggles.shadows);
-    this.weatherView?.configure(p.rainDrops, p.wetReflections);
+    this.weatherView?.configure(p.rainDrops, p.wetReflection.glintFallbackScale);
     this.pedView?.setShadowCasting(this.toggles.shadows);
     this.eventView?.setShadowCasting(this.toggles.shadows);
     this.post.configure({
@@ -553,6 +632,7 @@ export class Application implements UiActions {
   private onContextRestored(): void {
     console.info('[renderer] WebGL context restored');
     this.atmosphere.resetGpu();
+    this.planarReflection.resetGpu();
     this.post.rebuild();
     this.syncPostSize();
     this.overlayMsg.classList.add('hidden');
@@ -718,6 +798,11 @@ export class Application implements UiActions {
   /** Current speed, for debugging/tests. */
   get simSpeed(): number {
     return this.speed;
+  }
+
+  /** Current planar reflection resource stats (for benchmarks and inspection). */
+  reflectionStats(): Readonly<PlanarReflectionStats> {
+    return this.planarReflection.stats;
   }
 
   get selection(): Building | null {
