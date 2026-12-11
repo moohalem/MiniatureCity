@@ -13,6 +13,17 @@ import type { DynamicLightUpdate } from '../renderer/DynamicLightPool';
 import type { PlanarReflectionHooks, PlanarReflectionRenderParams, PlanarReflectionStats } from '../renderer/PlanarReflection';
 import { PlanarReflection } from '../renderer/PlanarReflection';
 import { PostProcessing } from '../renderer/PostProcessing';
+import type { PostOpticsStats } from '../renderer/PostProcessing';
+import {
+  cloneOpticsState,
+  computeExposure,
+  computeTargetFocusDistance,
+  createResolvedGrade,
+  resolveGradeInto,
+  sanitizeOpticsState,
+  stepSmoothFocus,
+} from '../renderer/CameraOptics';
+import type { CameraOpticsState } from '../renderer/CameraOptics';
 import { CityView, SelectionHighlight } from '../renderer/SceneManager';
 import { TrafficView } from '../renderer/TrafficView';
 import { PedestrianView } from '../renderer/PedestrianView';
@@ -59,6 +70,7 @@ export class Application implements UiActions {
   readonly clock: FixedStepClock;
   readonly frameStats = new FrameStats(90);
   readonly adaptive: AdaptiveResolution;
+  readonly optics: CameraOpticsState;
 
   city!: City;
   private view: CityView | null = null;
@@ -84,6 +96,9 @@ export class Application implements UiActions {
   private preset: QualityPreset;
   private toggles: GraphicsToggles;
   private lightState: WeatheredLighting;
+  private smoothedFocus = 120;
+  private smoothedAutoExposure = 1;
+  private readonly gradeScratch = createResolvedGrade();
   private selected: Building | null = null;
   private raf = 0;
   private last = 0;
@@ -113,7 +128,12 @@ export class Application implements UiActions {
     this.cameraCtl = new CameraController(this.renderer.canvas, config.render.fov);
     this.cameraCtl.onClick = (x, y) => this.pick(x, y);
     this.post = new PostProcessing(this.renderer.webgl, this.scene, this.cameraCtl.camera);
-    this.post.tiltAmount = config.render.tiltShift;
+    this.optics = cloneOpticsState();
+    this.optics.tiltShiftEnabled = this.toggles.tiltShift;
+    this.optics.tiltBlur = config.render.tiltShift;
+    sanitizeOpticsState(this.optics);
+    this.smoothedFocus = this.optics.focusDistance;
+    this.post.tiltAmount = this.optics.tiltBlur;
     this.sim = new Simulation(config.sim);
     this.clock = new FixedStepClock(config.sim.hz, config.sim.maxStepsPerFrame);
     this.adaptive = new AdaptiveResolution(this.preset.minRenderScale);
@@ -144,6 +164,7 @@ export class Application implements UiActions {
         speed: this.speed,
         quality: config.render.quality,
         toggles: this.toggles,
+        optics: this.optics,
         tiltShift: config.render.tiltShift,
         haze: this.atmosphere.haze,
         adaptive: config.render.adaptiveResolution,
@@ -276,8 +297,22 @@ export class Application implements UiActions {
     this.dynLightReq.fogDensity = st.fogDensity;
     this.dynLightReq.rain = env.rain;
     this.lighting.updateDynamicLights(this.dynLightReq);
-    this.renderer.webgl.toneMappingExposure = st.exposure;
-    this.post.setFrameParams(st.bloom, st.warmth, st.night);
+    const targetFocus = computeTargetFocusDistance(this.cameraCtl.distance, this.optics.autoFocus, this.optics.focusDistance);
+    this.smoothedFocus = stepSmoothFocus(this.smoothedFocus, targetFocus, realDt);
+    resolveGradeInto(this.optics, this.preset.cameraOptics, st.warmth, st.night, this.gradeScratch);
+    const exp = computeExposure(
+      st.exposure,
+      this.optics.exposureEV,
+      this.gradeScratch.presetEV,
+      st.night,
+      env.rain,
+      this.optics.autoExposure,
+      this.smoothedAutoExposure,
+      realDt,
+    );
+    this.smoothedAutoExposure = exp.autoMul;
+    this.renderer.webgl.toneMappingExposure = exp.exposure;
+    this.post.setFrameParams(st.bloom, st.night, this.optics, this.gradeScratch, this.smoothedFocus);
     this.perf.push('lighting', evalMs + (performance.now() - tApply0));
 
     this.renderer.webgl.info.reset();
@@ -294,6 +329,7 @@ export class Application implements UiActions {
     this.planarReflection.render(this.reflReq);
     this.perf.push('reflection', this.planarReflection.stats.lastMs);
     this.post.render(realDt);
+    this.perf.push('post', this.post.stats.lastPostMs);
     const cpu = performance.now() - t0;
     this.frameStats.push(realDt * 1000, cpu);
     this.perf.push('frame', realDt * 1000);
@@ -384,6 +420,7 @@ export class Application implements UiActions {
       ['Weather', `${WEATHER_LABEL[env.weather]}${this.sim.environment.mode === 'auto' ? ' (auto)' : ''} · cloud ${pct(env.cloud)} · rain ${pct(env.rain)} · fog ${pct(env.fog)}`],
       ['Lighting', `${this.lightState.phase} · sun ${this.lightState.sunElevationDeg.toFixed(1)}° · shadow ${this.lighting.shadowConfig.mapSize}px · dyn ${this.lighting.dynamicStats.activeTotal}/${this.lighting.dynamicStats.maxTotal}`],
       ['Surfaces', `wet ${pct(env.wetness)} · puddles ${pct(env.puddles)} · refl ${this.planarReflection.stats.active ? `${this.planarReflection.stats.width}×${this.planarReflection.stats.height}` : this.planarReflection.stats.fallbackOnly ? 'fallback' : 'dry'}`],
+      ['Optics', `${this.post.stats.dofActive ? `DoF ${Math.round(this.smoothedFocus)}m` : 'DoF off'} · ${this.post.stats.tiltActive ? 'tilt-shift' : 'tilt off'} · ${this.optics.gradePreset} · ${this.renderer.webgl.toneMappingExposure.toFixed(2)}×`],
       ['Driving', `speed ×${this.traffic.conditions.speed.toFixed(2)} · headway ×${this.traffic.conditions.headway.toFixed(2)}`],
       ['Vehicles', `${t.driving} moving · ${t.parked} parked · ${t.dwelling} stopped`],
       ['Demand', `${t.target} target · ${(t.avgSpeed * 3.6).toFixed(0)} km/h avg · ${t.waiting} queued`],
@@ -600,12 +637,15 @@ export class Application implements UiActions {
     this.weatherView?.configure(p.rainDrops, p.wetReflection.glintFallbackScale);
     this.pedView?.setShadowCasting(this.toggles.shadows);
     this.eventView?.setShadowCasting(this.toggles.shadows);
+    const o = this.optics;
     this.post.configure({
-      enabled: p.postProcessing || this.toggles.bloom || this.toggles.tiltShift || this.toggles.ambientOcclusion,
+      enabled: p.postProcessing || this.toggles.bloom || this.toggles.tiltShift || this.toggles.ambientOcclusion || this.opticsNeedsPost(),
       msaa: p.msaaSamples,
       bloom: this.toggles.bloom,
-      tiltShift: this.toggles.tiltShift,
+      tiltShift: this.toggles.tiltShift && o.tiltShiftEnabled,
+      dof: o.dofEnabled,
       ao: this.toggles.ambientOcclusion,
+      opticsBudget: p.cameraOptics,
     });
     this.syncPostSize();
     this.frameStats.clear();
@@ -661,20 +701,60 @@ export class Application implements UiActions {
     this.config.render.quality = q;
     this.preset = QUALITY_PRESETS[q];
     this.toggles = togglesFor(this.preset);
+    this.optics.tiltShiftEnabled = this.toggles.tiltShift;
     this.applyQuality();
     this.controls.syncGraphics(q, this.toggles);
+    this.controls.syncOptics(this.optics);
     return this.toggles;
   }
 
   setToggle(name: keyof GraphicsToggles, on: boolean): void {
     this.toggles = { ...this.toggles, [name]: on };
+    if (name === 'tiltShift') this.optics.tiltShiftEnabled = on;
     this.applyQuality();
     this.controls.syncGraphics(this.config.render.quality, this.toggles);
+    if (name === 'tiltShift') this.controls.syncOptics(this.optics);
+  }
+
+  private opticsNeedsPost(): boolean {
+    const o = this.optics;
+    return (
+      o.dofEnabled ||
+      o.tiltShiftEnabled ||
+      o.gradePreset !== 'neutral' ||
+      Math.abs(o.contrast - 1) > 1e-3 ||
+      Math.abs(o.saturation - 1) > 1e-3 ||
+      Math.abs(o.temperature) > 1e-3 ||
+      Math.abs(o.tint) > 1e-3 ||
+      o.chromaticAberration
+    );
+  }
+
+  setOptics(patch: Partial<CameraOpticsState>): CameraOpticsState {
+    const prevDof = this.optics.dofEnabled;
+    const prevTilt = this.optics.tiltShiftEnabled;
+    const prevNeedsPost = this.opticsNeedsPost();
+    Object.assign(this.optics, patch);
+    sanitizeOpticsState(this.optics);
+    this.toggles = { ...this.toggles, tiltShift: this.optics.tiltShiftEnabled };
+    this.config.render.tiltShift = this.optics.tiltBlur;
+    this.post.tiltAmount = this.optics.tiltBlur;
+    this.post.tiltFocus = this.optics.tiltPosition;
+    // Only reconfigure composer when pass topology or Low-tier post activation actually changes
+    const structural =
+      prevDof !== this.optics.dofEnabled ||
+      prevTilt !== this.optics.tiltShiftEnabled ||
+      (!this.preset.postProcessing && prevNeedsPost !== this.opticsNeedsPost());
+    if (structural) {
+      this.applyQuality();
+    }
+    this.controls.syncGraphics(this.config.render.quality, this.toggles);
+    this.controls.syncOptics(this.optics);
+    return this.optics;
   }
 
   setTiltShift(v: number): void {
-    this.post.tiltAmount = v;
-    this.config.render.tiltShift = v;
+    this.setOptics({ tiltBlur: v });
   }
 
   setHaze(v: number): void {
@@ -803,6 +883,16 @@ export class Application implements UiActions {
   /** Current planar reflection resource stats (for benchmarks and inspection). */
   reflectionStats(): Readonly<PlanarReflectionStats> {
     return this.planarReflection.stats;
+  }
+
+  /** Current camera optics & post-processing stats (for benchmarks and inspection). */
+  opticsStats(): PostOpticsStats & { smoothedFocus: number; exposure: number; gradePreset: string } {
+    return {
+      ...this.post.stats,
+      smoothedFocus: +this.smoothedFocus.toFixed(2),
+      exposure: +this.renderer.webgl.toneMappingExposure.toFixed(3),
+      gradePreset: this.optics.gradePreset,
+    };
   }
 
   get selection(): Building | null {

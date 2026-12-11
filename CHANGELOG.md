@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased — Phase 7D: camera optics and cinematic rendering (2026-12-11)
+
+Adds controllable depth-aware Depth of Field, full Tilt-Shift miniature-photography controls
+(position, width, softness, angle, blur), bounded exposure and highlight roll-off, 6 restrained
+color-grading presets, toggleable subtle lens effects, and a dedicated `Camera & optics` UI section
+on top of the existing `EffectComposer` pipeline. `TrafficSystem`, Phase 6 vehicle dynamics/geometry,
+Phase 7A lighting, Phase 7B vehicle/street lights, Phase 7C wet surfaces/reflections, and v0.5.2
+golden hashes are unchanged. Phase 8 has not started. Full architecture, visual acceptance, and
+benchmarks are in `docs/phase-7d-camera-optics.md`.
+
+### Added
+
+- **Pure camera-optics & color-grading model (`src/renderer/CameraOptics.ts`):** Signed near/far
+  DoF Circle-of-Confusion math (`evaluateDofCoC`), log-space smooth focus rack (`stepSmoothFocus`),
+  horizontal & angled tilt-shift focus-band math (`evaluateTiltShiftCoC`), bounded temporally smooth
+  exposure (`computeExposure`), 6 restrained color-grading presets (`neutral`, `warm-daylight`,
+  `overcast`, `golden-hour`, `cinematic-night`, `rainy-night`), zero-allocation `resolveGradeInto`,
+  reduced-resolution blur target sizing (`computeBlurTargetSize`), and optional URL parameter parsing
+  (`parseOpticsUrlParams`).
+- **Unified reduced-res blur pass (`src/renderer/OpticsBlurPass.ts`, `opticsCoc.frag.glsl`,
+  `opticsBlur.frag.glsl`, `opticsComposite.frag.glsl`):** Replaces legacy 2× full-res 17-tap
+  tilt-shift with a single reusable 2-RT (`HalfFloatType`) reduced-resolution pass combining DoF
+  and Tilt-Shift with Karis specular prefiltering, foreground halo suppression, near-field dilation,
+  and zero-cost bypass when disabled.
+- **Upgraded linear-HDR color grade (`src/assets/shaders/grade.frag.glsl`, `PostProcessing.ts`):**
+  Adds hue-preserving HDR highlight roll-off knee above `1.35`, gentle night shadow toe lift,
+  temperature/tint/split-toning, toggleable vignette, and opt-in quality-gated subtle radial
+  chromatic aberration (`≤ 0.24%` High, `≤ 0.34%` Ultra). Attaches independent `DepthTexture`s to
+  composer MSAA targets only when DoF is active.
+- **Quality budgets & `Camera & optics` UI (`QualitySettings.ts`, `Controls.ts`, `Application.ts`,
+  `main.ts`):** Per-preset blur scales, tap counts, DoF/CA gating (`Low` disables DoF & CA;
+  `Medium`/`High`/`Ultra` scale `0.5×`/`0.5×`/`0.75×` with `13`/`17`/`21` taps), dedicated UI
+  section, `setOptics`/`opticsStats` API, and URL query parameter support.
+- **Performance (3-run median, M1 Pro `1600×1000`, vsync off):** Zero regressions vs. Phase 7C
+  `4febcf4`; `14×14 High night-rain` improves from `15.8 / 18.1 / 33.1 ms` to `15.5 / 17.8 / 31.9 ms`
+  even with full cinematic optics (DoF + Tilt-Shift + Rainy-Night grade + Vignette + CA) enabled.
+- **Tests (`tests/camera-optics.test.ts`):** 9 tests covering focus distance & smooth transitions,
+  signed DoF CoC, horizontal & angled tilt-shift bands, quality preset budgets & Low fallback,
+  exposure bounds, all 6 grading presets & neutral equivalence, blur RT resizing & `OpticsBlurPass`
+  disposal, NaN/Infinity prevention, and URL parsing (**224 passed, 1 skipped** across 19 test files).
+- **Visual evidence:** Before (`snapshots/phase-7d-baseline/`) and after (`snapshots/phase-7d/`)
+  captures covering all 15 acceptance scenarios (24 frames + `telemetry.json`).
+
 ## Unreleased — Phase 7C: wet surfaces, puddles, and reflections (2026-12-11)
 
 Adds continuous wet-asphalt shading, deterministic domain-warped drainage-guided road puddles,

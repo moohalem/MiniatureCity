@@ -9,6 +9,8 @@ import { buttonRow, checkbox, h, section, slider } from './dom';
 import type { Backdrop } from '../environment/Atmosphere';
 import type { WeatherMode } from '../simulation/Weather';
 import { WEATHER_KINDS, WEATHER_LABEL } from '../simulation/Weather';
+import type { CameraOpticsState, ColorGradePreset } from '../renderer/CameraOptics';
+import { COLOR_GRADE_LABELS, COLOR_GRADE_PRESET_IDS } from '../renderer/CameraOptics';
 
 export interface UiState {
   seed: string;
@@ -19,6 +21,7 @@ export interface UiState {
   speed: number;
   quality: QualityName;
   toggles: GraphicsToggles;
+  optics: CameraOpticsState;
   tiltShift: number;
   haze: number;
   adaptive: boolean;
@@ -40,6 +43,7 @@ export interface UiActions {
   setSpeed(speed: number): void;
   setQuality(q: QualityName): GraphicsToggles;
   setToggle(name: keyof GraphicsToggles, on: boolean): void;
+  setOptics(patch: Partial<CameraOpticsState>): CameraOpticsState;
   setTiltShift(v: number): void;
   setHaze(v: number): void;
   setAdaptive(on: boolean): void;
@@ -91,6 +95,24 @@ export class Controls {
   private readonly qualitySelect: HTMLSelectElement;
   private readonly trafficLog: HTMLElement;
   private lastLog = '';
+  private readonly opticsControls: {
+    dof: HTMLInputElement;
+    autoFocus: HTMLInputElement;
+    focusDistance: ReturnType<typeof slider>;
+    focusRange: ReturnType<typeof slider>;
+    dofBlur: ReturnType<typeof slider>;
+    tiltShift: HTMLInputElement;
+    tiltPosition: ReturnType<typeof slider>;
+    tiltWidth: ReturnType<typeof slider>;
+    tiltSoftness: ReturnType<typeof slider>;
+    tiltAngle: ReturnType<typeof slider>;
+    tiltBlur: ReturnType<typeof slider>;
+    exposureEV: ReturnType<typeof slider>;
+    autoExposure: HTMLInputElement;
+    gradePreset: HTMLSelectElement;
+    vignette: HTMLInputElement;
+    chromaticAberration: HTMLInputElement;
+  };
 
   constructor(parent: HTMLElement, state: UiState, a: UiActions) {
     this.seedInput = h('input', { type: 'text', value: state.seed, spellcheck: 'false', 'aria-label': 'City seed', maxlength: 32 });
@@ -168,9 +190,125 @@ export class Controls {
     const backdrop = h('select', { 'aria-label': 'Backdrop' });
     for (const [v, label] of [['studio', 'Studio table'], ['sky', 'Open sky']] as const) backdrop.append(h('option', { value: v, selected: v === state.backdrop }, label));
     backdrop.addEventListener('change', () => a.setBackdrop(backdrop.value as Backdrop));
-    const tilt = slider({ label: 'Miniature blur', min: 0, max: 1, step: 0.01, value: state.tiltShift, format: (v) => `${Math.round(v * 100)}%`, onInput: (v) => a.setTiltShift(v) });
     const haze = slider({ label: 'Haze', min: 0, max: 1, step: 0.01, value: state.haze, format: (v) => `${Math.round(v * 100)}%`, onInput: (v) => a.setHaze(v) });
     const adaptive = checkbox('Adaptive resolution', state.adaptive, (v) => a.setAdaptive(v));
+
+    const op = state.optics;
+    const dofChk = checkbox('Depth of field', op.dofEnabled, (v) => a.setOptics({ dofEnabled: v }));
+    const autoFocusChk = checkbox('Auto focus', op.autoFocus, (v) => a.setOptics({ autoFocus: v }));
+    const focusDistS = slider({
+      label: 'Focus distance',
+      min: 8,
+      max: 600,
+      step: 1,
+      value: Math.min(600, op.focusDistance),
+      format: (v) => `${Math.round(v)} m`,
+      onInput: (v) => {
+        autoFocusChk.input.checked = false;
+        a.setOptics({ autoFocus: false, focusDistance: v });
+      },
+    });
+    const focusRangeS = slider({
+      label: 'Focus range',
+      min: 4,
+      max: 250,
+      step: 1,
+      value: Math.min(250, op.focusRange),
+      format: (v) => `${Math.round(v)} m`,
+      onInput: (v) => a.setOptics({ focusRange: v }),
+    });
+    const dofBlurS = slider({
+      label: 'DoF blur',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: op.dofBlur,
+      format: (v) => `${Math.round(v * 100)}%`,
+      onInput: (v) => a.setOptics({ dofBlur: v }),
+    });
+    const tiltChk = checkbox('Tilt-shift', op.tiltShiftEnabled, (v) => a.setOptics({ tiltShiftEnabled: v }));
+    this.toggleInputs.set('tiltShift', tiltChk.input);
+    const vignetteChk = checkbox('Vignette', op.vignetteEnabled, (v) => a.setOptics({ vignetteEnabled: v }));
+    const tiltPosS = slider({
+      label: 'Focus band',
+      min: 0.05,
+      max: 0.95,
+      step: 0.01,
+      value: op.tiltPosition,
+      format: (v) => `${Math.round(v * 100)}%`,
+      onInput: (v) => a.setOptics({ tiltPosition: v }),
+    });
+    const tiltWidthS = slider({
+      label: 'Band width',
+      min: 0.04,
+      max: 0.45,
+      step: 0.01,
+      value: op.tiltWidth,
+      format: (v) => `${Math.round(v * 100)}%`,
+      onInput: (v) => a.setOptics({ tiltWidth: v }),
+    });
+    const tiltSoftS = slider({
+      label: 'Band softness',
+      min: 0.06,
+      max: 0.55,
+      step: 0.01,
+      value: op.tiltSoftness,
+      format: (v) => `${Math.round(v * 100)}%`,
+      onInput: (v) => a.setOptics({ tiltSoftness: v }),
+    });
+    const tiltAngleS = slider({
+      label: 'Band angle',
+      min: -35,
+      max: 35,
+      step: 1,
+      value: op.tiltAngle,
+      format: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}°`,
+      onInput: (v) => a.setOptics({ tiltAngle: v }),
+    });
+    const tiltBlurS = slider({
+      label: 'Tilt-shift blur',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: op.tiltBlur,
+      format: (v) => `${Math.round(v * 100)}%`,
+      onInput: (v) => a.setOptics({ tiltBlur: v }),
+    });
+    const exposureS = slider({
+      label: 'Exposure',
+      min: -2,
+      max: 2,
+      step: 0.05,
+      value: op.exposureEV,
+      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)} EV`,
+      onInput: (v) => a.setOptics({ exposureEV: v }),
+    });
+    const gradeSelect = h('select', { 'aria-label': 'Color grading preset' });
+    for (const id of COLOR_GRADE_PRESET_IDS) {
+      gradeSelect.append(h('option', { value: id, selected: id === op.gradePreset }, COLOR_GRADE_LABELS[id]));
+    }
+    gradeSelect.addEventListener('change', () => a.setOptics({ gradePreset: gradeSelect.value as ColorGradePreset }));
+    const autoExpChk = checkbox('Auto exposure', op.autoExposure, (v) => a.setOptics({ autoExposure: v }));
+    const caChk = checkbox('Subtle lens fringe', op.chromaticAberration, (v) => a.setOptics({ chromaticAberration: v }));
+
+    this.opticsControls = {
+      dof: dofChk.input,
+      autoFocus: autoFocusChk.input,
+      focusDistance: focusDistS,
+      focusRange: focusRangeS,
+      dofBlur: dofBlurS,
+      tiltShift: tiltChk.input,
+      tiltPosition: tiltPosS,
+      tiltWidth: tiltWidthS,
+      tiltSoftness: tiltSoftS,
+      tiltAngle: tiltAngleS,
+      tiltBlur: tiltBlurS,
+      exposureEV: exposureS,
+      autoExposure: autoExpChk.input,
+      gradePreset: gradeSelect,
+      vignette: vignetteChk.input,
+      chromaticAberration: caChk.input,
+    };
 
     const density = slider({ label: 'Traffic density', min: 0, max: 2, step: 0.05, value: state.trafficDensity, format: (v) => `${Math.round(v * 100)}%`, onInput: (v) => a.setTrafficDensity(v) });
     const incidents = checkbox('Random incidents', state.incidents, (v) => a.setIncidents(v));
@@ -215,11 +353,26 @@ export class Controls {
       section('City life', this.dayLabel, holiday.root, start.root, this.eventList),
       section('View', presets.root, rot.root, h('div', { class: 'grid2' }, auto.root, zoning.root)),
       section(
+        'Camera & optics',
+        h('div', { class: 'grid2' }, dofChk.root, autoFocusChk.root),
+        focusDistS.root,
+        focusRangeS.root,
+        dofBlurS.root,
+        h('div', { class: 'grid2' }, tiltChk.root, vignetteChk.root),
+        tiltPosS.root,
+        tiltWidthS.root,
+        tiltSoftS.root,
+        tiltAngleS.root,
+        tiltBlurS.root,
+        h('div', { class: 'row' }, h('label', { text: 'Color grade' }), gradeSelect),
+        exposureS.root,
+        h('div', { class: 'grid2' }, autoExpChk.root, caChk.root),
+      ),
+      section(
         'Graphics',
         h('div', { class: 'row' }, h('label', { text: 'Quality' }), quality),
         h('div', { class: 'row' }, h('label', { text: 'Backdrop' }), backdrop),
-        h('div', { class: 'grid2' }, tog('shadows', 'Shadows'), tog('bloom', 'Glow (bloom)'), tog('tiltShift', 'Tilt-shift'), tog('ambientOcclusion', 'Ambient occl.')),
-        tilt.root,
+        h('div', { class: 'grid2' }, tog('shadows', 'Shadows'), tog('bloom', 'Glow (bloom)'), tog('ambientOcclusion', 'Ambient occl.')),
         haze.root,
         adaptive.root,
       ),
@@ -273,6 +426,27 @@ export class Controls {
   syncGraphics(quality: QualityName, toggles: GraphicsToggles): void {
     this.qualitySelect.value = quality;
     for (const [k, input] of this.toggleInputs) input.checked = toggles[k];
+  }
+
+  /** Reflect camera optics settings changed elsewhere (URL, quality change, debug API). */
+  syncOptics(o: Readonly<CameraOpticsState>): void {
+    const c = this.opticsControls;
+    c.dof.checked = o.dofEnabled;
+    c.autoFocus.checked = o.autoFocus;
+    c.focusDistance.set(Math.min(600, o.focusDistance));
+    c.focusRange.set(Math.min(250, o.focusRange));
+    c.dofBlur.set(o.dofBlur);
+    c.tiltShift.checked = o.tiltShiftEnabled;
+    c.tiltPosition.set(o.tiltPosition);
+    c.tiltWidth.set(o.tiltWidth);
+    c.tiltSoftness.set(o.tiltSoftness);
+    c.tiltAngle.set(o.tiltAngle);
+    c.tiltBlur.set(o.tiltBlur);
+    c.exposureEV.set(o.exposureEV);
+    c.autoExposure.checked = o.autoExposure;
+    c.gradePreset.value = o.gradePreset;
+    c.vignette.checked = o.vignetteEnabled;
+    c.chromaticAberration.checked = o.chromaticAberration;
   }
 
   setAutoRotate(on: boolean): void {

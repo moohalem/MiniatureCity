@@ -2,6 +2,7 @@ import type { QualityName } from '../core/Config';
 import type { WeatherLightingTier } from '../environment/DayNight';
 import type { DynamicLightBudget } from './DynamicLightPool';
 import type { WetReflectionBudget } from './WetSurface';
+import type { CameraOpticsBudget } from './CameraOptics';
 import { REFLECTION_WHEEL_SEGMENTS } from './vehicles/WheelGeometry';
 
 export type AtmosphereQuality = 'reduced' | 'standard' | 'enhanced';
@@ -29,6 +30,8 @@ export interface QualityPreset {
   dynamicLights: DynamicLightBudget;
   /** Phase 7C bounded wet-surface, puddle, ripple, and planar-reflection budgets. */
   wetReflection: WetReflectionBudget;
+  /** Phase 7D bounded camera-optics (DoF, tilt-shift, subtle lens effects) budgets. */
+  cameraOptics: CameraOpticsBudget;
   msaaSamples: number;
   postProcessing: boolean;
   bloom: boolean;
@@ -79,6 +82,17 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       rippleQuality: 0,
       glintFallbackScale: 1.0,
     },
+    cameraOptics: {
+      dofSupported: false,
+      tiltShiftSupported: true,
+      blurScale: 0.35,
+      maxBlurWidth: 640,
+      maxBlurHeight: 400,
+      blurHalfTaps: 4,
+      maxBlurRadiusPx: 6,
+      allowChromaticAberration: false,
+      maxChromaticAberration: 0,
+    },
     msaaSamples: 0,
     postProcessing: false,
     bloom: false,
@@ -121,6 +135,17 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       puddleQuality: 1,
       rippleQuality: 1,
       glintFallbackScale: 0.08,
+    },
+    cameraOptics: {
+      dofSupported: true,
+      tiltShiftSupported: true,
+      blurScale: 0.5,
+      maxBlurWidth: 960,
+      maxBlurHeight: 600,
+      blurHalfTaps: 6,
+      maxBlurRadiusPx: 9,
+      allowChromaticAberration: false,
+      maxChromaticAberration: 0,
     },
     msaaSamples: 2,
     postProcessing: true,
@@ -165,6 +190,17 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       rippleQuality: 2,
       glintFallbackScale: 0,
     },
+    cameraOptics: {
+      dofSupported: true,
+      tiltShiftSupported: true,
+      blurScale: 0.5,
+      maxBlurWidth: 1280,
+      maxBlurHeight: 800,
+      blurHalfTaps: 8,
+      maxBlurRadiusPx: 12,
+      allowChromaticAberration: true,
+      maxChromaticAberration: 0.0024,
+    },
     msaaSamples: 4,
     postProcessing: true,
     bloom: true,
@@ -207,6 +243,17 @@ export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
       puddleQuality: 2,
       rippleQuality: 3,
       glintFallbackScale: 0,
+    },
+    cameraOptics: {
+      dofSupported: true,
+      tiltShiftSupported: true,
+      blurScale: 0.75,
+      maxBlurWidth: 1600,
+      maxBlurHeight: 1000,
+      blurHalfTaps: 10,
+      maxBlurRadiusPx: 16,
+      allowChromaticAberration: true,
+      maxChromaticAberration: 0.0034,
     },
     msaaSamples: 4,
     postProcessing: true,

@@ -21,7 +21,7 @@ You need Node.js 20 or newer.
 | `npm run bench:soak [-- --minutes 3]` | Soak benchmark of the built file: 8×8 and 14×14 × normal (100%) and high (200%) population at High, 8× speed, automatic weather. Samples frame and tick percentiles, heap, agents and GPU resources every 30 s to show any degradation over time. Writes `bench/results/soak.json`. |
 | `node scripts/snapshot.mjs <url> <dir> --steps '<json>'` | Scriptable headless-Chrome screenshots and console capture. Used for visual checks. |
 
-URL parameters: `?seed=harbor&size=10&quality=low|medium|high|ultra&hour=21.5&weather=heavy-rain` (weather: `auto`, `clear`, `cloudy`, `overcast`, `light-rain`, `rain`, `heavy-rain`, `fog`).
+URL parameters: `?seed=harbor&size=10&quality=low|medium|high|ultra&hour=21.5&weather=heavy-rain` (weather: `auto`, `clear`, `cloudy`, `overcast`, `light-rain`, `rain`, `heavy-rain`, `fog`; optional camera optics: `dof=1&focus=95&focusRange=24&dofBlur=0.6&tilt=1&tiltPos=0.5&tiltWidth=0.14&tiltAngle=0&tiltBlur=0.55&ev=0&grade=neutral|warm-daylight|overcast|golden-hour|cinematic-night|rainy-night&vignette=1&ca=0`).
 In the browser console, `window.miniatureCity` is the running `Application`, for debugging.
 
 ## Controls
@@ -69,7 +69,8 @@ src/
 │                           Lighting (allocation-free directional/hemi + DynamicLightPool),
 │                           PlanarReflection + WetSurface (bounded y = 0 planar reflections, organic puddles, ripples),
 │                           Shadows (texel-snapped frustum, adaptive bias, 16-tap PCF),
-│                           PostProcessing, QualitySettings (+ adaptive resolution & light budgets), Models,
+│                           PostProcessing, OpticsBlurPass, CameraOptics (unified DoF/tilt-shift, presets, exposure),
+│                           QualitySettings (+ adaptive resolution, light/reflection/optics budgets), Models,
 │                           TrafficView + VehicleModels (instanced vehicles, headlight beams, brake/emergency spills, signals, shelters),
 │                           vehicles/ (BodyGeometry, BodyStyles, BodyMotion, WheelGeometry,
 │                           WheelLayout, VehicleWheels, VehicleLights, RenderPose),
@@ -102,9 +103,13 @@ src/
 
 ### Rendering pipeline
 
-Render (HDR, MSAA) → GTAO (Ultra) → bloom → tilt-shift (two-pass separable) →
-colour grade → output (ACES tone mapping + sRGB). With post-processing off (Low),
-the scene renders straight to the canvas. The shadow camera is fitted to the city
+Render (HDR, MSAA + resolved DepthTexture when DoF is enabled) → GTAO (Ultra) → bloom →
+unified reduced-res `OpticsBlurPass` (depth-aware Depth of Field and/or horizontal/angled
+Tilt-Shift miniature photography, bypassed when off) → cinematic colour grade (highlight roll-off,
+shadow toe preservation, 6 optional presets, optional subtle radial CA, toggleable vignette) →
+output (ACES tone mapping with bounded exposure + sRGB). With post-processing off (Low default),
+the scene renders straight to the canvas. See `docs/phase-7d-camera-optics.md` for full camera-optics
+architecture, presets, and benchmarks. The shadow camera is fitted to the city
 (and, with the studio backdrop, the table around it) from the light's view each frame.
 Shadows use a 16-tap PCF filter whose blur radius is fixed in metres, so softness does
 not change with zoom or shadow-map size.
@@ -116,12 +121,12 @@ The plinth has a wooden lip and a brass nameplate naming the city. Vehicles also
 contact shadows, so they stay grounded on every quality preset. The sky is captured into a PMREM environment map
 only when the light changes noticeably.
 
-| Preset | Pixel ratio | Shadows | MSAA | Post | AO |
+| Preset | Pixel ratio | Shadows | MSAA | Post / Optics | AO |
 | --- | --- | --- | --- | --- | --- |
-| Low | 1 | 1024, no tree shadows | – | off | – |
-| Medium | 1.5 | 2048 | 2× | bloom, tilt-shift | – |
-| High | 2 | 4096 | 4× | bloom, tilt-shift | – |
-| Ultra | 2 | 4096 | 4× | bloom, tilt-shift | GTAO |
+| Low | 1 | 1024, no tree shadows | – | off by default (lightweight `0.35×` tilt-shift if enabled, DoF off) | – |
+| Medium | 1.5 | 2048 | 2× | bloom, `0.5×` DoF & tilt-shift (13-tap), grade | – |
+| High | 2 | 4096 | 4× | bloom, `0.5×` DoF & tilt-shift (17-tap), grade, subtle CA | – |
+| Ultra | 2 | 4096 | 4× | bloom, `0.75×` DoF & tilt-shift (21-tap), grade, subtle CA | GTAO |
 
 Adaptive resolution lowers the render scale, down to a per-preset floor, when frames stay
 above about 21 ms, and raises it again when there is headroom.

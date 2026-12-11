@@ -4,6 +4,7 @@ import './ui/styles.css';
 import { Application } from './core/Application';
 import { cloneConfig } from './core/Config';
 import type { QualityName } from './core/Config';
+import { parseOpticsUrlParams } from './renderer/CameraOptics';
 
 declare global {
   interface Window {
@@ -51,6 +52,8 @@ function boot(): void {
   window.miniatureCity = app;
   const weather = q.get('weather');
   if (weather === 'auto' || (WEATHER_KINDS as readonly string[]).includes(weather ?? '')) app.setWeather(weather as WeatherMode, true);
+  const opticsPatch = parseOpticsUrlParams(q);
+  if (Object.keys(opticsPatch).length > 0) app.setOptics(opticsPatch);
   app.start();
   document.getElementById('boot')?.remove();
 }
