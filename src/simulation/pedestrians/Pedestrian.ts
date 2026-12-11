@@ -110,6 +110,9 @@ export interface Pedestrian {
 
   // --- motion
   v: number;
+  /** Immutable baseline solo walking speed (m/s), established at creation. */
+  readonly baseV0: number;
+  /** Current effective desired walking speed (m/s), derived from `baseV0` and temporary group modifiers. */
   v0: number;
   x: number;
   z: number;
@@ -142,7 +145,7 @@ export interface Pedestrian {
   trips: number;
 }
 
-export function makePedestrian(id: number, role: PedRole, household: number, home: number): Pedestrian {
+export function makePedestrian(id: number, role: PedRole, household: number, home: number, baseV0 = 1.3): Pedestrian {
   return {
     id,
     role,
@@ -183,7 +186,8 @@ export function makePedestrian(id: number, role: PedRole, household: number, hom
     seat: -1,
     spot: -1,
     v: 0,
-    v0: 1.3,
+    baseV0,
+    v0: baseV0,
     x: 0,
     z: 0,
     y: 0,

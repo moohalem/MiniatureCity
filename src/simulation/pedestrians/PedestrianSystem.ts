@@ -15,6 +15,8 @@ import type { CityLifeGate, CrosswalkGate, TrafficSystem } from '../traffic/Traf
 import type { Vehicle } from '../traffic/Vehicle';
 import type { Slot } from '../traffic/TrafficNetwork';
 import type { CityEvent, EventSystem } from '../events/CityEvents';
+import type { ScheduleDay } from '../Calendar';
+import type { ClockView, TimeJumpAware } from '../SimTime';
 import type { Agent, Goal, LocalMove, Pedestrian, PedRole, PedState, Purpose } from './Pedestrian';
 import { BOTTOMS, HAIRS, PED_MODELS, PED_STATES, SKINS, TOPS, makePedestrian } from './Pedestrian';
 import type { CurbAccess, Crossing, PEdge, PNode, Seat, Spot } from './PedNetwork';
@@ -107,7 +109,7 @@ interface Group {
   members: number[];
 }
 
-export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
+export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAware {
   readonly net: PedNetwork;
   readonly peds: Pedestrian[] = [];
   readonly groups: (Group | null)[] = [];
@@ -116,6 +118,10 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
   population: number;
   time = 0;
   day = 0;
+  /** Last authoritative game-clock values received via step() or onTimeJump(). */
+  absHour = 0;
+  dayOfWeek = 0;
+  dayKind: ScheduleDay = 'weekday';
   /** Rain intensity 0..1 from the environment. */
   rain = 0;
   /** City events people may visit (and that need crews). */
@@ -145,7 +151,6 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
   private cursor = 0;
   private manageTimer = 0;
   private statsTimer = 0;
-  private lastHour = -1;
   private target = 0;
   private hour = 12;
   /** Set by avoid(): the walker is held up behind a queue. */
@@ -181,6 +186,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
   private gw = 1;
   private gh = 1;
   private cellStart = new Int32Array(1);
+  private cellFill = new Int32Array(0);
   private cellItems = new Int32Array(0);
   private cellOf = new Int32Array(0);
 
@@ -212,7 +218,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     this.gz0 = bb.z0 - 4;
     this.gw = Math.ceil((bb.x1 - bb.x0 + 8) / this.cell);
     this.gh = Math.ceil((bb.z1 - bb.z0 + 8) / this.cell);
-    this.cellStart = new Int32Array(this.gw * this.gh + 1);
+    const cells = this.gw * this.gh;
+    this.cellStart = new Int32Array(cells + 1);
+    this.cellFill = new Int32Array(cells);
     for (const b of city.buildings) {
       if (!reachable(b)) continue;
       let a = this.doorsByBlock.get(b.blockId);
@@ -259,8 +267,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
         const child = size >= 3 && k >= 2;
         const q = rng.next();
         const role: PedRole = child ? 'child' : q < 0.64 ? 'worker' : q < 0.84 ? 'retiree' : 'student';
-        const p = makePedestrian(this.peds.length, role, hh, home);
-        this.dress(p, rng);
+        const p = this.makeDressed(this.peds.length, role, hh, home, rng);
         p.until = rng.range(0, 90);
         if (role === 'worker') p.work = this.pickJob(home, rng);
         else if (role === 'student') p.work = this.pickSchool(home, rng);
@@ -273,16 +280,27 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     this.cellOf = new Int32Array(this.peds.length);
   }
 
-  private dress(p: Pedestrian, rng: Rng): void {
-    p.model = rng.int(0, PED_MODELS - 1);
-    p.top = rng.int(0, TOPS.length - 1);
-    p.bottom = rng.int(0, BOTTOMS.length - 1);
-    p.skin = rng.int(0, SKINS.length - 1);
-    p.hair = p.role === 'retiree' && rng.chance(0.75) ? 4 : rng.int(0, HAIRS.length - 1);
-    p.scale = p.role === 'child' ? rng.range(0.56, 0.7) : rng.range(0.93, 1.07);
-    p.v0 = p.role === 'retiree' ? rng.range(0.95, 1.2) : p.role === 'child' ? 1.25 : rng.range(1.2, 1.55);
-    p.latPref = rng.range(0.15, 0.55);
-    p.phase = rng.range(0, Math.PI * 2);
+  /** Construct a pedestrian with immutable `baseV0` and seeded appearance (preserving exact RNG draw order). */
+  private makeDressed(id: number, role: PedRole, household: number, home: number, rng: Rng): Pedestrian {
+    const model = rng.int(0, PED_MODELS - 1);
+    const top = rng.int(0, TOPS.length - 1);
+    const bottom = rng.int(0, BOTTOMS.length - 1);
+    const skin = rng.int(0, SKINS.length - 1);
+    const hair = role === 'retiree' && rng.chance(0.75) ? 4 : rng.int(0, HAIRS.length - 1);
+    const scale = role === 'child' ? rng.range(0.56, 0.7) : rng.range(0.93, 1.07);
+    const baseV0 = role === 'retiree' ? rng.range(0.95, 1.2) : role === 'child' ? 1.25 : rng.range(1.2, 1.55);
+    const latPref = rng.range(0.15, 0.55);
+    const phase = rng.range(0, Math.PI * 2);
+    const p = makePedestrian(id, role, household, home, baseV0);
+    p.model = model;
+    p.top = top;
+    p.bottom = bottom;
+    p.skin = skin;
+    p.hair = hair;
+    p.scale = scale;
+    p.latPref = latPref;
+    p.phase = phase;
+    return p;
   }
 
   private pickJob(home: number, rng: Rng): number {
@@ -322,22 +340,32 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
 
   // ------------------------------------------------------------------ stepping
 
-  step(dt: number, hour: number, weekend: boolean, rain: number = this.rain): void {
+  step(dt: number, hour: number, weekend: boolean, rain: number = this.rain, clock?: ClockView): void {
     this.time += dt;
     this.rain = rain;
-    if (this.lastHour >= 0 && hour < this.lastHour - 12) this.day++;
-    this.lastHour = hour;
-    this.hour = hour;
+    if (clock) {
+      this.absHour = clock.absHour;
+      this.day = clock.day;
+      this.hour = clock.hour;
+      this.dayOfWeek = clock.dayOfWeek;
+      this.dayKind = clock.dayKind;
+      this.weekend = clock.dayKind !== 'weekday';
+    } else {
+      this.absHour = hour;
+      this.day = Math.floor(hour / 24);
+      this.hour = ((hour % 24) + 24) % 24;
+      this.dayKind = weekend ? 'weekend' : 'weekday';
+      this.weekend = weekend;
+    }
     for (const c of this.net.crossings) {
       c.claim = false;
       c.waiting = 0;
     }
-    this.weekend = weekend;
     this.findSirens();
     this.manageTimer -= dt;
     if (this.manageTimer <= 0) {
       this.manageTimer = 0.5;
-      this.manageTrips(hour, weekend);
+      this.manageTrips(this.hour, this.weekend);
       this.manageStaff();
       this.manageEvents();
     }
@@ -361,6 +389,26 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     if (this.statsTimer <= 0) {
       this.statsTimer = 1;
       this.stats = this.computeStats();
+    }
+  }
+
+  /**
+   * Authoritative clock-jump notification from `Simulation.setHour` / `setAbsHour`.
+   * Keeps calendar state synchronized and clears future daily markers on backward jumps.
+   */
+  onTimeJump(beforeAbsH: number, afterAbsH: number, clock: ClockView): void {
+    this.absHour = clock.absHour;
+    this.day = clock.day;
+    this.hour = clock.hour;
+    this.dayOfWeek = clock.dayOfWeek;
+    this.dayKind = clock.dayKind;
+    this.weekend = clock.dayKind !== 'weekday';
+    if (afterAbsH < beforeAbsH) {
+      for (let i = 0; i < this.residents; i++) {
+        const p = this.peds[i] as Pedestrian;
+        if (p.workedDay > clock.day || (p.workedDay === clock.day && clock.hour < 6.8)) p.workedDay = -1;
+        if (p.lunchDay > clock.day || (p.lunchDay === clock.day && clock.hour < 11.8)) p.lunchDay = -1;
+      }
     }
   }
 
@@ -635,7 +683,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     if (ids.length > 1 && p.group < 0) this.makeGroup(ids);
     const members = this.groupOf(p);
     const wentOut = members.filter((id) => (this.peds[id] as Pedestrian).building >= 0).length;
-    const groupV = Math.min(...members.map((id) => (this.peds[id] as Pedestrian).v0)) * (members.length > 1 ? 0.92 : 1);
+    const groupV = this.effectiveGroupSpeed(members);
     for (const id of members) {
       const q = this.peds[id] as Pedestrian;
       this.releasePlace(q);
@@ -661,10 +709,19 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
         q.local = { x: N.x, z: N.z, hx: q.hx, hz: q.hz, then: 'path', speed: 0.9 };
         q.state = 'walking';
       }
-      if (q.group >= 0 && q.slot > 0) q.v0 = groupV;
+      q.v0 = members.length > 1 ? groupV : q.baseV0;
     }
-    p.v0 = members.length > 1 ? groupV : p.v0;
     return wentOut;
+  }
+
+  /** Derive temporary group walking speed from members' immutable `baseV0` (never mutating `baseV0`). */
+  private effectiveGroupSpeed(members: readonly number[]): number {
+    let minBase = Infinity;
+    for (let i = 0; i < members.length; i++) {
+      const bv = (this.peds[members[i] as number] as Pedestrian).baseV0;
+      if (bv < minBase) minBase = bv;
+    }
+    return members.length > 1 ? minBase * 0.92 : minBase;
   }
 
   private exitBuilding(q: Pedestrian, doorNode: number): void {
@@ -707,10 +764,18 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     if (g) {
       g.members = g.members.filter((id) => id !== p.id);
       if (g.members.length <= 1) this.disband(p.group);
-      else g.members.forEach((id, k) => ((this.peds[id] as Pedestrian).slot = k));
+      else {
+        const groupV = this.effectiveGroupSpeed(g.members);
+        g.members.forEach((id, k) => {
+          const m = this.peds[id] as Pedestrian;
+          m.slot = k;
+          m.v0 = groupV;
+        });
+      }
     }
     p.group = -1;
     p.slot = 0;
+    p.v0 = p.baseV0;
   }
 
   private disband(gid: number): void {
@@ -720,6 +785,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
       const q = this.peds[id] as Pedestrian;
       q.group = -1;
       q.slot = 0;
+      q.v0 = q.baseV0;
     }
     this.groups[gid] = null;
   }
@@ -1110,10 +1176,15 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
 
   private buildHash(): void {
     const start = this.cellStart;
+    const cells = this.gw * this.gh;
+    if (this.cellFill.length < cells) this.cellFill = new Int32Array(cells);
+    const fill = this.cellFill;
     start.fill(0);
     const n = this.peds.length;
+    if (this.cellItems.length < n) this.cellItems = new Int32Array(n);
+    if (this.cellOf.length < n) this.cellOf = new Int32Array(n);
     const cellOf = this.cellOf;
-    const cells = this.gw * this.gh;
+    const cellItems = this.cellItems;
     for (let i = 0; i < n; i++) {
       const p = this.peds[i] as Pedestrian;
       if (p.building >= 0 || p.ride >= 0) {
@@ -1126,12 +1197,15 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
       cellOf[i] = c;
       start[c + 1] = (start[c + 1] as number) + 1;
     }
-    for (let c = 0; c < cells; c++) start[c + 1] = (start[c + 1] as number) + (start[c] as number);
-    const fill = new Int32Array(start.subarray(0, cells));
+    for (let c = 0; c < cells; c++) {
+      const s = start[c] as number;
+      fill[c] = s;
+      start[c + 1] = (start[c + 1] as number) + s;
+    }
     for (let i = 0; i < n; i++) {
       const c = cellOf[i] as number;
       if (c < 0) continue;
-      this.cellItems[fill[c] as number] = i;
+      cellItems[fill[c] as number] = i;
       fill[c] = (fill[c] as number) + 1;
     }
   }
@@ -1557,9 +1631,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     ];
     for (const [agent, n] of counts) {
       for (let k = 0; k < n; k++) {
-        const p = makePedestrian(this.peds.length, 'worker', -1, this.offBuilding);
+        const p = this.makeDressed(this.peds.length, 'worker', -1, this.offBuilding, rng);
         p.agent = agent;
-        this.dress(p, rng);
         // couriers in brown, crews in hi-vis orange
         if (agent === 'courier') p.top = 10;
         if (agent === 'crew' && k < 12) p.top = 6;
@@ -1877,7 +1950,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate {
     const dist = Math.hypot(tx - fx, tz - fz);
     const wet = this.rain > 0.2;
     if (dist < (wet ? 170 : 250)) return null;
-    const v = Math.max(0.8, p.v0);
+    const v = Math.max(0.8, p.baseV0);
     const walkPenalty = 1 + 1.2 * this.rain;
     const walkOnly = ((dist * 1.3) / v) * walkPenalty;
     let best = walkOnly * 0.8;

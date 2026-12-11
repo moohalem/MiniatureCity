@@ -14,9 +14,11 @@ import { world } from './support/world';
 const DEG = Math.PI / 180;
 const cot = (a: number) => 1 / Math.tan(a);
 
-// v0.5.2 (before Phase 6A), measured with tests/support/trafficHash.ts on the v0.5.2 tree:
-// 3 game hours from 06:00 on a Thursday, traffic hashed every 5 game minutes, people at the end.
-const GOLDEN = [
+// Legacy v0.5.2 (before Phase 6A) golden compatibility contract, measured with tests/support/trafficHash.ts
+// on the v0.5.2 tree: 3 game hours from 06:00 on a Thursday, traffic hashed every 5 game minutes, people at the end.
+// P1 policy: these hashes are frozen under `cityLife: false` and must never be silently regenerated.
+// Future Phase 8B+ City Life deterministic hashes belong in a separate `cityLife: true` suite.
+const LEGACY_V052_GOLDEN = [
   { seed: 'miniature', n: 8, pop: 1, traffic: '379bf468', people: 'd9d75f3d' },
   { seed: 'harbor', n: 6, pop: 1, traffic: 'b2a26e92', people: '5d0e4c05' },
   { seed: 'alpha', n: 10, pop: 2, traffic: 'dad9fe5e', people: '0812fe1a' },
@@ -33,10 +35,10 @@ function sliceEq(a: Float32Array, b: Float32Array, id: number): boolean {
   return true;
 }
 
-describe('6A · traffic is unchanged', () => {
-  for (const g of GOLDEN) {
-    it(`${g.seed} ${g.n}×${g.n} at ${g.pop * 100} %: 3 h of traffic and people hash as in v0.5.2`, () => {
-      const r = goldenRun(() => world(g.seed, g.n, g.pop), 3);
+describe('6A · legacy v0.5.2 golden contract (cityLife: false)', () => {
+  for (const g of LEGACY_V052_GOLDEN) {
+    it(`${g.seed} ${g.n}×${g.n} at ${g.pop * 100} % [legacy cityLife:false]: 3 h of traffic and people hash as in v0.5.2`, () => {
+      const r = goldenRun(() => world(g.seed, g.n, g.pop, 6, 4, 'auto', true, true, { cityLife: false }), 3);
       expect(r.traffic).toBe(g.traffic);
       expect(r.people).toBe(g.people);
       expect(r.rescues).toBe(0);
@@ -45,7 +47,7 @@ describe('6A · traffic is unchanged', () => {
 
   it('the same city with the dynamics switched off moves identically', () => {
     const run = (on: boolean) => {
-      const w = world('alpha', 8, 1, 7.5, 4, 'auto', true, on);
+      const w = world('alpha', 8, 1, 7.5, 4, 'auto', true, on, { cityLife: false });
       expect(!!w.tr.dynamics).toBe(on);
       const h = new Hasher();
       for (let i = 1; i <= 1800; i++) {
@@ -59,7 +61,7 @@ describe('6A · traffic is unchanged', () => {
 
   it('is deterministic: the same seed gives the same dynamics state', () => {
     const run = () => {
-      const w = world('harbor', 6, 1, 8);
+      const w = world('harbor', 6, 1, 8, 4, 'auto', true, true, { cityLife: false });
       for (let i = 0; i < 900; i++) w.sim.step();
       const h = new Hasher();
       for (const x of dyn(w).cur) h.num(x);

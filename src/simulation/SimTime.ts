@@ -1,7 +1,32 @@
 /** Game calendar time. Pure data; advanced only by the fixed-step simulation. */
+import type { ScheduleDay } from './Calendar';
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 export type DayType = 'weekday' | 'weekend';
+
+/**
+ * Immutable, authoritative view of the simulation game clock and calendar.
+ * Subsystems consume this read-only view instead of maintaining independent day counters.
+ */
+export interface ClockView {
+  /** Absolute game hours since day 0, 00:00. */
+  readonly absHour: number;
+  /** Hour of the current day in [0, 24). */
+  readonly hour: number;
+  /** 0-based simulation day number. */
+  readonly day: number;
+  /** Day of week: 0 = Monday … 6 = Sunday. */
+  readonly dayOfWeek: number;
+  /** Active schedule day kind: weekday, weekend, or holiday. */
+  readonly dayKind: ScheduleDay;
+  /** Current game seconds per simulated second. */
+  readonly timeScale: number;
+}
+
+/** Optional lifecycle hook for simulation subsystems that reconcile state on clock jumps. */
+export interface TimeJumpAware {
+  onTimeJump(beforeAbsH: number, afterAbsH: number, clock: ClockView): void;
+}
 
 const DAY = 86400;
 
@@ -50,6 +75,11 @@ export class SimTime {
     let s = this.day * DAY + h * 3600;
     if (forwardOnly && s < this.seconds) s += DAY;
     this.seconds = s;
+  }
+
+  /** Jump to an absolute game hour since day 0, 00:00 (clamped to ≥ 0). */
+  setAbsHour(absHour: number): void {
+    this.seconds = Math.max(0, absHour * 3600);
   }
 
   /** "HH:MM" for a given hour value (defaults to now). */

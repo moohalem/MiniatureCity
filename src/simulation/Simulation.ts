@@ -1,6 +1,7 @@
 import type { SimConfig } from '../core/Config';
 import { EventBus } from '../core/EventBus';
 import { SimTime } from './SimTime';
+import type { ClockView, TimeJumpAware } from './SimTime';
 import type { TrafficSystem } from './traffic/TrafficSystem';
 import type { PedestrianSystem } from './pedestrians/PedestrianSystem';
 import type { WeatherMode } from './Weather';
@@ -11,11 +12,15 @@ import type { ScheduleDay } from './Calendar';
 import { hashString } from '../core/Random';
 import type { EventSystem } from './events/CityEvents';
 
+export type { ClockView, TimeJumpAware };
+
 export interface SimEvents {
   /** Fired once each time the game clock crosses a whole hour. */
   hour: { hour: number; day: number };
   /** Fired when a new game day starts. */
   day: { day: number; dayOfWeek: number };
+  /** Fired whenever the game clock is explicitly jumped forward or backward. */
+  timeJump: { beforeAbsH: number; afterAbsH: number; clock: ClockView };
 }
 
 /**
@@ -43,11 +48,34 @@ export class Simulation {
   calendar = new Calendar(hashString('miniature'));
   /** City events and incidents for the current city. */
   cityEvents: EventSystem | null = null;
+  /** Reusable, frozen, authoritative view of the simulation clock (zero per-tick allocation). */
+  readonly clock: ClockView;
 
   constructor(cfg: SimConfig) {
     this.time = new SimTime(cfg.startHour, cfg.startDayOfWeek, cfg.timeScale);
     this.stepDt = 1 / cfg.hz;
     this.environment = new Environment('miniature', this.time.hour);
+    const sim = this;
+    this.clock = Object.freeze<ClockView>({
+      get absHour() {
+        return sim.absHour;
+      },
+      get hour() {
+        return sim.time.hour;
+      },
+      get day() {
+        return sim.time.day;
+      },
+      get dayOfWeek() {
+        return sim.time.dayOfWeek;
+      },
+      get dayKind() {
+        return sim.dayKind;
+      },
+      get timeScale() {
+        return sim.time.timeScale;
+      },
+    });
   }
 
   /** Absolute game hours since day 0. */
@@ -89,13 +117,27 @@ export class Simulation {
     this.environment.mode = mode;
   }
 
-  /** Move the clock to an hour; the weather jumps to what that time brings. */
-  setHour(hour: number): void {
+  /** Move the clock to an hour of the current day (or next day if `forwardOnly`); notifies subsystems of the jump. */
+  setHour(hour: number, forwardOnly = false): void {
     const before = this.absHour;
-    this.time.setHour(hour);
-    this.environment.settle(this.absHour);
-    if (this.absHour < before) this.cityEvents?.rewind(this.absHour);
+    this.time.setHour(hour, forwardOnly);
+    this.applyTimeJump(before);
+  }
+
+  /** Move the clock to an absolute game hour since day 0, 00:00; notifies subsystems of the jump. */
+  setAbsHour(absHour: number): void {
+    const before = this.absHour;
+    this.time.setAbsHour(absHour);
+    this.applyTimeJump(before);
+  }
+
+  private applyTimeJump(beforeAbsH: number): void {
+    const afterAbsH = this.absHour;
+    this.environment.settle(afterAbsH);
+    if (afterAbsH < beforeAbsH) this.cityEvents?.rewind(afterAbsH);
     this.planEvents();
+    this.pedestrians?.onTimeJump(beforeAbsH, afterAbsH, this.clock);
+    this.events.emit('timeJump', { beforeAbsH, afterAbsH, clock: this.clock });
   }
 
   step(): void {
@@ -127,7 +169,7 @@ export class Simulation {
     }
     if (this.pedestrians) {
       const t0 = performance.now();
-      this.pedestrians.step(this.stepDt, this.time.hour, weekend, env.rain);
+      this.pedestrians.step(this.stepDt, this.time.hour, weekend, env.rain, this.clock);
       this.pedestrianMs += performance.now() - t0;
     }
   }

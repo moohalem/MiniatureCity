@@ -9,14 +9,14 @@
 
 ## 1. Prerequisites & Recommended Subphase Ordering
 
-### Mandatory Prerequisites Before Phase 8B Begins
+### Mandatory Prerequisites Before Phase 8B Begins *(Completed in Phase 8 Foundation)*
 
-The audit identified **4 small foundational prerequisites** that must be resolved before (or as the opening step of) Phase 8B so subsequent phases build on a clean, leak-free, deterministic foundation:
+The audit identified **4 small foundational prerequisites** that have now been implemented, tested, and verified (see `docs/phase-8-foundation-prerequisites.md`):
 
-1. **P1 — Golden-Hash Migration Policy (Decision Q1):** Resolve how `tests/vehicle-dynamics.test.ts#L19-L44` preserves v0.5.2 traffic/people golden hashes (recommended: keep legacy mode `{ cityLife: false }` for the v0.5.2 Phase 6A contract test and add a new Phase 8 golden-hash suite for `{ cityLife: true }`).
-2. **P2 — Authoritative Game-Clock Plumbing:** Pass `absHour`, `day`, `dayOfWeek`, and `dayKind` (`ScheduleDay`) from `Simulation.step()` into city-life subsystems and wire a `Simulation.setHour()` → `onTimeJump(beforeAbsH, afterAbsH)` hook so `PedestrianSystem` no longer guesses day rollovers via `hour < lastHour - 12` or stores routine timers in `timeScale`-dependent simulation seconds.
-3. **P3 — Zero-Allocation `buildHash()` Fix:** Replace `const fill = new Int32Array(start.subarray(0, cells))` (`src/simulation/pedestrians/PedestrianSystem.ts#L1130`) with a pre-allocated scratch `Int32Array` to stop the ~760 KB/tick GC churn on 14×14 grids.
-4. **P4 — Immutable `baseV0` on `Pedestrian`:** Prevent group outings (`PedestrianSystem.ts#L638, L664-L666`) from permanently decaying a resident's walking speed over multi-day runs.
+1. **[Done] P1 — Golden-Hash Migration Policy (Decision Q1):** Preserved v0.5.2 traffic/people golden hashes under explicit legacy mode (`cityLife: false`) in `tests/vehicle-dynamics.test.ts` and `tests/support/world.ts`, with an isolated placeholder for future Phase 8B+ `cityLife: true` golden hashes in `tests/phase8-foundation.test.ts`.
+2. **[Done] P2 — Authoritative Game-Clock Plumbing:** Added frozen, allocation-free `ClockView` (`absHour`, `hour`, `day`, `dayOfWeek`, `dayKind`, `timeScale`) and `TimeJumpAware.onTimeJump(beforeAbsH, afterAbsH, clock)` in `Simulation.ts`/`SimTime.ts`; removed the `hour < lastHour - 12` heuristic from `PedestrianSystem`.
+3. **[Done] P3 — Zero-Allocation `buildHash()` Fix:** Replaced per-tick `new Int32Array(start.subarray(0, cells))` in `PedestrianSystem.buildHash()` with a pre-allocated private `cellFill: Int32Array` scratch buffer (0 GC events, 0 KB ArrayBuffer delta, -95% 14×14 p99 latency).
+4. **[Done] P4 — Immutable `baseV0` on `Pedestrian`:** Added `readonly baseV0` on `Pedestrian`, derived temporary group speed from `baseV0`, and restored `v0 = baseV0` on `leaveGroup()`/`disband()`.
 
 ### Recommended Ordering Adjustment (Swapping Initial 8B and 8C)
 

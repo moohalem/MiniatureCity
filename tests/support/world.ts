@@ -7,7 +7,26 @@ import { PedestrianSystem } from '../../src/simulation/pedestrians/PedestrianSys
 import { EventSystem } from '../../src/simulation/events/CityEvents';
 import type { WeatherMode } from '../../src/simulation/Weather';
 
-export function world(seed: string, n: number, pop = 1, startHour = 6, dow = 4, weather: WeatherMode = 'auto', incidents = true, dynamics = true) {
+export interface WorldOptions {
+  /**
+   * Explicit compatibility switch separating the frozen v0.5.2 legacy contract (`false`)
+   * from future Phase 8B+ City Life behavioral orchestration (`true`).
+   */
+  cityLife?: boolean;
+}
+
+export function world(
+  seed: string,
+  n: number,
+  pop = 1,
+  startHour = 6,
+  dow = 4,
+  weather: WeatherMode = 'auto',
+  incidents = true,
+  dynamics = true,
+  opts: WorldOptions = {},
+) {
+  const cityLife = opts.cityLife ?? false;
   const cfg = cloneConfig();
   cfg.city.blocksX = cfg.city.blocksZ = n;
   cfg.city.seed = seed;
@@ -32,7 +51,7 @@ export function world(seed: string, n: number, pop = 1, startHour = 6, dow = 4, 
   };
   const ps = attach(pop);
   sim.planEvents();
-  return { city, sim, tr, ev, ps, attach };
+  return { city, sim, tr, ev, ps, attach, cityLife };
 }
 
 type W = ReturnType<typeof world>;
