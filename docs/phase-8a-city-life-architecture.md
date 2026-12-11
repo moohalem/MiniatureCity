@@ -1,7 +1,8 @@
 # Phase 8A: City Life & Behavioral Intelligence Architecture
 
-**Status:** Design Proposal (Phase 8A — Audit & Design Only)  
-**Target Branch Baseline:** `phase-7d-camera-optics` (`58b23fe`)  
+**Status:** Design Proposal (Phase 8A — Audit & Design; Updated with Park Social Hubs & Public Events Planning)  
+**Target Branch Baseline:** `phase-8-city-life` (Foundation Prerequisites P1–P4 Complete)  
+**Related Design Specs:** `docs/phase-8a-city-life-audit.md`, `docs/phase-8-park-events-design.md`, `docs/phase-8-roadmap.md`, `docs/phase-8-foundation-prerequisites.md`  
 **Constraints:** Zero Three.js in `src/simulation/` and `src/world/`; fixed 30 Hz deterministic simulation; rendering strictly decoupled; Phases 6A–7D frozen; single-file offline HTML distribution preserved.
 
 ---
@@ -27,10 +28,15 @@ Adopting a three-layer behavioral hierarchy maps naturally onto the existing cod
 ```mermaid
 flowchart TB
     subgraph Core["Authoritative World & Simulation State (Existing, Pure Data)"]
-        TIME["SimTime & Calendar\n(absHour, day, dow, dayKind)"]
+        TIME["SimTime & Calendar\n(ClockView: absHour, day, dow, dayKind)"]
         ENV["Environment\n(weather, rain, wetness,\nvisibility, daylight)"]
-        EVENTS["EventSystem\n(market, concert, festival,\nroadworks, incident)"]
         CITY["City & PedNetwork\n(buildings, blocks, parks,\ndoors, seats, spots)"]
+    end
+
+    subgraph EventLayers["Public Gathering & Event Architecture (8F, Reusing EventSystem)"]
+        EVDEF["EventCatalogue\n(EventDefinition templates:\n11 categories, profiles, weather rules)"]
+        EVSCHED["EventScheduler\n(ScheduledEvent: recurring,\nspecial, spontaneous + reservations)"]
+        EVENTS["EventSystem\n(EventInstance runtime: setup,\nactive, attendance, teardown, dispersal)"]
     end
 
     subgraph Strategic["Strategic Layer (src/simulation/citylife/)"]
@@ -40,14 +46,14 @@ flowchart TB
     end
 
     subgraph Tactical["Tactical Layer (src/simulation/citylife/)"]
-        BLDG["BuildingRegistry & Occupancy\n(subtypes, hours, capacity,\nlive counts, attraction)"]
-        DEST["DestinationIndex\n(spatial buckets: homes, offices,\nshops, cafes, parks, plazas, stops)"]
-        PLAN["ActivityPlanner & TripQueue\n(activity selection, fallbacks,\nmode choice, A* budget)"]
-        DEMAND["TrafficDemandCoordinator\n(commute, school drop-off, shop,\nevent parking, shop deliveries)"]
+        BLDG["BuildingRegistry & ParkVenueProfiles\n(subtypes, hours, capacity,\npark facilities, live occupancy)"]
+        DEST["DestinationIndex\n(spatial buckets: homes, offices,\nshops, cafes, parks, plazas, stops, events)"]
+        PLAN["ActivityPlanner & TripQueue\n(activity selection, event attraction,\nfallbacks, mode choice, A* budget)"]
+        DEMAND["TrafficDemandCoordinator\n(commute, school drop-off, shop,\nevent parking/drop-off, deliveries)"]
     end
 
     subgraph Operational["Operational Layer (Existing Systems, 30 Hz)"]
-        PED["PedestrianSystem\n(movement, avoidance, groups,\nstorefront queues, crossings, buses)"]
+        PED["PedestrianSystem\n(movement, avoidance, groups, queues,\naudience/spectator spots, crossings, buses)"]
         TRF["TrafficSystem\n(IDM, signals, junctions, parking,\nbuses, taxis, trucks, emergencies)"]
     end
 
@@ -59,6 +65,7 @@ flowchart TB
 
     TIME --> SCHED
     TIME --> BLDG
+    TIME --> EVSCHED
     TIME --> EVENTS
     ENV --> PLAN
     ENV --> PED
@@ -66,8 +73,12 @@ flowchart TB
     ENV --> EVENTS
     CITY --> BLDG
     CITY --> DEST
-    EVENTS --> DEST
-    EVENTS --> DEMAND
+
+    EVDEF --> EVSCHED
+    BLDG -->|"venue capability &\nreservation check"| EVSCHED
+    EVSCHED -->|"spawn / schedule"| EVENTS
+    EVENTS -->|"active event venue &\nactivity zones"| DEST
+    EVENTS -->|"arrival / dispersal\ntransport demand"| DEMAND
 
     CIT --> SCHED
     NEEDS --> SCHED
@@ -75,13 +86,14 @@ flowchart TB
     BLDG --> DEST
     DEST --> PLAN
 
-    PLAN -->|"CitizenTripIntent\n(walk / bus / group / queue)"| PED
-    PLAN -->|"VehicleTripRequest\n(car / taxi / drop-off)"| DEMAND
+    PLAN -->|"CitizenTripIntent\n(walk / bus / group / queue / event)"| PED
+    PLAN -->|"VehicleTripRequest\n(car / taxi / drop-off / event)"| DEMAND
     BLDG -->|"DeliveryRequest\n(commercial stock demand)"| DEMAND
 
     DEMAND -->|"TrafficDemandGate\n(bounded, slot-safe)"| TRF
     PED <-->|"CrosswalkGate &\nCityLifeGate"| TRF
     PED -->|"enter / exit / arrive / cancel"| BLDG
+    PED -->|"attend / leave / disperse"| EVENTS
     PED -->|"trip complete / blocked"| PLAN
     TRF -->|"trip arrived / aborted"| DEMAND
 
@@ -101,29 +113,32 @@ All new simulation modules live under **`src/simulation/citylife/`** with zero i
 ```text
 src/simulation/citylife/
 ├── types.ts                    # Shared enums, bitmasks, IDs, read-only snapshots
-├── BuildingProfiles.ts         # Pure deterministic derivation: Building -> BuildingProfile
-├── BuildingRegistry.ts         # Live indoor occupancy, operating hours, capacity, attraction, delivery demand
-├── DestinationIndex.ts         # Pre-indexed spatial & tag buckets (buildings, parks, plazas, stops, events)
-├── CitizenTypes.ts             # Archetypes, traits, ScheduleBlock, Needs, CitizenRecord
-├── ScheduleTemplates.ts        # Deterministic archetype schedules (weekday, weekend, holiday, shift)
-├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, car access
-├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + events -> ActivityIntent
-├── TrafficDemandCoordinator.ts # Translates citizen & commercial intents into bounded TrafficSystem requests
-└── CityLifeSystem.ts           # Orchestrator stepped by Simulation; manages LOD buckets, clock jumps & stats
+├── BuildingProfiles.ts         # Pure deterministic derivation: Building -> BuildingProfile (8B)
+├── ParkVenueProfiles.ts        # Deterministic park/plaza facility, area, capacity & venue suitability metadata (8B)
+├── BuildingRegistry.ts         # Live indoor/park occupancy, operating hours, capacity, attraction, delivery demand (8B)
+├── DestinationIndex.ts         # Pre-indexed spatial & tag buckets (buildings, parks, plazas, stops, active events) (8B/8F)
+├── CitizenTypes.ts             # Archetypes, traits, ScheduleBlock, Needs, CitizenRecord (8C)
+├── ScheduleTemplates.ts        # Deterministic archetype schedules (weekday, weekend, holiday, shift) (8C)
+├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, car access (8C)
+├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + events -> ActivityIntent (8C/8F)
+├── TrafficDemandCoordinator.ts # Translates citizen, commercial & event intents into bounded TrafficSystem requests (8E/8F)
+├── EventCatalogue.ts           # Data-driven EventDefinition templates & reusable behavior profiles (8F)
+├── EventScheduler.ts           # Deterministic recurring/special/spontaneous scheduler & venue reservations (8F)
+└── CityLifeSystem.ts           # Orchestrator stepped by Simulation; manages LOD buckets, clock jumps & stats (8C–8F)
 ```
 
 ### Fixed-Step Integration Order in `Simulation.step()`
 
 Existing order is preserved and augmented cleanly:
 
-1. `time.advance(stepDt)` — single authoritative game clock (`absHour`, `day`, `hour`, `dayOfWeek`).
+1. `time.advance(stepDt)` — single authoritative game clock (`ClockView`: `absHour`, `hour`, `day`, `dayOfWeek`, `dayKind`, `timeScale`).
 2. `environment.step(gameDt, absHour)` — weather, wetness, puddles, visibility, daylight.
-3. `cityEvents.step(absHour, env)` — event phases (`scheduled → setup → active → teardown → ended`).
-4. **`cityLife.step(stepDt, clockView, env, cityEvents)`** — updates building open states, steps staggered citizen Strategic/Tactical buckets, issues bounded trip intents to `PedestrianSystem` and bounded vehicle requests to `TrafficDemandCoordinator`.
+3. `cityEvents.step(absHour, env)` — event lifecycle phases (`scheduled → setup → active → teardown → dispersal → ended / cancelled`), synchronized with `EventScheduler` in Phase 8F.
+4. **`cityLife.step(stepDt, clockView, env, cityEvents)`** — updates building/venue open states, steps staggered citizen Strategic/Tactical buckets, issues bounded trip intents to `PedestrianSystem` and bounded vehicle requests to `TrafficDemandCoordinator`.
 5. `traffic.step(stepDt, hour, weekend)` — processes accepted `TrafficDemandGate` requests alongside buses, patrols, emergencies, and residual background traffic; runs IDM, signals, reservations, and frozen `VehicleDynamics`.
-6. `pedestrians.step(stepDt, hour, weekend, env.rain)` — runs 30 Hz operational movement, avoidance, crossings, groups, queues, and bus boarding; emits `enter`/`exit`/`arrive`/`aborted` callbacks back to `CityLifeSystem` and `BuildingRegistry`.
+6. `pedestrians.step(stepDt, hour, weekend, env.rain)` — runs 30 Hz operational movement, avoidance, crossings, groups, queues, audience/spectator zones, and bus boarding; emits `enter`/`exit`/`arrive`/`aborted` callbacks back to `CityLifeSystem`, `BuildingRegistry`, and active `EventInstance`s.
 
-> **Clock-jump hook:** `Simulation.setHour(hour)` calls `cityLife.onTimeJump(beforeAbsHour, afterAbsHour, dayKind, env)` after `environment.settle()` and `cityEvents.rewind()/planEvents()`.
+> **Clock-jump hook (Implemented in P2):** `Simulation.setHour(hour)` delegates to `Simulation.setAbsHour(absHour)`, which calls `environment.settle()`, `cityEvents.rewind()/planEvents()`, and notifies all `TimeJumpAware` subscribers registered via `Simulation.registerTimeJumpAware()` (`onTimeJump(beforeAbsH, afterAbsH, clock)`). `CityLifeSystem` and `EventScheduler` will register as `TimeJumpAware` listeners.
 
 ---
 
@@ -362,10 +377,10 @@ export interface PedestrianLifecycleSink {
 
 #### Operational Enhancements Reusing Existing `PedestrianSystem` & `PedNetwork`
 
-1. **Fix latent operational bugs found in audit (pre-requisites for 8D):**
-   - **Zero-allocation `buildHash()`:** Replace per-tick `new Int32Array(start.subarray(0, cells))` (`PedestrianSystem.ts#L1130`) with a pre-allocated reusable `cellFill: Int32Array` (`cellFill.set(start.subarray(0, cells))`).
-   - **Fix `v0` decay:** Store immutable `baseV0` on `Pedestrian` and compute effective group speed without mutating `baseV0`.
-   - **Connect `civic-plaza` walkways & spots:** Extend `PedNetwork` (without altering `CityGenerator`) to synthesize perimeter-to-forecourt walkway links on `block.kind === 'civic-plaza'` blocks so existing plaza benches become valid `Seat`s and `SpotKind = 'plaza'` spots are actually created!
+1. **Operational foundations & `PedNetwork` extensions:**
+   - **Zero-allocation `buildHash()` *(Completed in P3)*:** Replaced per-tick `new Int32Array(start.subarray(0, cells))` with a pre-allocated reusable `cellFill: Int32Array` scratch buffer.
+   - **Immutable `baseV0` *(Completed in P4)*:** Added `readonly baseV0` on `Pedestrian` so temporary group speed adjustments never permanently decay walking speed.
+   - **Connect `civic-plaza` walkways & spots *(Planned in 8B)*:** Extend `PedNetwork` (without altering `CityGenerator`) to synthesize perimeter-to-forecourt walkway links on `block.kind === 'civic-plaza'` blocks so existing plaza benches become valid `Seat`s and `SpotKind = 'plaza'` spots are actually created!
 2. **Destination-aware local behaviors:**
    - **Storefront browsing & waiting outside:** When a shop/café is near capacity or about to open, citizens use `doorFoot` + standable frontage offsets (`browse` / `waitOutside`) facing the facade; a bounded storefront queue (max 4–6 slots ordered along the inner walking line, respecting `standable()`) prevents sidewalk blocking.
    - **Crowded sidewalk awareness:** Maintain a lightweight per-edge congestion EMA (`edgeCrowd: Float32Array`, updated every 1 s from the existing spatial hash — zero extra passes). Add a small congestion penalty (`edge.cost + edgeCrowd[e] * 2.5`) inside `PedNetwork.route()` so newly planned walkers gently route around jammed sidewalks and busy event corridors.
@@ -446,6 +461,31 @@ Every emergent pattern arises from interactions of the modular rules above — z
 
 ---
 
+### H. Park Social Hubs & Public Gathering Events
+
+*(Planned capability — full catalogue, 14-facility capability matrix, 16 participant roles, 12-stage lifecycle, metrics, and 14 deterministic tests are specified in **`docs/phase-8-park-events-design.md`**.)*
+
+Parks and civic plazas serve as **typed social hubs and public event venues** that host both ordinary daily activity (retirees on benches, picnics, casual play) and scheduled or spontaneous gatherings of varying scale (markets, concerts, barbecues, fun runs, outdoor cinema, cultural festivals).
+
+#### Three-Layer Event Representation (Data-Driven, Zero Per-Event Classes)
+
+Rather than implementing bespoke simulation classes for every event type, the architecture separates three distinct layers:
+
+1. **`EventDefinition` *(Static Reusable Template — `EventCatalogue.ts`)*:** Pure immutable configuration describing an event archetype (category, venue/facility requirements, min area, expected/max attendance, setup/teardown durations, target citizen archetypes, reusable activity-zone behavior profile, weather suitability, transport demand profile, dispersal profile, priority, and seeded variation ranges). Covers all 11 event categories without per-event subclasses.
+2. **`ScheduledEvent` *(Planned Occurrence — `EventScheduler.ts`)*:** A concrete deterministic calendar booking tying an `EventDefinition` to a specific `venueId` (after venue compatibility evaluation and deterministic fallback), `startAbsH`, `endAbsH`, occurrence class (`recurring`, `special`, or `spontaneous`), venue reservation token, and seeded variation parameters. Driven strictly by the authoritative `ClockView` (`SimTime` + `Calendar`).
+3. **`EventInstance` *(Active Runtime State — extending `EventSystem`)*:** The live simulation record created when a `ScheduledEvent` enters `setup`. Tracks current lifecycle stage (`setup → arriving → active → teardown → dispersal → ended / cancelled`), bound `activityZones` (stage viewing, stalls, picnic tables, route waypoints), live attendee/role counts, weather interruptions, and post-event staggered dispersal timers.
+
+#### How Active Event Instances Interact With Existing City-Life Systems
+
+The event system **never creates a second pedestrian simulation, a second traffic simulation, or a duplicate citizen population**. Every event runs strictly through the existing Phase 8 interfaces:
+
+- **With `ParkVenueProfiles` & `DestinationIndex` (8B / 8F):** `ParkVenueProfiles` derives each park/plaza's deterministic facility bitmask (`open_lawn`, `stage`, `amphitheater`, `picnic_tables`, `market_area`, `sports_court`, `playground`, `walking_paths`, `public_seating`, `open_plaza`, `food_stall_area`, `parking_access`, `lighting`, `power_access`), usable area, and physical capacity without modifying `CityGenerator.ts`. When an `EventInstance` enters late `setup` or `active`, `DestinationIndex` registers its temporary `event_venue` destination record (with hard `maxAttendance` capacity and activity-zone slots) and removes it upon `teardown` / `cancelled`.
+- **With `CitizenRegistry`, `ScheduleEngine` & `ActivityPlanner` (8C / 8F):** Citizens evaluate active `event_venue` destinations inside the same bounded `ActivityPlanner` scoring loop used for shops, cafés, and parks — weighted by archetype compatibility, discretionary schedule availability, household/companion ties, distance, weather suitability, popularity, competing events, and remaining venue capacity. Accepted citizens receive a lightweight participant role (`attendee`, `family_group`, `market_shopper`, `spectator`, `vendor`, `performer`, etc.) drawn from existing residents/visitors, never spawned outside `CitizenRegistry`.
+- **With `PedestrianSystem` (8D / 8F):** Event participation reuses `PedestrianSystem`'s existing locomotion, `PedNetwork` A* routing (through the budgeted `RouteQueue`), group travel, storefront/stall queues, seated/standing audience spots, crowd-aware edge costs, and Behavior LOD 0–3. Reusable behavior profiles (`stage_audience`, `social_picnic`, `market_browse`, `course_event`, `micro_meetup`) issue standard `PedestrianCommand` intents to `PedestrianSystem`, which reports arrival, departure, and abort callbacks back to the `EventInstance`.
+- **With `TrafficDemandCoordinator` & `TrafficSystem` (8E / 8F):** Citizens attending distant or large events request `event` car, taxi, or drop-off trips through `TrafficDemandGate` (targeting `targetBlockId` for nearby park/event curb slots) or ride existing bus lines. At `teardown` or weather cancellation, `EventInstance` schedules **staggered dispersal windows** (`0–30 s` per citizen/group) rather than teleporting or clearing crowds instantaneously, keeping A* route queues, sidewalk density, and traffic requests strictly inside Phase 8 budgets.
+
+---
+
 ## 5. Determinism Strategy
 
 1. **Isolated Forked RNG Streams (`src/core/Random.ts`):**
@@ -519,15 +559,15 @@ Rather than camera-dependent LOD (which would break determinism), Phase 8 uses *
 5. **Bounded `TrafficDemandGate`:** Citizen cars, school drop-offs, taxis, and shop deliveries feed into the existing `TrafficSystem` fleet and slot reservation model with graceful fallback to bus/walk.
 
 ### Unresolved Questions Requiring Approval Before Phase 8B
-1. **Q1 — v0.5.2 Golden Hash Policy (`tests/vehicle-dynamics.test.ts#L19-L44`):**
-   - `vehicle-dynamics.test.ts` currently asserts exact v0.5.2 hashes for both `traffic` and `people` when running `world()`.
-   - *Option A (Recommended):* Keep `world()` in `tests/vehicle-dynamics.test.ts` passing `{ cityLife: false }` (or standalone legacy mode) so the Phase 6A "vehicle dynamics do not perturb v0.5.2 traffic" contract remains green forever, AND add a dedicated Phase 8 golden-hash regression suite for `{ cityLife: true }` (the default in `Application`).
-   - *Option B:* Replace the v0.5.2 golden hashes directly once Phase 8B/8E lands (breaks strict historical v0.5.2 comparison).
+1. **Q1 — v0.5.2 Golden Hash Policy (`tests/vehicle-dynamics.test.ts`) *(Resolved in P1)*:**
+   - Implemented Option A in Phase 8 Foundation: `tests/vehicle-dynamics.test.ts` runs explicitly with `{ cityLife: false }` so v0.5.2 hashes remain frozen forever, while `tests/phase8-foundation.test.ts` isolates the future `{ cityLife: true }` contract.
 2. **Q2 — Population Cap vs. Density Scaling:**
    - Currently `population = 1` produces `30 × blocks` total residents (`1,920` on 8×8, `5,880` on 14×14), yielding ~200–500 outdoors on 8×8 and ~1,400 outdoors on 14×14. Should Phase 8 preserve `30 × blocks × population` (with ~15–25% peak outdoor share) or bind total population directly to sum of `Building.occupants` (housing capacity)? *(Recommendation: Bind residential citizens proportionally to housing capacity, normalized so 8×8 @ 100% stays near ~1,800–2,000 total / 200–500 peak active outdoors.)*
 3. **Q3 — Tourist / External Visitor Entry Points:**
    - The diorama sits on a finite tabletop plinth (`baseBounds`) with closed perimeter roads (no off-map highway portals). Should tourists spawn/despawn at existing **central bus stops / downtown towers / civic plaza** (zero road-edge teleportation artifacts), or at perimeter road endpoints? *(Recommendation: Spawn/retire tourists cleanly through downtown/hotel-like highrises and bus stops so nobody pops in/out at the diorama edge.)*
 4. **Q4 — UI / Inspector Scope in Phase 8:**
    - Should Phase 8 include lightweight read-only Inspector upgrades (live building occupancy, open/closed status, role, daily visits) and optional citizen click-inspection, or defer citizen click-picking to a later UI polish pass? *(Recommendation: Include read-only building live occupancy in `Inspector.ts` in Phase 8B/8C; defer individual citizen picking/following UI to post-8F.)*
-5. **Q5 — Roadmaps Ordering (8B vs. 8C):**
+5. **Q5 — Roadmap Ordering (8B vs. 8C):**
    - Should we adopt our recommended swap — building **Building Functionality & Destination Registry** first (so citizens can immediately bind to typed cafés/shops/offices/plazas with zero throwaway stubs), followed by **Citizens & Daily Routines** — or strictly keep the original 8B → 8C order with a minimal static building stub in 8B? *(Both options are detailed in `docs/phase-8-roadmap.md`.)*
+6. **Q6 — Park Events Calendar, Cultural Packs & Relocation Rules:**
+   - Open design questions specific to park venues and public events (cultural event calendar toggles, indoor relocation fallback scope, and spontaneous activity frequency caps) are tracked in `docs/phase-8-park-events-design.md` (Section 12).
