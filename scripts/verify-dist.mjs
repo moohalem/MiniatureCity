@@ -10,6 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { resolveBrowserExecutable } from './browser.mjs';
 
 // XML namespace identifiers are strings, not network fetches.
 const ALLOWED = [/^http:\/\/www\.w3\.org\//];
@@ -46,6 +47,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1);
   }
   console.log('✓ static checks passed');
+  let browser;
+  try {
+    browser = resolveBrowserExecutable();
+  } catch (err) {
+    console.error(`✗ runtime check failed: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
   const shots = process.argv[2] ?? join(dirname(file), '..', 'snapshots');
   const steps = JSON.stringify([
     { wait: 7 },
@@ -62,7 +70,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     { eval: "({ lost: miniatureCity.renderer.contextLost, calls: miniatureCity.renderer.webgl.info.render.calls, fatal: document.getElementById('fatal')?.textContent ?? null })" },
     { shot: 'release-after-context-restore' },
   ]);
-  const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'snapshot.mjs'), pathToFileURL(file).href, shots, '--steps', steps], { stdio: 'inherit' });
+  const r = spawnSync(
+    process.execPath,
+    [join(dirname(fileURLToPath(import.meta.url)), 'snapshot.mjs'), pathToFileURL(file).href, shots, '--steps', steps],
+    { stdio: 'inherit', env: { ...process.env, CHROME: browser.executable } },
+  );
+  if (r.error) {
+    console.error(`✗ runtime check failed to launch snapshot runner: ${r.error.message}`);
+    process.exit(1);
+  }
   if (r.status !== 0) {
     console.error('✗ runtime check failed (errors or external requests above)');
     process.exit(1);
