@@ -1,6 +1,6 @@
 # Phase 8A: City Life & Behavioral Intelligence Architecture
 
-**Status:** Architecture Specification (Phase 8A Complete · Foundation P1–P4 Complete · Phase 8B Implemented · **Phase 8C Implemented** · Phase 8D Not Started)  
+**Status:** Architecture Specification (Phase 8A Complete · Foundation P1–P4 Complete · Phase 8B Implemented · **Phase 8C Accepted & Frozen** · Phase 8D Next · Roadmap Amended for Phase 8E.1 & 8G)  
 **Target Branch Baseline:** `phase-8-city-life`  
 **Related Design Specs:** `docs/phase-8a-city-life-audit.md`, `docs/phase-8-park-events-design.md`, `docs/phase-8-roadmap.md`, `docs/phase-8-foundation-prerequisites.md`, `docs/phase-8b-building-functionality.md`, `docs/phase-8c-citizens-routines.md`  
 **Constraints:** Zero Three.js in `src/simulation/` and `src/world/`; fixed 30 Hz deterministic simulation; rendering strictly decoupled; Phases 6A–7D frozen; single-file offline HTML distribution preserved.
@@ -123,6 +123,7 @@ src/simulation/citylife/
 ├── CitizenRegistry.ts          # Deterministic population builder, household/companion graph, conservation check (Implemented in 8C)
 ├── ActivityPlanner.ts          # Tactical decision engine: schedule + needs + weather + fallbacks + 8F eligibility (Implemented in 8C; extended 8F)
 ├── TrafficDemandCoordinator.ts # Translates citizen, commercial & event intents into bounded TrafficSystem requests (Planned 8E/8F)
+├── [Emergency Response Layer]  # Fire, medical, police pursuit & emergency traffic priority coordinating with EventSystem/Traffic/Peds (Planned 8E.1; detailed brief pending)
 ├── EventCatalogue.ts           # Data-driven EventDefinition templates & reusable behavior profiles (Planned 8F)
 ├── EventScheduler.ts           # Deterministic recurring/special/spontaneous scheduler & venue reservations (Planned 8F)
 └── CityLifeSystem.ts           # Orchestrator stepped by Simulation; staggered slices, TimeJumpAware & stats (Implemented in 8C; extended 8D–8F)
@@ -484,6 +485,43 @@ The event system **never creates a second pedestrian simulation, a second traffi
 - **With `CitizenRegistry`, `ScheduleEngine` & `ActivityPlanner` (8C / 8F):** Citizens evaluate active `event_venue` destinations inside the same bounded `ActivityPlanner` scoring loop used for shops, cafés, and parks — weighted by archetype compatibility, discretionary schedule availability, household/companion ties, distance, weather suitability, popularity, competing events, and remaining venue capacity. Accepted citizens receive a lightweight participant role (`attendee`, `family_group`, `market_shopper`, `spectator`, `vendor`, `performer`, etc.) drawn from existing residents/visitors, never spawned outside `CitizenRegistry`.
 - **With `PedestrianSystem` (8D / 8F):** Event participation reuses `PedestrianSystem`'s existing locomotion, `PedNetwork` A* routing (through the budgeted `RouteQueue`), group travel, storefront/stall queues, seated/standing audience spots, crowd-aware edge costs, and Behavior LOD 0–3. Reusable behavior profiles (`stage_audience`, `social_picnic`, `market_browse`, `course_event`, `micro_meetup`) issue standard `PedestrianCommand` intents to `PedestrianSystem`, which reports arrival, departure, and abort callbacks back to the `EventInstance`.
 - **With `TrafficDemandCoordinator` & `TrafficSystem` (8E / 8F):** Citizens attending distant or large events request `event` car, taxi, or drop-off trips through `TrafficDemandGate` (targeting `targetBlockId` for nearby park/event curb slots) or ride existing bus lines. At `teardown` or weather cancellation, `EventInstance` schedules **staggered dispersal windows** (`0–30 s` per citizen/group) rather than teleporting or clearing crowds instantaneously, keeping A* route queues, sidewalk density, and traffic requests strictly inside Phase 8 budgets.
+
+---
+
+### I. Emergency Response & Incident Simulation Boundaries (Phase 8E.1 Preparation)
+
+*(Roadmap amendment — scheduled between Phase 8E and Phase 8F. Full data schemas and behavioral details will be specified in the dedicated Phase 8E.1 brief; this section defines the architectural seams that Phases 8D and 8E must preserve or expose without implementing emergency logic prematurely.)*
+
+Phase 8E.1 expands the existing emergency fleet (`fire`, `ambulance`, `police` in `TrafficSystem`), responder `crew` agents (`PedestrianSystem`), and `incident` events (`EventSystem`) across five functional pillars:
+
+1. **Fire & Rescue:** Building fire progression, smoke, and damage tied to real `BuildingRegistry` records; fire truck dispatch and operational staging; firefighters deploying hoses and extinguishing fires; post-response building recovery.
+2. **Ambulance & Medical Response:** Real outdoor citizen collapse/medical emergencies; ambulance dispatch to live patient coordinates; paramedic on-scene treatment including observable CPR for cardiac emergencies; stabilization and hospital transport (`outdoor → in_vehicle → indoor(hospital) → recovery`).
+3. **Police & Pursuit:** Speeding offenders and traffic violations; police dispatch and suspect pursuit; suspect evasion and civilian traffic reactions; police interception and apprehension.
+4. **Emergency Traffic Priority:** Coordinated intersection priority and temporary signal preemption (upgrading the current single-axis `sc.preempt` overwrite); traffic yielding and queue propagation; safe opposing-lane bypass and lane return; multi-responder coordination.
+5. **Incident Interface:** Dedicated UI **Incident List** showing incident type, severity, location, assigned responders, and live status, paired with a **Locate** action framing the active incident via `CameraController`.
+
+#### Architectural Seams to Preserve / Expose in Phase 8D *(Pedestrian Intelligence & Behavior LOD)*
+
+Phase 8D must **not** implement emergency response systems, but its general-purpose pedestrian architecture should preserve and expose six clean seams:
+
+| Preparation Area | Codebase Touchpoints | Interface Requirement for Phase 8D |
+| --- | --- | --- |
+| **1. Incapacitation & recovery readiness** | `Pedestrian.ts` (`PedState`, `Goal`), `PedestrianSystem.ts` (`activeOutdoorIds`), `CitizenTypes.ts` | Ensure `PedestrianSystem` can cleanly interrupt any outdoor citizen's route, group, seat, spot, or queue into a stationary outdoor override state and restore them later without corrupting `baseV0`, group links, or `activeOutdoorIds` swap-remove indices. |
+| **2. Lifecycle & population conservation** | `PedestrianLifecycleSink`, `CitizenRegistry.checkConservation()`, `BuildingRegistry` | Route every outdoor override, dispersal interrupt, and vehicle boarding/alighting through deterministic lifecycle callbacks so `indoor + outdoor + inVehicle === totalCitizens` (`drift === 0`) remains exact, including future ambulance-to-hospital citizen transfers. |
+| **3. Emergency-interaction availability** | `CitizenRegistry` (`pedId === citizen.id`), `PedestrianSystem` | Keep O(1) bidirectional citizen/pedestrian lookup and clear state inspection (free outdoor vs. indoor vs. in-vehicle vs. grouped) so future incidents can deterministically select eligible citizens without breaking bus or group invariants. |
+| **4. Spatial queries & target location tracking** | `PedestrianSystem` (`cellStart`, `cellItems`, `cellOf`, `x`, `z`, `pi`, `s`) | Expose lightweight, zero-allocation read-only radius/nearest queries over the existing pedestrian spatial hash and stable world-position accessors usable by both 8D crowd mechanics and 8E.1 responder/patient tracking. |
+| **5. Priority-aware routing & crowd behavior** | `PedNetwork.route()` (`edgeCrowd`), `RouteQueue` | Support a simple priority tier in `RouteQueue` (`normal` vs. `high`) and dynamic edge-cost/avoidance penalties in `PedNetwork.route()` so urgent routing and hazard/congestion avoidance reuse the single existing pathfinder. |
+| **6. Responder movement through crowds** | `PedestrianSystem.avoid()`, storefront/event queues, `agent === 'crew'` | Ensure sidewalk avoidance and bounded queue bands (`standable()`) let priority walkers/crews pass through crowded areas toward doors or outdoor spots without corner deadlocks or watchdog rescues. |
+
+#### Architectural Seams to Preserve / Expose in Phase 8E *(Urban Economy & Traffic Demand)*
+
+Phase 8E must **not** implement emergency pursuits, opposing-lane bypass, or incident dispatch, but its traffic-demand architecture should preserve three clean seams:
+
+1. **Priority Coexistence in `TrafficDemandGate`:** Civilian commute, taxi, event, and commercial delivery requests polled via `TrafficDemandGate` must remain strictly subordinate to emergency vehicle dispatches and never monopolize `fire`/`police`/`hospital` station bays or emergency drop-off curbs.
+2. **Intersection & Signal-Preemption Compatibility:** Keep `TrafficDemandCoordinator` decoupled from low-level intersection arbitration (`SignalController.preempt`, junction priority, `yieldFlag`) so Phase 8E.1 can upgrade multi-responder signal preemption, yielding propagation, and safe opposing-lane bypass cleanly inside `TrafficSystem`.
+3. **Curb Reservation & `dropOffOnly` Composability:** Keep `TrafficSystem`'s curb-slot reservation and short `dropOffOnly` dwell primitives general enough for both Phase 8E school/taxi/event drop-offs and Phase 8E.1 ambulance hospital drop-offs / fire-staging curb holds.
+
+> **Strict Guardrail:** Neither Phase 8D nor Phase 8E should introduce emergency-specific classes, fire/medical state machines, or pursuit logic prematurely. Preserve frozen Phase 6 vehicle dynamics, frozen Phase 7A–7D lighting/wet-surface/optics systems, accepted Phase 8C citizen routines, and `{ cityLife: false }` v0.5.2 golden hashes.
 
 ---
 
