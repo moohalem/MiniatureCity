@@ -85,7 +85,7 @@ domain stores.
 | Network elements (links, ped edges) | Packed R-tree over segment bounds | Nearest link/edge, attention region → links |
 | Facilities by capability | Per-capability uniform grid (200 m cells) with CSR buckets (V2 `DestinationIndex` idea) | Candidate generation for decisions |
 | Zones | Point-in-zone lookup grid (25 m) | Skims, statistics |
-| Dynamic micro entities | Uniform grid hash (2 m), rebuilt per tick into preallocated arrays | Avoidance, perception (owned by mobility) |
+| Dynamic micro entities | Uniform grid hash (2 m), rebuilt per micro step into preallocated arrays | Avoidance, perception (owned by mobility) |
 
 ---
 

@@ -34,6 +34,8 @@ a new ADR that references it.
 | 025 | Data packs in JSON with runtime schemas | Proposed |
 | 026 | Testing strategy and tools | Proposed |
 | 027 | One simulation thread; parallelism only for pure queries | Proposed |
+| 028 | Shared plans as owned commitments | Proposed |
+| 029 | Economy as a double-entry domain with no outgoing domain dependencies | Proposed |
 
 ---
 
@@ -132,15 +134,18 @@ default speed and camera behaviour must make this pleasant (UX work in Phase 5).
 scanned every agent every tick.
 
 **Decision.** A deterministic DES scheduler drives everything that happens at discrete times
-(decisions, activities, meso movement, timetables, economy, events). A fixed 100 ms micro tick
-integrates continuous motion for micro entities only. One pipeline orders both
-(`SIMULATION_DESIGN.md` §3.3).
+(decisions, activities, meso movement, timetables, economy, events), and game time advances
+directly from one event to the next. A fixed 100 ms micro step integrates continuous motion, on a
+fixed time grid, **only while micro entities exist**. One advance loop orders both
+(`SIMULATION_DESIGN.md` §3.3). With no micro work, no 100 ms steps run at all, so 600× all-meso
+runs pay only for events.
 
 **Alternatives.** (a) *Pure fixed-step for everything:* simple, cost ∝ population × ticks.
-(b) *Pure DES including micro motion:* car-following and avoidance are naturally continuous; DES
-would need very fine events. (c) *Variable-step:* breaks determinism across machines.
+(b) *Global fixed tick with DES drained per tick:* at 600× this is 6,000 mostly empty ticks per
+wall second. (c) *Pure DES including micro motion:* car-following and avoidance are naturally continuous; DES
+would need very fine events. (d) *Variable-step integration:* breaks determinism across machines.
 
-**Consequences.** Cost scales with activity; idle citizens cost zero per tick; two mechanisms to
+**Consequences.** Cost scales with activity; idle citizens and idle time cost nothing; two mechanisms to
 understand (documented, with one pipeline).
 
 ## ADR-007 Integer time and integer money
@@ -362,5 +367,37 @@ order at a later tick; enabled only when profiling shows routing ≥ 25% of sim 
 partitions, deterministic merge needed); job-system parallelism within phases (needs
 SharedArrayBuffer, see ADR-004, and careful ordering).
 **Consequences.** Simple, deterministic core; the throughput ceiling is one core for state mutation,
-which `PERFORMANCE_STRATEGY.md` §10 shows is sufficient for 50k citizens.
+which `PERFORMANCE_STRATEGY.md` §10 estimates [E] to be sufficient for 50k citizens; this is
+validated at benchmark gates G3 and G8 before being relied on.
 **Keeps open.** Regional partitions (4.x) because domains communicate through ports/messages.
+
+## ADR-028 Shared plans as owned commitments
+
+**Context.** Group activities (school drop-off, friends at a concert, family shopping, carpools)
+need invitations, RSVPs, shared travel, rendezvous, cancellation and partial attendance. Without a
+first-class model, each case becomes special logic in agendas and journeys.
+
+**Decision.** A `Commitment` entity owned by `citizens` represents every shared plan, with
+participants, RSVP and attendance states, a travel policy (`together`, `meetAtVenue`,
+`rendezvous`, `pickup`) and kind policies from a registry. Agendas reference commitments; mobility
+provides generic party journeys and pick-up/drop-off/rendezvous legs (`CITIZEN_SYSTEM.md` §12).
+**Alternatives.** Ad-hoc joint agenda items with shared ids (no place for RSVP, quorum or
+cancellation rules); a separate "social" domain (splits citizen state across owners).
+**Consequences.** One protocol for all group behaviour; new kinds are policies; party journeys keep
+groups together across all legs.
+
+## ADR-029 Economy as a double-entry domain with no outgoing domain dependencies
+
+**Context.** Jobs, budgets and purchases are needed from Phase 2, freight and inventory from
+Phase 7. The economy interacts with citizens, facilities and mobility.
+
+**Decision.** `economy` owns accounts, postings (double entry, integer cents), leases, job
+positions, businesses, stock and freight orders, and imports no other domain. Others call its ports
+(`purchase`, `payFare`, `book`, `hire`, queries); it reaches others only through messages
+(`FreightOrderCreated`, `ShiftCancelled`, `BusinessHoursChanged`). Contract in `ARCHITECTURE.md`
+§6.7; an economy core ships in Phase 2.
+**Alternatives.** Money fields on citizens and businesses updated by whichever system (no
+conservation, no audit trail); economy calling mobility/facilities directly (dependency cycles).
+**Consequences.** Conservation is checkable daily; the economy can be tested alone; Phase 7 extends
+without changing callers.
+

@@ -6,7 +6,7 @@ progresses, and what the executable scenario test asserts. These walkthroughs be
 files run by `cityscape scenario` in CI (`DEVELOPMENT_ROADMAP.md` §4).
 
 Notation: `domain.port.call()` is a request or query; `Message{…}` is a domain message;
-`Imposition{…}` is an event consequence; ⏱ marks a DES event; ▶ marks micro-tick work.
+`Imposition{…}` is an event consequence; ⏱ marks a DES event; ▶ marks micro-step work.
 
 ---
 
@@ -131,13 +131,14 @@ presence per template), presentation.
 
 ### Progression
 
-1. ⏱ Day −10: venue programme proposes the event → `cityevents.schedule()` → facilities `book()`
+1. ⏱ Day −10: the arena's Venue programme (facilities) reserves the slot → `cityevents.schedule()`
    → `CityEventAnnounced{event, genre, price}` (broadcast channel; reach by traits).
 2. Days −10…0: citizens aware of it evaluate attendance during agenda planning or social
    invitations (utility: culture trait, genre taste, price vs. budget, travel time skim, friends
-   going). Accepting buys a ticket: `facilities.book()` (capacity-limited) + `economy.pay()`.
+   going). Accepting buys a ticket: `facilities.book()` (seat capacity) + `economy.book()` (payment).
    Joint activity groups form. Expected ~5,200 tickets sold (an outcome, not a target).
-3. Transit operator policy (data): when an event's sold tickets exceed a threshold, add
+3. The venue emits `VenueDemandForecast{event, ticketsSold}` (facilities message). The transit
+   operator's `OperatorPolicy.onEventDemand` (`MOBILITY_SYSTEM.md` §7.5) decides: above a threshold, add
    **extra trips** on lines serving the venue's station (timetable extension ⏱ applied at
    −1 day; RAPTOR sees them).
 4. Day 0 ⏱ 17:00–19:45: attendees' agendas contain `event.attend` with gate time; each chooses a
@@ -224,7 +225,7 @@ sequenceDiagram
   change plans.
 
 ### Assertions
-Drive legs through L rerouted within 1 game minute; bus 7 detour applied the same tick; no vehicle
+Drive legs through L rerouted within 1 game minute; bus 7 detour applied at the same instant; no vehicle
 enters closed lanes; ambulance arrival time equals routed ETA ±10%; hospital occupancy +1; all
 impositions lifted at `resolved`; event log contains causal chain #91 → #92.
 
@@ -311,7 +312,7 @@ riders, waiting passengers, planned riders), emergency/service (tow/recovery), p
 6. Recovery vehicle (service unit) tows B-17 ⏱ 18:05 → lane reopened; event resolved.
 
 ### Assertions
-Every rider aboard B-17 gets a disruption message within the same tick; no rider remains in a
+Every rider aboard B-17 gets a disruption message at the same instant; no rider remains in a
 manifest of a disabled vehicle; replacement trip appears in RAPTOR results; stranded riders all
 reach their destination or a chosen alternative activity by 20:00; conservation holds.
 
@@ -372,7 +373,7 @@ while individual jobs change.
 | Emergency vehicles | emergency → mobility `dispatch` | ✓ |
 | Rendering | frames only; commands back | ✓ |
 | Randomness | keyed RNG per entity/purpose | ✓ |
-| Time | DES + micro ticks in one pipeline | ✓ |
+| Time | One advance loop: next-event DES + gated 100 ms micro steps | ✓ |
 
 No scenario requires a domain to write another domain's state, a renderer to decide anything, or a
 subsystem to generate demand on behalf of citizens.

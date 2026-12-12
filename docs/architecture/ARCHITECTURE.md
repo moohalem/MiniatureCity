@@ -2,7 +2,7 @@
 
 **Status:** Proposed for approval · **Authority:** this is the authoritative architecture document.
 Domain documents refine it; they may not contradict it. Decisions are recorded in
-`ARCHITECTURE_DECISIONS.md` (ADR-nnn references below).
+`ARCHITECTURAL_DECISIONS.md` (ADR-nnn references below).
 
 ---
 
@@ -17,7 +17,7 @@ Domain documents refine it; they may not contradict it. Decisions are recorded i
 | `MOBILITY_SYSTEM.md` | Networks, routing, journeys, traffic, transit, rail, passengers. |
 | `WORLD_GENERATION.md` | Terrain to validated city: the generation pipeline and world model. |
 | `EVENT_SYSTEM.md` | City events, incidents, impositions, emergency response. |
-| Economy (no separate document until Phase 7: `CITIZEN_SYSTEM.md` §10 and this document §6.7) | Jobs, wages, spending, businesses, freight. |
+| Economy contract (this document §6.7; household side in `CITIZEN_SYSTEM.md` §10; `ECONOMY_SYSTEM.md` refines it in Phase 7) | Entities, ownership, ports, messages and phasing for jobs, wages, budgets, purchases, inventory and freight. |
 | `RENDERING_ARCHITECTURE.md` | Presentation pipeline, synchronization, assets, visuals. |
 | `PERFORMANCE_STRATEGY.md` | Fidelity tiers, indexing, budgets, M1 Pro feasibility, benchmarks. |
 | `DEVELOPMENT_ROADMAP.md` | Phases, milestones, acceptance criteria, testing strategy. |
@@ -25,9 +25,9 @@ Domain documents refine it; they may not contradict it. Decisions are recorded i
 | `ARCHITECTURE_VALIDATION.md` | The seven validation scenarios walked through the architecture. |
 | `../v2-audit/ASSET_AUDIT.md` | What can be reused from Version 2 and how. |
 
-The economy is specified inside `CITIZEN_SYSTEM.md` §10 (household side) and
-`EVENT_SYSTEM.md`/this document §6.7 (business side) because it is defined by its interactions;
-a dedicated `ECONOMY_SYSTEM.md` is planned for Phase 7 of the roadmap.
+The economy's domain contract (entities, ownership, ports, messages, phasing) is in §6.7 of this
+document; the household side of it is in `CITIZEN_SYSTEM.md` §10. A dedicated `ECONOMY_SYSTEM.md`
+with implementation detail is a Phase 7 deliverable and must conform to §6.7.
 
 ---
 
@@ -79,7 +79,7 @@ architecture cannot carry autonomous city simulation. Evidence from the code:
 | V2 limitation | Evidence | Consequence | V3 answer |
 | --- | --- | --- | --- |
 | Two incompatible time bases | `SimTime.advance` adds `dt × timeScale` (60×) to the clock, while `TrafficSystem.step(stepDt)` and `PedestrianSystem.step(stepDt)` move agents with the *unscaled* 1/30 s. A 400 m walk takes 5 min of motion but 5 *game hours*. | Schedules, commute times and opening hours cannot be consistent with movement. | One honest game-time base (ADR-005). |
-| Everything is a 30 Hz scan | `Simulation.step` steps every system every tick; `PedestrianSystem` iterates every person 2–3× per tick. | Cost grows with population, not activity; no scheduling of future activity. | Hybrid DES + micro tick (ADR-006). |
+| Everything is a 30 Hz scan | `Simulation.step` steps every system every 30 Hz tick; `PedestrianSystem` iterates every person 2–3× per tick. | Cost grows with population, not activity; no scheduling of future activity. | Next-event DES with micro steps only where needed (ADR-006). |
 | Subsystems invent their own demand | `TrafficSystem.manageTrips` picks random parked cars and random targets; `pedestrianDemand` curves push people outdoors; drivers and couriers are anonymous staff pools. | Traffic and people are not the same population; nothing is caused by anyone's life. | Citizens are the only source of personal travel; businesses the only source of freight (ADR-014). |
 | Monolithic, multi-responsibility systems | `PedestrianSystem.ts` (3,432 lines at `v2.0-final`) owns population, schedules, routing, physics, crossings, bus riding, event crowds. | Every new feature touches it; ownership unclear. | Domain packages with single owners (ADR-001/011). |
 | Grid-only world | `RoadNetwork` is an `nx × nz` grid; blocks are rectangles. | No terrain, no organic streets, no rail corridors. | General planar road graph (ADR-019). |
@@ -141,6 +141,8 @@ packages/
   kernel/         infrastructure: ids, SimTime, DES scheduler, tick pipeline, keyed RNG, dmath,
                   SoA stores, message bus, command queue, serialization, invariants, logging
   data/           data-pack loader + JSON schemas (building types, activities, vehicles, events…)
+  contracts/      types only: handles, message kinds and payloads, imposition kinds, shared enums
+                  (lets domains exchange messages without importing each other)
   world/          WorldDefinition (immutable) + WorldState overlays; geometry, spatial indexes
   worldgen/       generation pipeline stages + validators (produces WorldDefinition)
   environment/    calendar, weather, daylight, surface conditions
@@ -175,11 +177,16 @@ flowchart TB
   end
   subgraph L2["Simulation domains"]
     EM["emergency"] --> CE["cityevents"]
+    EM --> MOB
+    EM --> FAC
     CIT["citizens"] --> MOB["mobility"]
     CIT --> FAC["facilities"]
     CIT --> ECO["economy"]
-    ECO --> FAC
-    EM --> MOB
+    CIT --> CE
+    MOB --> FAC
+    MOB --> ECO
+    MOB --> CE
+    FAC --> CE
     CE --> ENV["environment"]
     MOB --> ENV
     FAC --> ENV
@@ -188,7 +195,7 @@ flowchart TB
     WG["worldgen"] --> W["world"]
   end
   subgraph L0["Foundation"]
-    K["kernel"]; D["data"]; P["protocol"]
+    K["kernel"]; D["data"]; P["protocol"]; CT["contracts"]
   end
   WEB --> HOST & PRES & UI
   HL --> HOST
@@ -197,7 +204,9 @@ flowchart TB
   UI --> P
   L2 --> W --> K
   L2 --> D
+  L2 --> CT
   P --> K
+  CT --> K
 ```
 
 **Rules (checked by `dependency-cruiser` in CI):**
@@ -206,11 +215,14 @@ flowchart TB
 2. Domains depend on other domains only through the target's `ports.ts` interfaces (queries and
    request APIs), never on its internals. The arrows above are "may call the public API of".
    Domains *not* connected by an arrow communicate only via messages and impositions (§7).
-   Notably `cityevents` does not import `mobility`, `facilities` or `citizens`: it emits
-   impositions that those domains handle.
+   Notably `cityevents` imports no other domain: it emits impositions that other domains handle,
+   and receives reports and bookings through its own request API. `economy` imports no other
+   domain: freight is handed to mobility by message (`FreightOrderCreated`), and the subscribing
+   domain owns the resulting journey. Message and imposition types live in `contracts`, so a
+   subscriber never imports the emitter.
 3. `presentation` and `ui` may import `world` (immutable definition types and static geometry
    data, for building meshes) and `protocol`. They may not import any L2 package.
-4. `kernel` imports nothing from the project. `protocol` imports only `kernel` types.
+4. `kernel` imports nothing from the project. `protocol` and `contracts` import only `kernel` types.
 5. Lint bans in L0–L2: `Math.random`, `Date`, `performance`, `setTimeout`, DOM globals,
    `three`, transcendental `Math.*` functions (use `kernel/dmath`, ADR-009), iteration over
    `Map`/`Set` whose insertion order is not deterministic by construction (allowed only via
@@ -250,7 +262,7 @@ export interface DomainModule<Ports> {
 | Facility runtime (occupancy, open/closed, queues, damage, staffing) | `facilities` | all | none; requests (`requestEntry`, `leave`), impositions |
 | Citizens, households, social graph, needs, agendas, activity state | `citizens` | all (read-only views) | none |
 | Citizen *location* while travelling, journeys, legs, all vehicles (private, taxi, bus, train, freight, emergency), passengers, parking | `mobility` | all | none; requests (`planJourney`, `startJourney`, `cancelJourney`, `dispatchVehicle`) |
-| Accounts, balances, ledger, prices, jobs, businesses, inventory | `economy` | all | none; requests (`pay`, `hire`, `purchase`) |
+| Accounts, balances, ledger, prices, jobs, businesses, inventory | `economy` | all | none; requests (`purchase`, `payFare`, `book`, `hire`) |
 | City events, incidents, impositions | `cityevents` | all | none; requests (`report`, `schedule`, `resolve`) |
 | Emergency stations, units, dispatch queue | `emergency` | all | none |
 | Simulation clock, scheduler, RNG keys, command log, fidelity assignment | `sim-host`/`kernel` | all | none |
@@ -340,15 +352,90 @@ Population synthesis, households, demographics, social graph, needs, preferences
 decision making (agenda planner + utility selection + execution HFSM), reactions to messages,
 and the household side of the economy (budget decisions). Specified in `CITIZEN_SYSTEM.md`.
 
-### 6.7 `economy`
-Accounts with integer balances, a ledger of postings, job positions and wages, payroll, prices
-and price lists, business state (revenue, costs, staffing needs, stock levels), purchase
-settlement, freight orders, rent. The economy is **event-driven**: postings happen when
-activities complete (a purchase at checkout, wages on payday, rent monthly), never per tick.
-Businesses raise `RestockNeeded` → `economy` creates a freight order → `mobility` dispatches a
-freight vehicle journey from a supplier facility. Production facilities convert inputs to
-outputs on shift schedules (DES). Long-term hooks: business health, hiring/firing, closure,
-vacancy and migration feed future growth (`DEVELOPMENT_ROADMAP.md` Phase 9).
+### 6.7 `economy` (domain contract)
+
+The economy's implementation is a Phase 7 deliverable (`ECONOMY_SYSTEM.md` will refine it), but
+its contract is fixed here because jobs, budgets, purchases and freight are used from Phase 2 on.
+The economy is **event-driven**: postings happen when something completes (a purchase at checkout,
+wages on payday, rent monthly), never per step.
+
+#### 6.7.1 Entities and ownership (all owned by `economy`)
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `Account` | id, holder (household, business, operator, city, external), balance (int cents), creditLimit | Balances change only through postings. |
+| `Posting` | time, debit account, credit account, amount, reason code, ref (facility, journey, commitment, order) | Double entry: every posting moves money between two accounts. |
+| `LedgerDay` | per account: opening, closing, totals by reason | Detailed postings kept 7 days, then compacted into `LedgerDay` rows. |
+| `Business` | id, facilities[], account, type (data), price list, staffing plan by shift, stock by goods category, KPIs (revenue, costs, footfall, lateness) | One business may operate several facilities. Stock is economic state, so it lives here, not in facilities. |
+| `JobPosition` | id, business, facility, occupation, shift template, wage rate, holder (citizen or vacant) | Created from Workplace capacities at generation; the job of every employed citizen. |
+| `Lease` | residence unit, household, rent, landlord account, due day | Created at population synthesis. |
+| `GoodsCategory` | id (groceries, retail goods, food supplies, fuel, industrial inputs…), unit, base price | Data pack. |
+| `ProductionProcess` | facility, inputs → outputs per shift-hour, staffing requirement | Industrial facilities (DES per shift). |
+| `FreightOrder` | id, supplier business, receiver business, category, units, window, status | Fulfilled by mobility freight journeys. |
+
+Not owned by economy: household budget *decisions* (citizens), opening hours and admission
+(facilities), vehicles and journeys (mobility). The external world is an explicit account (imports,
+exports, visitors' spending), so money is conserved.
+
+#### 6.7.2 Ports
+
+```ts
+// Queries
+balance(account: AccountId): Cents;
+discretionaryBudget(h: HouseholdId, t: SimTime): Cents;              // this week's remaining
+price(business: BusinessId, item: PriceItemId, t: SimTime): Cents;
+stockLevel(business: BusinessId, category: GoodsCategoryId): number;  // 0..1 of target
+positionOf(c: CitizenId): JobPositionId | null;
+shift(position: JobPositionId, day: number): { start: SimTime; end: SimTime } | null;
+vacancies(occupation: OccupationId, near: Vec2, maxCommute: Duration): JobPositionId[];
+staffingPlan(business: BusinessId, day: number): ShiftRequirement[];
+
+// Requests (validated by economy; return Result)
+purchase(payer: AccountId, business: BusinessId, basket: BasketRef, t: SimTime): Receipt | Refusal; // insufficient funds | out of stock
+payFare(payer: AccountId, operator: AccountId, amount: Cents, t: SimTime): Receipt | Refusal;
+book(payer: AccountId, business: BusinessId, item: PriceItemId, qty: number, t): Receipt | Refusal; // tickets
+refund(receipt: ReceiptId, t: SimTime): void;
+hire(position: JobPositionId, c: CitizenId, from: number): Result;
+release(position: JobPositionId, from: number): void;
+recordAttendance(position: JobPositionId, day: number, arrived: SimTime | null): void; // lateness, absence
+```
+
+#### 6.7.3 Messages
+
+| Message | Emitted when | Typical subscribers |
+| --- | --- | --- |
+| `WagesPaid{household, amount}` | payroll DES | citizens (budget refresh) |
+| `RentCharged{household, amount}` | monthly DES | citizens |
+| `HouseholdInDistress{household}` | balance below limit for 2 weeks | citizens (budget mode), future migration |
+| `StockLow{business, category}` | stock below reorder point | economy itself (creates `FreightOrder`) |
+| `FreightOrderCreated{order}` | order created | mobility (subscribes; creates and owns the freight journey) |
+| `FreightDelivered{order, units}` | from mobility | economy (stock += units, supplier paid) |
+| `ShiftChanged{business, day}` / `ShiftCancelled{position, day}` | staffing plan change, facility closure | citizens (agenda) |
+| `PositionVacated` / `PositionFilled` | release / hire | citizens (job search), UI |
+| `BusinessHoursChanged{business}` | policy change (low revenue → shorter hours) | facilities (opening hours) |
+
+#### 6.7.4 Interactions
+
+| With | Interaction |
+| --- | --- |
+| citizens | Agendas read shifts; utilities read `discretionaryBudget` and prices; activities complete with `purchase`; tickets via `book`; job search uses `vacancies` + `hire`; attendance recorded at work arrival. |
+| facilities | No compile-time dependency either way. Citizens' utilities read `stockLevel` before choosing a shop; `purchase` refuses when out of stock. Facilities apply `BusinessHoursChanged` (message). Closures and damage (facilities messages) make economy emit `ShiftCancelled`; lost revenue is simply the absence of purchases. |
+| mobility | Freight orders (message) → freight journeys → `FreightDelivered` (message); mobility calls `payFare`, posts fuel/car costs per car-km daily, and reads job positions for transit crew rosters (`MOBILITY_SYSTEM.md` §7.5). |
+| cityevents | Ticket revenue for gatherings; incident costs (repairs) posted to business or city accounts. |
+
+#### 6.7.5 Phasing
+
+| Phase | Economy capability |
+| --- | --- |
+| 2 | **Economy core:** accounts, postings, leases, `JobPosition`s and shifts from synthesis, fixed price lists, `purchase`/`book` always succeed if affordable (stock assumed infinite), weekly payroll, budgets. Enough for citizens' decisions to be money-aware. |
+| 4 | Fares and transit operator account. |
+| 6 | Ticketing for gatherings, incident costs. |
+| 7 | Full economy: stock and reorder, production, freight orders and deliveries, business KPIs, labour market (vacancies and hiring), hours policies, ledger compaction, distress. |
+| 9+ | Business openings/closures, dynamic prices, migration from distress or job availability. |
+
+**Invariant:** the sum of all account balances (including external and city accounts) is constant
+except through explicitly modelled external flows, which are themselves postings against the
+external account; checked daily (A7-1).
 
 ### 6.8 `mobility`
 Network state, route service, journey planner, journey manager, leg executors (walk micro/meso,
@@ -472,7 +559,7 @@ Each choice has an ADR with alternatives. Summary:
 | --- | --- | --- |
 | Language | **TypeScript 7 (strict)** for everything (ADR-002). | JS performance ceiling vs. one language, one toolchain, browser + Node parity and team knowledge. Hot kernels may later move to Rust→WASM behind stable interfaces if profiling proves it. |
 | Runtime | Browser (sim in a Web Worker) + Node ≥ 24 for headless (ADR-003). | Worker messaging cost vs. isolation and frame-rate independence. |
-| Simulation architecture | Modular monolith; hybrid DES + fixed micro tick; data-oriented SoA domain stores (ADR-001/006/010). | More upfront structure than "one loop", in exchange for scaling with activity. |
+| Simulation architecture | Modular monolith; next-event DES + gated fixed micro step; data-oriented SoA domain stores (ADR-001/006/010). | More upfront structure than "one loop", in exchange for scaling with activity. |
 | Rendering | **Three.js** (WebGL2 renderer, ported V2 shaders), WebGPU evaluated in Phase 5 (ADR-021). | Mature, known stack vs. WebGPU compute benefits later. |
 | Data structures | SoA typed arrays, CSR graphs, binary heaps / calendar queue, STR R-tree, uniform grids, arenas. | Less ergonomic than objects; much less GC and memory. |
 | Navigation | A* with ALT landmarks (walk, road), time-dependent link costs, RAPTOR (transit), skims for choice, meso link-queue model (ADR-015/016). | Implementation effort vs. proven scalability. |
@@ -507,7 +594,7 @@ Each choice has an ADR with alternatives. Summary:
 | # | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- | --- |
 | R1 | Routing cost dominates at 50k citizens (≈150k journeys/day). | High | High | Plan reuse (habitual routes), skims for choice, ALT, route cache keyed by (origin node, dest node, time band), bounded per-tick replanning queue, optional route workers (ADR-027). |
-| R2 | Micro↔meso transitions cause visible pops or conservation bugs. | High | Medium | Transitions only at link/edge boundaries; conservation invariants per tick; fade in presentation; fuzz tests crossing the boundary. |
+| R2 | Micro↔meso transitions cause visible pops or conservation bugs. | High | Medium | Transitions only at link/edge boundaries; conservation invariants after every transition batch; fade in presentation; fuzz tests crossing the boundary. |
 | R3 | Honest time makes 1× feel slow and 60× feel frantic. | Medium | Medium | Speed presets, automatic fidelity, cinematic follow; product decision U1 in §13. |
 | R4 | Determinism broken by iteration order, floating point or worker timing. | Medium | High | Lint bans, kernel collections, dmath, order-applied route results, CI hash comparison every PR. |
 | R5 | General road-graph junction geometry is hard (V2 had only grids). | High | Medium | Constrain generator to 3–4-leg junctions with 60°–120° angles in 3.0; junction builder with validation; fallback simplification. |

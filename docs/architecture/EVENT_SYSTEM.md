@@ -115,18 +115,19 @@ Incident-specific phases (used by templates in the `incident` category):
   breakdowns). An incident in an empty area at night may go unreported for longer, which is
   emergent and intended.
 - **Phase transitions** are DES events (timers) or condition checks triggered by messages
-  (e.g. `UnitArrived`, `FireExtinguished`). There is no per-tick polling of events.
+  (e.g. `UnitArrived`, `FireExtinguished`). There is no per-step polling of events.
 
 ---
 
 ## 4. Ownership
 
 - `cityevents` owns every `CityEvent` and every `Imposition`. Only it creates, updates or lifts
-  them.
+  them. It imports no other domain (`ARCHITECTURE.md` §5.1); everything reaches it through its
+  request API (`schedule`, `report`, `cancel`, `markPhase`).
 - Other domains own their reaction to impositions. They cannot modify the event.
 - Other domains *report* facts (requests): `cityevents.report(kind, location, details)` (e.g. a
   micro collision detected by mobility, a medical collapse from citizens' health need), or
-  `cityevents.schedule(template, params)` (economy/venues booking a concert).
+  `cityevents.schedule(template, params)` (a venue capability in facilities scheduling a concert).
 - `emergency` owns units, stations, the dispatch queue and on-scene procedures. It updates
   incidents only via `cityevents` requests (`markOnScene`, `markContained`, `requestResolve`).
 
@@ -193,9 +194,10 @@ flowchart LR
 
 - **Programme:** venues (capability `Venue`, park/plaza sites with event zones) have programmes from
   the data pack (e.g. concert hall: Thu–Sat 20:00; stadium: Sat 15:00 matches in season; market:
-  Wed & Sat 08:00–13:00 on a plaza; festival: holidays). The scheduler proposes events 7–14
-  days ahead (DES daily), books the venue (facilities `book`), and announces them
-  (`CityEventAnnounced`) with lead time.
+  Wed & Sat 08:00–13:00 on a plaza; festival: holidays). The venue capability (owned by
+  facilities) reserves its own slot 7–14 days ahead (DES daily) and calls `cityevents.schedule()`;
+  cityevents owns the event from then on and announces it (`CityEventAnnounced`) with lead time.
+  cityevents never calls facilities: venue cancellations reach it through `cityevents.cancel()`.
 - **Demand:** citizens become aware (broadcast with reach by traits, social invitations), evaluate
   attendance in agenda planning (utility: culture trait, price vs. budget, travel time, companions),
   buy tickets (economy posting, capacity-limited by the venue). Attendance is an *outcome*.
@@ -211,7 +213,7 @@ flowchart LR
 
 Rates are evaluated as **Poisson processes** in DES: each model computes the expected rate λ over
 the next interval (e.g. 10 game minutes) from state, draws the next occurrence time with keyed
-RNG, and re-evaluates when state changes materially. No per-entity per-tick rolls.
+RNG, and re-evaluates when state changes materially. No per-entity per-step rolls.
 
 | Hazard | Rate driver (data-pack coefficients) | Location selection |
 | --- | --- | --- |
@@ -303,6 +305,7 @@ perception and avoidance. `Evacuation` imposition at ignition detection (alarm) 
 ```ts
 // cityevents ports
 schedule(template: EventTemplateId, params: EventParams, at: SimTime): Result<CityEventId, Refusal>;
+cancel(id: CityEventId, reason: CancelReason, now: SimTime): void;
 report(kind: IncidentKind, loc: EventLocation, details: ReportDetails, now: SimTime): CityEventId;
 get(id: CityEventId): Readonly<CityEventView>;
 activeNear(area: Area, categories?: Category[]): CityEventId[];
@@ -324,4 +327,4 @@ CityEventAnnounced, CityEventPhaseChanged, IncidentReported, HazardNearby, CityE
 | EV-4 | Road-accident scenario: affected drive legs rerouted ≤ 1 game min after `triggered`; buses detoured; ambulance arrives with ETA consistent with routing (±10%); link reopened after `clearing` (see `ARCHITECTURE_VALIDATION.md` §4). |
 | EV-5 | Default city, 30 canonical days: hazard counts within configured bands; median emergency response time ≤ 8 min; no incident unresolved > 6 h. |
 | EV-6 | Adding a new template that uses existing imposition kinds requires data only (test fixture). |
-| EV-7 | Event processing cost ≤ 0.2 ms per tick average with 20 active events (M1 Pro). |
+| EV-7 | Event processing cost ≤ 0.2 ms of CPU per game second on average with 20 active events (M1 Pro). |

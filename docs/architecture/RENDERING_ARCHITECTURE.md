@@ -16,7 +16,7 @@ computes can influence a simulation decision. Version 2 is the visual reference
 | ID | Requirement |
 | --- | --- |
 | R-1 | Three.js renderer with V2-level or better visuals: procedural buildings, detailed vehicles, animated pedestrians, lighting and shadows, weather, wet surfaces and reflections, cinematic optics. |
-| R-2 | Smooth display at display refresh independent of simulation tick rate and speed. |
+| R-2 | Smooth display at display refresh independent of the simulation's step rate and speed. |
 | R-3 | No access to simulation internals; inputs are static world data, frames, event-log records and query results only. |
 | R-4 | Interest management: only what the camera needs is sent. |
 | R-5 | Works at every speed preset, including speeds where nothing is micro-simulated. |
@@ -36,7 +36,7 @@ flowchart LR
   subgraph presentation
     SB["StaticSceneBuilder\nrecipes → chunked meshes,\ninstanced props, terrain, networks"]
     FB["FrameBuffer\n(2–3 latest frames)"]
-    IN["Interpolator\nrenderTime = latest − 1 tick"]
+    IN["Interpolator\nrenderTime = latest − 100 ms game time"]
     VD["VisualDynamics\nvehicle suspension, steering, wheel spin;\npedestrian gait; door/boarding choreography"]
     SY["Synthesizer\nmeso layers → plausible\nvehicles/people (visual only)"]
     VW["Views\nTraffic, Transit, Rail, People,\nEvents, Facilities (windows, fire), Weather"]
@@ -62,7 +62,7 @@ flowchart LR
 A frame is a set of typed arrays with a header, defined in `protocol` (versioned schema).
 
 ```ts
-interface FrameHeader { schema: u16; tick: u32; now: SimTime; speed: f32; attentionVersion: u32; }
+interface FrameHeader { schema: u16; seq: u32; now: SimTime; speed: f32; attentionVersion: u32; }
 
 // Micro entities in the attention region. Fixed-stride records in one ArrayBuffer per section.
 // Pedestrians (stride 24 B): id u32 | x f32 | z f32 | heading u16 | animState u8 | animPhase u8 |
@@ -77,8 +77,9 @@ interface FrameHeader { schema: u16; tick: u32; now: SimTime; speed: f32; attent
 //                          per visible stop/platform: waiting u16; per visible ped edge: density u8
 ```
 
-- Sent once per tick while the client is attached, throttled so frames are ≤ 30 per wall second
-  (at high speed every Nth tick is published; interpolation covers the gap).
+- Published by the host after an `advanceTo` slice when a frame is due (≤ 30 per wall second, and
+  at most one per 100 ms of game time at low speeds). Publishing never creates simulation instants.
+  Between micro steps, meso positions are derived on demand at the frame's `now`.
 - Transferred, not copied (`postMessage(frame, [buffers])`); the client returns spent buffers to a
   pool (no per-frame allocation on either side).
 - Typical size at 5×: 3,000 pedestrians × 24 B + 1,500 vehicles × 32 B + layers ≈ 140 KB/frame
@@ -86,8 +87,8 @@ interface FrameHeader { schema: u16; tick: u32; now: SimTime; speed: f32; attent
 
 ### 3.2 Interpolation
 
-- `renderTime = latestFrame.now − 1 tick` (a one-tick presentation delay, 100 ms of game time,
-  equal to ~20 ms wall at 5×), so there are always two frames bracketing the render time.
+- `renderTime = latestFrame.now − 100 ms` of game time (a one-step presentation delay, ~20 ms
+  wall at 5×), so there are always two frames bracketing the render time.
 - Entities are matched by id; positions/yaw interpolated linearly (vehicles interpolate along lane
   distance `s` where both frames share the lane, which keeps cars on curves); new entities fade in,
   removed ones fade out over 150 ms wall.
@@ -133,7 +134,7 @@ individual micro entities to draw, but the city must still look alive. The **Syn
 renders plausible traffic and crowds from aggregate layers:
 
 - For each visible link: number of cars ≈ density × length, placed deterministically
-  (hash of link id + frame tick bucket) with spacing respecting the queue length; moving at the
+  (hash of link id + frame time bucket) with spacing respecting the queue length; moving at the
   link's mean speed along lanes.
 - For each visible pedestrian edge: walkers ≈ density × length × width; at stops: waiting count.
 - Transit vehicles and trains are always real entities (few, cheap), sent in every frame for the

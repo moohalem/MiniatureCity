@@ -136,8 +136,18 @@ type Leg =
   | { k: 'ride';     trip: TripId; board: StopSeq; alight: StopSeq }
   | { k: 'drive';    vehicle: VehicleId; path: LinkPathRef; parking?: ParkingRef }
   | { k: 'taxi';     request: TaxiRequestId; path?: LinkPathRef }
-  | { k: 'transfer'; from: StopPointId; to: StopPointId; walk: PedPathRef };
+  | { k: 'transfer'; from: StopPointId; to: StopPointId; walk: PedPathRef }
+  | { k: 'pickup';   citizens: ArenaRef<CitizenId>; curb: CurbPointRef }   // car: add riders
+  | { k: 'dropoff';  citizens: ArenaRef<CitizenId>; curb: CurbPointRef }   // car: remove riders
+  | { k: 'rendezvous'; place: PlaceRef; commitment: CommitmentId; patience: Duration };
+//   rendezvous: travellers wait at a place for companions, then the party continues together
 ```
+
+**Parties.** A journey with several `travellers` is a party: all travellers move together on
+every leg (same vehicle, same walking group, same boarding decision; if the vehicle is too full
+for the whole party, the party waits unless its policy allows splitting). `pickup` and `dropoff`
+legs change the traveller set of a car journey; riders' locations are `InJourney(thatJourney)`
+while aboard. Commitments that create parties are owned by citizens (`CITIZEN_SYSTEM.md` §12).
 
 Every leg kind has an executor registered with the JourneyManager:
 
@@ -209,16 +219,17 @@ skims (O(1) lookups); only the chosen option is routed exactly. 400 zones² × 3
 - **Route cache:** LRU keyed by `(mode, originNode, destNode, timeBand, networkVersion)`;
   `networkVersion` increments on any status overlay change in the affected region (regions = 1 km
   tiles), so closures invalidate only nearby entries.
-- **Budget:** at most `B` exact route computations per tick (B scales with speed and governor
+- **Budget:** at most `B` exact route computations per game second (B scales with speed and governor
   state); excess requests queue, and the requesting citizen waits in `Deciding` (deterministic
   FIFO). At 5× the queue is almost always empty.
 
 ### 5.4 Route workers (optional, ADR-027)
 
 `RouteService` is pure: `(request, graphSnapshot, costSnapshot) → result`. The host can run it in
-N workers. Requests issued during tick *k* are sent with the snapshot version; results are
-applied at the start of tick *k + d* (d = 1 default) **in request order**, regardless of which
-worker finished first. In single-thread mode, the same results are applied at the same tick.
+N workers. A request issued at game time *t* is sent with the snapshot version; its result is
+applied at a scheduled DES event at *t + Δ* (Δ = 100 ms game time by default) **in request
+order**, regardless of which worker finished first (the host waits for the result if needed). In
+single-thread mode, the same results are applied at the same instants.
 Results are therefore identical with 0 or N workers.
 
 ---
@@ -347,6 +358,42 @@ chaining trips with layover ≥ 4 min.
 Flat fare per boarding with free transfers within 60 min, or a monthly pass (household decision).
 Revenue posts to the transit operator account (economy).
 
+### 7.5 Operations: ownership, scope and extension points
+
+The **transit operator** is a component inside `mobility` (`TransitOps` for buses, `RailOps` for
+trains) with its own economy account. It owns the supply side; citizens, facilities and economy
+supply people, places and money through their ports.
+
+| Concept | Owner | Data / mechanism | 3.0 (foundational) | Later extension |
+| --- | --- | --- | --- | --- |
+| **Vehicle duties (blocks)** | TransitOps/RailOps | `Block{vehicleClass, depot, trips[]}` built at generation by chaining trips with layover | ✓ Static blocks per day type (weekday/weekend/holiday) | Daily re-blocking after timetable changes |
+| **Crew shifts (runs)** | TransitOps/RailOps (rostering); economy (job positions); citizens (agendas) | `CrewRun{block, startDepot, start, end, reliefPoint?}`; each run is bound to a `JobPosition` (occupation `driver`/`train operator`) held by a citizen | ✓ One run per block (no mid-block relief); driver must be admitted at the depot (facilities `Workplace`) before pull-out; absence → `CrewMissing` | Relief points and run-cutting; spare-driver pool; overtime rules |
+| **Depot pull-out / pull-in** | TransitOps/RailOps | DES at block start/end; depot capacity (facility `Depot` capability: bays, stabling tracks) | ✓ Pull-out only when vehicle and crew are available; pull-in frees the bay | Depot yard movements, refuelling/charging time |
+| **Spare vehicles** | TransitOps/RailOps | Spare pool per depot (≥ 10% of peak requirement, generated) | ✓ Replacement policy on breakdown or missing vehicle: dispatch a spare from the nearest depot if available, as a replacement trip (§7.2) | Strategic reserves, inter-depot transfers |
+| **Maintenance** | TransitOps/RailOps | Per-vehicle wear counter (km); overnight maintenance window makes a share of vehicles unavailable; breakdown hazard rate grows with wear (`EVENT_SYSTEM.md` §6.2) | ✓ Wear + overnight maintenance + post-breakdown repair time | Workshop capacity, scheduled overhauls, maintenance crews as citizens |
+| **Station / platform crowd capacity** | facilities (`TransitStation` capability: concourse and platform areas, capacities); mobility (queues, access edges) | Capacity = usable area × max density (data pack, e.g. 2 persons/m²). When a platform is full, its access edge from the concourse is gated (FIFO queue at the gate); when the concourse is full, the station entrance queues | ✓ Gated access + crowding level exposed to planner (crowding term in utility) | Crowd-flow dynamics on stairs/escalators, fare gates throughput, station closures for overcrowding |
+| **Missed connections** | JourneyManager | On each real-time delay update, for journeys with a later `wait` leg: if expected arrival at the transfer stop + transfer walk > planned departure, the connection is at risk | ✓ Automatic rebooking to the next trip of the same pattern if the delay is ≤ 1 headway (message `ConnectionRebooked`, no decision needed); otherwise `JourneyDisrupted{cause:'missedConnection', options}` | Timed-transfer protection (holding the connecting vehicle up to N minutes) |
+| **Demand-responsive frequency** | TransitOps (planning component) | Timetables are fixed within a day | ✓ Event-driven extra trips from venue bookings (`ARCHITECTURE_VALIDATION.md` Scenario 3); replacement trips | Weekly timetable adjustment by observed load factor; on-demand microtransit as a new leg kind |
+| **Fares and revenue** | economy (accounts); TransitOps (fare events) | Fare posting at boarding or monthly pass | ✓ | Zonal fares, concessions |
+| **Real-time information** | TransitOps → TravelTimeModel, JourneyManager | Trip delay estimates, cancellations, detours | ✓ | Passenger information displays in presentation |
+
+**Extension points.**
+
+- `OperatorPolicy` interface (data-selected implementation) decides replacements, extra trips,
+  holding and crew shortages:
+  ```ts
+  interface OperatorPolicy {
+    onVehicleUnavailable(block: BlockId, at: SimTime): ReplacementPlan | null;
+    onCrewMissing(run: CrewRunId, at: SimTime): 'delay' | 'cancelTrips' | 'useSpareCrew';
+    onEventDemand(event: CityEventId, expected: number): TripAddition[];
+    onConnectionAtRisk(j: JourneyId, trip: TripId, delay: Duration): 'rebook' | 'notify' | 'hold';
+  }
+  ```
+- New vehicle classes (articulated bus, tram) are data; a new *mode* is a network layer plus a
+  leg executor (§4.1).
+- Rostering is behind `CrewRostering.build(blocks, positions)` so a smarter solver can replace the
+  one-run-per-block rule without touching operations.
+
 ---
 
 ## 8. Pedestrian movement
@@ -357,7 +404,7 @@ Port of V2's proven behaviour on general geometry: path following on sidewalk ba
 keeping, overtaking and stepping aside, queueing behind slower walkers, group formations (party
 members), obstacle narrowing, crossing logic with **the Phase 8D.3a crossing safety invariants**
 (a pedestrian is on the roadway only with an authorisation that traffic respects; traffic never
-grants a turn across an occupied or claimed crossing), uniform-grid spatial hash rebuilt per tick
+grants a turn across an occupied or claimed crossing), uniform-grid spatial hash rebuilt per micro step
 into preallocated buffers. Animation state (walk, wait, sit, talk, umbrella, carry) is published in
 frames.
 
@@ -425,8 +472,9 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | MO-2 | A journey Home → walk → bus → train → walk → Work is planned by RAPTOR + access/egress and executed with correct boarding/alighting and timestamps (scenario test). |
 | MO-3 | Conservation: vehicles and travellers counted per container (lane, queue, stop, vehicle, parking) equal totals at every invariant check, including across micro↔meso boundaries (fuzz test, 10⁵ transitions). |
 | MO-4 | Meso vs micro calibration: link travel times agree within ±10% at flows below 80% capacity; queue discharge rate within ±10% of capacity. |
-| MO-5 | A link closure on a bus route causes a detour within the same tick, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. |
+| MO-5 | A link closure on a bus route causes a detour at the same instant, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. |
 | MO-6 | Transit KPIs reported per day: on-time performance, average load, denied boardings, average wait. Default city: ≥ 85% of departures within 3 min of schedule on an undisrupted weekday. |
 | MO-7 | RAPTOR query p95 ≤ 5 ms; drive ALT query p95 ≤ 2 ms; walk query p95 ≤ 1 ms (M1 Pro, large preset). |
 | MO-8 | Results identical with 0, 1 and 4 route workers (hash test). |
 | MO-9 | Adding a "bicycle" mode in a test fixture touches only mobility (new layer + executor + router) and data packs. |
+| MO-10 | Transit operations: every block pulls out only with an admitted crew member and an available vehicle; a missing driver or vehicle produces a logged policy decision; platform occupancy never exceeds capacity (gate queue instead); at-risk connections within one headway are rebooked automatically (scenario tests). |

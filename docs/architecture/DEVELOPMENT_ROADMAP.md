@@ -34,7 +34,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 0 | Foundations: repo, tooling, kernel, host, protocol, headless | — | M |
 | 1 | World model + generation v1 + validation | 0 | L |
-| 2 | Citizens, households, facilities, agendas, decisions (travel estimated) | 1 | L |
+| 2 | Citizens, households, commitments, facilities, economy core, agendas, decisions (travel estimated) | 1 | L |
 | 3 | Mobility core: networks, routing, journeys, walking and cars, micro + meso, parking | 2 | XL |
 | 4 | Public transport: bus + rail operations, RAPTOR, multimodal journeys, passengers | 3 | L |
 | 5 | Presentation parity: V2-level visuals on V3 contracts (5a static city can start after Phase 1) | 1, 3 | L |
@@ -80,8 +80,11 @@ population), W13 validation and repair; city report. Presets small and medium.
 ### Phase 2 — Citizens and facilities
 
 **Scope.** Population synthesis (W12), citizens and households stores, needs (analytic),
-activities, agenda planner, utility selector, execution HFSM, social ties and joint activities,
-facilities runtime (capabilities, hours, admission, queues, occupancy). Travel uses a **stub
+activities, agenda planner, utility selector, execution HFSM, social ties and commitments (escort,
+household outing, meetup; `CITIZEN_SYSTEM.md` §12),
+facilities runtime (capabilities, hours, admission, queues, occupancy), and the **economy core**
+(`ARCHITECTURE.md` §6.7.5: accounts, postings, leases, job positions and shifts, payroll, fixed prices,
+purchases). Travel uses a **stub
 mobility** (skim-based travel time, teleport at ETA) behind the real mobility ports, so citizens are
 testable before Phase 3.
 
@@ -146,7 +149,7 @@ dispatch, on-scene procedures, patient transport, fire behaviour). Director comm
 **Scope.** Accounts, ledger (with daily compaction), jobs/positions and payroll, rent, prices and
 purchases at activity completion, household budgets feeding utilities, businesses (revenue, costs,
 staffing, stock), production cycles, freight orders → freight journeys, transit fares, city account.
-`ECONOMY_SYSTEM.md` written at phase start.
+`ECONOMY_SYSTEM.md` written at phase start, conforming to the contract in `ARCHITECTURE.md` §6.7.
 
 **Acceptance.**
 - A7-1 Ledger conservation invariant (sum over all accounts + external sinks/sources constant).

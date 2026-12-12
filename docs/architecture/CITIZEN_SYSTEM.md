@@ -3,7 +3,7 @@
 **Status:** Proposed · **Package:** `packages/citizens` · **Depends on:** kernel, data, world,
 environment, facilities (ports), economy (ports), mobility (ports).
 Covers citizen and household data, needs, preferences, agendas, decision making, reactions,
-social relationships, the household economy and citizen fidelity.
+social relationships and shared commitments, the household economy and citizen fidelity.
 
 ---
 
@@ -197,7 +197,7 @@ deterministic and traceable, and (4) separates concerns so each part is testable
 A decision is evaluated only when: the agenda item starts or ends; a need crosses its urgent
 threshold; a journey is disrupted or the destination refuses entry; an invitation arrives; a
 city event the citizen is aware of starts nearby; a hazard affects the citizen; a long idle at home
-passes 45 game minutes (slack check). There are no per-tick decisions.
+passes 45 game minutes (slack check). There are no per-step decisions.
 
 ### 6.4 Utility selection
 
@@ -287,7 +287,7 @@ stateDiagram-v2
 - **Parent-state interrupts:** `Emergency` can be entered from any state; it suspends the agenda
   item (stored) and resumes or replans when the hazard ends.
 - States are a `u8` column; transitions are table-driven; entry/exit actions schedule DES events
-  or issue requests. No per-tick update.
+  or issue requests. No per-step update.
 - While `Travelling`, the citizen's moment-to-moment movement is executed by Mobility (micro or
   meso). Citizens only receive journey messages.
 
@@ -372,18 +372,124 @@ Awareness is a small bounded list per citizen; it expires with the event.
 
 ---
 
-## 12. Social relationships and joint activities
+## 12. Social relationships, commitments and group activities
 
-- **Joint activity protocol:** an initiator (sociable, social need low) picks a slot and venue
-  type, invites 1–4 ties (strongest first) → invitees evaluate (§11.1) → initiator confirms the
-  venue with accepted companions → all add a `joint` agenda item with the same `meetingId`.
-- **Travelling together:** household outings travel as a **party** (one journey with several
-  riders, one car or shared transit legs). Friends usually travel separately and meet at the
-  venue; the activity starts when the first arrives and ends together.
-- **Escort duties:** children under 10 travel only in a party with an adult; school drop-off is an
-  `escort.dropoff` item in the adult's agenda.
+### 12.1 Relationships
 
-### 12.1 Plausibility checklist (used by QA and scenario tests)
+Ties are described in §2.3. Joint activities strengthen ties (`strength += k`, `lastMetDay = day`);
+ties decay weekly without contact. Households are implicit ties with the strongest weight.
+
+### 12.2 Commitment model
+
+Anything two or more citizens do together is a **commitment**: an explicit shared plan owned by
+the `citizens` domain. Individual agendas reference it; nobody's agenda *is* it.
+
+```ts
+type CommitmentKind =                 // registry; each kind has a policy (formation, travel, cancellation)
+  'meetup' | 'householdOuting' | 'escort' | 'eventGroup' | 'carpool';
+
+interface Commitment {
+  id: CommitmentId;
+  kind: CommitmentKind;
+  organizer: CitizenId;
+  activity: ActivityKind;
+  place: PlaceRef | 'flexible';        // decided by the organizer at confirmation if flexible
+  window: { start: SimTime; end: SimTime };
+  recurrence?: { days: u8 /* weekday bitmask */; until?: number /* game day */ };
+  travel: 'together' | 'meetAtVenue' | 'rendezvous' | 'pickup';
+  rendezvous?: { place: PlaceRef; time: SimTime; patience: Duration };
+  quorum: u8;                          // minimum present for the activity to go ahead
+  participants: ArenaRef<Participant>;
+  bookings: ArenaRef<BookingId>;       // tables, tickets (facilities)
+  state: 'proposed'|'confirmed'|'assembling'|'inProgress'|'completed'|'cancelled'|'dissolved';
+}
+
+interface Participant {
+  citizen: CitizenId;
+  role: 'organizer'|'member'|'driver'|'escort'|'dependent';
+  rsvp: 'invited'|'accepted'|'tentative'|'declined';
+  status: 'pending'|'enRoute'|'waiting'|'present'|'late'|'left'|'withdrawn'|'noShow';
+  journey?: JourneyId;
+}
+```
+
+| Owner | Owns |
+| --- | --- |
+| citizens | Commitments, participants, RSVPs, the agenda items that reference them |
+| mobility | Party journeys, pick-up/drop-off legs, rendezvous waiting at a place |
+| facilities | Bookings (tables, tickets, appointments) and admission of the group |
+| economy | Who pays: each participant (default) or the organizer for the group (kind policy) |
+
+### 12.3 Formation protocol
+
+1. **Propose:** the organizer creates a `proposed` commitment and sends `Invitation{commitment}`
+   messages to chosen ties (strongest first, up to the kind's limit).
+2. **Evaluate:** each invitee scores it like any option (§6.4) plus tie strength and the agenda
+   conflict rule: obligations > confirmed commitments > flexible items. Response within a
+   deadline (game time); `tentative` is allowed when the invitee's agenda is not yet built.
+3. **Confirm:** when the quorum has accepted, the organizer fixes place and time, makes bookings
+   (all-or-nothing for tickets; partial allowed for tables by kind policy) and the commitment
+   becomes `confirmed`. Each accepted participant gets an agenda item with priority 200
+   ("soft-mandatory") and the commitment id.
+4. **Recurring commitments** (escort, carpool) are created once and expanded into each day's
+   agenda at planning time.
+
+### 12.4 Travel coordination
+
+| Policy | Mechanism |
+| --- | --- |
+| `together` | One **party journey** in mobility (`travellers` = all participants). The leader chooses the option with the group's constraints: slowest walking speed, enough car seats, every member's allowed modes, dependents' rules. Used for household outings. |
+| `meetAtVenue` | Each participant plans an individual journey to arrive by the start. The activity starts when the quorum is `present`; later arrivals join. |
+| `rendezvous` | Each travels to the rendezvous point, then waits (`wait.forCompanions`, a short activity with patience). When all accepted participants are there, or patience runs out with the quorum present, a party journey continues to the venue. |
+| `pickup` | The driver's journey contains `pickup{citizen, curbPoint}` and `dropoff{citizen, curbPoint}` legs (`MOBILITY_SYSTEM.md` §4.1). Passengers wait at the curb point; while aboard, their location is `InJourney(driver's journey)`. |
+
+### 12.5 Cancellation, lateness and partial attendance
+
+| Situation | Rule |
+| --- | --- |
+| Organizer cancels before start | `cancelled`; `CommitmentCancelled` to all; bookings released (refund policy by kind); agendas rebuilt from that slot. |
+| Participant withdraws before start | Status `withdrawn`; if quorum still holds, continue; otherwise `dissolved` and members are notified. Repeated withdrawals lower tie strength. |
+| Participant late (journey ETA after start) | Sends `RunningLate{eta}`. `meetAtVenue`: others start if quorum present. `rendezvous`: others wait up to `patience`, then leave; the late one goes straight to the venue. |
+| No-show | Marked at `window.end`; tie strength penalty. |
+| Disruption during a party journey | The party decides once (the leader's utility over the options, with dependents' constraints); all members follow. |
+| Escort withdraws (e.g. parent's journey disrupted) | Reassign to another household adult who is free; otherwise the dependent's item is dropped (e.g. school absence recorded) and the dependent stays with a supervising adult. |
+| Venue refuses entry (full, closed) | Organizer picks an alternative venue for the group or cancels; members are notified. |
+| Partial attendance | Normal outcome: the commitment is `completed` with participant statuses recorded; costs posted only for those present. |
+
+### 12.6 Examples
+
+| Example | Kind / travel policy | Notes | First phase |
+| --- | --- | --- | --- |
+| Parents coordinating school drop-off | `escort`, recurring weekdays, `pickup` (car) or `together` (walk) | Household assigns the escort each day by availability; child is `dependent`. | 2 (walk), 3 (car) |
+| Friends attending a concert | `eventGroup`, `rendezvous` at the station or `meetAtVenue` | Tickets booked per participant at confirmation; seats adjacent if available. | 6 |
+| Family shopping | `householdOuting`, `together` | Party journey; one purchase posted to the household account. | 2 |
+| Colleagues sharing transport | `carpool`, recurring weekdays, `pickup` | Driver's car, pick-up points on the route; formed between coworkers with nearby homes. | Model in 3; formation rules 3.1 |
+| Friends meeting for dinner | `meetup`, `meetAtVenue` | Table booking for the group; partial attendance allowed. | 2 |
+
+### 12.7 Extension points
+
+- New commitment kinds register a policy object: formation rules (who can be invited, limits),
+  allowed travel policies, payment rule, cancellation/refund rule. No changes elsewhere.
+- Mobility's party and pick-up legs are generic (any kind may use them).
+- In 3.0 the required kinds are `escort`, `householdOuting`, `meetup` and `eventGroup`; `carpool`
+  is modelled (data structures and legs exist) but automatic formation is post-3.0.
+
+## 13. Citizen fidelity tiers
+
+| Tier | Where | Behaviour model | Movement model | Cost |
+| --- | --- | --- | --- | --- |
+| **T0 Dormant** | Asleep or in a long activity | Analytic needs, one DES wake-up | none | ~0 |
+| **T1 Scheduled** | Indoors or meso travel anywhere | Full decision architecture (same as T2) | Meso legs (time-based) | DES events only |
+| **T2 Embodied** | Travelling or outdoors in the attention region | Same decisions | Micro pedestrian / passenger | per-micro-step steering |
+
+The **decision model is identical in all tiers**; only movement differs. This is how lower
+fidelity never removes a citizen from the economy: purchases, wages, occupancy, crowding and
+social plans are computed the same way everywhere. Tier changes happen at leg/edge boundaries
+(`PERFORMANCE_STRATEGY.md` §3).
+
+---
+
+## 14. Plausibility checklist (used by QA and scenario tests)
 
 A followed citizen's day must satisfy: sleeps 6–10 h; at most one obligation missed without cause
 per week; meals at plausible times (≥ 2 per day); commutes ≤ 90 min each way unless no alternative;
@@ -393,30 +499,18 @@ journey within 1 game minute of being aware.
 
 ---
 
-## 13. Citizen fidelity tiers
-
-| Tier | Where | Behaviour model | Movement model | Cost |
-| --- | --- | --- | --- | --- |
-| **T0 Dormant** | Asleep or in a long activity | Analytic needs, one DES wake-up | none | ~0 |
-| **T1 Scheduled** | Indoors or meso travel anywhere | Full decision architecture (same as T2) | Meso legs (time-based) | DES events only |
-| **T2 Embodied** | Travelling or outdoors in the attention region | Same decisions | Micro pedestrian / passenger | per-tick steering |
-
-The **decision model is identical in all tiers**; only movement differs. This is how lower
-fidelity never removes a citizen from the economy: purchases, wages, occupancy, crowding and
-social plans are computed the same way everywhere. Tier changes happen at leg/edge boundaries
-(`PERFORMANCE_STRATEGY.md` §3).
-
 ---
 
-## 14. Acceptance criteria
+## 15. Acceptance criteria
 
 | ID | Criterion |
 | --- | --- |
 | CS-1 | In a canonical 7-day run (10k citizens), ≥ 97% of employed citizens reach work within 15 min of their shift start on weekdays without disruptions. |
 | CS-2 | Every school-age child attends school on school days; school occupancy ≤ capacity at all times. |
-| CS-3 | 100 randomly sampled followed citizens per run pass the plausibility checklist (§12.1). |
+| CS-3 | 100 randomly sampled followed citizens per run pass the plausibility checklist (§14). |
 | CS-4 | Conservation: Σ citizens = Σ facility occupants + Σ in-journey + Σ incapacitated at every check. |
 | CS-5 | A forced closure of a citizen's destination produces a decision within the same game minute and a valid alternative or a logged drop. |
 | CS-6 | Decision cost ≤ 40 µs (p95) per utility decision on M1 Pro; agenda build ≤ 50 µs (p95) per citizen. |
 | CS-7 | Tier changes do not bias behaviour: for the same walk or drive, micro and meso travel times differ by ≤ 5% on average and ≤ 15% at p95 (calibration test), and aggregate daily KPIs (trips by purpose and mode, spend) differ by ≤ 2% between "all meso" and "large micro region" runs of the same seed. |
 | CS-8 | Adding a new activity kind requires changes only in data packs and (optionally) one facility capability module (verified by an "add sauna" test fixture). |
+| CS-9 | Commitments: in a 7-day canonical run, every confirmed commitment ends `completed`, `cancelled` or `dissolved` with a logged reason; no dependent child travels without an escort participant; party journeys keep all travellers together across every leg (scenario tests for drop-off, concert group, family shopping and a withdrawn escort). |

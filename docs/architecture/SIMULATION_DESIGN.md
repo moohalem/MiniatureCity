@@ -1,7 +1,7 @@
 # Cityscape 3.0: Simulation Design
 
 **Status:** Proposed · **Depends on:** `ARCHITECTURE.md` · **Implements:** principles P1, P5, P6, P8, P10.
-Covers the simulation clock, time acceleration, scheduling, the tick pipeline, world-state
+Covers the simulation clock, time acceleration, scheduling, the advance loop, world-state
 management, determinism, save/load, logging, headless execution and debugging.
 
 ---
@@ -13,7 +13,7 @@ management, determinism, save/load, logging, headless execution and debugging.
 | S-1 | Simulation results never depend on rendering frame rate, wall-clock time, machine speed or worker count. |
 | S-2 | Time can be paused, resumed and accelerated (1× to 600× interactively; unbounded headless). |
 | S-3 | Continuous motion that needs it is integrated with a fixed step; everything else is event-scheduled. |
-| S-4 | Same seed + config + data packs + command log → identical state hash at every tick (V8). |
+| S-4 | Same seed + config + data packs + command log → identical state hash at every game minute (V8). |
 | S-5 | Any running simulation can be saved and resumed with identical subsequent behaviour. |
 | S-6 | The simulation runs headless in Node with the same code. |
 | S-7 | Any entity can be inspected, and the history of followed entities is recorded. |
@@ -42,7 +42,7 @@ const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 
 interface ClockView {                // read-only, allocation-free
   readonly now: SimTime;
-  readonly tick: number;             // now / TICK
+  readonly microSteps: number;       // micro steps executed so far (telemetry only, not a time unit)
   readonly day: number;              // floor(now / DAY)
   readonly timeOfDay: Duration;      // now mod DAY
   readonly dayOfWeek: 0|1|2|3|4|5|6; // 0 = Monday, offset by config.startDayOfWeek
@@ -55,25 +55,28 @@ point). Domain code converts to floating seconds only for physics within one ste
 
 ### 2.2 Time acceleration and pacing
 
-The host (not the simulation) decides how many ticks to run per wall-clock second:
+The host (not the simulation) decides how much game time to simulate per wall-clock second. It asks
+the simulation to *advance to* a target time; the simulation decides internally which instants
+need work (§3.3). There is no fixed number of ticks per game second.
 
 ```
 target game ms per wall ms = speed            (1, 5, 30, 120, 600; 0 = paused)
 host loop (worker): every wall slice (~8 ms):
-    owed += wallElapsed × speed
-    while owed ≥ TICK and sliceBudgetLeft:
-        sim.runTick(); owed -= TICK
+    owed  += wallElapsed × speed
+    target = now + min(owed, maxBacklog)
+    sim.advanceTo(target, sliceBudget)        // stops early if the slice budget is used up
+    owed  -= (sim.now − before)
     if owed > maxBacklog: owed = maxBacklog; report "speed limited" with achieved speed
 ```
 
-- The simulation only sees ticks. A slow machine runs fewer ticks per wall second (the achieved
-  speed drops and the UI shows it), never different ticks. This satisfies S-1.
+- The simulation only sees instants. A slow machine simulates less game time per wall second
+  (the achieved speed drops and the UI shows it), never different instants. This satisfies S-1.
 - The **fidelity governor** (`PERFORMANCE_STRATEGY.md` §4) reacts to sustained "speed limited"
   by shrinking the micro region. The governor's decisions are logged as commands (§6) so replays
   reproduce them.
 - **Pause** stops the loop; inspection queries and commands still work (commands queue for the
-  next tick, except time-control commands, which apply immediately).
-- **Headless** runs ticks back to back (`speed = ∞`), with an optional wall-clock cap.
+  next instant, except time-control commands, which apply immediately).
+- **Headless** calls `advanceTo` back to back (`speed = ∞`), with an optional wall-clock cap.
 
 ### 2.3 Speed presets and fidelity
 
@@ -93,7 +96,7 @@ stylised "diorama time" presentation should exist on top of this.
 
 - **Forward:** "skip to 07:00" runs the simulation at maximum speed (all meso, no frames) until
   the target time. Nothing is teleported, so state stays consistent. Cost is bounded by
-  headless throughput (≈ 1 day in ≤ 30 s at 10k citizens).
+  headless throughput (target [T]: ≈ 1 day in ≤ 30 s at 10k citizens).
 - **Backward:** only by loading a snapshot. The host keeps rolling autosnapshots (every game
   hour for the last 24 hours, every game day for the last 7 days, in memory, compressed).
 
@@ -121,7 +124,7 @@ camera. These need a fixed step for stable integration.
 | Economy: payroll, rent, restock checks, daily ledger compaction | DES (recurring) |
 | City events: lifecycle transitions, hazard sampling, fire growth | DES (fire growth every 30 s game time) |
 | Weather | DES every game minute |
-| Micro road traffic, micro pedestrians, micro transit vehicles, trains on track | Fixed micro tick (100 ms) |
+| Micro road traffic, micro pedestrians, micro transit vehicles, trains on track | Fixed micro step on a 100 ms grid, only while micro entities exist |
 
 ### 3.2 The DES scheduler (`kernel/scheduler`)
 
@@ -153,29 +156,83 @@ interface Scheduler {
 - **Serialization:** the arena and far-queue buckets are serialized as columns; handles are stable.
 - **Ownership:** each `EventKind` belongs to one domain and is dispatched to that domain's handler.
 
-### 3.3 The tick pipeline
+### 3.3 The advance loop: next-event time advance with a gated micro step
 
-Every tick advances `now` by 100 ms and runs these phases, in this order, on the sim thread:
+**Contract.**
+
+1. Game time advances from one **instant** to the next. An instant is a time at which there is
+   work: a DES event, a micro step, or a command due.
+2. **DES events** are processed at their exact timestamps. When nothing is micro-active, time
+   jumps directly to the next event; no 100 ms steps are executed at all.
+3. **Micro steps** run only while micro work exists (`micro.active()`: at least one micro entity,
+   or a materialisation pending). They run on a fixed grid, at instants `k × TICK`, and each step
+   integrates micro state from `t − TICK` to `t`.
+4. At an instant that is both a grid point and an event time, the micro step runs **first**, so
+   event handlers observe micro state at that time.
+5. Materialisation into micro happens only on grid instants: a meso entity reaching a micro edge
+   off-grid waits (still meso) for the next grid instant, which is at most 99 ms later and fully
+   deterministic.
+6. **Message flush and imposition routing happen after every instant**, never "at the end of a
+   tick". So the order and the timestamps that handlers see do not depend on whether micro steps
+   happened to run between two events.
+7. Housekeeping (invariant sampling, state hashing, telemetry snapshots) is driven by recurring DES
+   events on game-time boundaries (e.g. every game minute), not by step counts.
+
+**Pseudocode (`sim-host`).**
+
+```ts
+function advanceTo(target: SimTime, budget: WallBudget): void {
+  while (clock.now < target && budget.left()) {
+    const tEvent = scheduler.peekTime();                       // +Infinity if empty
+    const tMicro = micro.active() ? nextGrid(clock.now) : Infinity; // smallest k·TICK > now
+    const tCmd   = commandQueue.nextDueTime();                 // commands carry their sim time
+    const t = Math.min(tEvent, tMicro, tCmd, target);
+    clock.now = t;               // if t === target and nothing is due, the steps below do nothing
+
+    applyCommandsDueAt(t);                                     // 0 · commands (logged with t)
+    if (t === tMicro) {                                        // 1 · micro step (only if active)
+      mobility.microStep(t);       // signals → grants → road IDM → transit/rail → pedestrians
+      mobility.resolveBoundaries(t); // micro↔meso hand-overs, arrivals, boarding/alighting
+    }
+    if (t === tEvent) {                                        // 2 · discrete events at exactly t
+      for (let pass = 0; scheduler.peekTime() === t && pass < MAX_SAME_TIME_PASSES; pass++) {
+        scheduler.drainAt(t, dispatch);    // ordered by (order, seq); handlers may add events at t
+        messages.flush(t);                 // reactions may schedule more events at t
+      }
+    }
+    messages.flush(t);                                         // 3 · messages (always per instant)
+    impositions.route(t);                                      // 4 · impositions
+    fidelity.applyPending(t);                                  // 5 · attention / governor changes
+  }
+}
+// Frame publishing is host-driven by wall time: after advanceTo returns, the host publishes a frame
+// if one is due. It never creates instants, so it cannot change results.
+```
+
+`MAX_SAME_TIME_PASSES` (8) bounds same-time cascades; if exceeded, the remaining same-time events
+run at the next loop iteration with the same `t` (still deterministic) and a warning is logged.
 
 ```mermaid
 flowchart TB
-  A["0 · Commands\napply queued client & governor commands\n(logged with tick number)"] --> B
-  B["1 · Discrete events\ndrain DES events with time ≤ now\n(citizens, facilities, meso mobility,\ntransit, economy, city events, weather)"] --> C
-  C["2 · Mobility micro step\nsignals → junction grants → road micro (IDM)\n→ transit/rail micro → pedestrians micro\n(fixed dt = 0.1 s)"] --> D
-  D["3 · Boundary & hand-over\nmicro↔meso transfers at edge ends,\narrivals → messages, boarding/alighting"] --> E
-  E["4 · Message flush\ndeliver queued messages in subscription order\n(handlers enqueue DES events / requests)"] --> F
-  F["5 · Imposition apply\nnew/ended impositions routed to handling domains"] --> G
-  G["6 · Fidelity transitions\napply governor/attention changes at safe points"] --> H
-  H["7 · Housekeeping\ninvariants (sampled), telemetry, state hash (every N ticks)"] --> I
-  I["8 · Publish\nframe for client if due; event-log records"]
+  S["clock.now"] --> N["t = min(next event, next micro grid point\n(if micro active), next command, target)"]
+  N --> C["0 · apply commands due at t"]
+  C --> M{"t is a micro\ngrid point?"}
+  M -->|yes| MS["1 · micro step [t−100 ms, t]\n+ boundary hand-overs"]
+  M -->|no| E
+  MS --> E{"events at t?"}
+  E -->|yes| ES["2 · drain events at t\n(order, seq), same-time passes"]
+  E -->|no| F
+  ES --> F["3 · flush messages · 4 · route impositions\n5 · apply fidelity changes"]
+  F --> S
 ```
 
-Notes:
+**Equivalence property (tested, SD-9).** If no micro entity exists, a run that is forced to step
+on every 100 ms grid point produces exactly the same state hash as a run that jumps between events,
+because empty grid instants do no work and flushes are per instant. This is what makes the skip
+safe.
 
-- **Message flushes** also happen at the end of phases 1 and 2, so a message raised by an event
-  handler can trigger reactions within the same tick. A handler reacting in the same tick may
-  schedule DES events at `now`; those are drained in a bounded second pass of phase 1 (max 4
-  passes; overflow carries to the next tick, which is deterministic).
+Other ordering rules (unchanged):
+
 - **Same-time ordering** between domains is fixed by the `order` field: environment (0) →
   cityevents (10) → emergency (20) → facilities (30) → economy (40) → citizens (50) → mobility (60).
   The order means, e.g., a facility closes before citizens decide whether to enter it at the same
@@ -184,30 +241,37 @@ Notes:
   car-following before integration before pedestrians), because pedestrians read committed
   vehicle state for crossing safety.
 
-### 3.4 Cost model of a tick
+### 3.4 Cost model
 
-At 50k citizens a typical daytime tick at 5× processes ~5–40 DES events (citizens alone generate
-~40 events/day each ≈ 23 events per game second), steps ≤ 3,000 micro pedestrians and ≤ 1,500
-micro vehicles, flushes ~10–100 messages. See `PERFORMANCE_STRATEGY.md` §6 for budgets.
+The loop costs `O(instants)` plus the work done at each instant:
 
----
+| Situation | Instants per game second | Work per instant |
+| --- | --- | --- |
+| All meso (≥ 120× default, headless canonical) | ≈ distinct event timestamps: ~25 at 10k citizens, ~120 at 50k (estimate, see `PERFORMANCE_STRATEGY.md` §6.2) | 1–3 events |
+| Micro region active | 10 grid instants + event instants | micro step for active micro entities only + events |
+
+At 600× and 50k citizens (all meso) that is roughly 70,000 instants per wall second, each doing
+real event work, instead of 6,000 empty 100 ms ticks *plus* the events. The fixed per-instant
+overhead (≈ 1–2 µs: peek, min, flush check) is what the budget in `PERFORMANCE_STRATEGY.md` §6.2
+includes. Micro stepping above 30× is limited by the governor (§2.3), because each micro step
+costs roughly 1 µs per micro entity.
 
 ## 4. Agent update model
 
 | Entity | Normal state | Update mechanism |
 | --- | --- | --- |
-| Citizen at an activity | indoors / at site | **Zero per-tick cost.** A DES event at the activity's planned end, and need-threshold events computed analytically (needs change linearly per activity, so the time a need crosses a threshold is computed, not polled). |
+| Citizen at an activity | indoors / at site | **Zero per-step cost.** A DES event at the activity's planned end, and need-threshold events computed analytically (needs change linearly per activity, so the time a need crosses a threshold is computed, not polled). |
 | Citizen travelling (meso) | in journey | DES events at leg/link boundaries only. Position is derived on demand: `pos = interpolate(leg, (now − legStart)/legDuration)`. |
-| Citizen travelling (micro) | embodied pedestrian | Micro tick: steering, avoidance, crossing logic. |
+| Citizen travelling (micro) | embodied pedestrian | Micro step: steering, avoidance, crossing logic. |
 | Vehicle (meso) | on a link queue | DES at link exit time (queue model). |
-| Vehicle (micro) | on lane | Micro tick IDM. |
+| Vehicle (micro) | on lane | Micro step IDM. |
 | Facility | — | DES at opening/closing/shift changes; on requests. |
 | Business | — | DES daily/weekly cycles; on purchases. |
 
 **Needs are analytic:** each need `n` has a rate depending on the current activity
 (`dn/dt = r(activity)`), so `n(t) = n(t0) + r·(t − t0)`, clamped. The citizen stores `(n0, t0, r)`
 per need and schedules one "needs review" DES event at the earliest threshold crossing. No
-per-tick need updates exist anywhere.
+per-step need updates exist anywhere.
 
 ---
 
@@ -245,7 +309,8 @@ type Command =
   | { k: 'save'; slot: string } | { k: 'load'; slot: string };
 ```
 
-- Commands are stamped with the tick at which they will apply (the next tick start) and appended
+- Commands are stamped with the game time at which they apply (the current `now` when the sim
+  receives them, applied at the next instant ≥ that time) and appended
   to the **command log**. A run is reproducible from `(SimConfig, snapshot or seed, command log)`.
 - **Canonical fidelity mode** (`config.fidelity = 'canonical'`) ignores attention commands and
   uses a fixed, camera-independent policy. CI and benchmarks use it, so results do not depend on
@@ -301,10 +366,10 @@ cannot change any other citizen's draws. Daily choices use `counter = day × 64 
 ### 7.4 Verification
 
 - `kernel/hash` computes an FNV-1a/xxHash32 digest per store column; the host combines them into
-  a per-domain and a global state hash every N ticks (N = 600 = 1 game minute by default).
+  a per-domain and a global state hash every game minute (a recurring housekeeping DES event).
 - CI runs: (a) the same scenario twice in one process; (b) in two processes; (c) save at T, load,
   continue → compare hashes with an uninterrupted run; (d) Node vs. headless Chrome (weekly).
-- On mismatch, `tools/determinism-diff` bisects by tick and then by store column.
+- On mismatch, `tools/determinism-diff` bisects by game time and then by store column.
 
 ---
 
@@ -315,11 +380,11 @@ cannot change any other citizen's draws. Daily choices use `counter = day × 64 
 ```
 CSSNAP container (little-endian)
   header: magic "CSS3", formatVersion, SimConfig (JSON), dataPack ids+hashes, worldHash,
-          now, tick, rng seed, global state hash
+          now, microSteps, rng seed, global state hash
   chunk*: { id: u32 (domain.store), schemaVersion: u16, codec: none|deflate, length, crc32, bytes }
           columns written as raw typed-array bytes; arenas as (offsets, data) pairs
   chunk "sched": scheduler arena + far-queue buckets
-  chunk "msgq": undelivered messages (normally empty at tick boundary)
+  chunk "msgq": undelivered messages (always empty between instants; kept for format safety)
   chunk "cmdlog": optional command log since last full snapshot
 ```
 
@@ -345,9 +410,10 @@ format version is bumped on any column change (CI test compares a golden schema 
 | Rewind | Rolling in-memory snapshots (§2.4). |
 | Bug reports | Snapshot + command log since snapshot + config → exact reproduction. |
 | Tests | Golden snapshots at scenario checkpoints. |
-| Route workers | Immutable graph + cost-table snapshots, versioned by tick. |
+| Route workers | Immutable graph + cost-table snapshots, versioned by game time. |
 
-All snapshots are taken at a tick boundary after phase 8, when message queues are empty.
+All snapshots are taken between instants (after step 5 of the advance loop), when message queues
+are empty.
 
 ---
 
@@ -401,11 +467,11 @@ metrics to export. Scenario tests run in CI.
   inside the camera view.
 - **Invariant runner**: per-domain `checkInvariants`; sampled every second in debug, daily in
   release; violation → log + optional pause with the offending entity highlighted.
-- **Time-travel debugging**: load rolling snapshot, replay to tick N with tracing enabled for chosen
+- **Time-travel debugging**: load rolling snapshot, replay to game time T with tracing enabled for chosen
   entities.
 - **Debug overlays** (presentation): route of followed citizen, journey legs, link densities, DES
   queue size heatmap, fidelity regions, ownership violations.
-- **Telemetry panel**: per-phase ms, events/tick, messages/tick, micro counts, governor state.
+- **Telemetry panel**: per-phase ms, events/instant, messages/instant, micro counts, governor state.
 
 ---
 
@@ -413,11 +479,13 @@ metrics to export. Scenario tests run in CI.
 
 | ID | Criterion | Measured by |
 | --- | --- | --- |
-| SD-1 | 1,000-tick runs at 1×, 5× and headless produce identical state hashes. | CI determinism test |
+| SD-1 | 2-game-hour runs at 1×, 5× and headless produce identical state hashes. | CI determinism test |
 | SD-2 | A 3-day canonical run produces identical hashes in two separate Node processes and in headless Chrome. | CI (nightly) |
 | SD-3 | Save at day 2 12:00, load, continue to day 3 → hash equals uninterrupted run. | CI |
 | SD-4 | Throttling the worker to 25% CPU lowers achieved speed but not results. | Test with artificial slice budget |
-| SD-5 | No per-tick cost for citizens at activities: tick time with 50k citizens all at home at 03:00 ≤ 0.5 ms (M1 Pro). | Bench |
+| SD-5 | No per-step cost for citizens at activities: with 50k citizens at home at 03:00 and no micro region, simulating one game hour executes zero micro steps and costs ≤ 50 ms (M1 Pro target). | Bench |
 | SD-6 | DES drain of 10⁶ scheduled events completes in ≤ 1.5 s (M1 Pro, Node). | Micro-benchmark |
 | SD-7 | Snapshot of a 50k-citizen city saves in ≤ 1.5 s and loads in ≤ 3 s, ≤ 15 MB compressed. | Bench |
 | SD-8 | Every domain implements serialize/deserialize/invariants before it is merged. | PR checklist + CI |
+| SD-9 | Equivalence: with no micro entities, "force a step every 100 ms" and "jump between events" produce identical state hashes over a canonical day. | CI |
+| SD-10 | All-meso 600× run of a canonical day executes zero micro steps; instants processed ≤ 1.1 × distinct event timestamps. | Bench + telemetry |
