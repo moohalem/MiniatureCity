@@ -431,3 +431,49 @@ export function createPedestrianLocationSnapshot(): PedestrianLocationSnapshot {
     state: 'inside',
   };
 }
+
+// ------------------------------------------------------------------ lifecycle sink & LOD diagnostics (Phase 8D.2)
+
+export type TripAbortReason =
+  | 'route_failed'
+  | 'bus_fallback'
+  | 'external_hold'
+  | 'watchdog_fallback';
+
+export type SettledOutdoorState = 'resting' | 'socializing' | 'shopping' | 'attending';
+
+/**
+ * Complete operational-to-tactical pedestrian lifecycle sink.
+ * Each callback fires strictly once per actual physical or settled-state transition;
+ * bulk clock-jump reconciliation never emits synthetic physical callbacks.
+ */
+export interface PedestrianLifecycleSink {
+  onCitizenExitedBuilding(pedId: number, prevBuildingId: number): void;
+  onCitizenEnteredBuilding(pedId: number, buildingId: number): void;
+  onCitizenArrivedOutdoor(pedId: number, state: SettledOutdoorState): void;
+  onCitizenDepartedOutdoor(pedId: number): void;
+  onCitizenBoardedBus(pedId: number, busId: number): void;
+  onCitizenAlightedBus(pedId: number): void;
+  onCitizenTripAborted(pedId: number, reason: TripAbortReason): void;
+  onCitizenHoldChanged(pedId: number, held: boolean): void;
+}
+
+/** One diagnostic mismatch reported by read-only `CityLifeSystem.checkLodConsistency()`. */
+export interface LodMismatch {
+  readonly citizenId: number;
+  readonly recordedLod: number;
+  readonly expectedLod: number;
+  readonly presence: string;
+  readonly activity: string;
+  readonly pedBuilding: number;
+  readonly pedRide: number;
+  readonly pedState: string;
+  readonly reason: string;
+}
+
+/** Read-only diagnostic report returned by `CityLifeSystem.checkLodConsistency()`. */
+export interface LodConsistencyReport {
+  readonly ok: boolean;
+  readonly mismatches: readonly LodMismatch[];
+  readonly lodCounts: readonly [number, number, number, number];
+}

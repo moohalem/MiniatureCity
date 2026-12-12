@@ -15,12 +15,20 @@
  */
 import type { City } from '../../world/City';
 import type { ClockView, TimeJumpAware } from '../SimTime';
-import type { Goal, Purpose } from '../pedestrians/Pedestrian';
+import type { Goal, Pedestrian, Purpose } from '../pedestrians/Pedestrian';
+import { isSettledOutdoorPed } from '../pedestrians/Pedestrian';
 import type { PedestrianSystem } from '../pedestrians/PedestrianSystem';
 import type { BuildingRegistry } from './BuildingRegistry';
 import type { DestinationIndex } from './DestinationIndex';
 import { createDestinationQueryBuffer } from './DestinationIndex';
-import type { DestinationQueryBuffer } from './types';
+import type {
+  DestinationQueryBuffer,
+  LodConsistencyReport,
+  LodMismatch,
+  PedestrianLifecycleSink,
+  SettledOutdoorState,
+  TripAbortReason,
+} from './types';
 import { ActivityPlanner, citizenDecisionHash, evolveCitizenNeeds } from './ActivityPlanner';
 import type { PlannerEnvironment } from './ActivityPlanner';
 import { CitizenRegistry, citizenOccupancyRoleFor } from './CitizenRegistry';
@@ -34,15 +42,8 @@ import type {
 } from './CitizenTypes';
 import { remainingBlockHours, resolveScheduleBlock } from './ScheduleTemplates';
 
-/** Lifecycle callbacks fired by PedestrianSystem back to CityLifeSystem. */
-export interface PedestrianCitizenLifecycle {
-  onCitizenExitedBuilding(pedId: number, prevBuildingId: number): void;
-  onCitizenEnteredBuilding(pedId: number, buildingId: number): void;
-  onCitizenArrivedOutdoor(pedId: number, state: 'resting' | 'socializing' | 'shopping'): void;
-  onCitizenBoardedBus(pedId: number, busId: number): void;
-  onCitizenAlightedBus(pedId: number): void;
-  onCitizenTripAborted(pedId: number): void;
-}
+/** Backward-compatible alias for `PedestrianLifecycleSink` (Phase 8C/8D.2). */
+export type PedestrianCitizenLifecycle = PedestrianLifecycleSink;
 
 function purposeForActivity(act: CitizenActivity): Purpose {
   switch (act) {
@@ -119,8 +120,8 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
       const idx = (this.scanCursor + k) % n;
       const c = list[idx] as CitizenRecord;
 
-      // Fast O(1) bypass for sleeping/busy/not-yet-due citizens
-      if (clock.absHour < c.nextDecisionAbsH) continue;
+      // Fast O(1) bypass for held or sleeping/busy/not-yet-due citizens
+      if (c.held || clock.absHour < c.nextDecisionAbsH) continue;
 
       const ped = ps.peds[c.pedId];
       if (!ped) continue;
@@ -129,7 +130,10 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
       // Skip citizens currently in transit (walking, waiting, crossing, at bus stop, or riding bus)
       if (c.presence === 'in_vehicle') continue;
       if (c.presence === 'outdoor') {
-        if (ped.local !== null || (ped.state !== 'resting' && ped.state !== 'socializing' && ped.state !== 'shopping')) continue;
+        const idleUnrouted = ped.local === null && ped.goal === null && ped.path.length === 0 && ped.state === 'walking';
+        const settledPlanEligible =
+          ped.local === null && (ped.state === 'resting' || ped.state === 'socializing' || ped.state === 'shopping');
+        if (!idleUnrouted && !settledPlanEligible) continue;
       }
 
       const intent = this.planner.planNextActivity(
@@ -185,6 +189,7 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
 
     for (let i = 0; i < list.length; i++) {
       const c = list[i] as CitizenRecord;
+      c.held = false;
       c.reservedBuildingId = -1;
       c.currentVenueId = -1;
       c.currentDestId = -1;
@@ -427,6 +432,25 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     return true;
   }
 
+  // ------------------------------------------------------------------ single-owner idempotent accounting helpers
+
+  /** Single authoritative owner of building arrival reservation rollback (strictly idempotent). */
+  private releaseReservationIfAny(c: CitizenRecord): void {
+    if (c.reservedBuildingId >= 0) {
+      this.buildingRegistry.releaseArrival(c.reservedBuildingId, 1);
+      c.reservedBuildingId = -1;
+    }
+  }
+
+  /** Idempotently decrement public-venue occupancy if `c` currently occupies a tracked venue. */
+  private releaseVenueOccupancyIfAny(c: CitizenRecord): void {
+    if (c.currentVenueId >= 0) {
+      const curV = this.destinationIndex.venueOccupancyOf(c.currentVenueId);
+      if (curV > 0) this.destinationIndex.setVenueOccupancy(c.currentVenueId, curV - 1);
+      c.currentVenueId = -1;
+    }
+  }
+
   // ------------------------------------------------------------------ PedestrianSystem lifecycle callbacks
 
   onCitizenExitedBuilding(pedId: number, prevBuildingId: number): void {
@@ -439,7 +463,10 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     c.presence = 'outdoor';
     c.currentBuildingId = -1;
     c.currentOccupancyRole = null;
+    c.held = false;
     c.lod = 3;
+    // Allow immediate replanning if exited via generic `releaseIndoorPedestrian` (overwritten by `executeIntent` on planned trips)
+    c.nextDecisionAbsH = Math.min(c.nextDecisionAbsH, this.lastAbsHour);
   }
 
   onCitizenEnteredBuilding(pedId: number, buildingId: number): void {
@@ -453,18 +480,15 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     }
 
     // Release any venue occupancy if leaving a public venue
-    if (c.currentVenueId >= 0) {
-      const curV = this.destinationIndex.venueOccupancyOf(c.currentVenueId);
-      if (curV > 0) this.destinationIndex.setVenueOccupancy(c.currentVenueId, curV - 1);
-      c.currentVenueId = -1;
-    }
+    this.releaseVenueOccupancyIfAny(c);
 
-    // Release/consume reservation cleanly (zero leaks!)
+    // Single-owner reservation consumption / rollback (zero leaks, zero double-release)
     const fromReservation = c.reservedBuildingId === buildingId;
     if (c.reservedBuildingId >= 0 && !fromReservation) {
-      this.buildingRegistry.releaseArrival(c.reservedBuildingId, 1);
+      this.releaseReservationIfAny(c);
+    } else {
+      c.reservedBuildingId = -1;
     }
-    c.reservedBuildingId = -1;
 
     const role = citizenOccupancyRoleFor(c, buildingId);
     if (c.presence !== 'indoor' || c.currentBuildingId !== buildingId) {
@@ -474,6 +498,7 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     c.presence = 'indoor';
     c.currentBuildingId = buildingId;
     c.currentOccupancyRole = role;
+    c.held = false;
     c.lod = c.currentActivity === 'sleep' ? 0 : 1;
 
     const durH = this.plannedDurationH[c.id] ?? 0.5;
@@ -487,18 +512,16 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     if (c.currentBlockId >= 0) c.completedBlocksMask |= 1 << c.currentBlockId;
   }
 
-  onCitizenArrivedOutdoor(pedId: number, _state: 'resting' | 'socializing' | 'shopping'): void {
+  onCitizenArrivedOutdoor(pedId: number, _state: SettledOutdoorState): void {
     if (this.disposed) return;
     const c = this.citizens.getByPedId(pedId);
     if (!c) return;
-    if (c.reservedBuildingId >= 0) {
-      this.buildingRegistry.releaseArrival(c.reservedBuildingId, 1);
-      c.reservedBuildingId = -1;
-    }
+    this.releaseReservationIfAny(c);
     if (c.currentVenueId >= 0) {
       const curV = this.destinationIndex.venueOccupancyOf(c.currentVenueId);
       this.destinationIndex.setVenueOccupancy(c.currentVenueId, curV + 1);
     }
+    c.lod = 2;
     const durH = this.plannedDurationH[c.id] ?? 0.45;
     const plannedEnd = this.plannedEndAbsH[c.id] ?? this.lastAbsHour + durH;
     const stayH = Math.min(durH, Math.max(0.15, plannedEnd - this.lastAbsHour));
@@ -519,6 +542,14 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     if (c.currentBlockId >= 0) c.completedBlocksMask |= 1 << c.currentBlockId;
   }
 
+  onCitizenDepartedOutdoor(pedId: number): void {
+    if (this.disposed) return;
+    const c = this.citizens.getByPedId(pedId);
+    if (!c) return;
+    this.releaseVenueOccupancyIfAny(c);
+    c.lod = 3;
+  }
+
   onCitizenBoardedBus(pedId: number, _busId: number): void {
     if (this.disposed) return;
     const c = this.citizens.getByPedId(pedId);
@@ -535,15 +566,141 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     c.lod = 3;
   }
 
-  onCitizenTripAborted(pedId: number): void {
+  onCitizenTripAborted(pedId: number, _reason: TripAbortReason): void {
     if (this.disposed) return;
     const c = this.citizens.getByPedId(pedId);
     if (!c) return;
-    if (c.reservedBuildingId >= 0) {
-      this.buildingRegistry.releaseArrival(c.reservedBuildingId, 1);
-      c.reservedBuildingId = -1;
+    this.releaseReservationIfAny(c);
+    c.nextDecisionAbsH = this.lastAbsHour + 0.05;
+  }
+
+  onCitizenHoldChanged(pedId: number, held: boolean): void {
+    if (this.disposed) return;
+    const c = this.citizens.getByPedId(pedId);
+    if (!c) return;
+    if (held) {
+      this.releaseReservationIfAny(c);
+      this.releaseVenueOccupancyIfAny(c);
+      c.held = true;
+      c.lod = 2;
+      c.nextDecisionAbsH = Infinity;
+    } else {
+      c.held = false;
+      c.lod = 3;
+      c.nextDecisionAbsH = this.lastAbsHour;
     }
-    c.nextDecisionAbsH = this.lastAbsHour + 0.08;
+  }
+
+  // ------------------------------------------------------------------ Phase 8D.2 read-only diagnostics
+
+  /**
+   * Strictly read-only bidirectional diagnostic verifying `CitizenRecord.lod` / presence / hold
+   * against paired `Pedestrian` physical & settled state. Never mutates or repairs state.
+   */
+  checkLodConsistency(peds: readonly Pedestrian[]): LodConsistencyReport {
+    const list = this.citizens.citizens;
+    const counts: [number, number, number, number] = [0, 0, 0, 0];
+    const mismatches: LodMismatch[] = [];
+
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i] as CitizenRecord;
+      if (c.lod >= 0 && c.lod <= 3) counts[c.lod]++;
+      const p = peds[c.pedId];
+      if (!p) {
+        mismatches.push({
+          citizenId: c.id,
+          recordedLod: c.lod,
+          expectedLod: -1,
+          presence: c.presence,
+          activity: c.currentActivity,
+          pedBuilding: -1,
+          pedRide: -1,
+          pedState: 'missing',
+          reason: 'missing_pedestrian',
+        });
+        continue;
+      }
+
+      let expectedLod: number;
+      let reason = '';
+
+      // Direction 1: Pedestrian physical/activity state -> expected CitizenRecord LOD & presence
+      if (p.building >= 0) {
+        expectedLod = c.currentActivity === 'sleep' ? 0 : 1;
+        if (c.presence !== 'indoor' || c.currentBuildingId !== p.building) {
+          reason = 'ped_indoor_but_citizen_presence_mismatch';
+        } else if (c.held) {
+          reason = 'ped_indoor_but_citizen_held';
+        } else if (c.lod !== expectedLod) {
+          reason = 'ped_indoor_lod_mismatch';
+        }
+      } else if (p.ride >= 0) {
+        expectedLod = 2;
+        if (c.presence !== 'in_vehicle' || c.currentBuildingId !== -1) {
+          reason = 'ped_riding_but_citizen_presence_mismatch';
+        } else if (c.held) {
+          reason = 'ped_riding_but_citizen_held';
+        } else if (c.lod !== 2) {
+          reason = 'ped_riding_lod_mismatch';
+        }
+      } else {
+        const settled = isSettledOutdoorPed(p);
+        expectedLod = settled ? 2 : 3;
+        if (c.presence !== 'outdoor' || c.currentBuildingId !== -1) {
+          reason = 'ped_outdoor_but_citizen_presence_mismatch';
+        } else if (c.held !== (p.state === 'held')) {
+          reason = 'citizen_hold_flag_mismatch';
+        } else if (c.lod !== expectedLod) {
+          reason = settled ? 'ped_settled_outdoor_expected_lod2' : 'ped_active_outdoor_expected_lod3';
+        }
+      }
+
+      // Direction 2: CitizenRecord.lod -> required Pedestrian invariants (catches invalid LOD tags)
+      if (!reason) {
+        if (c.lod === 0 && !(p.building >= 0 && p.ride < 0 && c.currentActivity === 'sleep')) {
+          reason = 'lod0_requires_indoor_sleep';
+        } else if (c.lod === 1 && !(p.building >= 0 && p.ride < 0 && c.currentActivity !== 'sleep')) {
+          reason = 'lod1_requires_indoor_awake';
+        } else if (c.lod === 2 && !(p.ride >= 0 || isSettledOutdoorPed(p))) {
+          reason = 'lod2_requires_vehicle_or_settled_outdoor';
+        } else if (c.lod === 3 && !(p.building < 0 && p.ride < 0 && !isSettledOutdoorPed(p))) {
+          reason = 'lod3_requires_active_outdoor';
+        }
+      }
+
+      if (reason) {
+        mismatches.push({
+          citizenId: c.id,
+          recordedLod: c.lod,
+          expectedLod,
+          presence: c.presence,
+          activity: c.currentActivity,
+          pedBuilding: p.building,
+          pedRide: p.ride,
+          pedState: p.state,
+          reason,
+        });
+      }
+    }
+
+    return Object.freeze({
+      ok: mismatches.length === 0 && counts[0] + counts[1] + counts[2] + counts[3] === list.length,
+      mismatches: Object.freeze(mismatches),
+      lodCounts: Object.freeze(counts),
+    });
+  }
+
+  /** Read-only reservation drift diagnostic: `sum(BuildingRegistry.pendingArrivals) - count(c.reservedBuildingId >= 0)`. */
+  reservationDrift(): number {
+    let regPending = 0;
+    const pa = this.buildingRegistry.pendingArrivals;
+    for (let i = 0; i < pa.length; i++) regPending += pa[i] as number;
+    let citPending = 0;
+    const list = this.citizens.citizens;
+    for (let i = 0; i < list.length; i++) {
+      if ((list[i] as CitizenRecord).reservedBuildingId >= 0) citPending++;
+    }
+    return regPending - citPending;
   }
 
   // ------------------------------------------------------------------ Phase 8F public-activity hook & telemetry
@@ -561,6 +718,7 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
     let indoor = 0;
     let outdoor = 0;
     let inVehicle = 0;
+    const lodCounts: [number, number, number, number] = [0, 0, 0, 0];
     let routines = 0;
     let parkVisits = 0;
     let socialOutings = 0;
@@ -572,6 +730,7 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
       if (c.presence === 'indoor') indoor++;
       else if (c.presence === 'in_vehicle') inVehicle++;
       else outdoor++;
+      if (c.lod >= 0 && c.lod <= 3) lodCounts[c.lod]++;
       routines += c.routinesCompleted;
       parkVisits += c.parkVisitsCompleted;
       socialOutings += c.socialOutingsCompleted;
@@ -587,6 +746,7 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
       indoor,
       outdoor,
       inVehicle,
+      lodCounts: Object.freeze(lodCounts),
       byArchetype: Object.freeze(byArchetype),
       byActivity: Object.freeze(byActivity),
       routinesCompleted: routines,

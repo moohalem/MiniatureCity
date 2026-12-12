@@ -18,13 +18,17 @@ import type { CityEvent, EventSystem } from '../events/CityEvents';
 import type { ScheduleDay } from '../Calendar';
 import type { ClockView, TimeJumpAware } from '../SimTime';
 import type { Agent, Goal, LocalMove, Pedestrian, PedRole, PedState, Purpose } from './Pedestrian';
-import { BOTTOMS, HAIRS, PED_MODELS, PED_STATES, SKINS, TOPS, makePedestrian } from './Pedestrian';
+import { BOTTOMS, HAIRS, PED_MODELS, PED_STATES, SKINS, TOPS, isSettledOutdoorPed, makePedestrian } from './Pedestrian';
 import type { CurbAccess, Crossing, PEdge, PNode, Seat, Spot } from './PedNetwork';
 import { PedNetwork, WALK_C } from './PedNetwork';
 import type { PedestrianBuildingObserver } from '../citylife/BuildingRegistry';
 import type { CitizenPedInit } from '../citylife/CitizenTypes';
-import type { PedestrianCitizenLifecycle } from '../citylife/CityLifeSystem';
-import type { PedestrianLocationSnapshot, SpatialQueryMeta } from '../citylife/types';
+import type {
+  PedestrianLifecycleSink,
+  PedestrianLocationSnapshot,
+  SpatialQueryMeta,
+  TripAbortReason,
+} from '../citylife/types';
 
 export interface PedestrianOptions {
   /** Population multiplier (1 ≈ 30 residents per block). */
@@ -151,8 +155,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   onCrossingStart: ((p: Pedestrian, c: Crossing) => void) | null = null;
   /** Narrow Phase 8B observer hook for resident building enter/exit accounting. */
   buildingObserver: PedestrianBuildingObserver | null = null;
-  /** Phase 8C CityLifeSystem lifecycle delegate; when non-null, resident trip initiation is driven by CityLifeSystem. */
-  private citizenLifecycle: PedestrianCitizenLifecycle | null = null;
+  /** Phase 8C/8D.2 CityLifeSystem lifecycle sink; when non-null, resident trip initiation is driven by CityLifeSystem. */
+  private citizenLifecycle: PedestrianLifecycleSink | null = null;
 
   private readonly rng: Rng;
   private readonly homes: number[] = [];
@@ -656,6 +660,19 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         p.phz = p.hz;
         p.pphase = p.phase;
         p.umbrella = this.carriesUmbrella(p.id);
+        if (isSettledOutdoorPed(p)) {
+          // Phase 8D.2 LOD 2 settled-outdoor fast path: skips followRoute, avoid(), crossing checks, and groupWait
+          // while keeping the pedestrian in activeOutdoorIds & spatial hash so LOD 3 walkers still avoid them.
+          if (p.state === 'attending') {
+            const ev = this.eventById(p.event);
+            if (!ev || (ev.phase !== 'active' && ev.phase !== 'setup')) p.until = Math.min(p.until, this.time + (p.id % 20));
+            if (this.time >= p.until) this.finishActivity(p);
+          } else if (p.agent !== 'resident' && p.state !== 'held' && this.time >= p.until) {
+            this.finishActivity(p);
+          }
+          this.animate(p, dt);
+          continue;
+        }
         if (p.group >= 0 && p.slot > 0) this.updateFollower(p, dt);
         else this.updateLeader(p, dt);
         this.animate(p, dt);
@@ -854,8 +871,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     return this.startTrip(p, ids, 'home', { kind: 'enter', building: p.home }) || this.goHomeQuietly(p);
   }
 
-  /** Attach Phase 8C CityLifeSystem delegate (replaces legacy demand-curve resident dispatch). */
-  attachCityLife(lifecycle: PedestrianCitizenLifecycle): void {
+  /** Attach Phase 8C/8D.2 CityLifeSystem lifecycle sink (replaces legacy demand-curve resident dispatch). */
+  attachCityLife(lifecycle: PedestrianLifecycleSink): void {
     this.citizenLifecycle = lifecycle;
   }
 
@@ -950,6 +967,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.lat = 0;
     p.latAvoid = 0;
     p.v = 0;
+    p.v0 = p.baseV0;
     p.amp = 0;
     p.sit = 0;
     p.talk = 0;
@@ -960,16 +978,175 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.stuck = 0;
     p.ghost = 0;
     p.fromNode = -1;
+    const b = this.city.buildings[buildingId];
+    if (b) {
+      p.x = p.px = b.door.x;
+      p.z = p.pz = b.door.z;
+    }
     p.building = buildingId;
     this.syncOutdoorIndex(p);
     p.state = pedState;
     p.purpose = pedState === 'working' ? 'work' : 'home';
   }
 
-  private goHomeQuietly(p: Pedestrian): number {
+  /**
+   * Generic Phase 8D.2 outdoor hold: freezes an outdoor resident in place at exact `(x, y, z, hx, hz)`
+   * as settled LOD 2 (`state = 'held'`), remaining in `activeOutdoorIds` and the spatial hash.
+   * Strictly idempotent; never modifies building reservations directly (delegates to lifecycle sink).
+   */
+  setOutdoorHold(pedId: number): boolean {
+    if (pedId < 0 || pedId >= this.peds.length) return false;
+    const p = this.peds[pedId] as Pedestrian;
+    if (p.agent !== 'resident' || p.building >= 0 || p.ride >= 0) return false;
+    if (p.state === 'held') return false;
+
+    const hadActiveTrip = !isSettledOutdoorPed(p) && (p.goal !== null || p.local !== null || p.path.length >= 2);
+    this.releasePlace(p);
+    if (p.state === 'atStop' || p.goal?.kind === 'bus') {
+      for (const st of this.stops.values()) {
+        if (st.queue.includes(p.id) || (p.place >= 0 && st.used[p.place] === p.id)) {
+          this.leaveStop(p, st);
+        }
+      }
+    }
+    if (p.job >= 0) {
+      const b = this.boarding.get(p.job);
+      if (b !== undefined && b > 0 && p.local?.then === 'board') {
+        this.boarding.set(p.job, b - 1);
+      }
+      p.job = -1;
+    }
+    if (p.group >= 0) this.leaveGroup(p);
+
+    p.px = p.x;
+    p.pz = p.z;
+    p.py = p.y;
+    p.phx = p.hx;
+    p.phz = p.hz;
+    p.local = null;
+    p.goal = null;
+    p.path = [];
+    p.cum = [];
+    p.pi = 0;
+    p.s = 0;
+    p.v = 0;
+    p.v0 = p.baseV0;
+    p.amp = 0;
+    p.sit = 0;
+    p.talk = 0;
+    p.onRoad = false;
+    p.crossing = -1;
+    p.crossOk = false;
+    p.waitT = 0;
+    p.stuck = 0;
+    p.ghost = 0;
+    p.fromNode = -1;
+    p.state = 'held';
+
+    if (hadActiveTrip) this.citizenLifecycle?.onCitizenTripAborted(p.id, 'external_hold');
+    this.citizenLifecycle?.onCitizenHoldChanged(p.id, true);
+    return true;
+  }
+
+  /**
+   * Release a generic outdoor hold (`state: 'held' -> 'walking'`), keeping exact coordinates
+   * and binding `fromNode` to the nearest PedNetwork node for seamless next-trip routing.
+   * Strictly idempotent.
+   */
+  releaseOutdoorHold(pedId: number): boolean {
+    if (pedId < 0 || pedId >= this.peds.length) return false;
+    const p = this.peds[pedId] as Pedestrian;
+    if (p.agent !== 'resident' || p.building >= 0 || p.ride >= 0 || p.state !== 'held') return false;
+
+    p.v = 0;
+    p.v0 = p.baseV0;
+    p.fromNode = this.nearestNodeTo(p.x, p.z);
+    p.state = 'walking';
+    this.citizenLifecycle?.onCitizenHoldChanged(p.id, false);
+    return true;
+  }
+
+  /**
+   * Generic Phase 8D.2 indoor release: exits an indoor resident cleanly onto their building's
+   * sidewalk door node via the standard outdoor-index and `onCitizenExitedBuilding` path.
+   * Strictly idempotent.
+   */
+  releaseIndoorPedestrian(pedId: number): boolean {
+    if (pedId < 0 || pedId >= this.peds.length) return false;
+    const p = this.peds[pedId] as Pedestrian;
+    if (p.agent !== 'resident' || p.building < 0 || p.ride >= 0) return false;
+    const prevBuilding = p.building;
+    const doorNode = this.net.doorNode[prevBuilding] ?? -1;
+    if (doorNode < 0) return false;
+
+    if (p.group >= 0) this.leaveGroup(p);
+    const b = this.city.buildings[prevBuilding] as Building;
+    const [dx, dz] = SIDE_DIR[b.front] as readonly [number, number];
+    const N = this.net.nodes[doorNode] as PNode;
+    p.x = p.px = N.x;
+    p.z = p.pz = N.z;
+    p.y = p.py = N.y;
+    p.hx = p.phx = dx;
+    p.hz = p.phz = dz;
+    p.amp = 0;
+    p.sit = 0;
+    p.talk = 0;
+    p.v = 0;
+    p.v0 = p.baseV0;
+    p.local = null;
+    p.goal = null;
+    p.path = [];
+    p.cum = [];
+    p.pi = 0;
+    p.s = 0;
+    p.onRoad = false;
+    p.crossing = -1;
+    p.crossOk = false;
+    p.fromNode = doorNode;
+    p.building = -1;
+    this.syncOutdoorIndex(p);
+    p.state = 'walking';
+    this.counters.exits++;
+
+    if (this.citizenLifecycle) this.citizenLifecycle.onCitizenExitedBuilding(p.id, prevBuilding);
+    else if (this.buildingObserver) this.buildingObserver.onBuildingExit(p, prevBuilding);
+    return true;
+  }
+
+  /** Deterministic nearest reachable PedNetwork node to `(x, z)` (ascending ID tie-break). */
+  private nearestNodeTo(x: number, z: number): number {
+    let best = -1;
+    let bd = Infinity;
+    const nodes = this.net.nodes;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i] as PNode;
+      if (n.edges.length === 0) continue;
+      const dx = n.x - x;
+      const dz = n.z - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bd) {
+        bd = d2;
+        best = n.id;
+      }
+    }
+    return best;
+  }
+
+  private goHomeQuietly(p: Pedestrian, abortReason?: TripAbortReason): number {
     for (const id of this.groupOf(p)) {
       const q = this.peds[id] as Pedestrian;
       const prevBld = q.building;
+      const hadActive = prevBld < 0 && !isSettledOutdoorPed(q) && (q.goal !== null || q.local !== null || q.path.length >= 2);
+      this.releasePlace(q);
+      q.local = null;
+      q.goal = null;
+      q.path = [];
+      q.cum = [];
+      q.v = 0;
+      q.amp = 0;
+      q.onRoad = false;
+      q.crossing = -1;
+      q.crossOk = false;
       q.building = q.home;
       this.syncOutdoorIndex(q);
       q.state = 'inside';
@@ -977,7 +1154,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       q.until = this.time + 30;
       if (q.agent === 'resident') {
         if (this.citizenLifecycle) {
-          this.citizenLifecycle.onCitizenEnteredBuilding(q.id, q.home);
+          if (abortReason && hadActive) this.citizenLifecycle.onCitizenTripAborted(q.id, abortReason);
+          if (prevBld !== q.home) this.citizenLifecycle.onCitizenEnteredBuilding(q.id, q.home);
         } else if (this.buildingObserver && prevBld !== q.home) {
           if (prevBld >= 0) this.buildingObserver.onBuildingExit(q, prevBld);
           if (q.home >= 0) this.buildingObserver.onBuildingEnter(q, q.home);
@@ -1113,6 +1291,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const groupV = this.effectiveGroupSpeed(members);
     for (const id of members) {
       const q = this.peds[id] as Pedestrian;
+      const wasSettledOutdoor = isSettledOutdoorPed(q);
       this.releasePlace(q);
       q.purpose = purpose;
       q.goal = goal;
@@ -1135,6 +1314,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         const N = this.net.nodes[path[0] as number] as PNode;
         q.local = { x: N.x, z: N.z, hx: q.hx, hz: q.hz, then: 'path', speed: 0.9 };
         q.state = 'walking';
+        if (q.agent === 'resident' && wasSettledOutdoor) {
+          this.citizenLifecycle?.onCitizenDepartedOutdoor(q.id);
+        }
       }
       q.v0 = members.length > 1 ? groupV : q.baseV0;
     }
@@ -1726,6 +1908,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         break;
       case 'attend':
         p.state = 'attending';
+        if (this.citizenLifecycle && p.agent === 'resident') this.citizenLifecycle.onCitizenArrivedOutdoor(p.id, 'attending');
         break;
       case 'work':
         p.state = 'working';
@@ -2532,7 +2715,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const before = p.path;
     if (st) this.startTrip(p, [p.id], p.purpose, g.final);
     if (p.path === before || !p.local) {
-      this.goHomeQuietly(p);
+      this.goHomeQuietly(p, 'bus_fallback');
       return;
     }
     if (st) this.prepend(p, [{ x: st.acc.ix, z: st.acc.iz }, { x: st.acc.nx, z: st.acc.nz }]);
@@ -2595,7 +2778,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const before = q.path;
     if (g?.kind === 'bus') this.startTrip(q, [q.id], q.purpose, g.final);
     if (q.path === before || !q.local) {
-      this.goHomeQuietly(q);
+      this.goHomeQuietly(q, 'route_failed');
       return;
     }
     this.prepend(q, this.curbToNode(st.acc));
@@ -2624,7 +2807,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       // missed it: back to the stop
       p.job = -1;
       if (g?.kind === 'bus') this.arriveAtStop(p, g.stop);
-      else this.goHomeQuietly(p);
+      else this.goHomeQuietly(p, 'bus_fallback');
       return;
     }
     if (v && p.agent === 'driver' && v.driver === 'coming' && this.drivers.get(v.id) === p.id) {

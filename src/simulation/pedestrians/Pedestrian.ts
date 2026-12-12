@@ -1,7 +1,26 @@
 /** Pedestrian record, roles, states and appearance tables. Plain data, no Three.js. */
 
-export type PedState = 'inside' | 'walking' | 'waiting' | 'crossing' | 'shopping' | 'working' | 'resting' | 'socializing' | 'atStop' | 'riding' | 'attending';
-export const PED_STATES: readonly PedState[] = ['inside', 'walking', 'waiting', 'crossing', 'shopping', 'working', 'resting', 'socializing', 'atStop', 'riding', 'attending'];
+export type PedState = 'inside' | 'walking' | 'waiting' | 'crossing' | 'shopping' | 'working' | 'resting' | 'socializing' | 'atStop' | 'riding' | 'attending' | 'held';
+export const PED_STATES: readonly PedState[] = ['inside', 'walking', 'waiting', 'crossing', 'shopping', 'working', 'resting', 'socializing', 'atStop', 'riding', 'attending', 'held'];
+
+/**
+ * Pure predicate shared by PedestrianSystem's LOD 2 settled-outdoor fast path
+ * and CityLifeSystem.checkLodConsistency(): true iff an outdoor pedestrian
+ * (`building < 0 && ride < 0`) is settled in a stationary outdoor state.
+ */
+export function isSettledOutdoorPed(p: Pedestrian): boolean {
+  return (
+    p.building < 0 &&
+    p.ride < 0 &&
+    p.local === null &&
+    p.v === 0 &&
+    (p.state === 'resting' ||
+      p.state === 'socializing' ||
+      p.state === 'shopping' ||
+      p.state === 'attending' ||
+      p.state === 'held')
+  );
+}
 
 /** Residents live in the city; staff are drivers, couriers and crews called up by traffic and events. */
 export type Agent = 'resident' | 'driver' | 'courier' | 'crew';

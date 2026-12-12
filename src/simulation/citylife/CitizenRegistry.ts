@@ -398,8 +398,9 @@ export class CitizenRegistry {
         errandNeed: rng.range(0.1, 0.4),
         lastNeedsAbsH: startAbsHour,
 
-        lod: 0,
+        lod: 1,
         presence: 'indoor',
+        held: false,
         currentBuildingId: homeId,
         currentOccupancyRole: isTransient ? 'visitor' : 'resident',
         reservedBuildingId: -1,

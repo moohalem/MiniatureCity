@@ -274,6 +274,8 @@ export interface CitizenRecord {
   // --- Live behavioral & presence state (authoritative game-hour timestamps)
   lod: BehaviorLod;
   presence: CitizenPresence;
+  /** True when the citizen is paused in a generic stationary outdoor hold (`PedState = 'held'`). */
+  held: boolean;
   /** Current indoor building id (>= 0 iff presence === 'indoor', else -1). */
   currentBuildingId: number;
   /** Occupancy role under which the citizen is currently accounted in `currentBuildingId`. */
@@ -343,6 +345,8 @@ export interface CityLifeStats {
   readonly indoor: number;
   readonly outdoor: number;
   readonly inVehicle: number;
+  /** Citizen distribution across Behavior LOD tiers [LOD 0, LOD 1, LOD 2, LOD 3]. */
+  readonly lodCounts: readonly [number, number, number, number];
   readonly byArchetype: Readonly<Record<CitizenArchetype, number>>;
   readonly byActivity: Readonly<Partial<Record<CitizenActivity, number>>>;
   readonly routinesCompleted: number;
