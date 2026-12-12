@@ -28,6 +28,20 @@ export interface PedNetworkOptions {
 
 /** Distance of the walking line from the curb. */
 export const WALK_C = 2.25;
+
+/**
+ * Phase 8D.3a: is the world point (x, z) on crossing `cr`'s roadway, i.e. strictly between the two curbs and
+ * within `alongPad` metres of the painted zebra measured along the road? This is the one geometric
+ * definition of "physically on a crossing's tarmac", shared by the build-time and spawn assertions and by
+ * the occupancy ground-truth tests. `band` spans the road surface curb to curb across the road.
+ */
+export function onCrossingRoadway(cr: Crossing, x: number, z: number, alongPad = 0): boolean {
+  const b = cr.band;
+  // roadAxis 0: the road runs along x, so x is along the road and z runs from curb to curb
+  if (cr.roadAxis === 0) return x > b.x0 - alongPad && x < b.x1 + alongPad && z > b.z0 && z < b.z1;
+  return z > b.z0 - alongPad && z < b.z1 + alongPad && x > b.x0 && x < b.x1;
+}
+
 /** Closest a walker's centre comes to the curb (signal poles and lamps stand nearer). */
 const MIN_C = 1.05;
 /** Farthest from the curb (sidewalk inner edge is at 3 m; body radius ~0.22). */

@@ -13,6 +13,7 @@ import type { Building, City } from '../../world/City';
 import { SIDE_DIR } from '../../world/City';
 import type { CityLifeGate, CrosswalkGate, TrafficSystem } from '../traffic/TrafficSystem';
 import type { Vehicle } from '../traffic/Vehicle';
+import { SPECS } from '../traffic/Vehicle';
 import type { Slot } from '../traffic/TrafficNetwork';
 import type { CityEvent, EventSystem } from '../events/CityEvents';
 import type { ScheduleDay } from '../Calendar';
@@ -20,7 +21,7 @@ import type { ClockView, TimeJumpAware } from '../SimTime';
 import type { Agent, Goal, LocalMove, Pedestrian, PedRole, PedState, Purpose } from './Pedestrian';
 import { BOTTOMS, HAIRS, PED_MODELS, PED_STATES, SKINS, TOPS, isSettledOutdoorPed, makePedestrian } from './Pedestrian';
 import type { CurbAccess, Crossing, PEdge, PNode, Seat, Spot } from './PedNetwork';
-import { PedNetwork, WALK_C } from './PedNetwork';
+import { PedNetwork, WALK_C, onCrossingRoadway } from './PedNetwork';
 import type { PedestrianBuildingObserver } from '../citylife/BuildingRegistry';
 import type { CitizenPedInit } from '../citylife/CitizenTypes';
 import type {
@@ -133,6 +134,10 @@ export const WAIT_S = WALK_C - 0.5;
 export const AUTH_S = WAIT_S - 1.5;
 /** F-CLEAR: how far past the roadway end an occupying follower is always carried. */
 export const CLEAR_PAD = 0.05;
+/** Audit C1: how far along the road beyond the zebra a fixed anchor must stay off a crossing roadway (m). */
+const CROSS_PAD = 1.0;
+/** Cell size of the crossing index used by the C1 point checks (m). */
+const CROSS_CELL = 16;
 /** Maximum CityLife walking unit: leader + at most 3 companions. */
 export const MAX_UNIT = 4;
 
@@ -226,6 +231,10 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
 
   // spatial hash
   private readonly cell = 2;
+  /** 8D.3a (audit C1): crossing ids by coarse cell of their roadway (grown by CROSS_PAD along the road). */
+  private crossCells: number[][] = [];
+  private crossCw = 0;
+  private crossCh = 0;
   private gx0 = 0;
   private gz0 = 0;
   private gw = 1;
@@ -300,7 +309,137 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     this.stepOutdoorSnap = new Int32Array(totalPeds);
     this.rebuildActiveOutdoorIndex();
     this.buildStops();
+    this.buildCrossingCells();
+    this.assertCrossingGeometry();
     this.stats = this.computeStats();
+  }
+
+  // ------------------------------------------------------------------ Phase 8D.3a C1 crossing geometry assertions
+
+  /**
+   * 8D.3a (audit C1): the occupancy predicate counts a walker on a crossing edge by its arc length s alone, so
+   * the generated geometry must make that sound. Throws on the first build that violates any of:
+   *  A2  every crossing edge is long enough for curb-wait, early authorization and the counted band
+   *      (len > 2·ROAD_EDGE + AUTH_S), runs straight across its road, and its counted interval
+   *      (ROAD_EDGE, len − ROAD_EDGE) contains the whole roadway between the curbs;
+   *  A1  no building door, door node, door foot, seat, spot, bus-stop standing place or curb-access point,
+   *      and no point where a person can step out beside a vehicle parked in any slot, lies on a crossing's
+   *      roadway (curb to curb, within `pad` of the zebra along the road).
+   * Read-only: no RNG draws and no state changes, so legacy behaviour is untouched. Positions created at run
+   * time (event crews, vehicle doors) are asserted again in `appearAt` (CityLife mode).
+   */
+  private assertCrossingGeometry(): void {
+    const net = this.net;
+    const crossings = net.crossings;
+    if (crossings.length === 0) return;
+    const bad: string[] = [];
+    const pad = CROSS_PAD;
+    const minLen = 2 * ROAD_EDGE + AUTH_S;
+    for (const cr of crossings) {
+      const e = net.edges[cr.edge] as PEdge;
+      if (!(e.len > minLen)) bad.push(`crossing ${cr.id}: len ${e.len.toFixed(3)} ≤ 2·ROAD_EDGE + AUTH_S = ${minLen.toFixed(3)}`);
+      // straight across the road: no component of the edge direction along the road
+      const along = cr.roadAxis === 0 ? e.dx : e.dz;
+      if (Math.abs(along) > 1e-6) bad.push(`crossing ${cr.id}: edge is not perpendicular to its road (along-road component ${along.toFixed(6)})`);
+      // the counted interval covers the roadway: each end node sits on a sidewalk at least ROAD_EDGE before its curb
+      const lo = cr.roadAxis === 0 ? cr.band.z0 : cr.band.x0;
+      const hi = cr.roadAxis === 0 ? cr.band.z1 : cr.band.x1;
+      for (const id of [e.a, e.b]) {
+        const N = net.nodes[id] as PNode;
+        const across = cr.roadAxis === 0 ? N.z : N.x;
+        const toCurb = across <= lo ? lo - across : across >= hi ? across - hi : -1;
+        if (toCurb < ROAD_EDGE) bad.push(`crossing ${cr.id}: end node ${id} is ${toCurb.toFixed(3)} m from the curb (< ROAD_EDGE)`);
+      }
+    }
+    const check = (what: string, x: number, z: number): void => {
+      const c = this.crossingRoadwayAt(x, z, pad);
+      if (c >= 0) bad.push(`${what} at (${x.toFixed(2)}, ${z.toFixed(2)}) lies on crossing ${c}'s roadway`);
+    };
+    for (const b of this.city.buildings) {
+      check(`building ${b.id} door`, b.door.x, b.door.z);
+      const dn = net.doorNode[b.id];
+      if (dn !== undefined && dn >= 0) {
+        const N = net.nodes[dn] as PNode;
+        check(`building ${b.id} door node`, N.x, N.z);
+        const df = net.doorFoot[b.id];
+        if (df !== undefined && df >= 0) check(`building ${b.id} door foot`, (net.nodes[df] as PNode).x, (net.nodes[df] as PNode).z);
+      }
+    }
+    for (const st of net.seats) check(`seat ${st.id}`, st.x, st.z);
+    for (const sp of net.spots) check(`spot ${sp.id}`, sp.x, sp.z);
+    this.stops.forEach((st) => {
+      st.places.forEach((pl, i) => check(`bus stop ${st.slot} place ${i}`, pl.x, pl.z));
+      check(`bus stop ${st.slot} curb`, st.acc.ex, st.acc.ez);
+      check(`bus stop ${st.slot} inner line`, st.acc.ix, st.acc.iz);
+    });
+    const tr = this.traffic;
+    if (tr) {
+      // every point beside any vehicle that fits a slot, on either side of the lane, where a door can open
+      let half = 0;
+      let side = 0;
+      for (const k in SPECS) {
+        const sp = SPECS[k as keyof typeof SPECS];
+        half = Math.max(half, sp.length / 2);
+        side = Math.max(side, sp.width / 2 + 0.3);
+      }
+      const o = { x: 0, z: 0, hx: 0, hz: 0 };
+      for (const sl of tr.net.slots) {
+        tr.net.pointAt(sl.lane, sl.s, o);
+        for (let t = -half; t <= half + 1e-9; t += 0.5) {
+          for (const k of [-side, 0, side]) {
+            const x = sl.x + o.hx * t - o.hz * k;
+            const z = sl.z + o.hz * t + o.hx * k;
+            const c = this.crossingRoadwayAt(x, z, pad);
+            if (c >= 0) {
+              bad.push(`slot ${sl.id} (${sl.kind}): a vehicle door point at (${x.toFixed(2)}, ${z.toFixed(2)}) lies on crossing ${c}'s roadway`);
+              t = Infinity;
+              break;
+            }
+          }
+        }
+      }
+    }
+    if (bad.length > 0) {
+      throw new Error(`PedestrianSystem: crossing geometry violates the 8D.3a invariants (${bad.length}):\n  ${bad.slice(0, 20).join('\n  ')}`);
+    }
+  }
+
+  private buildCrossingCells(): void {
+    const C = CROSS_CELL;
+    this.crossCw = Math.max(1, Math.ceil((this.gw * this.cell) / C));
+    this.crossCh = Math.max(1, Math.ceil((this.gh * this.cell) / C));
+    const cells: number[][] = [];
+    for (let k = 0; k < this.crossCw * this.crossCh; k++) cells.push([]);
+    const ci = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v / C)));
+    for (const cr of this.net.crossings) {
+      const b = cr.band;
+      const px = cr.roadAxis === 0 ? CROSS_PAD : 0;
+      const pz = cr.roadAxis === 0 ? 0 : CROSS_PAD;
+      const i1 = ci(b.x1 + px - this.gx0, this.crossCw);
+      const j1 = ci(b.z1 + pz - this.gz0, this.crossCh);
+      for (let j = ci(b.z0 - pz - this.gz0, this.crossCh); j <= j1; j++) {
+        for (let i = ci(b.x0 - px - this.gx0, this.crossCw); i <= i1; i++) (cells[j * this.crossCw + i] as number[]).push(cr.id);
+      }
+    }
+    this.crossCells = cells;
+  }
+
+  /** The crossing whose roadway (within `pad` ≤ CROSS_PAD of the zebra along the road) contains (x, z), or −1. */
+  private crossingRoadwayAt(x: number, z: number, pad: number): number {
+    const i = Math.floor((x - this.gx0) / CROSS_CELL);
+    const j = Math.floor((z - this.gz0) / CROSS_CELL);
+    const crossings = this.net.crossings;
+    if (i < 0 || j < 0 || i >= this.crossCw || j >= this.crossCh) {
+      // outside the indexed area (never on generated geometry): look at every crossing
+      for (const cr of crossings) if (onCrossingRoadway(cr, x, z, pad)) return cr.id;
+      return -1;
+    }
+    const ids = this.crossCells[j * this.crossCw + i] as number[];
+    for (let k = 0; k < ids.length; k++) {
+      const cr = crossings[ids[k] as number] as Crossing;
+      if (onCrossingRoadway(cr, x, z, pad)) return cr.id;
+    }
+    return -1;
   }
 
   // ------------------------------------------------------------------ Phase 8D.1 dense outdoor index & spatial queries
@@ -905,6 +1044,27 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   /** Attach Phase 8C/8D.2 CityLifeSystem lifecycle sink (replaces legacy demand-curve resident dispatch). */
   attachCityLife(lifecycle: PedestrianLifecycleSink): void {
     this.citizenLifecycle = lifecycle;
+    // 8D.3a (audit C3): the onRoad cache was written by the legacy formulas (a follower at the curb counted
+    // because its leader had committed; a follower on the tarmac without its own crossOk), so it is not
+    // occ(). Re-derive it for every active outdoor walker, then republish the counts, before traffic reads
+    // them again. A walker already on a roadway without its own walk decision is authorized to clear it:
+    // it is there and must be counted (occ), and it must never be held at the curb behind it (a refused
+    // canStart would otherwise park it on the tarmac, waiting, with its watchdog suppressed).
+    const active = this.activeOutdoorIds;
+    const n = this._activeOutdoorCount;
+    for (let k = 0; k < n; k++) {
+      const p = this.peds[active[k] as number] as Pedestrian;
+      if (!p.crossOk) {
+        const pe = this.edgeAt(p);
+        if (pe && pe.e.crossing >= 0 && p.s > ROAD_EDGE && p.s < pe.e.len - ROAD_EDGE) p.crossOk = true;
+      }
+      this.refreshOcc(p);
+    }
+    for (const c of this.net.crossings) c.onRoad = 0;
+    for (let k = 0; k < n; k++) {
+      const p = this.peds[active[k] as number] as Pedestrian;
+      if (p.onRoad && p.crossing >= 0) (this.net.crossings[p.crossing] as Crossing).onRoad++;
+    }
     // 8D.3a: no recount ran while detached (or ran under another system's pedTick), so treat every
     // crossing as having been empty now: any token granted before this point is invalid (conservative).
     for (const c of this.net.crossings) c.lastZeroTick = this.pedTick;
@@ -1300,6 +1460,11 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
 
   /** Start a route for a leader and the people walking with them. Returns how many went out. */
   private startTrip(p: Pedestrian, ids: number[], purpose: Purpose, goal: Goal): number {
+    // 8D.3a (audit C2, CityLife): a new trip replaces the route, resets crossOk/onRoad and walks each member
+    // to the new path's first node, so it must never take someone off a crossing roadway they occupy (they
+    // would leave it uncounted). No CityLife caller does this today (the planner dispatches only idle or
+    // settled citizens); refuse with no side effects, so the walker finishes crossing under its own grant.
+    if (this.citizenLifecycle && this.tripUproots(p, ids)) return 0;
     const from = this.startNode(p);
     p.fromNode = -1;
     // long trips by bus, when a line serves both ends
@@ -1340,6 +1505,10 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       q.crossing = -1;
       q.crossOk = false;
       q.onRoad = false;
+      // 8D.3a (audit C2): a new path array is a new traversal, so a grant from the old route is stale even
+      // when the new route crosses the same crossing at the same index. Members staying with their old route
+      // (the rest of a unit a departing member leaves) are not in this loop and keep their token.
+      if (this.citizenLifecycle) this.clearCrossToken(q);
       q.stuck = 0;
       q.waitT = 0;
       q.umbrella = this.carriesUmbrella(q.id);
@@ -1451,6 +1620,30 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const pe = this.edgeAt(p);
     if (!pe || pe.e.crossing < 0) return false;
     return p.s > ROAD_EDGE && p.s < pe.e.len - ROAD_EDGE;
+  }
+
+  /** 8D.3a (audit C2): forget any crossing grant (installing a new route). */
+  private clearCrossToken(q: Pedestrian): void {
+    q.crossCr = -1;
+    q.crossIdx = -1;
+    q.crossAuthTick = -1;
+  }
+
+  /**
+   * 8D.3a (audit C2): would `startTrip(p, ids, …)` give a new route to someone who occupies a crossing
+   * roadway? Its targets, before any mutation: `p` alone when it travels solo (leaving its unit, if any);
+   * p's whole unit when p is grouped and ids has more than one id; else every id (the unit it forms).
+   */
+  private tripUproots(p: Pedestrian, ids: readonly number[]): boolean {
+    const g = ids.length > 1 && p.group >= 0 ? this.groups[p.group] : null;
+    const targets = g ? g.members : ids.length > 1 ? ids : null;
+    if (!targets) return this.outdoorOccupant(p);
+    for (let i = 0; i < targets.length; i++) if (this.outdoorOccupant(this.peds[targets[i] as number] as Pedestrian)) return true;
+    return false;
+  }
+
+  private outdoorOccupant(q: Pedestrian): boolean {
+    return q.building < 0 && q.ride < 0 && this.occupiesRoadway(q);
   }
 
   /** 8D.3a W1: re-derive the `onRoad` cache (and its crossing) from `occ` at `p`'s final position. */
@@ -1668,6 +1861,10 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         this.onRescue?.(p, e);
         p.stuck = 0;
         p.s = len;
+        // 8D.3a (found by the audit C5 ground truth, CityLife): move the body to the snapped position too.
+        // Otherwise nextEdge projects the stale mid-road x/z onto the next edge and the walker drifts off the
+        // tarmac sideways for seconds while no longer counted.
+        if (this.citizenLifecycle) this.placeOnEdge(p, e, A, dx, dz, len);
       }
     } else p.stuck = 0;
 
@@ -2284,6 +2481,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         q.cum = cum;
         q.pi = 0;
         q.progress = 0;
+        // 8D.3a (audit C2): the other route installer; the door edge has no crossing, cleared for one rule
+        if (this.citizenLifecycle) this.clearCrossToken(q);
         const N = this.net.nodes[foot] as PNode;
         q.local = { x: N.x, z: N.z, hx: q.hx, hz: q.hz, then: 'path', speed: 0.8 };
         q.state = 'walking';
@@ -2509,6 +2708,11 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
 
   /** Put someone outdoors at a point, standing still. */
   private appearAt(p: Pedestrian, x: number, z: number, y: number, hx: number, hz: number): void {
+    // 8D.3a (audit C1): nobody materializes on a crossing's roadway, where they would stand uncounted
+    if (this.citizenLifecycle) {
+      const c = this.crossingRoadwayAt(x, z, 0);
+      if (c >= 0) throw new Error(`PedestrianSystem.appearAt: ped ${p.id} would appear at (${x.toFixed(2)}, ${z.toFixed(2)}) on crossing ${c}'s roadway`);
+    }
     p.building = -1;
     this.syncOutdoorIndex(p);
     p.x = p.px = x;

@@ -11,173 +11,76 @@
  * Rig tests drive TrafficSystem + PedestrianSystem directly in Simulation order (traffic, then people)
  * with a no-op lifecycle sink, so the pedestrian system runs in CityLife mode while the planner stays silent.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { world } from './support/world';
-import { AUTH_S, CLEAR_PAD, MAX_UNIT, ROAD_EDGE, WAIT_S, occ } from '../src/simulation/pedestrians/PedestrianSystem';
-import type { PedestrianSystem } from '../src/simulation/pedestrians/PedestrianSystem';
+import { cloneConfig } from '../src/core/Config';
+import { generateCity } from '../src/world/CityGenerator';
+import { TrafficSystem } from '../src/simulation/traffic/TrafficSystem';
+import { AUTH_S, CLEAR_PAD, MAX_UNIT, PedestrianSystem, ROAD_EDGE, WAIT_S, occ } from '../src/simulation/pedestrians/PedestrianSystem';
 import type { Pedestrian } from '../src/simulation/pedestrians/Pedestrian';
-import type { Crossing, PEdge, PedNetwork } from '../src/simulation/pedestrians/PedNetwork';
-import type { PedestrianLifecycleSink } from '../src/simulation/citylife';
+import { onCrossingRoadway } from '../src/simulation/pedestrians/PedNetwork';
+import type { Crossing } from '../src/simulation/pedestrians/PedNetwork';
+import {
+  K,
+  crossingRoute,
+  crossingRoutes,
+  edgeOf,
+  instrument,
+  noopSink,
+  physOn,
+  pin,
+  placeUnit,
+  putOn,
+  rigWorld,
+  run,
+  tick,
+  type W,
+} from './support/crossingRig';
 
-const DT = 1 / 30;
-const K = 2; // path index of the crossing edge in every rig route
+/**
+ * Audit C5 ground truth, independent of route state: the crossing whose roadway (curb to curb, within
+ * `pad` of the zebra along the road) contains p's rendered position, or −1.
+ */
+const xzOn = (ps: PedestrianSystem, p: Pedestrian, pad = 1.0): number => {
+  for (const c of ps.net.crossings) if (onCrossingRoadway(c, p.x, p.z, pad)) return c.id;
+  return -1;
+};
 
-const noopSink = new Proxy({}, { get: () => () => undefined }) as unknown as PedestrianLifecycleSink;
-
-type W = ReturnType<typeof world>;
-
-interface Route {
-  path: number[];
-  cum: number[];
-  cr: Crossing;
-  ce: PEdge;
-  roadOut: number;
-}
-
-interface AuthLog {
-  tick: number;
-  id: number;
-  inherited: boolean;
-  canStartCalled: boolean;
-  r: number;
-}
-
-function rigWorld(seed = 'harbor', n = 4): W {
-  const w = world(seed, n, 0.3, 6.0, 2, 'clear', false, true, { cityLife: true });
-  w.ps.attachCityLife(noopSink);
-  return w;
-}
-
-/** [n0, n1, a, b, m1, m2, m3]: two sidewalk edges, the crossing a→b (index K), three sidewalk edges. */
-function crossingRoute(net: PedNetwork, needLanes: boolean): Route {
-  const walk = (from: number, avoid: Set<number>, steps: number, minLen: number): number[] | null => {
-    const out = [from];
-    let cur = from;
-    for (let i = 0; i < steps; i++) {
-      const N = net.nodes[cur]!;
-      let next = -1;
-      for (const eid of N.edges) {
-        const e = net.edges[eid]!;
-        const o = e.a === cur ? e.b : e.a;
-        if (e.crossing >= 0 || e.len < minLen || avoid.has(o) || out.includes(o)) continue;
-        if (net.nodes[o]!.building >= 0) continue;
-        next = o;
-        break;
+/**
+ * Audit C5 ground truth for one published state (the end of a pedestrian step, which the next traffic step reads).
+ * Per crossing: the published count equals the per-walker caches the recount sums, and covers every walker that
+ * route state (path, pi, s) or, independently, the rendered position (x, z) puts on its roadway. Per walker: a
+ * rendered position on a roadway is counted on that crossing. Violations are appended to `out`.
+ */
+function groundTruth(ps: PedestrianSystem, out: string[] = [], tag = ''): { out: string[]; xz: number; physMax: number } {
+  const n = ps.net.crossings.length;
+  const cache = new Int32Array(n);
+  const phys = new Int32Array(n);
+  const xz = new Int32Array(n);
+  let seen = 0;
+  for (let k = 0; k < ps.activeOutdoorCount; k++) {
+    const p = ps.peds[ps.activeOutdoorIds[k]!]!;
+    if (p.onRoad && p.crossing >= 0) cache[p.crossing]!++;
+    const c = physOn(ps, p);
+    if (c >= 0) phys[c]!++;
+    const x = xzOn(ps, p);
+    if (x >= 0) {
+      xz[x]!++;
+      seen++;
+      if (!(p.onRoad && p.crossing === x)) {
+        out.push(`${tag}ped ${p.id} (${p.state}) rendered at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) on crossing ${x}'s roadway, not counted there (onRoad ${p.onRoad}, crossing ${p.crossing})`);
       }
-      if (next < 0) return null;
-      out.push(next);
-      cur = next;
-    }
-    return out;
-  };
-  for (const cr of net.crossings) {
-    if (needLanes && cr.inLanes.length === 0) continue;
-    const ce = net.edges[cr.edge]!;
-    if (ce.len < 6) continue;
-    for (const [a, b] of [
-      [ce.a, ce.b],
-      [ce.b, ce.a],
-    ] as const) {
-      const back = walk(a, new Set([b]), 2, 4);
-      if (!back) continue;
-      const fwd = walk(b, new Set([a, ...back]), 3, 4);
-      if (!fwd) continue;
-      const path = [back[2]!, back[1]!, a, ...fwd];
-      const cum = [0];
-      for (let k = 0; k + 1 < path.length; k++) cum.push(cum[k]! + net.edgeBetween(path[k]!, path[k + 1]!)!.len);
-      return { path, cum, cr, ce, roadOut: ce.len - ROAD_EDGE };
     }
   }
-  throw new Error('no rig crossing route');
-}
-
-/** Put `n` indoor residents outdoors on `route`, at (pi, s) each; n > 1 forms a group (slot order = spec order). */
-function placeUnit(w: W, route: Route, specs: { pi: number; s: number }[]): Pedestrian[] {
-  const ps = w.ps;
-  const P = ps as any;
-  const free = ps.peds.filter((q) => q.agent === 'resident' && q.building >= 0 && q.group < 0 && q.ride < 0);
-  const out: Pedestrian[] = [];
-  specs.forEach((sp, i) => {
-    const q = free[i * 7] as Pedestrian;
-    q.building = -1;
-    P.syncOutdoorIndex(q);
-    q.state = 'walking';
-    q.local = null;
-    q.goal = null;
-    q.path = route.path;
-    q.cum = route.cum;
-    q.pi = sp.pi;
-    q.s = sp.s;
-    q.progress = route.cum[sp.pi]! + sp.s;
-    q.crossOk = false;
-    q.onRoad = false;
-    q.crossing = -1;
-    q.v = 0;
-    q.v0 = q.baseV0;
-    q.ghost = 1e9; // rig walkers ignore unrelated people
-    q.stuck = 0;
-    const pe = P.edgeAt(q);
-    const dx = pe.rev ? -pe.e.dx : pe.e.dx;
-    const dz = pe.rev ? -pe.e.dz : pe.e.dz;
-    q.lat = (pe.e.latMin + pe.e.latMax) / 2;
-    P.placeOnEdge(q, pe.e, pe.A, dx, dz, pe.e.len);
-    q.px = q.x;
-    q.pz = q.z;
-    out.push(q);
-  });
-  if (out.length > 1) P.makeGroup(out.map((q) => q.id));
-  return out;
-}
-
-/** Instrument authorization: who authorized, by inheritance or by a canStart call. */
-function instrument(w: W, allow: { v: 0 | 1 | 2 } | null) {
-  const ps = w.ps;
-  const P = ps as any;
-  const spy = allow ? vi.spyOn(ps, 'canStart').mockImplementation(() => allow.v) : vi.spyOn(ps, 'canStart');
-  const log: AuthLog[] = [];
-  const orig = P.authorizeCrossing.bind(P);
-  P.authorizeCrossing = (p: Pedestrian, L: Pedestrian, c: Crossing, idx: number) => {
-    const inherited = ps.tokenValid(L, c, idx);
-    const n0 = spy.mock.calls.length;
-    const r = orig(p, L, c, idx);
-    log.push({ tick: ps.pedTick, id: p.id, inherited, canStartCalled: spy.mock.calls.length > n0, r });
-    return r;
-  };
-  return { spy, log, firstAuth: (id: number) => log.find((l) => l.id === id && l.r === 0) };
-}
-
-/** One tick in Simulation order: traffic, then people. */
-function tick(w: W): void {
-  w.tr.step(DT, 6, false);
-  w.ps.step(DT, 6, false, 0);
-}
-
-/** Run up to `max` ticks; `before` runs ahead of each tick (pins), `until` after it. */
-function run(w: W, max: number, until: () => boolean, before?: () => void): number {
-  for (let i = 0; i < max; i++) {
-    before?.();
-    tick(w);
-    if (until()) return i + 1;
+  let physMax = 0;
+  for (const c of ps.net.crossings) {
+    if (c.onRoad !== cache[c.id]) out.push(`${tag}crossing ${c.id}: published ${c.onRoad} ≠ Σ walker caches ${cache[c.id]}`);
+    if (c.onRoad < phys[c.id]!) out.push(`${tag}crossing ${c.id}: published ${c.onRoad} < ${phys[c.id]} on its roadway by route state`);
+    if (c.onRoad < xz[c.id]!) out.push(`${tag}crossing ${c.id}: published ${c.onRoad} < ${xz[c.id]} on its roadway by rendered position`);
+    physMax = Math.max(physMax, phys[c.id]!, xz[c.id]!);
   }
-  throw new Error(`condition not reached in ${max} ticks`);
+  return { out, xz: seen, physMax };
 }
-
-const edgeOf = (ps: PedestrianSystem, p: Pedestrian): PEdge | null => (ps as any).edgeAt(p)?.e ?? null;
-const physOn = (ps: PedestrianSystem, p: Pedestrian): number => {
-  if (p.building >= 0 || p.ride >= 0 || p.path.length < 2) return -1;
-  const e = edgeOf(ps, p);
-  if (!e || e.crossing < 0) return -1;
-  return p.s > ROAD_EDGE && p.s < e.len - ROAD_EDGE ? e.crossing : -1;
-};
-/** Hold `q` at s on the crossing edge (followers by progress; solo walkers and leaders by s). */
-const pin = (q: Pedestrian, route: Route, s: number) => () => {
-  q.progress = route.cum[K]! + s;
-  if (q.group < 0 || q.slot === 0) {
-    q.pi = K;
-    q.s = s;
-  }
-};
 
 // ------------------------------------------------------------------------------------------------
 
@@ -197,39 +100,90 @@ describe('8D.3a · occupancy predicate', () => {
 });
 
 describe('8D.3a · crossing tokens (T-K)', () => {
-  it('T-K1: a lagging follower inherits while the crossing stays counted; no canStart, no vehicle grant', () => {
-    const w = rigWorld();
-    const route = crossingRoute(w.ps.net, true);
-    const [L, F1, F2] = placeUnit(w, route, [
-      { pi: K, s: 0.0 },
-      { pi: K - 1, s: route.cum[K]! - route.cum[K - 1]! - 0.6 },
-      { pi: K - 1, s: route.cum[K]! - route.cum[K - 1]! - 1.5 },
-    ]) as [Pedestrian, Pedestrian, Pedestrian];
-    const ins = instrument(w, null);
-    const grants: { tick: number; turn: number }[] = [];
-    const T = w.tr as any;
-    const origGrant = T.grant.bind(T);
-    const cr = route.cr;
-    T.grant = (v: unknown, turn: number) => {
-      const te = w.tr.net.edge(turn) as any;
-      if (cr.inLanes.includes(te.inLane) || cr.outLanes.includes(te.outLane)) grants.push({ tick: w.ps.pedTick, turn });
-      origGrant(v, turn);
+  /**
+   * T-K1 (audit C4: non-vacuous) on real signals and real morning traffic. Each candidate crossing is first run
+   * as a deterministic negative control in which, from L's walk decision on, the vehicle gate is blind to this
+   * one crossing (blocks() sees c.onRoad = 0 and no claim). The first candidate where that control lets a
+   * conflicting vehicle in while the unit is on the roadway is the test crossing. The real run on it must then
+   * show vehicles held by c itself (a blocks() refusal that c alone causes) and no conflicting grant.
+   */
+  it('T-K1: a lagging follower inherits while the crossing stays counted; vehicles wait on c and none is granted', () => {
+    const scenario = (ci: number, blind: boolean) => {
+      const w = rigWorld('harbor', 4, 8.0);
+      for (let i = 0; i < 900; i++) tick(w); // 30 s of morning traffic before the unit arrives
+      const route = crossingRoutes(w.ps.net, true)[ci];
+      if (!route) return null;
+      const cr = route.cr;
+      const [L, F1, F2] = placeUnit(w, route, [
+        { pi: K, s: 0.0 },
+        { pi: K - 1, s: route.cum[K]! - route.cum[K - 1]! - 0.6 },
+        { pi: K - 1, s: route.cum[K]! - route.cum[K - 1]! - 1.5 },
+      ]) as [Pedestrian, Pedestrian, Pedestrian];
+      const ins = instrument(w, null);
+      const grants: { tick: number; vehicle: number }[] = [];
+      const T = w.tr as any;
+      const origGrant = T.grant.bind(T);
+      T.grant = (v: { id: number }, turn: number) => {
+        const te = w.tr.net.edge(turn) as unknown as { inLane: number; outLane: number };
+        if (cr.inLanes.includes(te.inLane) || cr.outLanes.includes(te.outLane)) grants.push({ tick: w.ps.pedTick, vehicle: v.id });
+        origGrant(v, turn);
+      };
+      // the unit waits at the curb for a real walk decision (signal + lanesClear)
+      try {
+        run(w, 30 * 400, () => L.crossOk, () => {
+          pin(F1, route, -0.5)();
+          pin(F2, route, -1.5)();
+        });
+      } catch {
+        return null;
+      }
+      const authTick = L.crossAuthTick;
+      // from the walk decision on: count vehicles held by c alone; the control instead blinds the gate to c
+      const ps = w.ps;
+      const gate = ps.blocks.bind(ps);
+      const withoutC = (a: number, b: number, v: number) => {
+        const n = cr.onRoad;
+        const c = cr.claim;
+        cr.onRoad = 0;
+        cr.claim = false;
+        const r = gate(a, b, v);
+        cr.onRoad = n;
+        cr.claim = c;
+        return r;
+      };
+      let heldByC = 0;
+      ps.blocks = (a: number, b: number, v: number) => {
+        const without = withoutC(a, b, v);
+        if (blind) return without;
+        const r = gate(a, b, v);
+        if (r && !without) heldByC++;
+        return r;
+      };
+      // F2 falls 3.5 m behind the curb; it reaches AUTH_S seconds later
+      F2.progress = route.cum[K]! - 3.5;
+      const counted: number[] = [];
+      try {
+        run(w, 30 * 60, () => F2.pi > K || (F2.pi === K && F2.s >= route.roadOut), () => counted.push(cr.onRoad));
+      } catch {
+        return null;
+      }
+      counted.push(cr.onRoad);
+      const conflicts = grants.filter((g) => g.tick > authTick && g.tick <= w.ps.pedTick);
+      return { w, route, cr, L, F1, F2, ins, authTick, counted, heldByC, conflicts };
     };
-    // the unit waits at the curb for a real walk decision (signal + lanesClear)
-    run(w, 30 * 400, () => L.crossOk, () => {
-      pin(F1, route, -0.5)();
-      pin(F2, route, -1.5)();
-    });
-    const authTick = L.crossAuthTick;
+    // negative control: find the first candidate where a gate blind to c admits a conflicting vehicle
+    let ci = -1;
+    for (let i = 0; i < 8 && ci < 0; i++) if ((scenario(i, true)?.conflicts.length ?? 0) > 0) ci = i;
+    expect(ci, 'no candidate crossing where the blinded control admits a conflicting vehicle').toBeGreaterThanOrEqual(0);
+    const r = scenario(ci, false)!;
+    expect(r).not.toBeNull();
+    const { w, route, cr, L, F1, F2, ins, authTick, counted } = r;
+    // vehicles really approached and waited on c's lanes because of c, and none was let in
+    expect(r.heldByC).toBeGreaterThan(0);
+    expect(r.conflicts).toEqual([]);
     expect(ins.firstAuth(L.id)).toMatchObject({ inherited: false, canStartCalled: true });
     expect(L.crossCr).toBe(cr.id);
     expect(L.crossIdx).toBe(K);
-    expect(authTick).toBe(w.ps.pedTick);
-    // F2 falls 3.5 m behind the curb; it reaches AUTH_S seconds later
-    F2.progress = route.cum[K]! - 3.5;
-    const counted: number[] = [];
-    run(w, 30 * 60, () => F2.pi > K || (F2.pi === K && F2.s >= route.roadOut), () => counted.push(cr.onRoad));
-    counted.push(cr.onRoad);
     const f2 = ins.firstAuth(F2.id)!;
     expect(f2).toMatchObject({ inherited: true, canStartCalled: false, r: 0 });
     expect(ins.log.filter((l) => l.id === F2.id).every((l) => !l.canStartCalled)).toBe(true);
@@ -238,8 +192,9 @@ describe('8D.3a · crossing tokens (T-K)', () => {
     // published count never dropped to zero between L's authorization and F2's exit (first read is end of authTick)
     expect(counted.slice(0, -1).every((n) => n >= 1)).toBe(true);
     expect(cr.lastZeroTick).toBeLessThan(authTick + 1 + counted.length - 1);
-    expect(grants.filter((g) => g.tick > authTick && g.tick <= w.ps.pedTick)).toEqual([]);
-  });
+    expect(route.roadOut).toBeGreaterThan(0);
+    expect(w.ps.pedTick).toBeGreaterThan(authTick);
+  }, 300_000);
 
   it('T-K2: the token lapses after a zero recount; the late follower must call canStart and waits at the curb', () => {
     const w = rigWorld();
@@ -480,13 +435,16 @@ describe('8D.3a · crossing tokens (T-K)', () => {
 });
 
 describe('8D.3a · occupancy discipline (T-O)', () => {
-  it('T-O1: across 20 seeds × 2 h with outdoor holds, every traffic step sees c.onRoad ≥ physical occupants', () => {
+  it('T-O1: across 20 seeds × 2 h with outdoor holds, every traffic step sees c.onRoad ≥ occupants by route state and by rendered position', () => {
     const seeds = Array.from({ length: 20 }, (_, i) => `occ-${i}`);
     let checks = 0;
     let physMax = 0;
+    let xzSeen = 0;
     let holds = 0;
     let refusedOnRoad = 0;
     let promotions = 0;
+    let w1 = 0;
+    const bad: string[] = [];
     for (const seed of seeds) {
       const w = world(seed, 4, 0.6, 7.5, 2, 'clear', true, true, { cityLife: true });
       const ps = w.ps;
@@ -497,37 +455,35 @@ describe('8D.3a · occupancy discipline (T-O)', () => {
         origAdopt(d, s);
       };
       const held = new Map<number, number>();
-      const phys = new Int32Array(ps.net.crossings.length);
       let hseed = 0;
-      for (let t = 0; t < 3600; t++) {
+      for (let t = 0; t < 3600 && bad.length < 40; t++) {
         w.sim.step();
-        // the published count the next traffic step will read, against ground truth
-        phys.fill(0);
+        // the published count the next traffic step will read, against both ground truths (C5)
+        const g = groundTruth(ps, bad, `${seed} t${t}: `);
+        xzSeen += g.xz;
+        physMax = Math.max(physMax, g.physMax);
+        checks += ps.net.crossings.length;
         for (let k = 0; k < ps.activeOutdoorCount; k++) {
           const p = ps.peds[ps.activeOutdoorIds[k]!]!;
-          const c = physOn(ps, p);
-          if (c >= 0) phys[c]!++;
-          if (p.onRoad) expect(p.crossOk, `onRoad without crossOk ped ${p.id}`).toBe(true);
+          if (p.onRoad && !p.crossOk) bad.push(`${seed} t${t}: ped ${p.id} onRoad without crossOk`);
           // W1: a walking ped's cache equals occ at its final position
           if (p.path.length >= 2 && !p.local && (p.state === 'walking' || p.state === 'crossing' || p.state === 'waiting')) {
             const e = edgeOf(ps, p);
-            if (e) expect(p.onRoad, `W1 ped ${p.id}`).toBe(occ(p, e));
+            if (e) {
+              w1++;
+              if (p.onRoad !== occ(p, e)) bad.push(`${seed} t${t}: W1 ped ${p.id} onRoad ${p.onRoad} ≠ occ ${occ(p, e)}`);
+            }
           }
-        }
-        for (const c of ps.net.crossings) {
-          expect(c.onRoad, `crossing ${c.id} seed ${seed} tick ${t}`).toBeGreaterThanOrEqual(phys[c.id]!);
-          physMax = Math.max(physMax, phys[c.id]!);
-          checks++;
         }
         // hold producer: every 20 ticks try a walking resident; release after 150 ticks
         if (t % 20 === 0 && ps.activeOutdoorCount > 0) {
           hseed = (hseed * 1103515245 + 12345 + t) >>> 0;
           const p = ps.peds[ps.activeOutdoorIds[hseed % ps.activeOutdoorCount]!]!;
           if (p.agent === 'resident' && p.state !== 'held') {
-            const occupying = p.onRoad || physOn(ps, p) >= 0;
+            const occupying = p.onRoad || physOn(ps, p) >= 0 || xzOn(ps, p) >= 0;
             const ok = ps.setOutdoorHold(p.id);
             if (occupying) {
-              expect(ok).toBe(false);
+              if (ok) bad.push(`${seed} t${t}: hold granted to ped ${p.id} on a roadway`);
               refusedOnRoad++;
             }
             if (ok) {
@@ -544,11 +500,15 @@ describe('8D.3a · occupancy discipline (T-O)', () => {
         }
       }
     }
-    expect(checks).toBeGreaterThan(0);
+    expect(bad.slice(0, 20)).toEqual([]);
+    expect(checks).toBe(20 * 3600 * 48);
     expect(physMax).toBeGreaterThan(0);
+    expect(xzSeen).toBeGreaterThan(0);
     expect(holds).toBeGreaterThan(0);
-    console.info(`T-O1: ${checks} crossing·tick checks, max physical occupants ${physMax}, holds ${holds}, refused on road ${refusedOnRoad}, unit-state adoptions ${promotions}`);
-  }, 600_000);
+    console.info(
+      `T-O1: ${checks} crossing·tick checks, ${xzSeen} walker·ticks rendered on a roadway, max occupants ${physMax}, W1 checks ${w1}, holds ${holds}, refused on road ${refusedOnRoad}, unit-state adoptions ${promotions}`,
+    );
+  }, 900_000);
 
   it('T-O2: after a watchdog snap and edge transition, onRoad equals occ at the final position', () => {
     const w = rigWorld();
@@ -558,6 +518,7 @@ describe('8D.3a · occupancy discipline (T-O)', () => {
     const [L] = placeUnit(w, route, [{ pi: K, s: 0.3 }]) as [Pedestrian];
     run(w, 30 * 30, () => L.s >= 3);
     expect(L.onRoad).toBe(true);
+    expect(xzOn(w.ps, L)).toBe(route.cr.id);
     let rescued = 0;
     w.ps.onRescue = () => rescued++;
     L.v0 = 0;
@@ -603,23 +564,60 @@ describe('8D.3a · occupancy discipline (T-O)', () => {
     expect(L.onRoad).toBe(false);
   });
 
-  it('T-O4: consumers read the p.onRoad cache; F-CLEAR carries an on-road follower across behind a promoted leader', () => {
-    // static: one occupancy formula in CityLife code; every onRoad write is occ(), false, or a frozen legacy branch
-    const src = readFileSync(new URL('../src/simulation/pedestrians/PedestrianSystem.ts', import.meta.url), 'utf8');
-    expect(src.match(/export function occ\(/g)?.length).toBe(1);
-    const writes = src.split('\n').filter((l) => /\bonRoad\s*=[^=]/.test(l) && !/\.onRoad = 0|c\.onRoad|out\.onRoad = p\.onRoad/.test(l));
-    const allowed = [
-      /onRoad = false;$/,
-      /onRoad = occ\(p, (e|pe\.e)\);$/,
-      /else p\.onRoad = e\.crossing >= 0 && p\.crossOk && p\.s < len - WALK_C \+ 0\.35;$/, // legacy leader (frozen)
-      /p\.onRoad = onTarmac \|\| \(e\.crossing >= 0 && p\.s < e\.len - WALK_C \+ 0\.35 && leaderCommitted\);$/, // legacy follower
-    ];
-    for (const l of writes) expect(allowed.some((r) => r.test(l.trim())), l.trim()).toBe(true);
-    expect(src).toMatch(/if \(p\.onRoad\) clear = /); // F-CLEAR reads the cache
-    expect(src).toMatch(/if \(!g \|\| p\.slot !== 0 \|\| p\.onRoad\) return 1;/); // groupWait reads the cache
-    // legacy formulas appear only in the two frozen legacy branches
-    expect(src.match(/len - WALK_C \+ 0\.35/g)?.length).toBe(3);
+  /**
+   * T-O4 (audit C4: runtime, replacing the source-text scan). The consumers of the occupancy cache are the
+   * recount (T-O1: published = Σ caches = Σ occ for movers), groupWait (T-O4a) and F-CLEAR (T-O4b).
+   */
+  it('T-O4a: groupWait reads the cache: a leader on the roadway never waits for a lagging member; before the curb the same lag stops it', () => {
+    const w = rigWorld();
+    const ps = w.ps;
+    const P = ps as any;
+    const route = crossingRoute(ps.net, false);
+    const allow = { v: 0 as 0 | 1 | 2 };
+    instrument(w, allow);
+    const [L, F] = placeUnit(w, route, [
+      { pi: K - 1, s: 3.0 },
+      { pi: K - 1, s: 0.5 },
+    ]) as [Pedestrian, Pedestrian];
+    // the member is kept 6 m behind the leader (more than groupWait's 3.5 m stop threshold)
+    const lag = () => {
+      F.progress = Math.max(0, route.cum[L.pi]! + L.s - 6);
+    };
+    // control, off the roadway: the leader stands still for the member
+    for (let i = 0; i < 90; i++) {
+      lag();
+      tick(w);
+    }
+    expect(L.onRoad).toBe(false);
+    expect(P.groupWait(L)).toBe(0);
+    expect(L.v).toBeLessThan(0.02);
+    expect(L.pi).toBe(K - 1);
+    // on the roadway: the same lag never slows it, and it clears the road. It starts at the curb (s = 0.3), so the
+    // first ticks are counted only by its walk decision (occ: crossOk, s ≤ ROAD_EDGE): groupWait must read the
+    // occupancy cache, not the walker's position on the tarmac
+    putOn(w, L, route.path, route.cum, K, 0.3);
+    let ticksOn = 0;
+    let atCurbCounted = 0;
+    let stalled = 0;
+    let prev = L.s;
+    run(w, 30 * 10, () => !L.onRoad && L.pi > K - 1 && ticksOn > 0, () => {
+      lag();
+      if (L.onRoad) {
+        ticksOn++;
+        if (L.pi === K && L.s <= ROAD_EDGE) atCurbCounted++;
+        expect(P.groupWait(L)).toBe(1);
+        if (ticksOn > 15 && L.v < 0.5) stalled++;
+        expect(L.pi > K || L.s >= prev).toBe(true);
+        prev = L.s;
+      }
+    });
+    expect(ticksOn).toBeGreaterThan(30);
+    expect(atCurbCounted).toBeGreaterThan(0);
+    expect(stalled).toBe(0);
+    expect(L.pi > K || L.s >= route.roadOut).toBe(true);
+  });
 
+  it('T-O4b: F-CLEAR carries an on-road follower across behind a promoted leader', () => {
     // instrumented (T-E3 scenario): L and F2 on the road, F1 pinned at the curb; L removed → F1 leads from behind
     const w = rigWorld();
     const route = crossingRoute(w.ps.net, false);
@@ -656,6 +654,46 @@ describe('8D.3a · occupancy discipline (T-O)', () => {
       expect(F2.progress).toBeGreaterThanOrEqual(prev - 1e-9);
     }
   });
+
+  it('C5 sensitivity: the ground truth flags a body left on the tarmac, a cache cleared early and a missing count', () => {
+    // (1) frozen legacy mode, where the watchdog snap is unchanged: the route state jumps past the crossing while
+    //     the rendered body stays mid-road. The independent x/z check sees it; route state alone does not.
+    const lw = rigWorld();
+    lw.ps.detachCityLife();
+    const lroute = crossingRoute(lw.ps.net, false);
+    instrument(lw, { v: 0 });
+    const [LL] = placeUnit(lw, lroute, [{ pi: K, s: 0.3 }]) as [Pedestrian];
+    run(lw, 30 * 30, () => LL.s >= 3);
+    LL.v0 = 0;
+    LL.v = 0;
+    LL.stuck = 40;
+    tick(lw);
+    expect(LL.pi).toBe(K + 1);
+    expect(physOn(lw.ps, LL)).toBe(-1);
+    expect(xzOn(lw.ps, LL)).toBe(lroute.cr.id);
+    expect(groundTruth(lw.ps).out.some((m) => m.includes(`ped ${LL.id} `) && m.includes('not counted'))).toBe(true);
+
+    // (2) and (3) CityLife: a walker mid-crossing
+    const w = rigWorld();
+    const route = crossingRoute(w.ps.net, false);
+    instrument(w, { v: 0 });
+    const [L] = placeUnit(w, route, [{ pi: K, s: 0.3 }]) as [Pedestrian];
+    run(w, 30 * 30, () => L.s >= 3);
+    expect(groundTruth(w.ps).out).toEqual([]);
+    // (2) the cache cleared too early (body and route state still on the roadway)
+    L.onRoad = false;
+    const early = groundTruth(w.ps).out;
+    expect(early.some((m) => m.includes(`ped ${L.id} `) && m.includes('not counted'))).toBe(true);
+    expect(early.some((m) => m.includes('Σ walker caches'))).toBe(true);
+    L.onRoad = true;
+    // (3) the walker is there but missing from the count traffic reads
+    route.cr.onRoad--;
+    const missing = groundTruth(w.ps).out;
+    expect(missing.some((m) => m.includes('by rendered position'))).toBe(true);
+    expect(missing.some((m) => m.includes('Σ walker caches'))).toBe(true);
+    route.cr.onRoad++;
+    expect(groundTruth(w.ps).out).toEqual([]);
+  });
 });
 
 describe('8D.3a · unit size, reservations, legacy', () => {
@@ -666,11 +704,19 @@ describe('8D.3a · unit size, reservations, legacy', () => {
     expect(() => (w.ps as any).makeGroup(ids.slice(0, MAX_UNIT))).not.toThrow();
   });
 
-  it('F6: executeIntent rollback and dispose release only through releaseReservationIfAny (no drift)', () => {
+  /**
+   * F6 (audit C4: behavioral, replacing the call-count assertion). A monitor on BuildingRegistry.releaseArrival
+   * checks every release as it happens: some citizen still holds a matching reservation for that building, the
+   * pending count is positive (the registry's clamp at 0 never hides an extra release), and the pending count
+   * equals the number of holders (conservation). Drift is checked every tick, through rollback, normal
+   * running, repeated release attempts and dispose. The same monitor must flag deliberately invalid releases.
+   */
+  it('F6: reservations are released only against a matching reservation, never twice, and stay conserved', () => {
     const w = world('harbor', 4, 0.6, 9.0, 2, 'clear', true, true, { cityLife: true });
     const cl = (w.sim as any).cityLife;
     const reg = cl.buildingRegistry;
-    const citizens = cl.citizens.citizens as { reservedBuildingId: number }[];
+    let citizens = cl.citizens.citizens as { reservedBuildingId: number }[];
+    const holders = (b: number) => citizens.reduce((n, c) => n + (c.reservedBuildingId === b ? 1 : 0), 0);
     const drift = () => {
       const want = new Map<number, number>();
       for (const c of citizens) if (c.reservedBuildingId >= 0) want.set(c.reservedBuildingId, (want.get(c.reservedBuildingId) ?? 0) + 1);
@@ -678,26 +724,96 @@ describe('8D.3a · unit size, reservations, legacy', () => {
       for (let b = 0; b < reg.pendingArrivals.length; b++) d += Math.abs(reg.pendingArrivals[b] - (want.get(b) ?? 0));
       return d;
     };
-    const release = vi.spyOn(cl, 'releaseReservationIfAny');
-    // rollback: every dispatch fails for 20 game minutes
+    const bad: string[] = [];
+    let releases = 0;
+    const origRelease = reg.releaseArrival.bind(reg);
+    reg.releaseArrival = (b: number, n = 1) => {
+      releases++;
+      const pending = reg.pendingArrivals[b] as number;
+      const h = holders(b);
+      if (h < n) bad.push(`release of ${n} at building ${b} with ${h} matching reservation(s)`);
+      if (pending < n) bad.push(`release of ${n} at building ${b} with only ${pending} pending (clamp would hide it)`);
+      if (pending !== h) bad.push(`building ${b}: ${pending} pending ≠ ${h} holders at release`);
+      origRelease(b, n);
+    };
+    const step = (n: number) => {
+      for (let t = 0; t < n; t++) {
+        w.sim.step();
+        const d = drift();
+        if (d !== 0) bad.push(`tick drift ${d}`);
+      }
+    };
+    // rollback: every dispatch fails for 20 game minutes, so every reservation made is rolled back
     const fail = vi.spyOn(w.ps, 'dispatchCitizenTrip').mockReturnValue(false);
-    for (let t = 0; t < 600; t++) {
-      w.sim.step();
-      expect(drift()).toBe(0);
-    }
+    step(600);
     expect(fail).toHaveBeenCalled();
-    expect(release).toHaveBeenCalled();
+    const rolledBack = releases;
+    expect(rolledBack).toBeGreaterThan(0);
     expect(citizens.every((c) => c.reservedBuildingId < 0)).toBe(true);
     fail.mockRestore();
-    for (let t = 0; t < 900; t++) w.sim.step();
+    step(900);
+    // repeated release attempts on live reservations: the first releases, every repeat is a no-op
+    const held = citizens.filter((c) => c.reservedBuildingId >= 0);
+    expect(held.length).toBeGreaterThan(0);
+    const total = () => Array.from(reg.pendingArrivals as Uint16Array).reduce((x, y) => x + y, 0);
+    const c0 = held[0]!;
+    const b0 = c0.reservedBuildingId;
+    const before = total();
+    const r0 = releases;
+    for (let k = 0; k < 3; k++) cl.releaseReservationIfAny(c0);
+    expect(releases - r0).toBe(1);
+    expect(total()).toBe(before - 1);
+    expect(reg.pendingArrivals[b0]).toBe(holders(b0));
     expect(drift()).toBe(0);
-    const before = citizens.slice();
-    expect(before.some((c) => c.reservedBuildingId >= 0)).toBe(true); // dispose has something to release
-    release.mockClear();
+    // dispose: everything still held is released exactly once
+    const snapshot = citizens.slice();
+    const stillHeld = snapshot.filter((c) => c.reservedBuildingId >= 0).length;
+    citizens = snapshot; // dispose empties the live array after releasing
+    const r1 = releases;
     cl.dispose();
-    expect(release.mock.calls.length).toBe(before.length);
-    expect(before.every((c) => c.reservedBuildingId < 0)).toBe(true);
-    expect(Array.from(reg.pendingArrivals as Uint16Array).every((n) => n === 0)).toBe(true);
+    cl.dispose(); // a second dispose releases nothing
+    expect(releases - r1).toBe(stillHeld);
+    expect(snapshot.every((c) => c.reservedBuildingId < 0)).toBe(true);
+    expect(total()).toBe(0);
+    expect(bad).toEqual([]);
+
+    // sensitivity: the same monitor flags a release with no matching reservation, and a double release
+    // that leaves the holder's record in place (the counts stop matching)
+    const w2 = world('harbor', 4, 0.6, 9.0, 2, 'clear', true, true, { cityLife: true });
+    const cl2 = (w2.sim as any).cityLife;
+    const reg2 = cl2.buildingRegistry;
+    citizens = cl2.citizens.citizens;
+    const orig2 = reg2.releaseArrival.bind(reg2);
+    const bad2: string[] = [];
+    reg2.releaseArrival = (b: number, n = 1) => {
+      const pending = reg2.pendingArrivals[b] as number;
+      const h = holders(b);
+      if (h < n) bad2.push('no matching reservation');
+      if (pending !== h) bad2.push('pending ≠ holders');
+      orig2(b, n);
+    };
+    const [x, y] = citizens.filter((c) => c.reservedBuildingId < 0) as { reservedBuildingId: number }[];
+    const b = 0;
+    reg2.releaseArrival(b, 1); // invalid: nobody holds a reservation there
+    expect(bad2).toContain('no matching reservation');
+    bad2.length = 0;
+    expect(reg2.reserveArrival(b, 1) && reg2.reserveArrival(b, 1)).toBe(true);
+    x!.reservedBuildingId = b;
+    y!.reservedBuildingId = b;
+    cl2.releaseReservationIfAny(x); // valid
+    expect(bad2).toEqual([]);
+    const drift2 = () => {
+      let d = 0;
+      for (let k = 0; k < reg2.pendingArrivals.length; k++) d += Math.abs(reg2.pendingArrivals[k] - holders(k));
+      return d;
+    };
+    expect(drift2()).toBe(0);
+    reg2.releaseArrival(b, 1); // invalid double release behind y's back: y still believes it holds a slot
+    expect(reg2.pendingArrivals[b]).toBe(0);
+    expect(holders(b)).toBe(1);
+    expect(drift2()).toBe(1); // conservation broken: the per-tick drift check of the main run catches it
+    reg2.releaseArrival(b, 1); // and a further repeat is flagged at the call (nothing pending, clamp would hide it)
+    expect(bad2).toContain('pending ≠ holders');
   });
 
   it('legacy {cityLife:false}: none of the substrate runs (pedTick, tokens, lastZeroTick untouched)', () => {
@@ -707,5 +823,527 @@ describe('8D.3a · unit size, reservations, legacy', () => {
     expect(w.ps.peds.every((p) => p.crossCr === -1 && p.crossIdx === -1 && p.crossAuthTick === -1)).toBe(true);
     expect(w.ps.net.crossings.every((c) => c.lastZeroTick === -1)).toBe(true);
     expect(w.ps.stats.crossingsStarted).toBeGreaterThan(0);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ audit C1
+
+/** A bare pedestrian system on generated geometry (the constructor runs the C1 assertion). */
+function buildPs(seed: string, n: number, venues: boolean): PedestrianSystem {
+  const cfg = cloneConfig();
+  cfg.city.blocksX = cfg.city.blocksZ = n;
+  cfg.city.seed = seed;
+  const city = generateCity(cfg.city);
+  const tr = new TrafficSystem(city, { incidents: false, dynamics: true });
+  return new PedestrianSystem(city, tr, { population: 0.3, connectPublicVenues: venues });
+}
+
+const bandCentre = (c: Crossing) => ({ x: (c.band.x0 + c.band.x1) / 2, z: (c.band.z0 + c.band.z1) / 2 });
+
+describe('8D.3a · C1 crossing geometry assertions', () => {
+  it('generated geometry satisfies A1/A2 across sizes, seeds and both network variants (asserted at construction)', () => {
+    const assert = vi.spyOn(PedestrianSystem.prototype as any, 'assertCrossingGeometry');
+    let builds = 0;
+    let minLen = Infinity;
+    let stops = 0;
+    for (const n of [2, 3, 4, 6, 8]) {
+      for (const seed of ['harbor', 'occ-0', 'golden']) {
+        for (const venues of [false, true]) {
+          const ps = buildPs(seed, n, venues);
+          builds++;
+          expect(ps.net.crossings.length).toBeGreaterThan(0);
+          for (const c of ps.net.crossings) minLen = Math.min(minLen, ps.net.edges[c.edge]!.len);
+          stops += (ps as any).stops.size;
+        }
+      }
+    }
+    expect(assert).toHaveBeenCalledTimes(builds);
+    assert.mockRestore();
+    expect(minLen).toBeGreaterThan(2 * ROAD_EDGE + AUTH_S);
+    expect(stops).toBeGreaterThan(0);
+  }, 300_000);
+
+  it('rejects every violation class it guards (white-box: geometry mutated, then restored)', () => {
+    const ps = buildPs('harbor', 3, true);
+    const P = ps as any;
+    const net = ps.net;
+    const cr = net.crossings[0]!;
+    const mid = bandCentre(cr);
+    const assert = () => P.assertCrossingGeometry();
+    const rejects = (re: RegExp, mutate: () => () => void) => {
+      const restore = mutate();
+      try {
+        expect(assert).toThrow(re);
+      } finally {
+        restore();
+      }
+      expect(assert).not.toThrow();
+    };
+    const moveTo = (o: { x: number; z: number }, x: number, z: number) => () => {
+      const [x0, z0] = [o.x, o.z];
+      o.x = x;
+      o.z = z;
+      return () => {
+        o.x = x0;
+        o.z = z0;
+      };
+    };
+    expect(assert).not.toThrow();
+    const b = ps.city.buildings.find((q) => (net.doorNode[q.id] ?? -1) >= 0 && (net.doorFoot[q.id] ?? -1) >= 0)!;
+    rejects(/building \d+ door at .* crossing \d+'s roadway/, moveTo(b.door, mid.x, mid.z));
+    rejects(/building \d+ door node at .* crossing \d+'s roadway/, moveTo(net.nodes[net.doorNode[b.id]!]!, mid.x, mid.z));
+    rejects(/building \d+ door foot at .* crossing \d+'s roadway/, moveTo(net.nodes[net.doorFoot[b.id]!]!, mid.x, mid.z));
+    if (net.seats.length > 0) rejects(/seat \d+ at .* crossing \d+'s roadway/, moveTo(net.seats[0]!, mid.x, mid.z));
+    if (net.spots.length > 0) rejects(/spot \d+ at .* crossing \d+'s roadway/, moveTo(net.spots[0]!, mid.x, mid.z));
+    const st = [...P.stops.values()][0] as { places: { x: number; z: number; hx: number; hz: number }[]; acc: { ex: number; ez: number } };
+    expect(st).toBeDefined();
+    rejects(/bus stop \d+ place \d+ at .* crossing \d+'s roadway/, () => {
+      st.places.push({ x: mid.x, z: mid.z, hx: 1, hz: 0 });
+      return () => void st.places.pop();
+    });
+    rejects(/bus stop \d+ curb at .* crossing \d+'s roadway/, () => {
+      const [x0, z0] = [st.acc.ex, st.acc.ez];
+      st.acc.ex = mid.x;
+      st.acc.ez = mid.z;
+      return () => {
+        st.acc.ex = x0;
+        st.acc.ez = z0;
+      };
+    });
+    // a parked vehicle whose door would open onto the zebra: a slot 4 m (along its lane) from the band centre
+    const slot = ps.traffic!.net.slots[0]!;
+    const h = { x: 0, z: 0, hx: 0, hz: 0 };
+    ps.traffic!.net.pointAt(slot.lane, slot.s, h);
+    const off = { x: mid.x - h.hx * 4, z: mid.z - h.hz * 4 };
+    rejects(/slot \d+ \((park|bus)\): a vehicle door point at .* crossing \d+'s roadway/, moveTo(slot, off.x, off.z));
+    // A2: too short, skewed, or an end node too near its curb
+    const e = net.edges[cr.edge]!;
+    rejects(/len 4\.050 ≤ 2·ROAD_EDGE \+ AUTH_S/, () => {
+      const len = e.len;
+      e.len = 2 * ROAD_EDGE + AUTH_S;
+      return () => void (e.len = len);
+    });
+    rejects(/not perpendicular to its road/, () => {
+      const [dx, dz] = [e.dx, e.dz];
+      if (cr.roadAxis === 0) e.dx = 0.05;
+      else e.dz = 0.05;
+      return () => {
+        e.dx = dx;
+        e.dz = dz;
+      };
+    });
+    rejects(/end node \d+ is 1\.000 m from the curb \(< ROAD_EDGE\)/, () => {
+      const N = net.nodes[e.a]!;
+      const lo = cr.roadAxis === 0 ? cr.band.z0 : cr.band.x0;
+      const hi = cr.roadAxis === 0 ? cr.band.z1 : cr.band.x1;
+      const across = cr.roadAxis === 0 ? N.z : N.x;
+      const to = across <= lo ? lo - 1 : hi + 1;
+      return cr.roadAxis === 0 ? moveTo(N, N.x, to)() : moveTo(N, to, N.z)();
+    });
+  });
+
+  it('appearAt (event crews, vehicle and bus doors) refuses a crossing roadway in CityLife; frozen legacy is not asserted', () => {
+    const w = rigWorld();
+    const P = w.ps as any;
+    const cr = w.ps.net.crossings[0]!;
+    const mid = bandCentre(cr);
+    const q = w.ps.peds.find((p) => p.agent === 'resident' && p.building >= 0 && p.group < 0)!;
+    const home = q.building;
+    expect(() => P.appearAt(q, mid.x, mid.z, 0, 1, 0)).toThrow(/appearAt: ped \d+ would appear at .* on crossing \d+'s roadway/);
+    expect(q.building).toBe(home); // refused before any change
+    w.ps.detachCityLife();
+    expect(() => P.appearAt(q, mid.x, mid.z, 0, 1, 0)).not.toThrow();
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ audit C2
+
+/** startTrip with the router returning `path` (a new array), so the new route's crossing index is known. */
+function startTripOn(w: W, q: Pedestrian, ids: number[], path: number[]): number {
+  const spy = vi.spyOn(w.ps.net, 'route').mockReturnValueOnce(path);
+  const r = (w.ps as any).startTrip(q, ids, 'park', { kind: 'enter', building: q.home });
+  spy.mockRestore();
+  return r;
+}
+const token = (q: Pedestrian) => [q.crossCr, q.crossIdx, q.crossAuthTick];
+
+describe('8D.3a · C2 crossing tokens and new trips', () => {
+  it('a new trip clears a stale grant, even on a route that crosses the same crossing at the same index', () => {
+    const w = rigWorld();
+    const ps = w.ps;
+    const route = crossingRoute(ps.net, false);
+    const cr = route.cr;
+    const allow = { v: 0 as 0 | 1 | 2 };
+    const ins = instrument(w, allow);
+    const [L] = placeUnit(w, route, [{ pi: K, s: 0.0 }]) as [Pedestrian];
+    // a second walker pinned mid-road keeps c counted throughout, so L's old grant never lapses on its own
+    const [keeper] = placeUnit(w, route, [{ pi: K, s: 5.0 }], 3) as [Pedestrian];
+    const keep = pin(keeper, route, 5.0);
+    run(w, 30 * 30, () => L.pi > K, keep);
+    const a = L.crossAuthTick;
+    expect(token(L)).toEqual([cr.id, K, a]);
+    expect(cr.lastZeroTick).toBeLessThan(a);
+    expect(ps.tokenValid(L, cr, K)).toBe(true); // the hazard: an old grant still valid by the crossing alone
+    // new trip: same nodes, a new path array, so the crossing is again at index K
+    const fresh = [...route.path];
+    expect(startTripOn(w, L, [L.id], fresh)).toBe(0); // outdoors: nobody went out
+    expect(L.path).toBe(fresh);
+    expect(token(L)).toEqual([-1, -1, -1]);
+    expect(ps.tokenValid(L, cr, K)).toBe(false);
+    // walk it up to the same crossing again with walk decisions refused: it must ask canStart and wait at the curb
+    putOn(w, L, fresh, route.cum, K - 1, route.cum[K]! - route.cum[K - 1]! - 1.0);
+    allow.v = 1;
+    const n0 = ins.log.length;
+    run(w, 30 * 20, () => ins.log.slice(n0).some((l) => l.id === L.id), keep);
+    for (let i = 0; i < 60; i++) {
+      keep();
+      tick(w);
+    }
+    const mine = ins.log.slice(n0).filter((l) => l.id === L.id);
+    expect(mine.length).toBeGreaterThan(30);
+    expect(mine.every((l) => !l.inherited && l.canStartCalled && l.r === 1)).toBe(true);
+    expect(L.crossOk).toBe(false);
+    expect(L.pi).toBe(K);
+    expect(L.s).toBeLessThanOrEqual(WAIT_S + 1e-9);
+    expect(cr.lastZeroTick).toBeLessThan(a); // c never emptied: only the clear stopped the inheritance
+    // control: with the old grant put back, the very next decision inherits it without asking canStart
+    L.crossCr = cr.id;
+    L.crossIdx = K;
+    L.crossAuthTick = a;
+    keep();
+    tick(w);
+    expect(L.crossOk).toBe(true);
+    expect(ins.log.filter((l) => l.id === L.id).at(-1)).toMatchObject({ inherited: true, canStartCalled: false, r: 0 });
+  });
+
+  it('a walker occupying a crossing is not given a new trip: refused with no side effects, it clears under its grant', () => {
+    const w = rigWorld();
+    const ps = w.ps;
+    const route = crossingRoute(ps.net, false);
+    const cr = route.cr;
+    const allow = { v: 0 as 0 | 1 | 2 };
+    instrument(w, allow);
+    const [L, F] = placeUnit(w, route, [
+      { pi: K, s: 0.3 },
+      { pi: K, s: 0.0 },
+    ]) as [Pedestrian, Pedestrian];
+    run(w, 30 * 30, () => L.s >= 5 && F.onRoad);
+    const route0 = vi.spyOn(ps.net, 'route');
+    const before = [L, F].map((q) => ({ path: q.path, pi: q.pi, s: q.s, ok: q.crossOk, on: q.onRoad, tok: token(q), group: q.group, local: q.local }));
+    const same = () => [L, F].map((q) => ({ path: q.path, pi: q.pi, s: q.s, ok: q.crossOk, on: q.onRoad, tok: token(q), group: q.group, local: q.local }));
+    expect((ps as any).startTrip(L, [L.id], 'park', { kind: 'enter', building: L.home })).toBe(0); // leader leaving alone
+    expect((ps as any).startTrip(F, [F.id], 'park', { kind: 'enter', building: F.home })).toBe(0); // follower leaving alone
+    expect((ps as any).startTrip(L, [L.id, F.id], 'park', { kind: 'enter', building: L.home })).toBe(0); // the unit
+    expect(route0).not.toHaveBeenCalled(); // refused before any routing or mutation
+    route0.mockRestore();
+    expect(same()).toEqual(before);
+    // both stay counted and finish crossing; c is published non-empty while either is on the roadway
+    allow.v = 1;
+    run(w, 30 * 20, () => L.pi > K && !F.onRoad, () => {
+      const on = [L, F].filter((q) => physOn(ps, q) === cr.id || xzOn(ps, q) === cr.id).length;
+      expect(cr.onRoad).toBeGreaterThanOrEqual(on);
+    });
+    // control: once off the roadway the same leader is given its new trip
+    const fresh = [...route.path];
+    startTripOn(w, L, [L.id], fresh);
+    expect(L.path).toBe(fresh);
+  });
+
+  it('a group member starting a new trip: its copy of the grant is cleared, the rest of the unit keeps it', () => {
+    const w = rigWorld();
+    const ps = w.ps;
+    const route = crossingRoute(ps.net, false);
+    const cr = route.cr;
+    const allow = { v: 0 as 0 | 1 | 2 };
+    const ins = instrument(w, allow);
+    const [L, F1, F2] = placeUnit(w, route, [
+      { pi: K, s: 0.0 },
+      { pi: K - 1, s: route.cum[K]! - route.cum[K - 1]! - 0.6 },
+      { pi: K - 1, s: route.cum[K]! - route.cum[K - 1]! - 1.5 },
+    ]) as [Pedestrian, Pedestrian, Pedestrian];
+    const hold = () => {
+      pin(F1, route, -0.5)();
+      pin(F2, route, -2.5)();
+    };
+    run(w, 30 * 30, () => L.crossOk && L.s >= 3, hold);
+    const a = L.crossAuthTick;
+    expect(token(L)).toEqual([cr.id, K, a]);
+    // F1 leaves on a new trip whose route crosses c at the same index (a copy is adopted on leaving, then cleared)
+    const fresh = [...route.path];
+    startTripOn(w, F1, [F1.id], fresh);
+    expect(F1.group).toBe(-1);
+    expect(token(F1)).toEqual([-1, -1, -1]);
+    expect(token(L)).toEqual([cr.id, K, a]); // the unit's grant is untouched
+    expect(F2.group).toBe(L.group);
+    // walk decisions refused from here: the unit's member still inherits, the leaver must ask and wait
+    allow.v = 1;
+    putOn(w, F1, fresh, route.cum, K - 1, route.cum[K]! - route.cum[K - 1]! - 0.6);
+    const n0 = ins.log.length;
+    run(w, 30 * 20, () => F2.crossOk && ins.log.slice(n0).some((l) => l.id === F1.id));
+    for (let i = 0; i < 30; i++) tick(w);
+    expect(ins.firstAuth(F2.id)).toMatchObject({ inherited: true, canStartCalled: false });
+    const f1 = ins.log.slice(n0).filter((l) => l.id === F1.id);
+    expect(f1.length).toBeGreaterThan(0);
+    expect(f1.every((l) => !l.inherited && l.canStartCalled && l.r === 1)).toBe(true);
+    expect(F1.crossOk).toBe(false);
+    expect(F1.pi === K && F1.s <= WAIT_S + 1e-9).toBe(true);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ audit C3
+
+/** A rig world running the frozen legacy pedestrian code until attachCityLife is called again. */
+function legacyRig(): W {
+  const w = rigWorld();
+  w.ps.detachCityLife();
+  return w;
+}
+
+describe('8D.3a · C3 attachCityLife re-derives occupancy', () => {
+  it('a legacy follower at the curb counted only through leaderCommitted is re-derived to occ; the crossing stays counted', () => {
+    const w = legacyRig();
+    const ps = w.ps;
+    const route = crossingRoute(ps.net, false);
+    const cr = route.cr;
+    const allow = { v: 0 as 0 | 1 | 2 };
+    const ins = instrument(w, allow);
+    const [L, F] = placeUnit(w, route, [
+      { pi: K, s: 0.3 },
+      { pi: K, s: 0.0 },
+    ]) as [Pedestrian, Pedestrian];
+    const atCurb = pin(F, route, 0.5);
+    run(w, 30 * 20, () => L.crossOk && L.s >= 4, atCurb);
+    // the legacy cache: F counted at the curb, without a walk decision of its own
+    expect(F.s).toBeLessThanOrEqual(ROAD_EDGE);
+    expect(F.crossOk).toBe(false);
+    expect(F.onRoad).toBe(true);
+    expect(cr.onRoad).toBe(2);
+    ps.attachCityLife(noopSink);
+    expect(F.onRoad).toBe(false);
+    expect(F.onRoad).toBe(occ(F, edgeOf(ps, F)!));
+    expect(L.onRoad).toBe(true);
+    expect(cr.onRoad).toBe(1); // L: the crossing is not considered empty
+    expect(groundTruth(ps).out).toEqual([]);
+    // F now decides for itself: refused, it waits at the curb and never steps onto the roadway
+    allow.v = 1;
+    const bad: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      tick(w);
+      groundTruth(ps, bad, `t+${i}: `);
+      if (F.pi === K && F.s > ROAD_EDGE) bad.push(`t+${i}: F entered the roadway`);
+    }
+    expect(bad).toEqual([]);
+    const fLog = ins.log.filter((l) => l.id === F.id);
+    expect(fLog.length).toBeGreaterThan(0);
+    expect(fLog.every((l) => !l.inherited && l.canStartCalled && l.r === 1)).toBe(true);
+  });
+
+  it('legacy walkers physically on the tarmac stay counted; a follower without its own decision is authorized to clear (no reattach deadlock)', () => {
+    const scene = () => {
+      const w = legacyRig();
+      const ps = w.ps;
+      const route = crossingRoute(ps.net, false);
+      const allow = { v: 0 as 0 | 1 | 2 };
+      instrument(w, allow);
+      const [L, F] = placeUnit(w, route, [
+        { pi: K, s: 6.0 },
+        { pi: K, s: 4.0 },
+      ]) as [Pedestrian, Pedestrian];
+      tick(w);
+      return { w, ps, route, allow, L, F };
+    };
+    const { w, ps, route, allow, L, F } = scene();
+    expect(L.crossOk && L.onRoad).toBe(true);
+    expect(F.crossOk).toBe(false); // legacy followers never decide for themselves
+    expect(F.onRoad).toBe(true);
+    ps.attachCityLife(noopSink);
+    expect(F.crossOk).toBe(true);
+    expect(F.onRoad).toBe(true);
+    expect(route.cr.onRoad).toBe(2);
+    expect(groundTruth(ps).out).toEqual([]);
+    // the leader goes; F is promoted (single-member disband) while drivers starve (canStart → 2)
+    allow.v = 2;
+    ps.reconcileCitizenAtBuilding(L.id, L.home, 'inside');
+    expect(F.group).toBe(-1);
+    const bad: string[] = [];
+    let ticks = 0;
+    while (F.onRoad || xzOn(ps, F) >= 0) {
+      tick(w);
+      ticks++;
+      if (ticks > 20 && F.onRoad && F.v < 0.3) bad.push(`t${ticks}: promoted walker stalled on the roadway (v ${F.v.toFixed(2)})`);
+      groundTruth(ps, bad, `t${ticks}: `);
+      if (ticks > 30 * 10) throw new Error('promoted walker did not clear the roadway in 10 s');
+    }
+    expect(bad).toEqual([]);
+    expect(F.pi > K || F.s >= route.roadOut).toBe(true);
+
+    // control: without the authorization to clear (the pre-C3 state), the same promoted walker parks on the tarmac
+    const c = scene();
+    c.ps.attachCityLife(noopSink);
+    c.F.crossOk = false;
+    c.allow.v = 2;
+    c.ps.reconcileCitizenAtBuilding(c.L.id, c.L.home, 'inside');
+    for (let i = 0; i < 90; i++) tick(c.w);
+    expect(c.F.pi).toBe(K);
+    expect(c.F.s).toBeGreaterThan(ROAD_EDGE);
+    expect(c.F.v).toBeLessThan(0.02);
+    expect(c.F.state).toBe('waiting');
+  });
+
+  it('legacy walkers just beyond the crossing, and stale legacy caches, are not counted after attach', () => {
+    const w = legacyRig();
+    const ps = w.ps;
+    const route = crossingRoute(ps.net, false);
+    instrument(w, { v: 0 });
+    const [A] = placeUnit(w, route, [{ pi: K, s: route.roadOut + 0.05 }]) as [Pedestrian];
+    const [B] = placeUnit(w, route, [{ pi: K + 1, s: 0.5 }], 3) as [Pedestrian];
+    // stale caches claiming the crossing (the attach must not trust them)
+    for (const q of [A, B]) {
+      q.crossOk = true;
+      q.onRoad = true;
+      q.crossing = route.cr.id;
+    }
+    route.cr.onRoad = 2;
+    ps.attachCityLife(noopSink);
+    expect(A.onRoad).toBe(false);
+    expect(B.onRoad).toBe(false);
+    expect(xzOn(ps, A)).toBe(-1);
+    expect(xzOn(ps, B)).toBe(-1);
+    expect(route.cr.onRoad).toBe(0);
+    expect(groundTruth(ps).out).toEqual([]);
+  });
+
+  it('a group follower promoted after attach keeps its occupancy; the curb member decides for itself', () => {
+    const w = legacyRig();
+    const ps = w.ps;
+    const route = crossingRoute(ps.net, false);
+    const cr = route.cr;
+    const allow = { v: 0 as 0 | 1 | 2 };
+    const ins = instrument(w, allow);
+    const [L, F1, F2] = placeUnit(w, route, [
+      { pi: K, s: 6.0 },
+      { pi: K, s: 4.5 },
+      { pi: K, s: 0.0 },
+    ]) as [Pedestrian, Pedestrian, Pedestrian];
+    const atCurb = pin(F2, route, 0.5);
+    atCurb();
+    tick(w);
+    expect(F2.onRoad).toBe(true); // legacy: leaderCommitted
+    ps.attachCityLife(noopSink);
+    expect([L.onRoad, F1.onRoad, F2.onRoad]).toEqual([true, true, false]);
+    expect(cr.onRoad).toBe(2);
+    allow.v = 1;
+    ps.reconcileCitizenAtBuilding(L.id, L.home, 'inside');
+    expect(F1.slot).toBe(0);
+    expect(F2.slot).toBe(1);
+    expect(token(F1)).toEqual([-1, -1, -1]); // nothing to inherit: legacy issued no grant
+    const bad: string[] = [];
+    for (let i = 0; i < 30 * 8; i++) {
+      tick(w);
+      groundTruth(ps, bad, `t+${i}: `);
+      if (F2.pi === K && F2.s > ROAD_EDGE) bad.push(`t+${i}: F2 entered the roadway`);
+    }
+    expect(bad).toEqual([]);
+    expect(F1.pi > K || F1.s >= route.roadOut).toBe(true);
+    expect(F1.onRoad).toBe(false);
+    const f2 = ins.log.filter((l) => l.id === F2.id);
+    expect(f2.length).toBeGreaterThan(0);
+    expect(f2.every((l) => !l.inherited && l.r === 1)).toBe(true);
+    expect(F2.crossOk).toBe(false);
+  });
+
+  it('attaching at any moment of real legacy foot and vehicle traffic never publishes a crossing as emptier than its occupants', () => {
+    const w = rigWorld('harbor', 4, 8.0);
+    const ps = w.ps;
+    ps.detachCityLife();
+    const bad: string[] = [];
+    let attaches = 0;
+    let occupied = 0;
+    let changed = 0;
+    for (let t = 1; t <= 30 * 60 * 3; t++) {
+      tick(w);
+      if (t % 45 !== 0) continue;
+      const before = ps.peds.map((p) => p.onRoad);
+      ps.attachCityLife(noopSink);
+      attaches++;
+      const g = groundTruth(ps, bad, `t${t}: `);
+      if (g.physMax > 0) occupied++;
+      changed += ps.peds.filter((p, i) => p.onRoad !== before[i]).length;
+      for (let k = 0; k < ps.activeOutdoorCount; k++) {
+        const p = ps.peds[ps.activeOutdoorIds[k]!]!;
+        const e = edgeOf(ps, p);
+        if (e && p.onRoad !== occ(p, e)) bad.push(`t${t}: ped ${p.id} onRoad ≠ occ after attach`);
+      }
+      ps.detachCityLife();
+    }
+    expect(bad.slice(0, 20)).toEqual([]);
+    expect(attaches).toBe(120);
+    expect(occupied).toBeGreaterThan(0);
+    console.info(`C3 sweep: ${attaches} attaches, ${occupied} with someone on a roadway, ${changed} legacy caches re-derived`);
+  }, 300_000);
+});
+
+// ------------------------------------------------------------------------------------------------ D6
+
+/**
+ * D6 (found by the audit C5 ground truth; outside C1–C5). A watchdog rescue snaps a walker stuck mid-crossing to
+ * s = len, but the body (x, z) was placed before the snap. nextEdge then projects that stale mid-road position
+ * onto the next sidewalk edge (lat ≈ −11 m) and the walker drifts back over the road surface for seconds while
+ * route state, and so the traffic count, say it has crossed. CityLife fix: place the body at the snapped s.
+ */
+describe('8D.3a · D6 watchdog rescue mid-crossing', () => {
+  const rescueMidCrossing = (w: W) => {
+    const route = crossingRoute(w.ps.net, false);
+    instrument(w, { v: 0 });
+    const [L] = placeUnit(w, route, [{ pi: K, s: 0.3 }]) as [Pedestrian];
+    run(w, 30 * 30, () => L.s >= 3);
+    const at = { x: L.x, z: L.z };
+    expect(xzOn(w.ps, L)).toBe(route.cr.id);
+    let rescued = 0;
+    w.ps.onRescue = () => rescued++;
+    L.v0 = 0;
+    L.v = 0;
+    L.stuck = 40;
+    tick(w);
+    expect(rescued).toBe(1);
+    expect(L.pi).toBe(K + 1); // route state: across
+    expect(physOn(w.ps, L)).toBe(-1);
+    L.v0 = L.baseV0;
+    return { route, L, at };
+  };
+
+  it('CityLife: the body moves with the snap; route state, rendered position and the traffic count agree throughout', () => {
+    const w = rigWorld();
+    const { route, L } = rescueMidCrossing(w);
+    // the body is where the route state says: on the sidewalk edge just past the far node, not on the road
+    const e = edgeOf(w.ps, L)!;
+    const A = w.ps.net.nodes[L.path[L.pi]!]!;
+    const rev = e.a !== A.id;
+    const dx = rev ? -e.dx : e.dx;
+    const dz = rev ? -e.dz : e.dz;
+    expect(Math.hypot(L.x - (A.x + dx * L.s + e.nx * L.lat), L.z - (A.z + dz * L.s + e.nz * L.lat))).toBeLessThan(1e-9);
+    expect(Math.abs(L.lat)).toBeLessThan(1.5);
+    expect(xzOn(w.ps, L)).toBe(-1);
+    expect(L.onRoad).toBe(false);
+    expect(route.cr.onRoad).toBe(0);
+    const bad: string[] = [];
+    groundTruth(w.ps, bad, 'snap: ');
+    for (let i = 0; i < 300; i++) {
+      tick(w);
+      groundTruth(w.ps, bad, `t+${i}: `);
+      if (xzOn(w.ps, L) >= 0) bad.push(`t+${i}: rescued walker back on a roadway`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('frozen legacy: the same rescue is unchanged (body left mid-road, uncounted — the pre-fix behaviour)', () => {
+    const w = rigWorld();
+    w.ps.detachCityLife();
+    const { route, L, at } = rescueMidCrossing(w);
+    expect(L.x).toBe(at.x);
+    expect(L.z).toBe(at.z);
+    expect(xzOn(w.ps, L)).toBe(route.cr.id);
+    expect(L.onRoad).toBe(false);
+    expect(Math.abs(L.lat)).toBeGreaterThan(5);
   });
 });

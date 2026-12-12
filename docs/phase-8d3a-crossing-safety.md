@@ -53,7 +53,7 @@ These points were identified before implementation and resolved conservatively:
      equal copies, one inherits while the crossing is counted, the other must call `canStart` after a lapse.
    - **T-O1** runs with outdoor holds; there are no closures before 8D.3c.
    - **T-O2** checks W1 after the watchdog snap and `nextEdge`; the closure transition guard is 8D.3c.
-   - **T-O4** covers F-CLEAR, `groupWait` and a static scan; turnaround and dissolve do not exist yet.
+   - **T-O4** covers F-CLEAR and `groupWait` at run time (the static scan was removed in the correction round, §5); turnaround and dissolve do not exist yet.
 
 ## 3. Invariants
 
@@ -77,16 +77,51 @@ These points were identified before implementation and resolved conservatively:
   pre-existing watchdog behavior; there is no safety impact.
 - **No closures before 8D.3c**, so T-O1 covers holds and natural group lifecycles only.
 
-## 5. Verification (targeted; the full suite was not run in this subphase)
+## 5. Correction round: independent audit of `88c5cda` (conditions C1–C5)
+
+The audit (`ACCEPT WITH CONDITIONS`) set conditions C1–C5. This round implements those only. The phase is
+**not** accepted or frozen: it waits for independent review.
+
+| Condition | Change | Evidence |
+|---|---|---|
+| **C1** geometry assertions | `PedestrianSystem.assertCrossingGeometry()` runs at the end of the constructor (read-only: no RNG, no state change). **A2:** every crossing edge has `len > 2·ROAD_EDGE + AUTH_S`, runs straight across its road, and each end node is ≥ `ROAD_EDGE` from its curb, so the counted interval contains the whole roadway. **A1:** no building door, door node, door foot, seat, spot, bus-stop place, curb or inner-line point, and no door point beside any vehicle (largest spec) parked in any slot, lies on a crossing roadway (`onCrossingRoadway`, curb to curb, ±1 m of the zebra along the road). `appearAt` (event crews, vehicle and bus doors) throws in CityLife mode if the point is on a roadway. Point queries use a 16 m crossing index (`buildCrossingCells`). | 98 generated worlds (sizes 2–14 × 7 seeds × legacy/CityLife network variants) build with no violation; no geometry was modified. Measured: crossing len 14.50 (limit 4.05), skew 0, nearest door 5.59 m / door foot 3.57 m / slot centre 6.90 m / stop place 16.86 m from a band. The test builds 30 networks and checks the assertion ran on each; white-box tests show each violation class is rejected; the index matches a full scan on 400,000 random points. Cost at 14×14: 87 ms (a linear scan was 27 s). |
+| **C2** stale tokens | Every route installation clears the three token fields in CityLife mode: `startTrip` (all 17 callers install a freshly routed array) and the browse `[foot, door]` path. `startTrip` refuses (returns 0, no mutation, before routing) when any member that would receive the new path occupies a crossing roadway. No current CityLife caller reaches that state (the planner dispatches only idle or settled citizens), so it is a guard. A departing member clears only its own copy; the rest of the unit keeps the grant. `arrive` is unchanged: a token is read only while walking a path, and every path now comes from a clearing installer. | C2 tests: a stale grant still valid by the crossing (kept counted throughout) is cleared by a new trip over the same crossing at the same index; the walker then asks `canStart` and waits; a control that restores the old grant inherits at once. A walker or unit on the roadway is refused with no side effects (the router is never called) and clears under its grant. A follower leaving on a new trip loses its copy while the remaining follower still inherits. |
+| **C3** attach | `attachCityLife` marks every active outdoor walker whose route state is on a crossing roadway without its own walk decision as authorized to clear (`crossOk`), re-derives `onRoad = occ()` for every active outdoor walker (`refreshOcc`), and republishes every crossing count before traffic reads it. This also closes the audit's re-attach deadlock (a promoted follower refused by a starved driver parked on the tarmac, waiting, with the watchdog suppressed). | C3 tests in legacy-then-attach rigs: a curb follower counted only through `leaderCommitted` is re-derived to `false` while the crossing stays counted by its leader, and it then waits for its own `canStart`. Tarmac walkers stay counted and a promoted follower clears under a starved driver; a control that removes the authorization reproduces the deadlock. Walkers just beyond the roadway and stale legacy caches are not counted. A follower promoted after attach keeps its occupancy while the curb member decides for itself. Sweep: 120 attaches during 3 min of real legacy foot and vehicle traffic, 101 with someone on a roadway, no crossing published below its occupants by route state or rendered position. |
+| **C4** weak tests | **T-K1** runs on real morning traffic. A deterministic negative control (gate blind to c from L's walk decision) must admit a conflicting vehicle, and the real run must show vehicles held by c alone (a `blocks()` refusal that disappears with c blinded) and no conflicting grant. **T-O4**: the source-text regex half is removed. T-O4a checks `groupWait` behaviorally: a leader counted at the curb or on the tarmac never stalls for a member 6 m behind, while the same lag before the curb stops it. T-O4b is the F-CLEAR scenario. The other consumers are checked at run time in T-O1: published count = Σ walker caches, W1 for movers, and the C5 ground truth for removers. **F6** is behavioral: a monitor on `releaseArrival` requires a matching reservation holder, pending > 0 (so the clamp never hides an extra release) and pending = holders at every release, with zero drift every tick through rollback, normal running, repeated releases (3 attempts → 1 release) and double dispose. A sensitivity check shows the monitor flags a release with no reservation and a double release behind a holder's back. | `phase8d3a-crossing-safety.test.ts` (see §7). |
+| **C5** physical ground truth | T-O1 (still 20 seeds × 2 game-hours) checks every published state against two independent ground truths: route state (`path/pi/s`) and rendered `x/z` against the crossing geometry (`onCrossingRoadway`, ±1 m). A walker rendered on a roadway must be counted on that crossing; each crossing's count must be ≥ both ground-truth counts and equal Σ caches. A sensitivity test shows it flags a body left on the tarmac, a cache cleared early and a missing count. | T-O1: 3,456,000 crossing·tick checks and 352,376 walker·ticks rendered on a roadway, 0 violations. |
+
+## 6. D6: watchdog rescue mid-crossing (found by C5, outside C1–C5)
+
+- **Defect.** The 40 s watchdog rescue in `followRoute` sets `s = len` after `placeOnEdge` has already placed the
+  body. `nextEdge` then projects the stale mid-road `x/z` onto the next sidewalk edge (lat ≈ −11.5 m), so the
+  walker drifts back across the road surface for seconds. Its route state has crossed, so the crossing count
+  is 0. That breaks invariant 1 (every physical occupant counted).
+- **Fix (CityLife only).** One gated call places the body at the snapped `s` before `nextEdge`. The walker lands
+  on the far corner, matching its route state. Legacy is untouched.
+- **Necessity.** Deterministic reproduction with the fix line removed (same rig, `harbor` 4×4): the walker is
+  rendered on the zebra roadway, uncounted, for 57 ticks (1.9 s) while the crossing publishes 0; the D6 test
+  fails with `|lat| = 11.47`. With the fix: 0 ticks.
+- **Tests.** In CityLife mode the body equals the route-state position exactly, `|lat| < 1.5`, off the roadway,
+  `onRoad` false, count 0, and the ground truth is clean for 300 ticks. In legacy mode the same rescue still
+  leaves the body at its pre-snap position (unchanged frozen behavior); the golden hashes are unchanged.
+
+## 7. Verification (targeted; the full suite was not run in this subphase)
+
+Final code of the correction round, files run one at a time:
 
 | Command | Result |
 |---|---|
+| `npx vitest run tests/phase8d3a-crossing-safety.test.ts` | 32/32 passed (occ unit; T-K1–T-K7; T-O1–T-O4b; C5 sensitivity; MAX_UNIT; F6; legacy inertness; C1 ×3; C2 ×3; C3 ×5; D6 ×2) |
+| T-O1 detail | 20 seeds × 2 game-hours, 4×4, pop 0.6: 3,456,000 crossing·tick checks, 352,376 walker·ticks rendered on a roadway, 3,954,132 W1 checks, 0 violations; max 15 occupants on one crossing; 1,823 holds, 187 refused on a roadway; 46 unit-state adoptions |
+| `npx vitest run tests/phase8d1-dense-spatial-index.test.ts` | 5/5 |
+| `npx vitest run tests/phase8d2-behavior-lod-lifecycle.test.ts` | 3/3 |
+| `npx vitest run tests/phase8c-citizens-routines.test.ts` | 9/9 |
+| `npx vitest run tests/citylife.test.ts` | 17/17 |
+| `npx vitest run tests/phase8-foundation.test.ts` | 14 passed, 1 todo (pre-existing) |
+| `npx vitest run tests/vehicle-dynamics.test.ts -t "golden contract\|separation"` | 7 passed / 5 skipped, as at baseline: the 6A v0.5.2 legacy `{cityLife:false}` golden hashes are unchanged, and nothing under `src/simulation` or `src/world` imports `three` |
 | `npx tsc --noEmit` | clean |
-| `npx vitest run tests/phase8d3a-crossing-safety.test.ts` | 17/17 passed (T-K1–T-K7 + T-K3b + T-K5 per-tick, T-O1–T-O4, occ unit, MAX_UNIT, F6, legacy inertness) |
-| T-O1 detail | 20 seeds × 2 game-hours, 4×4, pop 0.6: 3,456,000 crossing·tick checks, 0 violations; max 15 physical occupants on one crossing; 1,823 holds; 187 holds refused on the roadway; 46 natural unit-state adoptions |
-| `npx vitest run tests/vehicle-dynamics.test.ts -t "golden contract\|separation"` | 7 passed / 5 skipped, identical to baseline `6ad2b03`: v0.5.2 legacy golden hashes unchanged; no `three` import under `src/simulation` or `src/world` |
-| `npx vitest run --no-file-parallelism tests/phase8d2-behavior-lod-lifecycle.test.ts tests/citylife.test.ts tests/phase8c-citizens-routines.test.ts tests/phase8d1-dense-spatial-index.test.ts tests/phase8-foundation.test.ts` | 48 passed, 1 todo (pre-existing) |
+| `npm run build` | OK (single-file bundle) |
 
-Note: run in parallel with T-O1 and the golden suite, three timing-sensitive CityLife tests (two
-timeouts, one per-tick cost budget) failed under CPU contention. All of them pass when run
-sequentially. The baseline LOD test alone takes ~53 s against its 60 s timeout.
+**White-box use in tests:** `canStart` is mocked in rig tests (except T-K1 and the C3 sweep, which use real signals and traffic). `authorizeCrossing`, `blocks`, `grant`, `adoptUnitState`, `releaseArrival` and `net.route` are wrapped or mocked. Private methods `startTrip`, `appearAt`, `assertCrossingGeometry`, `groupWait`, `placeOnEdge` and `edgeAt` are called directly. Geometry is mutated, then restored, only in the C1 rejection test.
+
+**Still unenforced assumptions:** a straight `local` move between two off-roadway anchors is assumed not to cross a crossing roadway (no generated case found; T-O1's x/z check would catch one). The C2 refusal in `startTrip` is unreachable from current callers (a guard). The full test suite (audit C6) and the full T-K6/T-E4 (C7, 8D.3c) remain outstanding.
