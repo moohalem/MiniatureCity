@@ -1,0 +1,366 @@
+# Cityscape 3.0: Architectural Decision Records
+
+Format: each ADR has **Context**, **Decision**, **Alternatives considered**, **Consequences**
+and, where relevant, **Keeps open** (future directions it deliberately preserves). Status is
+`Proposed` until the owner approves the architecture; then `Accepted`. Superseding an ADR requires
+a new ADR that references it.
+
+| # | Title | Status |
+| --- | --- | --- |
+| 001 | Modular monolith with enforced package boundaries | Proposed |
+| 002 | TypeScript as the single implementation language | Proposed |
+| 003 | Simulation in a dedicated Web Worker; same code headless in Node | Proposed |
+| 004 | Frame transport by transferable buffers; shared memory optional | Proposed |
+| 005 | One honest game-time base | Proposed |
+| 006 | Hybrid discrete-event scheduling + fixed micro step | Proposed |
+| 007 | Integer time and integer money | Proposed |
+| 008 | Keyed counter-based randomness at runtime; forked streams for generation | Proposed |
+| 009 | Determinism scope and deterministic math | Proposed |
+| 010 | Data-oriented domain stores instead of an ECS framework | Proposed |
+| 011 | Single-owner state; queries, requests, messages, impositions | Proposed |
+| 012 | Citizen AI: agenda + utility + hierarchical FSM (no BT, no GOAP) | Proposed |
+| 013 | Fidelity tiers with conservation; fidelity policy as logged input | Proposed |
+| 014 | Unified multimodal mobility: one Journey/Leg model, one owner | Proposed |
+| 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed |
+| 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed |
+| 017 | Facility capability model | Proposed |
+| 018 | City events as entities that act through impositions | Proposed |
+| 019 | General planar road graph from day one | Proposed |
+| 020 | Semantic-first world generation; visuals derived | Proposed |
+| 021 | Three.js WebGL2 renderer, WebGPU evaluated later | Proposed |
+| 022 | Visual-only dynamics live in presentation | Proposed |
+| 023 | Versioned chunked binary snapshots + command log | Proposed |
+| 024 | Build and distribution: pnpm workspaces, Vite, static site primary | Proposed |
+| 025 | Data packs in JSON with runtime schemas | Proposed |
+| 026 | Testing strategy and tools | Proposed |
+| 027 | One simulation thread; parallelism only for pure queries | Proposed |
+
+---
+
+## ADR-001 Modular monolith with enforced package boundaries
+
+**Context.** The simulation has ~10 tightly interacting domains that must share a clock, a
+deterministic order and in-memory state at 10 Hz. V2 was a monolith without enforced boundaries
+(e.g., `PedestrianSystem` reaching into `TrafficSystem` internals). The brief asks to avoid
+premature microservices.
+
+**Decision.** One deployable (one simulation process/worker) organised as pnpm workspace packages
+with TypeScript project references; each package exposes a single public API; allowed
+dependencies are declared and checked by `dependency-cruiser` in CI; no cycles.
+
+**Alternatives.** (a) *Microservices / separate processes per domain:* network/IPC latency per
+interaction, distributed determinism and ordering, far more operational complexity, no benefit
+for a single-user offline app. (b) *Single package with folders:* no enforcement; V2 showed
+boundaries erode. (c) *Plugin architecture with dynamic loading:* unnecessary indirection for
+first-party domains; extension registries give the needed openness.
+
+**Consequences.** Fast in-process calls; clear ownership; boundary violations fail CI; slightly
+more ceremony (ports files, project references).
+**Keeps open.** Later splitting a domain into its own worker (e.g., region partitions) because
+domains already talk through ports and messages.
+
+## ADR-002 TypeScript as the single implementation language
+
+**Context.** Browser delivery, Three.js rendering, headless Node runs and a team (human + AI
+agents) fluent in TypeScript. V2 is TypeScript with strict typing and Vitest.
+
+**Decision.** TypeScript 7 (strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`) for
+all packages. Performance-critical code uses typed arrays and data-oriented layouts.
+
+**Alternatives.** (a) *Rust → WASM for the simulation:* faster compute, real 64-bit ints and SIMD;
+but two languages, a JS↔WASM boundary for every port, slower iteration, fewer contributors; the
+measured hot paths (µs-level per entity) do not need it at our targets. (b) *C#/Unity or C++/Unreal:*
+not browser-first, would discard the Three.js investment. (c) *JavaScript without types:* loses
+the safety needed for a large codebase.
+
+**Consequences.** One toolchain; code shared across sim, headless, workers and presentation. JS
+performance ceiling is managed by data-oriented design and budgets.
+**Keeps open.** Moving isolated pure kernels (RAPTOR, meso queue, ped steering) to WASM behind the
+same interfaces if benchmarks require it.
+
+## ADR-003 Simulation in a dedicated Web Worker; same code headless
+
+**Context.** V2 ran simulation and rendering on the main thread; the sim stole frame time
+(2–3 ms/tick at 30 Hz, several ticks per frame at speed) and the frame loop paced the sim. The brief
+requires that simulation never depend on frame rate and that headless execution exists.
+
+**Decision.** In the browser, `sim-host` runs in one dedicated Worker; the main thread runs
+presentation and UI. In Node, `sim-host` runs in-process. Hosts are thin adapters over the same
+`sim-host` core.
+
+**Alternatives.** (a) *Main thread with time slicing:* simplest, but sim and render compete for
+16 ms. (b) *Server process (local Node server):* adds installation and networking. (c) *Multiple
+sim workers:* see ADR-027.
+
+**Consequences.** Clean isolation (renderer crash or GC does not touch sim); messaging overhead
+(small with transfers); debugging across threads (mitigated by inspection API).
+
+## ADR-004 Frame transport by transferable buffers; shared memory optional
+
+**Context.** `SharedArrayBuffer` requires cross-origin isolation (COOP/COEP headers), impossible
+for a `file://` single-file build and for some static hosts. Frames are ~100–150 KB at ≤ 30 Hz.
+
+**Decision.** Frames are typed-array buffers moved with `postMessage` transfer lists and recycled
+through a buffer pool. A `SharedArrayBuffer` triple-buffer transport is an optional optimisation
+when `crossOriginIsolated` is true. Both implement one `FrameTransport` interface.
+
+**Alternatives.** Structured-clone of objects (allocation and copy cost); SAB-only (breaks
+offline/single-file and some hosts).
+
+**Consequences.** Works everywhere; ~1–2 MB/s transfer is negligible.
+
+## ADR-005 One honest game-time base
+
+**Context.** V2 advanced the clock by `dt × timeScale` (60×) but moved agents with unscaled `dt`,
+so a 5-minute walk took 5 game hours; schedules could not be consistent with movement. Commutes,
+lateness, opening hours and transit timetables are central to V3.
+
+**Decision.** All simulation uses game time. Speed = game seconds per wall second, implemented by
+running more ticks. At high speeds, fidelity drops (ADR-013) rather than time being "cheated".
+
+**Alternatives.** (a) *V2 split time:* visually calm at high speed, but breaks every schedule-based
+system. (b) *Time compression of distances (scale world):* distorts the whole simulation.
+(c) *Stylised presentation time on top of honest sim time:* possible later as a presentation
+feature (unresolved U1); it does not change the simulation.
+
+**Consequences.** Correct, comparable timings; at 30×+ cars visibly move fast when micro; the
+default speed and camera behaviour must make this pleasant (UX work in Phase 5).
+
+## ADR-006 Hybrid discrete-event scheduling + fixed micro step
+
+**Context.** Most city activity is sparse in time; motion near the camera is continuous. V2
+scanned every agent every tick.
+
+**Decision.** A deterministic DES scheduler drives everything that happens at discrete times
+(decisions, activities, meso movement, timetables, economy, events). A fixed 100 ms micro tick
+integrates continuous motion for micro entities only. One pipeline orders both
+(`SIMULATION_DESIGN.md` §3.3).
+
+**Alternatives.** (a) *Pure fixed-step for everything:* simple, cost ∝ population × ticks.
+(b) *Pure DES including micro motion:* car-following and avoidance are naturally continuous; DES
+would need very fine events. (c) *Variable-step:* breaks determinism across machines.
+
+**Consequences.** Cost scales with activity; idle citizens cost zero per tick; two mechanisms to
+understand (documented, with one pipeline).
+
+## ADR-007 Integer time and integer money
+
+**Decision.** `SimTime`/`Duration` are integer milliseconds; money is integer cents. Floating point
+only inside a step's physics and in utilities.
+**Alternatives.** Float seconds (drift over months, V2's approach), BigInt (slow).
+**Consequences.** Exact accounting and scheduling; conversions at boundaries.
+
+## ADR-008 Keyed counter-based randomness at runtime; forked streams for generation
+
+**Context.** Shared sequential RNG streams make every random draw depend on everything drawn
+before it: adding an agent or reordering a loop changes the whole run, and parallel route queries
+would be nondeterministic.
+
+**Decision.** World generation uses sequential forked streams per stage (V2 practice). Runtime
+decisions use a stateless keyed hash `rand(seed, stream, entity, counter)`; counters are per
+entity and purpose (or derived from day/slot).
+
+**Alternatives.** One global stream (fragile); per-entity stateful PRNGs (state per entity, order
+still matters for shared events); crypto RNG (slow, unnecessary).
+
+**Consequences.** Local reproducibility ("what does citizen N do on day D" is a pure function),
+order independence, safe parallel queries. Hash quality must be tested (statistical test in CI).
+
+## ADR-009 Determinism scope and deterministic math
+
+**Decision.** Determinism is guaranteed bit-exact on V8 (Chrome, Edge, Node) for the same build,
+config, data packs and command log; best-effort on other engines. Sim code uses `kernel/dmath`
+instead of `Math.sin/cos/exp/log/pow/atan2`; lint enforces it. Iteration order rules and kernel
+collections enforce ordering.
+**Alternatives.** Cross-engine bit-exactness (requires dmath everywhere and fixed-point physics,
+heavy); no determinism (untestable).
+**Consequences.** Replays, golden tests and bug reports work; small effort for dmath; Safari/Firefox
+runs are valid but not hash-comparable unless dmath coverage is complete (goal, not guarantee).
+
+## ADR-010 Data-oriented domain stores instead of an ECS framework
+
+**Context.** The brief asks to justify ECS before adopting it. ECS gives cache-friendly iteration
+and dynamic composition of components, with systems iterating archetypes.
+
+**Decision.** Each domain owns SoA tables of typed arrays for its entity kinds, with generational
+handles, free lists and arenas. No general ECS framework.
+
+**Alternatives.** (a) *ECS (bitecs-style or custom):* performance similar to SoA, but entity
+composition is mostly fixed in our domain (a citizen is always a citizen); ECS encourages any system
+to write any component, which conflicts with single-owner state (ADR-011) and makes determinism
+reasoning harder. (b) *Object graphs (V2):* simple but ~10× memory and GC pressure at 50k.
+
+**Consequences.** ECS-like performance with explicit ownership; slightly more code per entity kind;
+schema per store doubles as the snapshot schema.
+
+## ADR-011 Single-owner state; queries, requests, messages, impositions
+
+**Decision.** Every piece of mutable state has exactly one owning domain. Cross-domain interaction
+uses four mechanisms only: queries (read), requests (owner applies), messages (notifications), and
+impositions (event consequences). See `ARCHITECTURE.md` §7.
+**Alternatives.** Shared blackboard/world state writable by all (fast to start, unmaintainable);
+pure message passing for everything (latency and complexity for simple reads).
+**Consequences.** Clear debugging ("who changed this?" has one answer); enforced by types and debug
+write guards.
+
+## ADR-012 Citizen AI: agenda + utility + hierarchical FSM
+
+**Context.** Brief requires evaluating FSM, HFSM, utility AI, behaviour trees, GOAP and hybrids.
+Analysis in `CITIZEN_SYSTEM.md` §6.1.
+
+**Decision.** Daily activity-based agenda (structure), utility selection at decision points
+(choice), hierarchical FSM (execution and interrupts), message-driven reactions.
+
+**Alternatives.** BT (re-ticking cost, second paradigm, still needs utility for choice); GOAP
+(search cost per decision at 50k agents, small structured action space, harder determinism and
+debugging); pure FSM (state explosion); pure utility (no lifecycle structure); MATSim-style
+co-evolutionary replanning (offline, iterative, not within-day).
+
+**Consequences.** Decisions cost ~15–40 µs at ~15 points per day per citizen; behaviour is
+explainable via utility traces; tuning work in data packs.
+**Keeps open.** BTs for specialised roles (emergency on-scene procedures) if their FSMs grow large.
+
+## ADR-013 Fidelity tiers with conservation; fidelity policy as logged input
+
+**Decision.** Micro/meso movement tiers for citizens, vehicles and crowds; identical decision logic
+across tiers; transitions at edge boundaries; conservation invariants; attention and governor
+changes logged as commands; canonical camera-independent mode for tests.
+**Alternatives.** Full micro everywhere (too costly); statistical background population (citizens
+would stop existing as individuals, violating the brief); camera-dependent fidelity without logging
+(nonreproducible).
+**Consequences.** Scales to 50k; calibration work to keep tiers consistent (CS-7, MO-4).
+
+## ADR-014 Unified multimodal mobility: one Journey/Leg model, one owner
+
+**Context.** V2 had independent traffic and pedestrian systems with their own demand, linked by
+narrow gates; buses were a side feature. The brief forbids transportation systems that cannot
+communicate.
+
+**Decision.** `mobility` owns all networks' runtime status, all vehicles, all journeys and legs,
+all passengers and queues. Every movement is a journey of legs, executed by registered leg
+executors; citizens and businesses are the only sources of journeys.
+**Alternatives.** Separate traffic/transit/pedestrian systems with adapters (V2 direction;
+cross-mode journeys and disruptions become integration work every time).
+**Consequences.** Mobility is the largest domain (internally modular: networks, routing, journey
+manager, executors). Disruptions propagate via reverse indexes.
+
+## ADR-015 Routing algorithms: A*/ALT, RAPTOR, skims
+
+**Decision.** Walk: A*; drive: A* with ALT landmarks over time-dependent link costs; transit: RAPTOR
+with real-time adjustments; multimodal by access/egress decomposition; destination and mode choice
+use zone skims; exact routing only for chosen options; habit reuse and caching.
+**Alternatives.** Contraction Hierarchies (fast queries but weights change constantly with
+congestion/closures; CCH is the upgrade path); CSA (connection scan) for transit (comparable; RAPTOR
+handles transfers/Pareto rounds naturally); Dijkstra everywhere (too slow at scale).
+**Consequences.** Proven algorithms with predictable costs; ALT stays valid when costs rise.
+
+## ADR-016 Event-based mesoscopic link-queue traffic
+
+**Decision.** Outside the attention region, road vehicles move through link queues with free-flow
+time, flow capacity and storage capacity (spillback), processed as DES events at link exits.
+**Alternatives.** Macroscopic cell transmission (no individual vehicles, breaks journeys/passengers);
+time-stepped queue sim (cost ∝ links × seconds); micro everywhere (too costly).
+**Consequences.** Individual vehicles always exist (journeys, passengers, emergency units work at
+any fidelity); cost ∝ link traversals.
+
+## ADR-017 Facility capability model
+
+**Decision.** A facility is a composition of capabilities from a data-defined type; each capability
+kind is a module implementing a common interface (activities, opening, admission, service time,
+imposition handling). Citizens search by activity, not by building type.
+**Alternatives.** Class hierarchy of building types (rigid, multiple-function buildings awkward);
+per-type switch statements (V2 style, every new type touches many systems).
+**Consequences.** New building types are data-only; new capability kinds are one module.
+
+## ADR-018 City events act through impositions
+
+**Decision.** City events are entities owned by `cityevents` with template-defined lifecycles;
+consequences are declarative impositions handled by the affected domains; downstream reactions are
+messages; cascades are new reported events with explicit causes.
+**Alternatives.** Event handlers calling domain internals directly (spaghetti, ownership violations);
+pure message broadcast (no lifecycle, no lifting of effects).
+**Consequences.** Effects are always lifted on resolution (EV-2); new events are mostly data.
+
+## ADR-019 General planar road graph from day one
+
+**Decision.** Roads, junctions and blocks are a general planar graph with polyline geometry; 3.0's
+generator constrains junction degree (3–4) and angles (60°–120°).
+**Alternatives.** Keep V2 grid (cannot express terrain, rivers, rail corridors, organic districts);
+fully free-form from day one (junction geometry risk too high).
+**Consequences.** Junction geometry builder is new work (risk R5) but unlocks the world brief.
+
+## ADR-020 Semantic-first world generation; visuals derived
+
+**Decision.** Generation decides function first (programme, facility types, capacities, entrances),
+then chooses visual recipes and parameters. The renderer builds geometry from recipes.
+**Alternatives.** V2 order (recipe decided function; semantics inferred later).
+**Consequences.** Simulation identity is independent of visuals (WG-7); recipes can be replaced or
+authored assets introduced without touching simulation.
+
+## ADR-021 Three.js WebGL2 renderer, WebGPU evaluated later
+
+**Decision.** Three.js `WebGLRenderer` with ported V2 GLSL; materials behind a factory; WebGPU
+evaluation gate in Phase 5 (`RENDERING_ARCHITECTURE.md` §12).
+**Alternatives.** WebGPU-first (rewrite all shaders to TSL/WGSL now, browser coverage risk);
+Babylon.js (no reason to discard V2 work); custom engine (cost).
+**Consequences.** Fast path to V2 visual parity.
+
+## ADR-022 Visual-only dynamics live in presentation
+
+**Decision.** Suspension, steering angles, wheel spin, gait and door animations are computed in
+presentation from frame data. V2's `VehicleDynamics` moves there.
+**Consequences.** Simulation smaller and purely about truth; renderer can be replaced or restarted.
+
+## ADR-023 Versioned chunked binary snapshots + command log
+
+**Decision.** Snapshot container of per-store column chunks with schema versions and CRCs,
+compressed with `CompressionStream`; world regenerated from inputs and verified by hash; command
+logs for replay; IndexedDB in browsers, files in Node (`SIMULATION_DESIGN.md` §8).
+**Alternatives.** JSON (5–10× larger/slower, float formatting pitfalls); SQLite-WASM (adds a
+dependency and query layer we do not need).
+**Consequences.** Fast, compact saves; migration functions per chunk version required.
+
+## ADR-024 Build and distribution
+
+**Decision.** pnpm workspaces; TypeScript project references; Vite for `apps/web` (workers bundled
+as module workers); `tsx`/esbuild for `apps/headless`; dependency-cruiser; primary distribution is
+a static site (any static host or `npx serve`), with an optional single-file build that inlines the
+worker as a blob and uses transfer-based frames (U2).
+**Alternatives.** Single-file only (V2: blocks SAB, complicates workers, saves and assets);
+Electron/Tauri desktop wrapper (possible later for COOP/COEP and file access; not needed now).
+**Consequences.** Users run from a URL or local static server; offline remains possible.
+
+## ADR-025 Data packs in JSON with runtime schemas
+
+**Decision.** All tunables and content (building types, capabilities, activities, needs, traits,
+schedules, vehicle classes, transit policies, event templates, hazard coefficients, prices,
+programme rules, recipes' palettes) live in versioned JSON data packs validated with Zod schemas at
+load; TypeScript types are inferred from schemas. Packs are hashed into the run identity.
+**Alternatives.** TS constants (V2 `Config.ts`: requires rebuilds, no modding); YAML (ambiguous
+parsing); custom DSL (cost).
+**Consequences.** Data-driven tuning; validation errors at load, not mid-run.
+
+## ADR-026 Testing strategy and tools
+
+**Decision.** Vitest for unit and integration tests; fast-check property tests (graph algorithms,
+scheduler ordering, conservation); headless scenario tests (`ARCHITECTURE_VALIDATION.md` scenarios
+as executable files); golden determinism hashes; Playwright for browser smoke, visual regression
+(screenshot diff with tolerance) and browser benchmarks. Each domain ships a test harness with fake
+ports.
+**Consequences.** Every subsystem testable alone (P9); CI time managed by tiers (PR: unit + short
+scenarios; nightly: long scenarios, soak, cross-runtime determinism).
+
+## ADR-027 One simulation thread; parallelism only for pure queries
+
+**Context.** The brief asks to justify multithreading. Parallel mutation of shared simulation state
+requires partitioning, synchronisation and deterministic merge, a large complexity cost.
+
+**Decision.** All simulation state is mutated by one thread. Pure, read-only computations (route
+queries) may run in a worker pool against immutable snapshots, with results applied in request
+order at a later tick; enabled only when profiling shows routing ≥ 25% of sim time.
+**Alternatives.** Spatial partitioning across workers (complex boundaries for journeys crossing
+partitions, deterministic merge needed); job-system parallelism within phases (needs
+SharedArrayBuffer, see ADR-004, and careful ordering).
+**Consequences.** Simple, deterministic core; the throughput ceiling is one core for state mutation,
+which `PERFORMANCE_STRATEGY.md` §10 shows is sufficient for 50k citizens.
+**Keeps open.** Regional partitions (4.x) because domains communicate through ports/messages.
