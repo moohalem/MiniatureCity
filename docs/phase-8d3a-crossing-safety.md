@@ -1,6 +1,6 @@
 # Phase 8D.3a: Crossing Safety Substrate
 
-**Status:** Implemented, awaiting independent review. CityLife mode only; `{cityLife:false}` legacy behavior is byte-identical.
+**Status:** Accepted & Frozen (independent review of `90e0dcf`; status aligned in `2743aa7`). CityLife mode only; `{cityLife:false}` legacy behavior is byte-identical.
 **Baseline:** `phase-8-city-life` @ `6ad2b03`.
 **Authoritative design:** `phase-8d3-adversarial-review-corrected-spec.md` as amended by
 *Phase 8D.3: Final Specification Closure*. Where the amendment replaces a section (§4.2 unit fields,
