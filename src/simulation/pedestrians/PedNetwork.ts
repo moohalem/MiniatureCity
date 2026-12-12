@@ -105,6 +105,11 @@ export interface Crossing {
   claim: boolean;
   /** People waiting at either curb. */
   waiting: number;
+  /**
+   * Phase 8D.3a (CityLife only): `PedestrianSystem.pedTick` of the last end-of-step recount that found
+   * `onRoad === 0`, or −1. Written only by that recount (and reset on `attachCityLife`).
+   */
+  lastZeroTick: number;
 }
 
 export interface Seat {
@@ -635,6 +640,7 @@ export class PedNetwork {
               onRoad: 0,
               claim: false,
               waiting: 0,
+              lastZeroTick: -1,
             };
             if (seg && traffic) {
               for (const l of roads.lanes) {

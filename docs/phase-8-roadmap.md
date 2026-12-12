@@ -1,6 +1,6 @@
 # Phase 8 Implementation Roadmap: City Life & Behavioral Intelligence
 
-**Status:** Phase 8A Complete · Foundation Prerequisites P1–P4 Complete · Phase 8B Complete · Phase 8C Accepted & Frozen · **Phase 8D In Progress (8D.1–8D.2 Complete; 8D.3 Pending Approval)** *(Roadmap amended to include Phase 8E.1 Emergency Response & Incident Simulation and Phase 8G FPS Camera Interaction)*  
+**Status:** Phase 8A Complete · Foundation Prerequisites P1–P4 Complete · Phase 8B Complete · Phase 8C Accepted & Frozen · **Phase 8D In Progress (8D.1–8D.2 Complete; 8D.3a Crossing Safety Substrate Complete; 8D.3b–8D.3d Pending Authorization)** *(Roadmap amended to include Phase 8E.1 Emergency Response & Incident Simulation and Phase 8G FPS Camera Interaction)*  
 **Audit & Design References:**
 - `docs/phase-8a-city-life-audit.md`
 - `docs/phase-8a-city-life-architecture.md`

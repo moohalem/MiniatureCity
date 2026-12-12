@@ -115,6 +115,17 @@ export interface Pedestrian {
   stuck: number;
   /** Seconds left of walking through other people (breaks queues that lock up at corners). */
   ghost: number;
+  /**
+   * Phase 8D.3a crossing authorization token (CityLife only, not hashed). Read only while this ped is a
+   * unit leader (solo, or `slot === 0`); followers' copies are ignored until they are promoted.
+   * Copied, never moved, by `PedestrianSystem.adoptUnitState`. Valid iff
+   * `crossing.lastZeroTick < crossAuthTick` (see `PedestrianSystem.tokenValid`).
+   */
+  crossCr: number;
+  /** Path index of the token's crossing edge in the unit's (shared) path array, or −1. */
+  crossIdx: number;
+  /** `PedestrianSystem.pedTick` at which `canStart(crossCr) === 0` granted the token, or −1. */
+  crossAuthTick: number;
 
   // --- groups
   /** Group id, or −1. Slot 0 is the leader. */
@@ -199,6 +210,9 @@ export function makePedestrian(id: number, role: PedRole, household: number, hom
     waitT: 0,
     stuck: 0,
     ghost: 0,
+    crossCr: -1,
+    crossIdx: -1,
+    crossAuthTick: -1,
     group: -1,
     slot: 0,
     progress: 0,

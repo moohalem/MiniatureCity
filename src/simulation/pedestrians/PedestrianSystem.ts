@@ -123,6 +123,31 @@ interface Group {
   members: number[];
 }
 
+// ------------------------------------------------------------------ Phase 8D.3a crossing safety substrate (CityLife only)
+
+/** Tarmac boundary on a crossing edge, measured from either curb node (= WALK_C − 0.35 = 1.90 m). */
+export const ROAD_EDGE = WALK_C - 0.35;
+/** Where a walker without a walk decision stops at the curb (= 1.75 m). */
+export const WAIT_S = WALK_C - 0.5;
+/** Earliest s on a crossing edge at which the walk can be decided (= 0.25 m). */
+export const AUTH_S = WAIT_S - 1.5;
+/** F-CLEAR: how far past the roadway end an occupying follower is always carried. */
+export const CLEAR_PAD = 0.05;
+/** Maximum CityLife walking unit: leader + at most 3 companions. */
+export const MAX_UNIT = 4;
+
+/**
+ * The one authoritative crossing occupancy predicate (8D.3a). `p` is on, or authorized onto, the
+ * roadway of edge `e`; `s` is measured along `p`'s direction of travel. `p.onRoad` is its cache in
+ * CityLife mode. Physical presence on the tarmac (`ROAD_EDGE < s < len − ROAD_EDGE`) always implies it.
+ */
+export function occ(p: Readonly<Pick<Pedestrian, 's' | 'crossOk'>>, e: Readonly<Pick<PEdge, 'crossing' | 'len'>>): boolean {
+  if (e.crossing < 0) return false;
+  const roadOut = e.len - ROAD_EDGE;
+  if (p.s >= roadOut) return false;
+  return p.crossOk || p.s > ROAD_EDGE;
+}
+
 export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAware {
   readonly net: PedNetwork;
   readonly peds: Pedestrian[] = [];
@@ -157,6 +182,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   buildingObserver: PedestrianBuildingObserver | null = null;
   /** Phase 8C/8D.2 CityLifeSystem lifecycle sink; when non-null, resident trip initiation is driven by CityLifeSystem. */
   private citizenLifecycle: PedestrianLifecycleSink | null = null;
+  /** Phase 8D.3a: CityLife pedestrian step counter, incremented at the top of every CityLife step. */
+  pedTick = 0;
 
   private readonly rng: Rng;
   private readonly homes: number[] = [];
@@ -614,6 +641,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   // ------------------------------------------------------------------ stepping
 
   step(dt: number, hour: number, weekend: boolean, rain: number = this.rain, clock?: ClockView): void {
+    if (this.citizenLifecycle) this.pedTick++;
     this.time += dt;
     this.rain = rain;
     if (clock) {
@@ -683,6 +711,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         const p = this.peds[active[k] as number] as Pedestrian;
         if (p.onRoad && p.crossing >= 0) (this.net.crossings[p.crossing] as Crossing).onRoad++;
       }
+      // Phase 8D.3a: the crossing side of token validity (tokenValid) — the last tick the roadway was empty
+      const tick = this.pedTick;
+      for (const c of this.net.crossings) if (c.onRoad === 0) c.lastZeroTick = tick;
     } else {
       // Legacy mode (`cityLife: false`): preserve exact ascending-ID execution for frozen Phase 6A v0.5.2 golden hashes
       for (const p of this.peds) {
@@ -874,6 +905,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   /** Attach Phase 8C/8D.2 CityLifeSystem lifecycle sink (replaces legacy demand-curve resident dispatch). */
   attachCityLife(lifecycle: PedestrianLifecycleSink): void {
     this.citizenLifecycle = lifecycle;
+    // 8D.3a: no recount ran while detached (or ran under another system's pedTick), so treat every
+    // crossing as having been empty now: any token granted before this point is invalid (conservative).
+    for (const c of this.net.crossings) c.lastZeroTick = this.pedTick;
   }
 
   /** Detach CityLifeSystem and restore standalone legacy fallback behavior. */
@@ -999,6 +1033,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const p = this.peds[pedId] as Pedestrian;
     if (p.agent !== 'resident' || p.building >= 0 || p.ride >= 0) return false;
     if (p.state === 'held') return false;
+    // 8D.3a (N1): never freeze a walker on, or authorized onto, a crossing roadway — it would stand on the
+    // tarmac uncounted by traffic. `false` = not held now; the producer retries once the walker has cleared.
+    if (this.citizenLifecycle && this.occupiesRoadway(p)) return false;
 
     const hadActiveTrip = !isSettledOutdoorPed(p) && (p.goal !== null || p.local !== null || p.path.length >= 2);
     this.releasePlace(p);
@@ -1363,7 +1400,74 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     }
   }
 
+  // ------------------------------------------------------------------ Phase 8D.3a crossing tokens & unit state
+
+  /**
+   * 8D.3a token validity (amendment §2.2): unit leader `L` holds a token for crossing `c` at path index
+   * `idx`, and every end-of-step recount since it was granted counted someone on `c`'s roadway.
+   */
+  tokenValid(L: Pedestrian, c: Crossing, idx: number): boolean {
+    return L.crossCr === c.id && L.crossIdx === idx && c.lastZeroTick < L.crossAuthTick;
+  }
+
+  /**
+   * 8D.3a per-member crossing authorization (amendment §2.3), for leader and follower alike at
+   * s ≥ AUTH_S on crossing edge `idx` with `!p.crossOk`. Returns 0 when authorized (by inheriting the
+   * unit token, or by a fresh `canStart` grant that also re-issues the token on `L`), else `canStart`'s code.
+   */
+  private authorizeCrossing(p: Pedestrian, L: Pedestrian, c: Crossing, idx: number): 0 | 1 | 2 {
+    if (this.tokenValid(L, c, idx)) {
+      p.crossOk = true;
+      return 0;
+    }
+    const r = this.canStart(c);
+    if (r === 0) {
+      p.crossOk = true;
+      L.crossCr = c.id;
+      L.crossIdx = idx;
+      L.crossAuthTick = this.pedTick;
+    }
+    return r;
+  }
+
+  /**
+   * 8D.3a: the one transfer function for unit-scoped state, called whenever `dst` becomes the leader of a
+   * unit whose state was held by `src` (promotion, follower departure, single-member disband). The token is
+   * copied, never moved: its validity depends only on the crossing, so every copy is equally safe.
+   * Members share one path array, so `crossIdx` names the same edge for `dst` as for `src`.
+   */
+  private adoptUnitState(dst: Pedestrian, src: Pedestrian): void {
+    if (dst === src) return;
+    dst.crossCr = src.crossCr;
+    dst.crossIdx = src.crossIdx;
+    dst.crossAuthTick = src.crossAuthTick;
+    dst.stuck = 0;
+    dst.ghost = 0;
+  }
+
+  /** 8D.3a: `p` is counted on, or physically stands on, a crossing roadway of its current edge. */
+  private occupiesRoadway(p: Pedestrian): boolean {
+    if (p.onRoad) return true;
+    const pe = this.edgeAt(p);
+    if (!pe || pe.e.crossing < 0) return false;
+    return p.s > ROAD_EDGE && p.s < pe.e.len - ROAD_EDGE;
+  }
+
+  /** 8D.3a W1: re-derive the `onRoad` cache (and its crossing) from `occ` at `p`'s final position. */
+  private refreshOcc(p: Pedestrian): void {
+    const pe = this.edgeAt(p);
+    if (!pe) {
+      p.onRoad = false;
+      return;
+    }
+    p.onRoad = occ(p, pe.e);
+    p.crossing = pe.e.crossing;
+  }
+
   private makeGroup(ids: number[]): void {
+    if (this.citizenLifecycle && ids.length > MAX_UNIT) {
+      throw new Error(`PedestrianSystem.makeGroup: unit of ${ids.length} exceeds MAX_UNIT=${MAX_UNIT}`);
+    }
     let gid = this.groups.indexOf(null);
     if (gid < 0) gid = this.groups.push(null) - 1;
     this.groups[gid] = { members: ids.slice() };
@@ -1377,16 +1481,29 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   private leaveGroup(p: Pedestrian): void {
     const g = this.groups[p.group];
     if (g) {
+      // 8D.3a (CityLife): unit state follows the unit through adoptUnitState; legacy keeps the plain body
+      const city = this.citizenLifecycle !== null;
+      const oldLeader = this.peds[g.members[0] as number] as Pedestrian;
+      const wasLeader = oldLeader === p;
       g.members = g.members.filter((id) => id !== p.id);
-      if (g.members.length <= 1) this.disband(p.group);
-      else {
+      if (g.members.length <= 1) {
+        const rest = g.members.length === 1 ? (this.peds[g.members[0] as number] as Pedestrian) : null;
+        this.disband(p.group);
+        // the survivor becomes a solo unit leader (no-op if it is the old leader itself)
+        if (city && rest) this.adoptUnitState(rest, oldLeader);
+      } else {
         const groupV = this.effectiveGroupSpeed(g.members);
         g.members.forEach((id, k) => {
           const m = this.peds[id] as Pedestrian;
           m.slot = k;
           m.v0 = groupV;
         });
+        // promotion: the new members[0] keeps its own crossOk/pi/s and receives a copy of the unit state
+        if (city && wasLeader) this.adoptUnitState(this.peds[g.members[0] as number] as Pedestrian, oldLeader);
       }
+      // a follower leaving becomes its own unit leader with a copy; a leaving leader keeps the original.
+      // Either way p keeps crossOk/onRoad/path/pi/s: if it occupies a crossing it is still counted.
+      if (city && !wasLeader) this.adoptUnitState(p, oldLeader);
     }
     p.group = -1;
     p.slot = 0;
@@ -1480,7 +1597,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       p.crossing = cr.id;
       const waitS = WALK_C - 0.5;
       if (!p.crossOk && p.s >= waitS - 1.5) {
-        const r = this.canStart(cr);
+        // 8D.3a (CityLife): a leader may inherit its unit's token; legacy asks canStart only
+        const r = this.citizenLifecycle ? this.authorizeCrossing(p, p, cr, p.pi) : this.canStart(cr);
         if (r === 0) {
           p.crossOk = true;
           this.counters.crossings++;
@@ -1526,7 +1644,8 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
 
     // roadway occupancy and state
     // the roadway is held from the moment the walk is decided, so no vehicle is let in meanwhile
-    p.onRoad = e.crossing >= 0 && p.crossOk && p.s < len - WALK_C + 0.35;
+    if (this.citizenLifecycle) p.onRoad = occ(p, e);
+    else p.onRoad = e.crossing >= 0 && p.crossOk && p.s < len - WALK_C + 0.35;
     // a queue at the curb counts as waiting too
     const nextCrossing = e.crossing >= 0 ? !p.crossOk : this.nextIsCrossing(p);
     const queuedHere = this.queued && nextCrossing;
@@ -1559,6 +1678,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       }
       this.nextEdge(p);
     }
+    // 8D.3a W1: the last write of onRoad in a CityLife mover, after every position change
+    // (limit clamp, watchdog snap, nextEdge), so the recount reads occ at the final position
+    if (this.citizenLifecycle) this.refreshOcc(p);
   }
 
   private nextIsCrossing(p: Pedestrian): boolean {
@@ -1645,7 +1767,37 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     // A leader held up just past the kerb would leave the back of the group standing in the road: close up
     // level with them instead (side by side, lateralPref) to clear it.
     const back = leaderDone || (p.onRoad && !L.onRoad && L.v < 0.2) ? 0 : row * 0.9;
-    const goal = Math.min(total, lead - back);
+    let goal = Math.min(total, lead - back);
+    // 8D.3a (CityLife): every member authorizes its own crossing (token inheritance or canStart) and is held
+    // at the curb until it has; a member occupying a roadway always finishes it (F-CLEAR), whatever the lead.
+    let authWait = false;
+    if (this.citizenLifecycle) {
+      let cap = Infinity;
+      let clear = -Infinity;
+      const k0 = p.pi;
+      const ce = pe && pe.e.crossing >= 0 ? pe.e : null;
+      if (ce) {
+        if (p.onRoad) clear = (p.cum[k0] as number) + ce.len - ROAD_EDGE + CLEAR_PAD;
+        else if (!p.crossOk && p.s <= ROAD_EDGE) {
+          const cr = net.crossings[ce.crossing] as Crossing;
+          const r = p.s >= AUTH_S ? this.authorizeCrossing(p, L, cr, k0) : -1;
+          if (r === 1) cr.waiting++;
+          else if (r === 2) cr.claim = true;
+          if (!p.crossOk) {
+            cap = (p.cum[k0] as number) + WAIT_S;
+            authWait = r > 0;
+          }
+        }
+      }
+      // the next edge is a crossing: stop at its curb until authorized there (crossOk resets on entering it)
+      const a1 = p.path[k0 + 1];
+      const b1 = p.path[k0 + 2];
+      if (a1 !== undefined && b1 !== undefined) {
+        const ne = net.edgeBetween(a1, b1);
+        if (ne && ne.crossing >= 0) cap = Math.min(cap, (p.cum[k0 + 1] as number) + WAIT_S);
+      }
+      goal = Math.max(Math.min(goal, cap), Math.min(total, clear));
+    }
     const gap = goal - p.progress;
     let vt = Math.max(0, Math.min(p.v0 * 1.45, gap * 1.6 + (gap > -0.05 ? L.v : 0)));
     // keep clear of people outside the group (queue behind them, step aside), like any walker;
@@ -1662,7 +1814,9 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     }
     p.v += Math.max(-3 * dt, Math.min(2 * dt, vt - p.v));
     if (p.v < 0) p.v = 0;
-    p.progress = Math.min(goal + 0.02, p.progress + p.v * dt);
+    // 8D.3a (CityLife) I-MONO: follower progress never decreases (a goal behind it holds it still, never back)
+    if (this.citizenLifecycle) p.progress = Math.max(p.progress, Math.min(goal + 0.02, p.progress + p.v * dt));
+    else p.progress = Math.min(goal + 0.02, p.progress + p.v * dt);
     if (p.progress < 0) p.progress = 0;
     // locate on the route
     let k = Math.min(p.pi, p.path.length - 2);
@@ -1690,12 +1844,19 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.lat += Math.max(-rate, Math.min(rate, want - p.lat));
     p.latAvoid *= Math.max(0, 1 - 1.2 * dt);
     p.crossing = e.crossing;
-    const onTarmac = e.crossing >= 0 && p.s > WALK_C - 0.35 && p.s < e.len - WALK_C + 0.35;
-    // committed once the leader has started across (or is already past this edge). The leader's
-    // position is not enough: a leader waiting at the curb stands exactly at the old threshold.
-    const leaderCommitted = L.path !== p.path || L.pi > k || (L.pi === k && L.crossOk);
-    p.onRoad = onTarmac || (e.crossing >= 0 && p.s < e.len - WALK_C + 0.35 && leaderCommitted);
-    p.state = p.onRoad ? 'crossing' : L.state === 'waiting' && p.v < 0.15 ? 'waiting' : 'walking';
+    if (this.citizenLifecycle) {
+      // 8D.3a W1: the follower's own authorization, never the leader's, decides its occupancy. Position is
+      // final here (placeOnEdge only maps s to x/z; arriveMember below is a W2 remover).
+      p.onRoad = occ(p, e);
+      p.state = p.onRoad ? 'crossing' : (L.state === 'waiting' || authWait) && p.v < 0.15 ? 'waiting' : 'walking';
+    } else {
+      const onTarmac = e.crossing >= 0 && p.s > WALK_C - 0.35 && p.s < e.len - WALK_C + 0.35;
+      // committed once the leader has started across (or is already past this edge). The leader's
+      // position is not enough: a leader waiting at the curb stands exactly at the old threshold.
+      const leaderCommitted = L.path !== p.path || L.pi > k || (L.pi === k && L.crossOk);
+      p.onRoad = onTarmac || (e.crossing >= 0 && p.s < e.len - WALK_C + 0.35 && leaderCommitted);
+      p.state = p.onRoad ? 'crossing' : L.state === 'waiting' && p.v < 0.15 ? 'waiting' : 'walking';
+    }
     this.placeOnEdge(p, e, A, dx, dz, e.len);
     // held in a queue that has not moved for 12 s: walk through for a moment, as solo walkers do.
     // While the leader waits at the curb too the queue is just waiting for the light, so give it 30 s.

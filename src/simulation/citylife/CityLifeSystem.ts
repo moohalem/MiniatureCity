@@ -401,14 +401,9 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
 
     const started = ps.dispatchCitizenTrip(c.pedId, members, purpose, goal);
     if (!started) {
-      // Cleanly roll back every reservation on dispatch failure (zero leaked reservations!)
-      for (let i = 0; i < reservedMembers.length; i++) {
-        const mc = reservedMembers[i] as CitizenRecord;
-        if (mc.reservedBuildingId >= 0) {
-          this.buildingRegistry.releaseArrival(mc.reservedBuildingId, 1);
-          mc.reservedBuildingId = -1;
-        }
-      }
+      // Cleanly roll back every reservation on dispatch failure (zero leaked reservations!).
+      // 8D.3a (F6/O1'): through the single release owner, never a direct releaseArrival.
+      for (let i = 0; i < reservedMembers.length; i++) this.releaseReservationIfAny(reservedMembers[i] as CitizenRecord);
       c.nextDecisionAbsH = absH + 0.15;
       return false;
     }
@@ -760,13 +755,8 @@ export class CityLifeSystem implements TimeJumpAware, PedestrianCitizenLifecycle
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (let i = 0; i < this.citizens.citizens.length; i++) {
-      const c = this.citizens.citizens[i] as CitizenRecord;
-      if (c.reservedBuildingId >= 0) {
-        this.buildingRegistry.releaseArrival(c.reservedBuildingId, 1);
-        c.reservedBuildingId = -1;
-      }
-    }
+    // 8D.3a (F6/O1'): dispose releases through the single release owner, never a direct releaseArrival
+    for (let i = 0; i < this.citizens.citizens.length; i++) this.releaseReservationIfAny(this.citizens.citizens[i] as CitizenRecord);
     this.pedestrians?.detachCityLife();
     this.pedestrians = null;
     this.citizens.dispose();
