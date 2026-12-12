@@ -24,6 +24,7 @@ import { PedNetwork, WALK_C } from './PedNetwork';
 import type { PedestrianBuildingObserver } from '../citylife/BuildingRegistry';
 import type { CitizenPedInit } from '../citylife/CitizenTypes';
 import type { PedestrianCitizenLifecycle } from '../citylife/CityLifeSystem';
+import type { PedestrianLocationSnapshot, SpatialQueryMeta } from '../citylife/types';
 
 export interface PedestrianOptions {
   /** Population multiplier (1 ≈ 30 residents per block). */
@@ -203,6 +204,18 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   private cellItems = new Int32Array(0);
   private cellOf = new Int32Array(0);
 
+  // Phase 8D.1: dense outdoor population index (O(1) swap-remove) & zero-alloc query scratch
+  readonly activeOutdoorIds: Int32Array;
+  readonly activeOutdoorPos: Int32Array;
+  private _activeOutdoorCount = 0;
+  private readonly stepOutdoorSnap: Int32Array;
+  private queryDist2 = new Float64Array(64);
+
+  /** Number of pedestrians currently outdoors (`building < 0 && ride < 0`). */
+  get activeOutdoorCount(): number {
+    return this._activeOutdoorCount;
+  }
+
   constructor(city: City, traffic: TrafficSystem | null, opts: PedestrianOptions = {}) {
     this.city = city;
     this.traffic = traffic;
@@ -248,10 +261,230 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     else this.populate();
     this.residents = this.peds.length;
     this.createStaff();
-    this.cellItems = new Int32Array(this.peds.length);
-    this.cellOf = new Int32Array(this.peds.length);
+    const totalPeds = this.peds.length;
+    this.cellItems = new Int32Array(totalPeds);
+    this.cellOf = new Int32Array(totalPeds);
+    this.activeOutdoorIds = new Int32Array(totalPeds);
+    this.activeOutdoorPos = new Int32Array(totalPeds);
+    this.stepOutdoorSnap = new Int32Array(totalPeds);
+    this.rebuildActiveOutdoorIndex();
     this.buildStops();
     this.stats = this.computeStats();
+  }
+
+  // ------------------------------------------------------------------ Phase 8D.1 dense outdoor index & spatial queries
+
+  /** Synchronize `p`'s O(1) swap-remove membership in `activeOutdoorIds` (`building < 0 && ride < 0`). */
+  private syncOutdoorIndex(p: Pedestrian): void {
+    const id = p.id;
+    const shouldBeActive = p.building < 0 && p.ride < 0;
+    const pos = this.activeOutdoorPos[id] as number;
+    if (shouldBeActive) {
+      if (pos < 0) {
+        const idx = this._activeOutdoorCount++;
+        this.activeOutdoorIds[idx] = id;
+        this.activeOutdoorPos[id] = idx;
+      }
+    } else if (pos >= 0) {
+      const lastIdx = --this._activeOutdoorCount;
+      const lastId = this.activeOutdoorIds[lastIdx] as number;
+      if (pos !== lastIdx) {
+        this.activeOutdoorIds[pos] = lastId;
+        this.activeOutdoorPos[lastId] = pos;
+      }
+      this.activeOutdoorPos[id] = -1;
+    }
+  }
+
+  /** Rebuild `activeOutdoorIds` and `activeOutdoorPos` cleanly from ground truth. */
+  rebuildActiveOutdoorIndex(): void {
+    this.activeOutdoorPos.fill(-1);
+    let count = 0;
+    const peds = this.peds;
+    for (let i = 0; i < peds.length; i++) {
+      const p = peds[i] as Pedestrian;
+      if (p.building < 0 && p.ride < 0) {
+        this.activeOutdoorIds[count] = p.id;
+        this.activeOutdoorPos[p.id] = count;
+        count++;
+      }
+    }
+    this._activeOutdoorCount = count;
+  }
+
+  /** Refresh the uniform spatial hash from current outdoor pedestrian positions (zero allocations). */
+  rebuildSpatialHash(): void {
+    this.buildHash();
+  }
+
+  /**
+   * Read-only, zero-allocation radius query over the spatial hash.
+   *
+   * - Returns the number of outdoor pedestrian IDs written into `outIds` (`<= outIds.length`).
+   * - Ordering is strictly deterministic: ascending Euclidean distance squared, tie-broken by ascending `pedId`.
+   * - Capacity behavior: when more than `outIds.length` pedestrians match, `outIds` receives the exact
+   *   `outIds.length` nearest matches (independent of internal cell/swap-remove order). If `statsOut` is
+   *   provided, `statsOut.totalMatched` and `statsOut.truncated` report exact overflow metadata.
+   */
+  queryPedestriansInRadius(
+    x: number,
+    z: number,
+    radius: number,
+    outIds: Int32Array,
+    statsOut?: SpatialQueryMeta,
+  ): number {
+    if (statsOut) {
+      statsOut.totalMatched = 0;
+      statsOut.truncated = false;
+    }
+    if (radius < 0) return 0;
+
+    const cap = outIds.length;
+    if (cap > this.queryDist2.length) {
+      this.queryDist2 = new Float64Array(cap);
+    }
+    const dist2 = this.queryDist2;
+    const r2 = radius * radius;
+
+    const ci0 = Math.max(0, Math.floor((x - radius - this.gx0) / this.cell));
+    const ci1 = Math.min(this.gw - 1, Math.floor((x + radius - this.gx0) / this.cell));
+    const cj0 = Math.max(0, Math.floor((z - radius - this.gz0) / this.cell));
+    const cj1 = Math.min(this.gh - 1, Math.floor((z + radius - this.gz0) / this.cell));
+
+    let written = 0;
+    let totalMatched = 0;
+    const cellStart = this.cellStart;
+    const cellItems = this.cellItems;
+    const peds = this.peds;
+    const gw = this.gw;
+
+    for (let cj = cj0; cj <= cj1; cj++) {
+      const row = cj * gw;
+      for (let ci = ci0; ci <= ci1; ci++) {
+        const c = row + ci;
+        const end = cellStart[c + 1] as number;
+        for (let k = cellStart[c] as number; k < end; k++) {
+          const id = cellItems[k] as number;
+          const p = peds[id] as Pedestrian;
+          if (p.building >= 0 || p.ride >= 0) continue;
+          const dx = p.x - x;
+          const dz = p.z - z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > r2) continue;
+
+          totalMatched++;
+          if (cap <= 0) continue;
+
+          if (written < cap) {
+            let pos = written;
+            while (pos > 0) {
+              const prevD2 = dist2[pos - 1] as number;
+              const prevId = outIds[pos - 1] as number;
+              if (prevD2 < d2 || (prevD2 === d2 && prevId < id)) break;
+              dist2[pos] = prevD2;
+              outIds[pos] = prevId;
+              pos--;
+            }
+            dist2[pos] = d2;
+            outIds[pos] = id;
+            written++;
+          } else {
+            const last = cap - 1;
+            const maxD2 = dist2[last] as number;
+            const maxId = outIds[last] as number;
+            if (d2 < maxD2 || (d2 === maxD2 && id < maxId)) {
+              let pos = last;
+              while (pos > 0) {
+                const prevD2 = dist2[pos - 1] as number;
+                const prevId = outIds[pos - 1] as number;
+                if (prevD2 < d2 || (prevD2 === d2 && prevId < id)) break;
+                dist2[pos] = prevD2;
+                outIds[pos] = prevId;
+                pos--;
+              }
+              dist2[pos] = d2;
+              outIds[pos] = id;
+            }
+          }
+        }
+      }
+    }
+
+    if (statsOut) {
+      statsOut.totalMatched = totalMatched;
+      statsOut.truncated = totalMatched > cap;
+    }
+    return written;
+  }
+
+  /**
+   * Read-only, zero-allocation snapshot of one pedestrian's world coordinates and graph location.
+   * Returns `false` when `pedId` is out of bounds.
+   */
+  getPedestrianLocation(pedId: number, out: PedestrianLocationSnapshot): boolean {
+    if (pedId < 0 || pedId >= this.peds.length) {
+      out.pedId = -1;
+      out.outdoor = false;
+      out.onRoad = false;
+      out.buildingId = -1;
+      out.rideVehicleId = -1;
+      out.edgeId = -1;
+      out.nodeId = -1;
+      out.crossingId = -1;
+      return false;
+    }
+    const p = this.peds[pedId] as Pedestrian;
+    out.pedId = p.id;
+    out.buildingId = p.building;
+    out.rideVehicleId = p.ride;
+    out.crossingId = p.crossing;
+    out.onRoad = p.onRoad;
+    out.speed = p.v;
+    out.state = p.state;
+    out.hx = p.hx;
+    out.hz = p.hz;
+
+    if (p.building >= 0) {
+      const b = this.city.buildings[p.building] as Building | undefined;
+      out.x = b ? b.door.x : p.x;
+      out.y = this.city.curbHeight;
+      out.z = b ? b.door.z : p.z;
+      out.edgeId = -1;
+      out.nodeId = this.net.doorNode[p.building] ?? -1;
+      out.outdoor = false;
+      return true;
+    }
+
+    if (p.ride >= 0) {
+      const v = this.traffic?.vehicles[p.ride];
+      out.x = v ? v.x : p.x;
+      out.y = v ? 0 : p.y;
+      out.z = v ? v.z : p.z;
+      out.hx = v ? v.hx : p.hx;
+      out.hz = v ? v.hz : p.hz;
+      out.edgeId = -1;
+      out.nodeId = -1;
+      out.outdoor = false;
+      return true;
+    }
+
+    out.x = p.x;
+    out.y = p.y;
+    out.z = p.z;
+    out.outdoor = true;
+    const a = p.path[p.pi];
+    const b = p.path[p.pi + 1];
+    if (a !== undefined && b !== undefined) {
+      const e = this.net.edgeBetween(a, b);
+      out.edgeId = e ? e.id : -1;
+      out.nodeId = a;
+    } else {
+      out.edgeId = -1;
+      if (p.seat >= 0) out.nodeId = (this.net.seats[p.seat] as Seat).node;
+      else if (p.spot >= 0) out.nodeId = (this.net.spots[p.spot] as Spot).node;
+      else out.nodeId = p.fromNode;
+    }
+    return true;
   }
 
   // ------------------------------------------------------------------ population
@@ -407,21 +640,50 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       this.manageEvents();
     }
     this.buildHash();
-    for (const p of this.peds) {
-      if (p.building >= 0 || p.ride >= 0) continue;
-      p.px = p.x;
-      p.pz = p.z;
-      p.py = p.y;
-      p.phx = p.hx;
-      p.phz = p.hz;
-      p.pphase = p.phase;
-      p.umbrella = this.carriesUmbrella(p.id);
-      if (p.group >= 0 && p.slot > 0) this.updateFollower(p, dt);
-      else this.updateLeader(p, dt);
-      this.animate(p, dt);
+    if (this.citizenLifecycle) {
+      // Phase 8D.1: dense outdoor iteration in CityLife mode (zero indoor/riding scan, snapshot-safe against mid-tick transitions)
+      const snapCount = this._activeOutdoorCount;
+      const snap = this.stepOutdoorSnap;
+      const active = this.activeOutdoorIds;
+      for (let k = 0; k < snapCount; k++) snap[k] = active[k] as number;
+      for (let k = 0; k < snapCount; k++) {
+        const p = this.peds[snap[k] as number] as Pedestrian;
+        if (p.building >= 0 || p.ride >= 0) continue;
+        p.px = p.x;
+        p.pz = p.z;
+        p.py = p.y;
+        p.phx = p.hx;
+        p.phz = p.hz;
+        p.pphase = p.phase;
+        p.umbrella = this.carriesUmbrella(p.id);
+        if (p.group >= 0 && p.slot > 0) this.updateFollower(p, dt);
+        else this.updateLeader(p, dt);
+        this.animate(p, dt);
+      }
+      for (const c of this.net.crossings) c.onRoad = 0;
+      const outCount = this._activeOutdoorCount;
+      for (let k = 0; k < outCount; k++) {
+        const p = this.peds[active[k] as number] as Pedestrian;
+        if (p.onRoad && p.crossing >= 0) (this.net.crossings[p.crossing] as Crossing).onRoad++;
+      }
+    } else {
+      // Legacy mode (`cityLife: false`): preserve exact ascending-ID execution for frozen Phase 6A v0.5.2 golden hashes
+      for (const p of this.peds) {
+        if (p.building >= 0 || p.ride >= 0) continue;
+        p.px = p.x;
+        p.pz = p.z;
+        p.py = p.y;
+        p.phx = p.hx;
+        p.phz = p.hz;
+        p.pphase = p.phase;
+        p.umbrella = this.carriesUmbrella(p.id);
+        if (p.group >= 0 && p.slot > 0) this.updateFollower(p, dt);
+        else this.updateLeader(p, dt);
+        this.animate(p, dt);
+      }
+      for (const c of this.net.crossings) c.onRoad = 0;
+      for (const p of this.peds) if (p.building < 0 && p.ride < 0 && p.onRoad && p.crossing >= 0) (this.net.crossings[p.crossing] as Crossing).onRoad++;
     }
-    for (const c of this.net.crossings) c.onRoad = 0;
-    for (const p of this.peds) if (p.building < 0 && p.ride < 0 && p.onRoad && p.crossing >= 0) (this.net.crossings[p.crossing] as Crossing).onRoad++;
     this.statsTimer -= dt;
     if (this.statsTimer <= 0) {
       this.statsTimer = 1;
@@ -503,6 +765,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
         if (late && p.building !== p.home && p.group < 0) {
           const prevBld = p.building;
           p.building = p.home;
+          this.syncOutdoorIndex(p);
           p.state = 'inside';
           p.purpose = 'home';
           if (this.buildingObserver && p.agent === 'resident') {
@@ -698,6 +961,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.ghost = 0;
     p.fromNode = -1;
     p.building = buildingId;
+    this.syncOutdoorIndex(p);
     p.state = pedState;
     p.purpose = pedState === 'working' ? 'work' : 'home';
   }
@@ -707,6 +971,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       const q = this.peds[id] as Pedestrian;
       const prevBld = q.building;
       q.building = q.home;
+      this.syncOutdoorIndex(q);
       q.state = 'inside';
       q.purpose = 'home';
       q.until = this.time + 30;
@@ -906,6 +1171,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     q.sit = 0;
     q.talk = 0;
     q.building = -1;
+    this.syncOutdoorIndex(q);
     q.state = 'walking';
     q.local = { x: N.x + dz * off * 0.4, z: N.z - dx * off * 0.4, hx: dx, hz: dz, then: 'path', speed: this.rng.range(0.6, 1.1) };
     this.counters.exits++;
@@ -1356,6 +1622,45 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     if (this.cellOf.length < n) this.cellOf = new Int32Array(n);
     const cellOf = this.cellOf;
     const cellItems = this.cellItems;
+
+    if (this.citizenLifecycle) {
+      // Phase 8D.1: dense outdoor iteration (O(activeOutdoorCount), zero indoor/riding scans)
+      const count = this._activeOutdoorCount;
+      const active = this.activeOutdoorIds;
+      const gw = this.gw;
+      const gh = this.gh;
+      const gx0 = this.gx0;
+      const gz0 = this.gz0;
+      const invCell = 1 / this.cell;
+      for (let k = 0; k < count; k++) {
+        const id = active[k] as number;
+        const p = this.peds[id] as Pedestrian;
+        let ci = Math.floor((p.x - gx0) * invCell);
+        if (ci < 0) ci = 0;
+        else if (ci >= gw) ci = gw - 1;
+        let cj = Math.floor((p.z - gz0) * invCell);
+        if (cj < 0) cj = 0;
+        else if (cj >= gh) cj = gh - 1;
+        const c = cj * gw + ci;
+        cellOf[id] = c;
+        start[c + 1] = (start[c + 1] as number) + 1;
+      }
+      for (let c = 0; c < cells; c++) {
+        const s = start[c] as number;
+        fill[c] = s;
+        start[c + 1] = (start[c + 1] as number) + s;
+      }
+      for (let k = 0; k < count; k++) {
+        const id = active[k] as number;
+        const c = cellOf[id] as number;
+        const dst = fill[c] as number;
+        cellItems[dst] = id;
+        fill[c] = dst + 1;
+      }
+      return;
+    }
+
+    // Legacy mode (`cityLife: false`): exact ascending-ID pass for frozen Phase 6A v0.5.2 golden hashes
     for (let i = 0; i < n; i++) {
       const p = this.peds[i] as Pedestrian;
       if (p.building >= 0 || p.ride >= 0) {
@@ -1577,6 +1882,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const b = g && g.kind === 'enter' ? g.building : g && g.kind === 'browse' ? g.building : p.home;
     const prevBuilding = p.building;
     p.building = b;
+    this.syncOutdoorIndex(p);
     p.local = null;
     p.v = 0;
     p.amp = 0;
@@ -1846,6 +2152,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     p.goal = null;
     p.path = [];
     p.ride = -1;
+    this.syncOutdoorIndex(p);
     p.job = -1;
     p.carry = false;
     p.onRoad = false;
@@ -1859,6 +2166,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   /** Put someone outdoors at a point, standing still. */
   private appearAt(p: Pedestrian, x: number, z: number, y: number, hx: number, hz: number): void {
     p.building = -1;
+    this.syncOutdoorIndex(p);
     p.x = p.px = x;
     p.z = p.pz = z;
     p.y = p.py = y;
@@ -1965,6 +2273,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     const p = this.takeStaff('driver');
     if (!p) return false;
     p.building = b;
+    this.syncOutdoorIndex(p);
     p.job = v.id;
     p.until = 0;
     const before = p.path;
@@ -2040,6 +2349,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
     if (p.agent === 'courier' && p.job >= 0 && g?.kind === 'enter') {
       // inside with the parcel for a moment, then back to the truck
       p.building = g.building;
+      this.syncOutdoorIndex(p);
       p.state = 'working';
       p.carry = false;
       p.local = null;
@@ -2276,6 +2586,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
   private alight(q: Pedestrian, st: StopInfo, door: { x: number; z: number }): void {
     const g = q.goal;
     q.ride = -1;
+    this.syncOutdoorIndex(q);
     q.job = -1;
     this.counters.alightings++;
     if (this.citizenLifecycle && q.agent === 'resident') this.citizenLifecycle.onCitizenAlightedBus(q.id);
@@ -2299,6 +2610,7 @@ export class PedestrianSystem implements CrosswalkGate, CityLifeGate, TimeJumpAw
       const g = p.goal;
       if (v && v.kind === 'bus' && v.state === 'dwelling' && g?.kind === 'bus' && v.slots.includes(g.stop)) {
         p.ride = v.id;
+        this.syncOutdoorIndex(p);
         p.state = 'riding';
         p.until = this.time + 900;
         const list = this.riders.get(v.id) ?? [];

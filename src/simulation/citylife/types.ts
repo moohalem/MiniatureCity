@@ -373,3 +373,61 @@ export interface BuildingInspection {
 export interface ClockContext {
   readonly clock: ClockView;
 }
+
+// ------------------------------------------------------------------ spatial & location snapshots (Phase 8D.1)
+
+/** Reusable, zero-allocation overflow metadata for `PedestrianSystem.queryPedestriansInRadius`. */
+export interface SpatialQueryMeta {
+  /** Total matching outdoor pedestrians within the queried radius (including any beyond `outIds.length`). */
+  totalMatched: number;
+  /** True when `totalMatched > outIds.length` and results were truncated to the nearest `outIds.length` matches. */
+  truncated: boolean;
+}
+
+export function createSpatialQueryMeta(): SpatialQueryMeta {
+  return { totalMatched: 0, truncated: false };
+}
+
+/** Reusable, zero-allocation snapshot of one pedestrian's world and graph location. */
+export interface PedestrianLocationSnapshot {
+  pedId: number;
+  x: number;
+  y: number;
+  z: number;
+  hx: number;
+  hz: number;
+  /** Building id if indoors, else -1. */
+  buildingId: number;
+  /** Vehicle id if riding in a vehicle, else -1. */
+  rideVehicleId: number;
+  /** Current PedNetwork edge id when walking along a path edge, else -1. */
+  edgeId: number;
+  /** Current/nearest PedNetwork node id (door node when indoors, path/seat/spot node outdoors), else -1. */
+  nodeId: number;
+  /** Active crossing id when approaching or on a crossing, else -1. */
+  crossingId: number;
+  outdoor: boolean;
+  onRoad: boolean;
+  speed: number;
+  state: string;
+}
+
+export function createPedestrianLocationSnapshot(): PedestrianLocationSnapshot {
+  return {
+    pedId: -1,
+    x: 0,
+    y: 0,
+    z: 0,
+    hx: 1,
+    hz: 0,
+    buildingId: -1,
+    rideVehicleId: -1,
+    edgeId: -1,
+    nodeId: -1,
+    crossingId: -1,
+    outdoor: false,
+    onRoad: false,
+    speed: 0,
+    state: 'inside',
+  };
+}
