@@ -146,7 +146,7 @@ day happens at lower movement fidelity, with the same decisions, spending and oc
 | Area | Bar |
 | --- | --- |
 | Visual | Equal to or better than V2 screenshots in `assets/v2-reference/screenshots/`. |
-| Behaviour | A followed citizen's day passes a plausibility checklist (`CITIZEN_SYSTEM.md` §12). |
+| Behaviour | A followed citizen's day passes a plausibility checklist (`CITIZEN_SYSTEM.md` §12.1). |
 | Stability | 90 simulated days without invariant violations or unbounded memory growth. |
 | Determinism | Same seed + config + command log → bit-identical state hash on V8 (Chrome, Node). |
 | Performance | See `PERFORMANCE_STRATEGY.md`: 10,000 citizens at launch, 50,000 long-term, on M1 Pro. |

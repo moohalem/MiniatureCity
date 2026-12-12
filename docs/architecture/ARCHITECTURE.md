@@ -17,7 +17,7 @@ Domain documents refine it; they may not contradict it. Decisions are recorded i
 | `MOBILITY_SYSTEM.md` | Networks, routing, journeys, traffic, transit, rail, passengers. |
 | `WORLD_GENERATION.md` | Terrain to validated city: the generation pipeline and world model. |
 | `EVENT_SYSTEM.md` | City events, incidents, impositions, emergency response. |
-| `ECONOMY` (section of `CITIZEN_SYSTEM.md` §10 and this doc §6.7) | Jobs, wages, spending, businesses, freight. |
+| Economy (no separate document until Phase 7: `CITIZEN_SYSTEM.md` §10 and this document §6.7) | Jobs, wages, spending, businesses, freight. |
 | `RENDERING_ARCHITECTURE.md` | Presentation pipeline, synchronization, assets, visuals. |
 | `PERFORMANCE_STRATEGY.md` | Fidelity tiers, indexing, budgets, M1 Pro feasibility, benchmarks. |
 | `DEVELOPMENT_ROADMAP.md` | Phases, milestones, acceptance criteria, testing strategy. |
@@ -424,7 +424,7 @@ sequenceDiagram
   M-->>C: message JourneyArrived{j, at B entrance}
   C->>F: requestEntry(citizen, B, activity)
   F-->>C: Admitted
-  C->>C: location = AtFacility(B); activity starts (DES end event)
+  C->>C: location = AtFacility(B), activity starts (DES end event)
 ```
 
 If entry is refused (closed, full), the citizen is still at B's entrance under Mobility

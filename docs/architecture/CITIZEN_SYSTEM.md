@@ -106,7 +106,7 @@ car ownership by income and density).
 6. **Traits** drawn from data-pack distributions conditioned on age.
 7. **Social ties** (§2.3).
 8. **Initial accounts:** savings by income band.
-9. **Validation:** see `WORLD_GENERATION.md` §10 (every child has a school seat, ≥ 95% of
+9. **Validation:** see `WORLD_GENERATION.md` §6 (every child has a school seat, ≥ 95% of
    positions in a typical city are filled, no citizen without a home, etc.).
 
 All draws use the `popsynth/<stage>` sequential streams, so synthesis is deterministic.

@@ -303,7 +303,7 @@ idle. Event demand (concert egress) concentrates taxis via a simple rebalancing 
 | Stop point / platform | Where passengers wait for one direction; queues live here |
 | Stop area / station | Group of stop points/platforms linked by footpaths, may contain retail |
 
-Timetables are generated (`WORLD_GENERATION.md` §8) as headway-based service periods (e.g.
+Timetables are generated (`WORLD_GENERATION.md` §4, stage W11) as headway-based service periods (e.g.
 bus 4: every 8 min 07:00–09:30, every 12 min off-peak) expanded into trips, with blocks built by
 chaining trips with layover ≥ 4 min.
 
