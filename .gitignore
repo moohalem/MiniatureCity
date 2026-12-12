@@ -1,5 +1,7 @@
 node_modules/
 dist/
+coverage/
 snapshots/
+bench-results/local/
 *.log
 .DS_Store
