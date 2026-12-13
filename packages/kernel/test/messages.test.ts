@@ -184,6 +184,57 @@ describe('MessageBus', () => {
     expect(outcome).toEqual(['stale', 'live']);
   });
 
+  it('hash covers kind, source, payload and depth of pending messages (review on PR #6)', () => {
+    type W = { a: { x: number; y: number }; b: { x: number; y: number }; c: { x: number; y: number } };
+    /** A sealed bus where `a` (owner alpha) and `b` (owner beta) share payload shapes. */
+    const mk = (cOwner = 'alpha') => {
+      const clock = new SimClock();
+      const bus = new MessageBus<W>(clock);
+      bus.register('a', 'alpha');
+      bus.register('b', 'beta');
+      bus.register('c', cOwner);
+      return { clock, bus };
+    };
+    const pendingHash = (send: (bus: MessageBus<W>) => void, cOwner?: string) => {
+      const { bus } = mk(cOwner);
+      bus.seal();
+      send(bus);
+      return bus.hash();
+    };
+    const base = pendingHash((b) => b.send('a', { x: 1, y: 2 }));
+    // Equivalent message, different key insertion order: same hash.
+    expect(pendingHash((b) => b.send('a', { y: 2, x: 1 }))).toBe(base);
+    expect(pendingHash((b) => b.send('a', { x: 1, y: 2 }))).toBe(base);
+    // Kind, payload value, payload key, sign of zero: different hashes.
+    expect(pendingHash((b) => b.send('b', { x: 1, y: 2 }))).not.toBe(base);
+    expect(pendingHash((b) => b.send('a', { x: 1, y: 3 }))).not.toBe(base);
+    expect(pendingHash((b) => b.send('a', { x: 1, z: 2 } as never))).not.toBe(base);
+    const zero = pendingHash((b) => b.send('a', { x: 0, y: 2 }));
+    expect(pendingHash((b) => b.send('a', { x: -0, y: 2 }))).not.toBe(zero);
+    // Source (same kind name, different owner): different hashes.
+    expect(pendingHash((b) => b.send('c', { x: 1, y: 2 }), 'alpha')).not.toBe(pendingHash((b) => b.send('c', { x: 1, y: 2 }), 'gamma'));
+
+    // Depth: a message sent from inside a flush is pending with depth 1, one sent outside with depth 0.
+    const outside = mk();
+    outside.bus.seal();
+    outside.bus.send('a', { x: 0, y: 0 }); // seq 0, delivered below
+    outside.bus.flush(outside.clock.now);
+    outside.bus.send('b', { x: 9, y: 9 }); // seq 1, depth 0, pending
+    const inside = mk();
+    let captured = 0;
+    inside.bus.subscribe('a', 'beta', () => {
+      inside.bus.send('b', { x: 9, y: 9 }); // seq 1, depth 1
+      captured = inside.bus.hash(); // pending: the message just sent
+      throw new RangeError('stop before it is delivered');
+    });
+    inside.bus.seal();
+    inside.bus.send('a', { x: 0, y: 0 });
+    expect(() => inside.bus.flush(inside.clock.now)).toThrow(RangeError);
+    expect([inside.bus.pending, outside.bus.pending, inside.bus.seq, outside.bus.seq]).toEqual([1, 1, 2, 2]);
+    expect(inside.bus.hash()).toBe(captured);
+    expect(inside.bus.hash()).not.toBe(outside.bus.hash());
+  });
+
   it('hash covers seq and pending messages', () => {
     const a = setup();
     const b = setup();

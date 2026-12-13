@@ -353,3 +353,34 @@ describe('Scheduler: scale (plan §6.2)', () => {
     expect([s.size, s.capacity]).toEqual([N, cap]);
   }, 60_000); // ~2 s normally; several times slower under v8 coverage instrumentation
 });
+
+describe('Scheduler: upper time boundary (review on PR #6)', () => {
+  it('ends a recurring series cleanly when its next occurrence would pass MAX_SAFE_INTEGER', () => {
+    const { s, clock } = setup();
+    const MAX = Number.MAX_SAFE_INTEGER;
+    clock.advanceTo(t(MAX - 25));
+    const period = 10;
+    const phase = (MAX - 5) % period;
+    const r = s.every(period as Duration, phase as Duration, K, 4);
+    const fired: number[] = [];
+    let stillRecurringInHandler = true;
+    for (let guard = 0; guard < 10; guard++) {
+      const next = s.peekTime();
+      if (next === Infinity) break;
+      clock.advanceTo(next as SimTime);
+      while (s.peekTime() === next) {
+        s.drainAt(next as SimTime, (e) => {
+          fired.push(e.time);
+          if (e.time === MAX - 5) stillRecurringInHandler = s.isRecurring(e.recurring);
+        });
+      }
+    }
+    expect(fired).toEqual([MAX - 15, MAX - 5]);
+    expect(stillRecurringInHandler).toBe(false); // already ended when the last occurrence ran
+    expect([s.size, s.recurringCount, s.peekTime(), s.isRecurring(r), s.cancelRecurring(r)]).toEqual([0, 0, Infinity, false, false]);
+    // Every pending time stays drainable: nothing invalid was queued.
+    s.schedule(t(MAX), K, 1);
+    clock.advanceTo(t(MAX));
+    expect(s.drainAt(t(MAX), () => undefined)).toBe(1);
+  });
+});

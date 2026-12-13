@@ -18,6 +18,9 @@
  * `order`) are held back and run in the next pass, which the host starts by calling `drainAt(t)`
  * again (SIMULATION §3.3 step 2). Scheduling before `clock.now` throws `KernelError('range')`.
  *
+ * Time limit: event times are safe integers. A recurring series whose next occurrence would exceed
+ * `Number.MAX_SAFE_INTEGER` ends cleanly after its last representable occurrence.
+ *
  * Far queue: events whose bucket (`floor(time / farBucket)`, default one game hour) lies beyond
  * the heap's horizon wait in the far queue and move into the heap when the next heap event would
  * otherwise reach their bucket. Pop order is identical to a heap-only scheduler.
@@ -245,7 +248,14 @@ export class DesScheduler implements Scheduler {
         a.release(top, true); // consumed: the handle is stale from here on
         if (ev.recurring !== NULL) {
           const r = handleIndex(ev.recurring);
-          this.#rec.pending[r] = this.#add((t + (this.#rec.period[r] ?? 1)) as SimTime, ev.kind, ev.target, 0, ev.order, ev.recurring);
+          const nextTime = t + (this.#rec.period[r] ?? 1);
+          if (Number.isSafeInteger(nextTime)) {
+            this.#rec.pending[r] = this.#add(nextTime as SimTime, ev.kind, ev.target, 0, ev.order, ev.recurring);
+          } else {
+            // Boundary policy: a series whose next occurrence would pass Number.MAX_SAFE_INTEGER
+            // ends cleanly after this occurrence (its handle becomes stale before the handler runs).
+            this.#rec.release(r);
+          }
         }
         count += 1;
         dispatch(ev);

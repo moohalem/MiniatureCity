@@ -594,7 +594,7 @@ The contracts are in `packages/kernel/README.md`.
 | E4 | `MessageBus` typing and lifecycle | `register`/`subscribe`/`send`/`flush` | Generic over a payload map (`contracts` supplies it in PR F); `source` = the kind's owner; explicit `seal()`; payloads validated as plain objects of finite numbers, copied and frozen | Closed registry; ARCH §7.1 "plain numbers / handles only" |
 | E5 | `CommandQueue.submit` errors | Returns `StampedCommand` | Same signature; invalid commands throw `KernelError('range')`; `validate()` returns a `Result` first; `enqueue()` added for replay | Keeps the plan's interface and gives the host a non-throwing check |
 | E6 | `takeDue(t)` | "commands due" | Exactly `applyAt === t`; an overdue command throws `KernelError('state')` | A skipped instant would break live/replay equality (D1) |
-| E7 | Hash contributors (§4.6 extras) | "scheduler state, message seq, command cursor" | Scheduler: pending events and series by slot + `seq`; bus: `seq` + pending; queue: the command cursor (commands applied) | Replay preloads future commands, so queued ones must not be hashed |
+| E7 | Hash contributors (§4.6 extras) | "scheduler state, message seq, command cursor" | Scheduler: pending events and series by slot + `seq`; bus: `seq` + every pending message's seq, time, depth, kind, source and payload; queue: the command cursor (commands applied) | Replay preloads future commands, so queued ones must not be hashed |
 | E8 | File layout | `messages/registry.ts` | Registry folded into `messages/bus.ts`; `commands/command.ts` holds validation and canonical JSON | Small modules; no behaviour difference |
 
 ## 10. Open questions for the owner

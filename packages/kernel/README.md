@@ -110,6 +110,8 @@ Specified in SIMULATION §3.2–3.3 and §6, ARCHITECTURE §7.1, ADR-006, PHASE_
   queue). They migrate into the heap before the heap could pop anything later than them. Pop order
   is identical with and without the far queue (property-tested).
 - **Limits:** `maxEvents` pending events (default 2^24 − 1); exceeding it throws `KernelError('overflow')`.
+  Times are safe integers; a recurring series whose next occurrence would pass
+  `Number.MAX_SAFE_INTEGER` ends cleanly after its last representable occurrence.
 - `hash()` covers pending events and live series by slot index, plus `seq`. It never covers the
   free list or the queue layout.
 
@@ -127,6 +129,8 @@ Specified in SIMULATION §3.2–3.3 and §6, ARCHITECTURE §7.1, ADR-006, PHASE_
   `KernelError('range')`.
 - **Stale handles:** payload handles may be stale on delivery. Subscribers check them with the
   owner's view (`view.isLive(h)`).
+- `hash()` covers `seq` and, for each pending message, its seq, time, causal depth, kind, source
+  and payload (keys sorted, `-0` distinct from `0`).
 - **Errors:** a handler exception propagates out of `flush`. Later messages stay queued, and the
   host halts the run.
 

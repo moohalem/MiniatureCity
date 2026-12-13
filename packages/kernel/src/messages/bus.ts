@@ -161,14 +161,23 @@ export class MessageBus<M extends PayloadMap> {
     return n;
   }
 
-  /** Digest of the bus state (a `HashContributor` for the host): seq and pending messages. */
+  /**
+   * Digest of the bus state (a `HashContributor` for the host): `seq`, and for every pending message
+   * everything that decides its future delivery: seq, time, causal depth, kind, source and payload
+   * (keys sorted, so key insertion order does not matter; `-0` is distinguished from `0`).
+   */
   hash(): number {
-    const words: number[] = [this.#seq, this.pending];
+    let text = `${this.#seq};${this.pending}`;
     for (let i = this.#head; i < this.#queue.length; i++) {
-      const m = (this.#queue[i] as Queued).msg;
-      words.push(m.seq, m.time);
+      const q = this.#queue[i] as Queued;
+      const m = q.msg;
+      text += `\n${m.seq};${m.time};${q.depth};${m.kind};${m.source}`;
+      const keys = Object.keys(m.payload).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      for (const k of keys) text += `;${k}=${numberText(m.payload[k] ?? 0)}`;
     }
-    return xxhash32(new Uint8Array(new Float64Array(words).buffer));
+    const units = new Uint16Array(text.length); // UTF-16 code units, little-endian bytes
+    for (let i = 0; i < text.length; i++) units[i] = text.charCodeAt(i);
+    return xxhash32(new Uint8Array(units.buffer));
   }
 
   #entry(kind: string): KindEntry {
@@ -180,6 +189,11 @@ export class MessageBus<M extends PayloadMap> {
   #requireOpen(): void {
     if (this.#sealed) throw new KernelError('state', 'message bus is sealed');
   }
+}
+
+/** Exact text of a finite double (shortest round-trip form), keeping the sign of zero. */
+function numberText(v: number): string {
+  return Object.is(v, -0) ? '-0' : String(v);
 }
 
 function copyPayload(kind: string, payload: unknown): MessagePayload {
