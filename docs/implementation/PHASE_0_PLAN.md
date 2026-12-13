@@ -1,7 +1,7 @@
 # Cityscape 3.0: Phase 0 Implementation Plan (Foundations)
 
-**Status:** Proposed, awaiting review. No implementation starts until this plan and the
-architecture specification (PR #1) are approved.
+**Status:** Approved by the owner on 2026-12-13, including deviations D1–D8. The architecture
+specification (PR #1) is merged into `v3-development`; its ADRs remain Proposed.
 **Scope source:** `docs/architecture/DEVELOPMENT_ROADMAP.md` §2 "Phase 0 — Foundations" and
 §5 (process notes: each phase starts with a design delta reviewed before code).
 **Normative references:** every task below cites the section or ADR it implements. Where this plan
@@ -540,7 +540,7 @@ PERF §12 (e.g. calendar queue instead of heap; column codec tuning).
 
 ---
 
-## 9. Deviations and clarifications needing approval
+## 9. Deviations and clarifications (approved 2026-12-13)
 
 Each is small, but each changes or sharpens what the specification says. If approved, the spec
 documents are updated in the same PR as the code (ROADMAP §5).
@@ -564,7 +564,7 @@ documents are updated in the same PR as the code (ROADMAP §5).
 | --- | --- | --- |
 | Q1 | Who runs the reference M1 Pro benchmarks? | **Answered** (PR #2 comment): the owner runs `pnpm bench:reference` on the M1 Pro at the end of PR J and returns the one JSON file described in §7.3. |
 | Q2 | Where does implementation run? | **Answered** (PR #2 comment): primarily in cloud sessions on `claude/*` branches with the reviewable PRs in §5. Fallback to the owner's server (HP NAS) only when a task cannot be done reliably in the cloud (missing permissions or tooling, session limits, e.g. workflow files, R3). The fallback uses the same Git history, branches, PRs, tests and reviews; no separate or untracked implementation path. |
-| Q3 | Approve D1–D8? | **Pending owner decision.** None of D1–D8 is treated as approved. Recommendation: approve; each keeps to the architecture's intent and fixes a gap found while planning. |
+| Q3 | Approve D1–D8? | **Approved** by the owner on 2026-12-13. Each is written into the architecture docs in PR A, before the code that relies on it. |
 
 ---
 
