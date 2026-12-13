@@ -17,6 +17,7 @@
  * host's pacing loop and are not part of the deterministic identity.
  */
 import { KernelError, requireRange } from '../errors.js';
+import { f64leBytes } from '../hash/encode.js';
 import { xxhash32 } from '../hash/xxhash32.js';
 import { simTime, type SimTime } from '../time.js';
 import { checkCommand, type Command, type CommandError, type StampedCommand } from './command.js';
@@ -125,7 +126,7 @@ export class CommandQueue<C extends Command = Command> {
    * must hash equal (D1). What applied commands did is covered by the stores they changed.
    */
   hash(): number {
-    return xxhash32(new Uint8Array(new Float64Array([this.#applied]).buffer));
+    return xxhash32(f64leBytes([this.#applied]));
   }
 
   #push(c: StampedCommand<C>): void {

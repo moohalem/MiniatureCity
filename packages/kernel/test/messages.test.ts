@@ -7,6 +7,8 @@ import {
   SimClock,
   simTime,
   StoreRegistry,
+  utf16leBytes,
+  xxhash32,
   type Handle,
   type Message,
 } from '../src/index.js';
@@ -250,6 +252,17 @@ describe('MessageBus', () => {
     expect(hashOf({ '': 1 })).not.toBe(hashOf({ ' ': 1 }));
     // Key insertion order is still irrelevant, including for unusual keys.
     expect(hashOf({ 'x=1;y': 2, b: 3, '9': 4 })).toBe(hashOf({ '9': 4, b: 3, 'x=1;y': 2 }));
+  });
+
+  it('hash is a fixed function of the canonical encoding (review on PR #6)', () => {
+    const { bus, clock } = setup();
+    bus.seal();
+    clock.advanceTo(simTime(7));
+    bus.send('ping', { n: 2, to: 1 });
+    // seq;pending, then per message: seq;time;depth;len:kind;len:source;keyCount;len:key;value…
+    const canonical = '1;1\n0;7;0;4:ping;5:alpha;2;1:n;2;2:to;1';
+    expect(bus.hash()).toBe(xxhash32(utf16leBytes(canonical)));
+    expect(bus.hash()).toMatchInlineSnapshot(`2874683034`);
   });
 
   it('hash covers seq and pending messages', () => {

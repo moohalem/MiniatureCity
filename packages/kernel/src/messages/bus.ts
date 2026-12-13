@@ -26,6 +26,7 @@
  */
 import { DetMap } from '../collections/det-map.js';
 import { KernelError, requireRange } from '../errors.js';
+import { utf16leBytes } from '../hash/encode.js';
 import { xxhash32 } from '../hash/xxhash32.js';
 import type { ClockView, SimTime } from '../time.js';
 import { NAME_PATTERN } from '../store/column.js';
@@ -177,9 +178,7 @@ export class MessageBus<M extends PayloadMap> {
       text += `\n${m.seq};${m.time};${q.depth};${lp(m.kind)};${lp(m.source)};${keys.length}`;
       for (const k of keys) text += `;${lp(k)};${numberText(m.payload[k] ?? 0)}`;
     }
-    const units = new Uint16Array(text.length); // UTF-16 code units, little-endian bytes
-    for (let i = 0; i < text.length; i++) units[i] = text.charCodeAt(i);
-    return xxhash32(new Uint8Array(units.buffer));
+    return xxhash32(utf16leBytes(text));
   }
 
   #entry(kind: string): KindEntry {

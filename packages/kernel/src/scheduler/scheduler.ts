@@ -31,6 +31,7 @@
  */
 import { KernelError, requireRange } from '../errors.js';
 import { handleGen, handleIndex, makeHandle, MAX_INDEX, NULL_HANDLE, type Handle } from '../ids.js';
+import { f64leBytes } from '../hash/encode.js';
 import { xxhash32 } from '../hash/xxhash32.js';
 import type { ClockView, Duration, SimTime } from '../time.js';
 import { HOUR } from '../time.js';
@@ -285,8 +286,7 @@ export class DesScheduler implements Scheduler {
       if (r.live[i] !== true) continue;
       words.push(i, r.gen[i] ?? 0, r.period[i] ?? 0, r.phase[i] ?? 0, r.kind[i] ?? 0, r.target[i] ?? 0, r.order[i] ?? 0, r.pending[i] ?? 0);
     }
-    const f = new Float64Array(words);
-    return xxhash32(new Uint8Array(f.buffer));
+    return xxhash32(f64leBytes(words));
   }
 
   #validate(time: number, kind: number, target: number, arg: number, order: number): void {
