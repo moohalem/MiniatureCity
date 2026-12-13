@@ -191,6 +191,10 @@ export interface Arena { push(data: ArrayLike<number>): { offset: number; length
   the audit is the concrete mechanism, §9 D7.)
 - Tables register with the kernel `StoreRegistry`, which gives snapshotting and hashing a fixed
   order: `(domain order, registration order)`.
+- As implemented in PR C (details and error behaviour in `packages/kernel/README.md`; the
+  clarifications are listed in §9.1): tables are created with `registry.createTable(token, schema)`;
+  `Table` also has `index(h)`, `forEachLive`, `highWater` and `checkInvariants`; `Arena` also has
+  `get`/`set`, `data`, `view()` and `checkInvariants`; the audit is `OwnershipAudit.run(domain, fn)`.
 
 ### 4.3 Randomness (SIMULATION §7.1, ADR-008)
 
@@ -203,7 +207,7 @@ export function rand53(seed: number, stream: StreamId, entity: number, counter: 
 
 export interface KeyedRng { next(): number; at(counter: number): number; }
 export function keyed(seed: number, stream: StreamId, entity: number, counters: Uint32Array): KeyedRng;
-// PR B: `Uint32Array` until PR C adds MutableColumn<'u32'>, which is a Uint32Array.
+// `MutableColumn<'u32'>` (PR C) is exactly `Uint32Array`, so a counters column passes as is.
 
 /** Sequential stream for generation; fork(label) derives an independent child from the label. */
 export interface Rng { next(): number; int(lo: number, hi: number): number; fork(label: string): Rng;
@@ -278,7 +282,7 @@ export function commandLogFromNdjson(s: string): Result<CommandLog, CommandLogEr
 
 ```ts
 export function xxhash32(bytes: Uint8Array, seed?: number): number;
-export interface StateHash { global: number; perDomain: ReadonlyMap<DomainName, number>; }
+export interface StateHash { global: number; perDomain: ReadonlyDetMap<DomainName, number>; } // §9.1 C2
 export function hashState(registry: StoreRegistry, extras: HashContributor[]): StateHash;
 
 export interface SnapshotWriter { header(h: SnapshotHeader): void;
@@ -562,6 +566,18 @@ documents are updated in the same PR as the code (ROADMAP §5).
 | D6 | `apps/web` in Phase 0 | ROADMAP: "boots a worker and shows the clock". | DOM text only: clock, speed buttons, achieved speed. No `presentation`, `ui` package, Three.js or canvas. | Honours "no rendering in Phase 0". |
 | D7 | Ownership enforcement | SIM §5: "debug builds wrap stores with write guards". | Compile-time owner tokens + read-only views, and a sampled before/after column audit in debug/test builds. | Typed-array writes cannot be intercepted cheaply; the audit is the practical guard. |
 | D8 | Hash function | SIM §7.4: "FNV-1a/xxHash32". | xxHash32 only. | Faster on bytes; one algorithm keeps golden hashes simple. |
+
+### 9.1 Clarifications made while implementing PR C (for review)
+
+None of these changes an approved decision. Each one fills in something §4 left open.
+
+| ID | Topic | Plan said | Implemented | Why |
+| --- | --- | --- | --- | --- |
+| C1 | `Table` vs `ReadonlyTable` | `Table` lists the members of both | `Table` is not a subtype of `ReadonlyTable`: its `col` returns the raw array | Passing the owner object where a view is expected becomes a compile error (stronger D7) |
+| C2 | `StateHash.perDomain` | `ReadonlyMap` | `ReadonlyDetMap` (read-only face of `DetMap`) | Kernel code may not build on raw `Map` (lint, SIM §7.2); iteration is in registry order |
+| C3 | What a store hash covers | "column hash" | Data columns plus structural columns (`$meta`, generations, live flags, free list; arena block lengths), used range only, freed rows zeroed | Two states hash equal only if future `alloc`/`push` would behave the same too, and capacity slack never counts (T2.2) |
+| C4 | Registry lifecycle | Fixed order | `open` → `seal()`; hashing and the audit need a sealed registry; domain ties broken by name | A fixed order must not change after the first hash |
+| C5 | Capacity limits | "grow by doubling" | `maxRows` option on tables (default 2^24 − 1, every usable index), `maxLength` on arenas (default 2^28); exceeding throws `KernelError('overflow')` | Defined behaviour at the limits (brief §4) |
 
 ---
 
