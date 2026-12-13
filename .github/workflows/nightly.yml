@@ -1,0 +1,38 @@
+# Nightly tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4, PERFORMANCE_STRATEGY.md §9).
+# Long property runs now; cross-process and Chrome determinism (PR H, PR I), the long RNG battery
+# (PR B) and the G0 benchmark suite with relative gates (PR J) are added by the PRs that create them.
+name: nightly
+
+on:
+  schedule:
+    - cron: '0 19 * * *' # 02:00 Asia/Jakarta
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  long-property:
+    name: long property tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS arm64 is the closest hosted runner to the M1 Pro reference (indicative only).
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v3-development
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Unit tests
+        run: pnpm vitest run --project unit
+      - name: Property tests, 100k runs each
+        run: pnpm test:property:long
