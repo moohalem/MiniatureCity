@@ -388,6 +388,9 @@ cannot change any other citizen's draws. Daily choices use `counter = day × 64 
   simple; Phase 0 plan deviation D8); the host combines them into a per-domain and a global state
   hash every game minute (a recurring housekeeping DES event that sets a flag; the hash is taken
   after the instant completes, §3.3 rule 7).
+  A store's hash covers its data columns and its structural columns (generations, live flags,
+  free list, arena block lengths) over the used range only, so equal logical states hash equal
+  whatever their capacity (Phase 0 plan §9.1 C3; contract in `packages/kernel/README.md`).
 - CI runs: (a) the same scenario twice in one process; (b) in two processes; (c) save at T, load,
   continue → compare hashes with an uninterrupted run; (d) Node vs. headless Chrome (weekly).
 - On mismatch, `tools/determinism-diff` bisects by game time and then by store column.
