@@ -1,6 +1,14 @@
 {
   "files": [],
   "references": [
-    { "path": "tools/checks" }
+    {
+      "path": "packages/kernel"
+    },
+    {
+      "path": "packages/kernel/test"
+    },
+    {
+      "path": "tools/checks"
+    }
   ]
 }

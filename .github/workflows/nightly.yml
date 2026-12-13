@@ -1,6 +1,7 @@
 # Nightly tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4, PERFORMANCE_STRATEGY.md §9).
-# Long property runs now; cross-process and Chrome determinism (PR H, PR I), the long RNG battery
-# (PR B) and the G0 benchmark suite with relative gates (PR J) are added by the PRs that create them.
+# Long property runs, the long RNG battery (10^8 draws, rotating seed) and the long dmath accuracy
+# run. Cross-process and Chrome determinism (PR H, PR I) and the G0 benchmark suite with relative
+# gates (PR J) are added by the PRs that create them.
 name: nightly
 
 on:
@@ -36,3 +37,27 @@ jobs:
         run: pnpm vitest run --project unit
       - name: Property tests, 100k runs each
         run: pnpm test:property:long
+
+  rng-battery-long:
+    name: RNG battery, 10^8 draws, rotating seed (A0-3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v3-development
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Battery (the seed is printed in every assertion message for replay)
+        env:
+          RNG_BATTERY_DRAWS: '100000000'
+          RNG_BATTERY_SEED: ${{ github.run_id }}
+        run: pnpm vitest run --project unit packages/kernel/test/rng-battery
+      - name: dmath accuracy, 10^7 samples per function
+        env:
+          DMATH_SAMPLES: '10000000'
+        run: pnpm vitest run --project unit packages/kernel/test/dmath.test.ts

@@ -93,7 +93,7 @@ tooling that keeps it honest:
 │   │   ├── time.ts  ids.ts  result.ts  errors.ts
 │   │   ├── store/       table.ts  column.ts  arena.ts  view.ts  ownership.ts  registry.ts
 │   │   ├── collections/ det-map.ts  handle-set.ts  int-queue.ts
-│   │   ├── rng/         keyed.ts  stream.ts  battery.ts (test helpers)
+│   │   ├── rng/         keyed.ts  stream.ts   (battery statistics live in test/support/stats.ts)
 │   │   ├── dmath/       index.ts  trig.ts  exp-log.ts  vectors.test-data.ts
 │   │   ├── scheduler/   heap4.ts  far-queue.ts  arena.ts  scheduler.ts  recurring.ts
 │   │   ├── messages/    bus.ts  registry.ts
@@ -202,7 +202,8 @@ export function rand(seed: number, stream: StreamId, entity: number, counter: nu
 export function rand53(seed: number, stream: StreamId, entity: number, counter: number): number;
 
 export interface KeyedRng { next(): number; at(counter: number): number; }
-export function keyed(seed: number, stream: StreamId, entity: number, counters: MutableColumn<'u32'>): KeyedRng;
+export function keyed(seed: number, stream: StreamId, entity: number, counters: Uint32Array): KeyedRng;
+// PR B: `Uint32Array` until PR C adds MutableColumn<'u32'>, which is a Uint32Array.
 
 /** Sequential stream for generation; fork(label) derives an independent child from the label. */
 export interface Rng { next(): number; int(lo: number, hi: number): number; fork(label: string): Rng;
@@ -459,15 +460,21 @@ Deterministic but busy enough to catch ordering bugs:
 For `rand` and `rand53`, keyed over consecutive and random keys:
 
 - chi-square uniformity over 1,024 bins (p in [0.001, 0.999]);
-- lag-1..8 serial correlation |r| < 0.002 at n = 10⁶;
+- lag-1..8 serial correlation |r| < 4.5/√n (0.0045 at n = 10⁶; see the note below);
 - cross-key independence: correlation between adjacent `entity`, adjacent `stream` and adjacent
-  `counter` sequences |r| < 0.002;
+  `counter` sequences, and between sibling forks of a sequential stream, |r| < 4.5/√n;
 - avalanche: flipping any input bit flips each output bit with probability 0.5 ± 0.01;
 - monobit and runs tests on the bit stream.
 
 PR tier uses 10⁶ draws per test with a fixed seed set; nightly uses 10⁸ and rotating seeds (the
 seed is printed on failure). Thresholds are chosen so a correct generator fails < 1 in 1,000 runs;
 a failure is re-run once with the same seed before it is reported, so flakiness is visible.
+
+*Correction (PR B):* the original bound |r| < 0.002 at n = 10⁶ is only 2 standard deviations
+(σ ≈ 1/√n = 0.001), so a correct generator would fail it about 5% of the time per lag, which
+contradicts the < 1-in-1,000 requirement above. The battery uses 4.5/√n, as do the monobit and
+runs z-scores (|z| < 4.5). The avalanche bound ±0.01 is kept, with ≥ 10⁵ trials per bit pair
+(about 6σ). Each test also checks that an obviously broken generator fails it.
 
 ---
 

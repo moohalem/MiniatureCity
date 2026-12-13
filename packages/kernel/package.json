@@ -1,0 +1,14 @@
+{
+  "name": "@cityscape/kernel",
+  "private": true,
+  "type": "module",
+  "description": "L0 kernel: time, handles, results, logging, deterministic collections, dmath, randomness (ARCHITECTURE.md §6.2).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false
+}
