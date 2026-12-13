@@ -1,6 +1,7 @@
 # PR tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4).
-# Determinism, RNG-battery and benchmark-smoke steps are added by the PRs that create them
-# (PR B, PR H, PR J); no placeholder steps run before their code exists.
+# The unit project includes the RNG statistical battery (10^6 draws, fixed seed; A0-3) and the
+# dmath accuracy suite (10^6 samples per function). The e2e job checks dmath golden bits in Chromium.
+# Determinism and benchmark-smoke steps are added by the PRs that create them (PR H, PR J).
 name: ci
 
 on:
@@ -54,6 +55,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Build (e2e serves packages/kernel/dist to the browser)
+        run: pnpm build
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@v7
