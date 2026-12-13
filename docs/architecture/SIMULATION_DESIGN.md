@@ -142,8 +142,10 @@ interface Scheduler {
   schedule(time: SimTime, kind: EventKind, target: number, arg?: number, order?: number): EventHandle;
   cancel(h: EventHandle): void;           // O(1) lazy: generation bump, skipped on pop
   reschedule(h: EventHandle, time: SimTime): EventHandle;
-  every(period: Duration, phase: Duration, kind: EventKind, target: number): RecurringHandle;
-  drainUntil(t: SimTime, dispatch: (e: ScheduledEvent) => void): number;
+  every(period: Duration, phase: Duration, kind: EventKind, target: number, order?: number): RecurringHandle;
+  cancelRecurring(h: RecurringHandle): void;
+  peekTime(): SimTime | number;           // time of the next live event; +Infinity when empty
+  drainAt(t: SimTime, dispatch: (e: ScheduledEvent) => void): number; // one same-time pass (§3.3)
 }
 ```
 
@@ -151,8 +153,10 @@ interface Scheduler {
   more than 1 game hour ahead live in a coarse bucketed "far queue" (calendar of hour buckets) and
   are moved into the heap as the hour approaches. This keeps the heap at ~10⁴–10⁵ entries even with
   a million future events (e.g., recurring weekly payroll for every job).
-- **Ordering:** `(time, order, seq)` is total and deterministic. Handlers may schedule events at
-  the current time; they run in the same drain (after already-queued same-time events).
+- **Ordering:** `(time, order, seq)` is total and deterministic. `drainAt(t)` runs every live
+  event with `time === t` that is queued when the call starts. Handlers may schedule events at the
+  current time; they run in the next same-time pass of the same instant (§3.3 step 2). Scheduling
+  before `now` is an error. (Interface aligned with the advance loop: Phase 0 plan deviation D2.)
 - **Serialization:** the arena and far-queue buckets are serialized as columns; handles are stable.
 - **Ownership:** each `EventKind` belongs to one domain and is dispatched to that domain's handler.
 
@@ -176,7 +180,13 @@ interface Scheduler {
    tick". So the order and the timestamps that handlers see do not depend on whether micro steps
    happened to run between two events.
 7. Housekeeping (invariant sampling, state hashing, telemetry snapshots) is driven by recurring DES
-   events on game-time boundaries (e.g. every game minute), not by step counts.
+   events on game-time boundaries (e.g. every game minute), not by step counts. The housekeeping
+   event only sets a flag; the host does the work after step 5 of that instant, so the hash covers
+   same-time events scheduled later in the instant (Phase 0 plan deviation D4).
+8. The host does not call `mobility` directly. Domains with continuous motion register a
+   `MicroParticipant` (`active()`, `step(t)`, `resolveBoundaries(t)`); the host runs them in
+   registration order. From Phase 3 `mobility` is the only real participant, so the order inside the
+   micro step is unchanged (Phase 0 plan deviation D3).
 
 **Pseudocode (`sim-host`).**
 
@@ -184,15 +194,15 @@ interface Scheduler {
 function advanceTo(target: SimTime, budget: WallBudget): void {
   while (clock.now < target && budget.left()) {
     const tEvent = scheduler.peekTime();                       // +Infinity if empty
-    const tMicro = micro.active() ? nextGrid(clock.now) : Infinity; // smallest k·TICK > now
+    const tMicro = micro.some(p => p.active()) ? nextGrid(clock.now) : Infinity; // smallest k·TICK > now
     const tCmd   = commandQueue.nextDueTime();                 // commands carry their sim time
     const t = Math.min(tEvent, tMicro, tCmd, target);
     clock.now = t;               // if t === target and nothing is due, the steps below do nothing
 
     applyCommandsDueAt(t);                                     // 0 · commands (logged with t)
     if (t === tMicro) {                                        // 1 · micro step (only if active)
-      mobility.microStep(t);       // signals → grants → road IDM → transit/rail → pedestrians
-      mobility.resolveBoundaries(t); // micro↔meso hand-overs, arrivals, boarding/alighting
+      for (const p of micro) p.step(t);              // mobility: signals → grants → road IDM → transit/rail → pedestrians
+      for (const p of micro) p.resolveBoundaries(t); // micro↔meso hand-overs, arrivals, boarding/alighting
     }
     if (t === tEvent) {                                        // 2 · discrete events at exactly t
       for (let pass = 0; scheduler.peekTime() === t && pass < MAX_SAME_TIME_PASSES; pass++) {
@@ -277,8 +287,12 @@ per-step need updates exist anywhere.
 
 ## 5. World-state management
 
-1. **One writer per store.** Only the owning domain writes. Other domains get `ReadonlyView`
-   types. Debug builds wrap stores with write guards that assert the current phase owner.
+1. **One writer per store.** Only the owning domain writes. Mutable columns are reachable only
+   with the owner's token (received at registration); other domains get `ReadonlyView` types with
+   no mutators. Because typed-array writes cannot be intercepted cheaply, debug and test builds
+   enforce ownership with a sampled audit: the host hashes every store not owned by the dispatching
+   domain before and after a handler and throws `OwnershipViolation` on change. Release builds skip
+   the audit (Phase 0 plan deviation D7).
 2. **No hidden copies.** A domain may cache derived data from another domain only if it
    subscribes to the invalidating messages (documented on the cache).
 3. **Immediate consistency on the sim thread.** Requests are applied synchronously by the owner
@@ -309,9 +323,14 @@ type Command =
   | { k: 'save'; slot: string } | { k: 'load'; slot: string };
 ```
 
-- Commands are stamped with the game time at which they apply (the current `now` when the sim
-  receives them, applied at the next instant ≥ that time) and appended
-  to the **command log**. A run is reproducible from `(SimConfig, snapshot or seed, command log)`.
+- Commands are stamped with the game time at which they apply, `applyAt = now + 1 ms`, where
+  `now` is the last processed instant when the sim receives them, and appended to the **command
+  log** with that stamp. The advance loop makes `applyAt` an instant and applies the command first
+  in it (step 0). Stamping strictly after `now` matters: a command applied "at `now`" would run
+  after that instant's events in a live run but before them in a replay. A run is reproducible from
+  `(SimConfig, snapshot or seed, command log)` (Phase 0 plan deviation D1).
+- Time-control commands (`setSpeed`, pause, resume) are not stamped or logged; they act on the
+  host's pacing loop immediately.
 - **Canonical fidelity mode** (`config.fidelity = 'canonical'`) ignores attention commands and
   uses a fixed, camera-independent policy. CI and benchmarks use it, so results do not depend on
   where anyone looked.
@@ -365,8 +384,10 @@ cannot change any other citizen's draws. Daily choices use `counter = day × 64 
 
 ### 7.4 Verification
 
-- `kernel/hash` computes an FNV-1a/xxHash32 digest per store column; the host combines them into
-  a per-domain and a global state hash every game minute (a recurring housekeeping DES event).
+- `kernel/hash` computes an xxHash32 digest per store column (one algorithm keeps golden hashes
+  simple; Phase 0 plan deviation D8); the host combines them into a per-domain and a global state
+  hash every game minute (a recurring housekeeping DES event that sets a flag; the hash is taken
+  after the instant completes, §3.3 rule 7).
 - CI runs: (a) the same scenario twice in one process; (b) in two processes; (c) save at T, load,
   continue → compare hashes with an uninterrupted run; (d) Node vs. headless Chrome (weekly).
 - On mismatch, `tools/determinism-diff` bisects by game time and then by store column.
