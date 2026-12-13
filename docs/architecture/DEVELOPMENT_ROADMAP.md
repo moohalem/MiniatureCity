@@ -56,8 +56,10 @@ dependency-cruiser, Vitest, Playwright skeleton, CI. `kernel`: handles, SoA stor
 `SimTime`, scheduler (heap + far queue), pipeline, keyed RNG + forked streams, dmath, message bus,
 command queue, snapshot writer/reader, state hashing, invariants, logging. `data`: pack loader +
 schemas. `protocol`: commands, frame header, query envelope. `sim-host`: pipeline runner, worker
-and node hosts, pacing loop, telemetry. `apps/headless` CLI (`run`, `verify`, `bench`). `apps/web`
-boots a worker and shows the clock.
+and node hosts, pacing loop, telemetry. `testkit`: test-only toy domain (Phase 0 plan deviation
+D5). `apps/headless` CLI (`run`, `verify`, `bench`). `apps/web` boots a worker and shows the clock as
+DOM text only: no `presentation`, `ui`, Three.js or canvas in Phase 0 (deviation D6). The task
+breakdown is in `../implementation/PHASE_0_PLAN.md`.
 
 **Acceptance.**
 - A0-1 `cityscape verify --determinism` passes for a toy domain (10k "dummy agents" scheduling

@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - apps/*
+  - tools/*
+
+# dependency-cruiser loads `typescript` without declaring it, so it would pick up the root
+# TypeScript 7, which has no JS API. Declaring the peer makes pnpm give it the TS 6.0 parser
+# pinned in tools/lint (see tools/lint/README.md).
+packageExtensions:
+  dependency-cruiser:
+    peerDependencies:
+      typescript: '>=5.0.0 <7.0.0'

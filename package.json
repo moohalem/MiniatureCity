@@ -1,0 +1,30 @@
+{
+  "name": "cityscape",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "typecheck": "tsc -b",
+    "lint": "tools/lint/node_modules/.bin/eslint --max-warnings 0 .",
+    "deps": "tools/lint/node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages apps tools",
+    "test": "vitest run",
+    "test:property:long": "FC_NUM_RUNS=100000 vitest run --project property",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "verify:fixtures": "pnpm build && node tools/checks/dist/src/cli.js",
+    "check": "pnpm build && pnpm lint && pnpm deps && pnpm test && node tools/checks/dist/src/cli.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "4.11.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

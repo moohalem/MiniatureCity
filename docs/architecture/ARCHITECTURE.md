@@ -159,6 +159,8 @@ packages/
   protocol/       commands, frame layouts (typed-array schemas), queries, event-log records
   presentation/   Three.js renderer, asset/recipe builders, interpolation, visual dynamics
   ui/             DOM user interface
+  testkit/        test-only fixtures: toy domain, synthetic stores (Phase 0 plan deviation D5);
+                  importable only from tests, apps/headless and tools
 apps/
   web/            browser shell: boots worker + presentation + ui
   headless/       Node CLI: run, replay, bench, scenario, verify
@@ -227,6 +229,14 @@ flowchart TB
    `three`, transcendental `Math.*` functions (use `kernel/dmath`, ADR-009), iteration over
    `Map`/`Set` whose insertion order is not deterministic by construction (allowed only via
    kernel collections).
+6. `testkit` is test-only: no runtime package or app imports it except `apps/headless` (for
+   `verify` and `bench`) and `tools`; package tests may use it (Phase 0 plan deviation D5).
+   More generally, runtime code (package `src/`, apps outside `e2e/`) never imports test-only code
+   (`packages/*/test/`, `apps/*/e2e/`).
+
+The rules live in `.dependency-cruiser.cjs` (rules 1–4, 6) and `tools/lint/eslint.config.js`
+(rule 5). Both are proven by deliberate-violation fixtures in `tools/lint-fixtures/`, which CI
+requires to fail.
 
 ---
 

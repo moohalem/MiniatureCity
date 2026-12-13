@@ -1,0 +1,13 @@
+{
+  "name": "@cityscape/lint",
+  "private": true,
+  "type": "module",
+  "description": "Lint and dependency-rule toolchain. Isolated so it can pin the TypeScript parser it supports (see README).",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}
