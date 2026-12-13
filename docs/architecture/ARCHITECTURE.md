@@ -231,6 +231,8 @@ flowchart TB
    kernel collections).
 6. `testkit` is test-only: no runtime package or app imports it except `apps/headless` (for
    `verify` and `bench`) and `tools`; package tests may use it (Phase 0 plan deviation D5).
+   More generally, runtime code (package `src/`, apps outside `e2e/`) never imports test-only code
+   (`packages/*/test/`, `apps/*/e2e/`).
 
 The rules live in `.dependency-cruiser.cjs` (rules 1–4, 6) and `tools/lint/eslint.config.js`
 (rule 5). Both are proven by deliberate-violation fixtures in `tools/lint-fixtures/`, which CI

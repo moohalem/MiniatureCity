@@ -119,6 +119,16 @@ module.exports = {
       to: { path: '^packages/testkit/' },
     },
     {
+      name: 'not-to-test-from-runtime',
+      comment:
+        'Runtime code (package src/, apps outside e2e/) must not import test-only code: any ' +
+        'packages/*/test/ or apps/*/e2e/ path. Layer rules permit whole packages, so this rule closes ' +
+        'that gap. Package tests may still import runtime sources and testkit.',
+      severity: 'error',
+      from: { path: '^(packages|apps)/[^/]+/', pathNot: '^(packages/[^/]+/test|apps/[^/]+/e2e)/' },
+      to: { path: '^(packages/[^/]+/test|apps/[^/]+/e2e)/' },
+    },
+    {
       name: 'not-to-assets',
       comment: 'Code never imports from assets/ (docs/v2-audit/ASSET_AUDIT.md separation rules).',
       severity: 'error',
