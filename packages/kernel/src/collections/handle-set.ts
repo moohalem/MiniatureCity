@@ -6,14 +6,27 @@
  * Iteration is always in ascending slot index, whatever order handles were added or removed in,
  * so two runs that reach the same membership iterate identically.
  */
-import { handleGen, handleIndex, makeHandle, type Handle } from '../ids.js';
+import { requireRange } from '../errors.js';
+import { handleGen, handleIndex, makeHandle, MAX_INDEX, type Handle } from '../ids.js';
+
+/** Largest capacity: 2^24 slots, i.e. every usable handle index 0..MAX_INDEX in whole 32-bit words. */
+export const HANDLE_SET_MAX_CAPACITY = 0x100_0000;
+const MAX_WORDS = HANDLE_SET_MAX_CAPACITY / 32;
 
 export class HandleSet<T extends string> {
   #bits: Uint32Array;
   #gens: Uint8Array;
   #size = 0;
 
+  /**
+   * @param initialCapacity slots to preallocate: a safe integer in 0..HANDLE_SET_MAX_CAPACITY
+   *   (rounded up to a multiple of 32, at least 32). Throws `KernelError('range')` otherwise.
+   */
   constructor(initialCapacity = 64) {
+    requireRange(
+      Number.isSafeInteger(initialCapacity) && initialCapacity >= 0 && initialCapacity <= HANDLE_SET_MAX_CAPACITY,
+      `HandleSet capacity must be an integer in 0..${HANDLE_SET_MAX_CAPACITY}: ${initialCapacity}`,
+    );
     const cap = Math.max(32, initialCapacity);
     this.#bits = new Uint32Array(Math.ceil(cap / 32));
     this.#gens = new Uint8Array(this.#bits.length * 32);
@@ -32,6 +45,7 @@ export class HandleSet<T extends string> {
     if (index < this.#gens.length) return;
     let words = this.#bits.length;
     while (words * 32 <= index) words *= 2;
+    if (words > MAX_WORDS) words = MAX_WORDS;
     const bits = new Uint32Array(words);
     bits.set(this.#bits);
     const gens = new Uint8Array(words * 32);
@@ -44,9 +58,14 @@ export class HandleSet<T extends string> {
     return this.#bits[index >>> 5] ?? 0;
   }
 
-  /** Adds `h`. Returns false if it was already present. A handle with another generation in the same slot replaces it. */
+  /**
+   * Adds `h`. Returns false if it was already present. A handle with another generation in the same
+   * slot replaces it. Throws `KernelError('range')` for `NULL_HANDLE` or any handle whose index is
+   * the reserved slot above `MAX_INDEX`.
+   */
   add(h: Handle<T>): boolean {
     const i = handleIndex(h);
+    requireRange(i <= MAX_INDEX, `cannot add a null or invalid handle to HandleSet: 0x${(h >>> 0).toString(16)}`);
     this.#ensure(i);
     const mask = 1 << (i & 31);
     const w = this.#word(i);

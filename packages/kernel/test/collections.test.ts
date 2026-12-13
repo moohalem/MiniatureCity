@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DetMap, HandleSet, IntQueue, KernelError, makeHandle } from '../src/index.js';
+import {
+  DetMap,
+  HANDLE_SET_MAX_CAPACITY,
+  HandleSet,
+  IntQueue,
+  KernelError,
+  MAX_INDEX,
+  makeHandle,
+  NULL_HANDLE,
+  type Handle,
+} from '../src/index.js';
 
 describe('DetMap', () => {
   it('iterates in insertion order; set keeps position; delete + set appends', () => {
@@ -46,6 +56,36 @@ describe('HandleSet', () => {
     s.add(a1);
     s.clear();
     expect([s.size, s.toArray()]).toEqual([0, []]);
+  });
+
+  it('rejects NULL_HANDLE and reserved-index handles without growing (review on PR #4)', () => {
+    const s = new HandleSet<'v'>();
+    const before = s.capacity;
+    const reserved = (((3 << 24) | 0xffffff) >>> 0) as Handle<'v'>;
+    for (const bad of [NULL_HANDLE as Handle<'v'>, reserved]) {
+      expect(() => s.add(bad)).toThrow(KernelError);
+      expect(s.has(bad)).toBe(false);
+      expect(s.delete(bad)).toBe(false);
+    }
+    expect([s.size, s.capacity, s.toArray()]).toEqual([0, before, []]);
+  });
+
+  it('validates initialCapacity (review on PR #4)', () => {
+    for (const bad of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY, HANDLE_SET_MAX_CAPACITY + 1]) {
+      expect(() => new HandleSet<'v'>(bad)).toThrow(KernelError);
+    }
+    const s = new HandleSet<'v'>(0);
+    expect(s.capacity).toBe(32);
+    expect(s.add(makeHandle(100, 0))).toBe(true);
+    expect(s.toArray()).toEqual([makeHandle(100, 0)]);
+  });
+
+  it('caps growth at HANDLE_SET_MAX_CAPACITY and still holds MAX_INDEX', () => {
+    const s = new HandleSet<'v'>();
+    const last = makeHandle<'v'>(MAX_INDEX, 7);
+    expect(s.add(last)).toBe(true);
+    expect(s.capacity).toBe(HANDLE_SET_MAX_CAPACITY);
+    expect(s.toArray()).toEqual([last]);
   });
 });
 
