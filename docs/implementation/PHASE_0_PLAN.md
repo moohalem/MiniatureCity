@@ -1,0 +1,590 @@
+# Cityscape 3.0: Phase 0 Implementation Plan (Foundations)
+
+**Status:** Approved by the owner on 2026-12-13, including deviations D1–D8. The architecture
+specification (PR #1) is merged into `v3-development`; its ADRs remain Proposed.
+**Scope source:** `docs/architecture/DEVELOPMENT_ROADMAP.md` §2 "Phase 0 — Foundations" and
+§5 (process notes: each phase starts with a design delta reviewed before code).
+**Normative references:** every task below cites the section or ADR it implements. Where this plan
+needs something the specification does not say, or says differently, it is listed in §9
+(deviations and clarifications) and needs approval before the affected task starts.
+
+---
+
+## 1. Goal and boundaries
+
+Phase 0 delivers the deterministic simulation foundation that every later phase builds on, and the
+tooling that keeps it honest:
+
+- a pnpm/TypeScript workspace with enforced package boundaries, tests and CI;
+- the `kernel`: game time, handles, SoA stores, deterministic collections, keyed RNG, dmath,
+  DES scheduler, message bus, command queue, state hashing, snapshots, invariants, logging;
+- `sim-host`: the next-event advance loop, the pacing loop, domain registration, Node and Worker
+  hosts, telemetry;
+- `apps/headless` (`run`, `verify`, `bench`) and a minimal `apps/web` that boots the worker and shows
+  the clock as text;
+- a test-only toy domain that exercises all of the above, and reproducible benchmarks for gate G0.
+
+**Out of scope (explicitly):**
+
+| Not in Phase 0 | Why / where it lives |
+| --- | --- |
+| Any real simulation domain (`world`, `worldgen`, `environment`, `facilities`, `citizens`, `mobility`, `economy`, `cityevents`, `emergency`) | Phases 1–7. Not even empty packages are created; their dependency rules are pre-declared in the dependency-cruiser config so that they are enforced from the first commit that adds them. |
+| Rendering, `presentation`, `ui`, Three.js, shaders, assets | Phase 5a/5. `apps/web` in Phase 0 is DOM text only (§9 D6). |
+| City generation | Phase 1. |
+| Version 2 code or architecture | Not consulted except through `docs/v2-audit/ASSET_AUDIT.md`. Nothing in `assets/v2-reference/` is imported. `assets/` and `docs/v2-audit/` are not modified. |
+| Route workers, fidelity governor policies, attention regions | Phase 3+. Phase 0 provides only the host hook points (`fidelity.applyPending`, governor command kind). |
+
+---
+
+## 2. Deliverables traced to the specification
+
+| # | Deliverable | Specification |
+| --- | --- | --- |
+| D-01 | pnpm workspace, TS project references, strict compiler settings | ADR-002, ADR-024, ARCHITECTURE §10 |
+| D-02 | Lint bans for L0–L2 (`Math.random`, `Date`, `performance`, timers, DOM, `three`, transcendental `Math.*`, raw `Map`/`Set`) | ARCHITECTURE §5 rule 5, ADR-009 |
+| D-03 | dependency-cruiser rules for the full layer graph (including future packages) | ARCHITECTURE §5 rules 1–4, §5.1, ADR-001 |
+| D-04 | Vitest + fast-check, coverage, Playwright skeleton | ADR-026, ROADMAP §4 |
+| D-05 | CI (PR tier and nightly tier) | ROADMAP §4, PERFORMANCE §9 |
+| D-06 | `kernel/time`: `SimTime`, `Duration`, `ClockView` | SIMULATION §2.1, ADR-005, ADR-007 |
+| D-07 | `kernel/ids`: 24+8-bit generational handles | ARCHITECTURE §8 |
+| D-08 | `kernel/store`: SoA tables, free lists, arenas, read-only views, ownership | ARCHITECTURE §8, SIMULATION §5, ADR-010, ADR-011 |
+| D-09 | `kernel/collections`: deterministic map/set/queue | SIMULATION §7.2 |
+| D-10 | `kernel/rng`: keyed counter-based RNG + sequential forked streams | SIMULATION §7.1, ADR-008 |
+| D-11 | `kernel/dmath`: deterministic `sin cos tan atan2 exp log pow` | SIMULATION §7.3, ADR-009 |
+| D-12 | `kernel/scheduler`: 4-ary heap + far-queue calendar, cancel, reschedule, recurring | SIMULATION §3.2, ADR-006 |
+| D-13 | `kernel/messages`: message bus with deterministic delivery and depth limit | ARCHITECTURE §7.1 |
+| D-14 | `kernel/commands`: command queue and command log | SIMULATION §6 |
+| D-15 | `kernel/hash`: column, store, domain and global state hashes | SIMULATION §7.4 |
+| D-16 | `kernel/snapshot`: CSSNAP writer/reader, chunk CRCs, schema versions, compression | SIMULATION §8, ADR-023 |
+| D-17 | `kernel/invariants`, `kernel/log`, `kernel/result` | SIMULATION §9, §11; ARCHITECTURE §11 |
+| D-18 | `contracts`: domain names, message-kind and event-kind registry types (no domain content) | ARCHITECTURE §5 |
+| D-19 | `data`: data-pack manifest, loader, Zod validation, pack hashing | ADR-025 |
+| D-20 | `protocol`: Phase 0 commands, frame header, query envelope, event-log record | SIMULATION §6, §9; ARCHITECTURE §9 |
+| D-21 | `sim-host`: domain registry, advance loop, pacing loop, housekeeping, save/load, telemetry | SIMULATION §2.2, §3.3; ARCHITECTURE §6.10 |
+| D-22 | `NodeHost` and `WorkerHost` | ADR-003 |
+| D-23 | `apps/headless`: `run`, `verify --determinism`, `bench` | SIMULATION §10 |
+| D-24 | `apps/web`: Vite app that boots the worker and shows clock, speed, achieved speed | ROADMAP Phase 0, A0-5 |
+| D-25 | `tools/bench` + `tools/determinism-diff` | PERFORMANCE §8, §9; SIMULATION §7.4 |
+| D-26 | Test-only toy domain (10k dummy agents) | ROADMAP A0-1 (§9 D5) |
+| D-27 | Gate G0 report with measured numbers | PERFORMANCE §12 |
+
+---
+
+## 3. File structure at the end of Phase 0
+
+```
+.
+├── package.json                  # private root; scripts only; "packageManager": "pnpm@…"
+├── pnpm-workspace.yaml           # packages/*, apps/*, tools/*
+├── tsconfig.base.json            # strict, exactOptionalPropertyTypes, noUncheckedIndexedAccess
+├── tsconfig.json                 # solution file: project references only
+├── eslint.config.js              # flat config; layer-specific bans (D-02)
+├── .dependency-cruiser.cjs       # layer graph incl. not-yet-created packages (D-03)
+├── vitest.workspace.ts           # one project per package
+├── .node-version                 # Node 24 LTS
+├── .github/workflows/
+│   ├── ci.yml                    # PR tier
+│   └── nightly.yml               # nightly tier
+├── bench-results/
+│   ├── README.md                 # machine ids, how to record a baseline
+│   └── reference-m1pro/          # committed reference-machine results (§7)
+├── packages/
+│   ├── kernel/src/
+│   │   ├── time.ts  ids.ts  result.ts  errors.ts
+│   │   ├── store/       table.ts  column.ts  arena.ts  view.ts  ownership.ts  registry.ts
+│   │   ├── collections/ det-map.ts  handle-set.ts  int-queue.ts
+│   │   ├── rng/         keyed.ts  stream.ts  battery.ts (test helpers)
+│   │   ├── dmath/       index.ts  trig.ts  exp-log.ts  vectors.test-data.ts
+│   │   ├── scheduler/   heap4.ts  far-queue.ts  arena.ts  scheduler.ts  recurring.ts
+│   │   ├── messages/    bus.ts  registry.ts
+│   │   ├── commands/    queue.ts  log.ts
+│   │   ├── hash/        xxhash32.ts  state-hash.ts
+│   │   ├── snapshot/    format.ts  writer.ts  reader.ts  crc32.ts  codec.ts  migrate.ts
+│   │   ├── invariants.ts  log.ts
+│   │   └── index.ts
+│   ├── contracts/src/   domains.ts  kinds.ts  index.ts
+│   ├── data/src/        manifest.ts  loader.ts  hash.ts  schemas/pack.ts  index.ts
+│   ├── protocol/src/    commands.ts  frame.ts  query.ts  event-log.ts  index.ts
+│   ├── sim-host/src/
+│   │   ├── domain.ts           # DomainModule contract
+│   │   ├── composition.ts      # builds domains in dependency order
+│   │   ├── advance.ts          # advanceTo (SIMULATION §3.3)
+│   │   ├── micro.ts            # MicroParticipant hook (§9 D3)
+│   │   ├── pacing.ts           # owed/backlog loop (SIMULATION §2.2)
+│   │   ├── housekeeping.ts     # minute hash, invariant sampling
+│   │   ├── save-load.ts  telemetry.ts  inspection.ts
+│   │   ├── node-host.ts  worker-host.ts  worker-entry.ts
+│   │   └── index.ts
+│   └── testkit/src/            # test-only fixtures (§9 D5)
+│       ├── toy-domain.ts  toy-micro.ts  synthetic-stores.ts  scenarios.ts
+├── apps/
+│   ├── headless/src/    cli.ts  cmd-run.ts  cmd-verify.ts  cmd-bench.ts
+│   └── web/             index.html  src/main.ts  src/clock-view.ts  vite.config.ts
+│       └── e2e/         smoke.spec.ts  determinism.spec.ts
+└── tools/
+    ├── bench/src/       harness.ts  machine.ts  compare.ts  suites/g0.ts
+    ├── determinism-diff/src/  bisect.ts
+    └── lint-fixtures/   # deliberate violations; CI asserts these FAIL (A0-4)
+```
+
+Each package has `package.json` (`"type": "module"`, `exports` only for `src/index.ts` and, for
+domains later, `ports.ts`), `tsconfig.json` with `composite: true` and references matching the
+layer graph, and a `README.md` naming its owner section in the architecture.
+
+---
+
+## 4. Interfaces
+
+These are the Phase 0 public interfaces. Signatures follow the specification; additions are
+marked **(new)** and listed in §9.
+
+### 4.1 Time and handles (SIMULATION §2.1, ARCHITECTURE §8)
+
+```ts
+export type SimTime = number & { readonly __brand: 'SimTime' };   // integer ms, safe integer
+export type Duration = number & { readonly __brand: 'Duration' }; // integer ms
+export const TICK = 100 as Duration;
+export const MINUTE = 60_000 as Duration, HOUR = 3_600_000 as Duration, DAY = 86_400_000 as Duration;
+export function simTime(ms: number): SimTime;          // asserts Number.isSafeInteger
+export function nextGrid(now: SimTime): SimTime;       // smallest k·TICK strictly > now
+
+export interface ClockView { readonly now: SimTime; readonly microSteps: number;
+  readonly day: number; readonly timeOfDay: Duration;
+  readonly dayOfWeek: 0|1|2|3|4|5|6; readonly dayKind: 'weekday'|'weekend'|'holiday'; }
+
+export type Handle<T extends string> = number & { readonly __entity: T }; // 24-bit index | 8-bit gen
+export const handleIndex: (h: Handle<any>) => number;
+export const handleGen:   (h: Handle<any>) => number;
+```
+
+In Phase 0 `dayKind` is `weekday`/`weekend` only; holidays arrive with `environment` (Phase 1).
+
+### 4.2 Stores and ownership (ARCHITECTURE §8, SIMULATION §5, ADR-010/011)
+
+```ts
+export type ColumnType = 'u8'|'u16'|'u32'|'i32'|'f64'|'handle';
+export interface TableSchema { readonly name: string; readonly version: number;
+  readonly columns: Readonly<Record<string, ColumnType>>; }
+
+export interface Table<S extends TableSchema> {
+  readonly owner: DomainName;
+  readonly schema: S;
+  alloc(): Handle<S['name']>;                    // free list, grow by doubling
+  free(h: Handle<S['name']>): void;              // bumps generation
+  isLive(h: Handle<S['name']>): boolean;
+  readonly count: number; readonly capacity: number;
+  col<K extends keyof S['columns']>(k: K): MutableColumn<S['columns'][K]>; // owner only (typed token)
+  view(): ReadonlyTable<S>;                      // what other domains receive
+}
+export interface Arena { push(data: ArrayLike<number>): { offset: number; length: number };
+  read(offset: number, length: number): ReadonlyColumnSlice; release(offset: number, length: number): void; }
+```
+
+- **Compile time:** mutable columns are reachable only through the owning domain's
+  `OwnerToken` (received at `register()`); other domains get `ReadonlyTable`, whose columns
+  expose `get(i)` and `length` but no `set`/`fill`/index assignment.
+- **Run time (test/debug builds):** the host wraps each event dispatch and message delivery with an
+  ownership audit: it hashes the columns of every store *not* owned by the dispatching domain before
+  and after, and throws `OwnershipViolation` on change. Sampled (every Nth dispatch, N configurable)
+  because it is expensive; always on in the toy determinism tests. Release builds skip it.
+  (SIMULATION §5 rule 1 says "write guards"; typed-array writes cannot be intercepted cheaply, so
+  the audit is the concrete mechanism, §9 D7.)
+- Tables register with the kernel `StoreRegistry`, which gives snapshotting and hashing a fixed
+  order: `(domain order, registration order)`.
+
+### 4.3 Randomness (SIMULATION §7.1, ADR-008)
+
+```ts
+export type StreamId = number & { readonly __brand: 'StreamId' };
+/** Stateless: the same key always yields the same number in [0,1). 32-bit resolution. */
+export function rand(seed: number, stream: StreamId, entity: number, counter: number): number;
+/** 53-bit resolution variant for values where resolution matters. */
+export function rand53(seed: number, stream: StreamId, entity: number, counter: number): number;
+
+export interface KeyedRng { next(): number; at(counter: number): number; }
+export function keyed(seed: number, stream: StreamId, entity: number, counters: MutableColumn<'u32'>): KeyedRng;
+
+/** Sequential stream for generation; fork(label) derives an independent child from the label. */
+export interface Rng { next(): number; int(lo: number, hi: number): number; fork(label: string): Rng;
+  state(): Uint32Array; } // state() for snapshots
+export function createRng(seed: number, label: string): Rng;
+```
+
+- Keyed: lowbias32-style avalanche over the four words chained (spec choice); `rand53` combines two
+  chained outputs. Counters live in the owner's store, so they are snapshotted and hashed.
+- Sequential: a small-state generator (sfc32) seeded from `hash32(seed, label)`. Used in Phase 0
+  only by tests and the toy domain's setup; it is the generator `worldgen` will use in Phase 1.
+- Stream ids come from a registry in `contracts` so two domains cannot collide.
+
+### 4.4 Scheduler (SIMULATION §3.2, ADR-006)
+
+```ts
+export interface ScheduledEvent { time: SimTime; order: number; seq: number;
+  kind: EventKind; target: number; arg: number; }
+
+export interface Scheduler {
+  schedule(time: SimTime, kind: EventKind, target: number, arg?: number, order?: number): EventHandle;
+  cancel(h: EventHandle): void;                         // O(1): generation bump, skipped on pop
+  reschedule(h: EventHandle, time: SimTime): EventHandle;
+  every(period: Duration, phase: Duration, kind: EventKind, target: number, order?: number): RecurringHandle;
+  cancelRecurring(h: RecurringHandle): void;            // (new)
+  peekTime(): SimTime | number;                         // (new; +Infinity when empty; used by advanceTo)
+  drainAt(t: SimTime, dispatch: (e: ScheduledEvent) => void): number;  // (new; replaces drainUntil, §9 D2)
+  readonly size: number; readonly seq: number;
+}
+```
+
+- Ordering is the total order `(time, order, seq)`. `seq` is a global monotonic counter stored in
+  the scheduler state (snapshotted).
+- `drainAt(t)` pops every live event with `time === t` that is in the queue when the call starts,
+  in `(order, seq)` order. Events scheduled at `t` by handlers during the drain are queued and run in
+  the *next pass* of the same instant (SIMULATION §3.3 step 2). Scheduling into the past
+  (`time < now`) throws.
+- Far queue: events more than 1 game hour ahead go into hour buckets (a calendar keyed by
+  `floor(time / HOUR)`), migrated into the heap when `peekTime()` would otherwise cross the bucket
+  boundary. Migration is deterministic because it preserves `seq`.
+- Arena: SoA columns `time f64, order u16, seq f64, kind u16, target u32, arg u32, gen u8` plus a free
+  list; the heap stores arena slots. Serialized as columns.
+
+### 4.5 Messages and commands (ARCHITECTURE §7.1, SIMULATION §6)
+
+```ts
+export interface MessageBus {
+  register<K extends MessageKind>(kind: K, owner: DomainName): void;      // closed registry
+  subscribe<K extends MessageKind>(kind: K, sub: DomainName, h: (m: Message<K>) => void): void;
+  send<K extends MessageKind>(kind: K, payload: PayloadOf<K>): void;      // stamped time + seq
+  flush(t: SimTime): number;          // delivers in (seq, subscription order); depth limit 8
+  readonly pending: number;           // always 0 between instants (asserted)
+}
+
+export interface CommandQueue {
+  submit(cmd: Command, receivedAt: SimTime): StampedCommand;  // applyAt = receivedAt + 1 ms (§9 D1)
+  nextDueTime(): SimTime | number;                      // +Infinity when empty
+  takeDue(t: SimTime): readonly StampedCommand[];             // in (applyAt, cseq) order
+}
+export interface StampedCommand { readonly applyAt: SimTime; readonly cseq: number; readonly cmd: Command; }
+export interface CommandLog { append(c: StampedCommand): void; entries(): Iterable<StampedCommand>;
+  toNdjson(): string; }
+export function commandLogFromNdjson(s: string): Result<CommandLog, CommandLogError>;
+```
+
+- Subscriptions are fixed at `register()` time; delivery order is subscription order, which is
+  domain construction order (ARCHITECTURE §7.1).
+- Commands that are not part of the deterministic identity (`setSpeed`, `pause`, `resume`) bypass
+  the queue and act on the host's pacing loop; everything else is logged.
+
+### 4.6 Hashing and snapshots (SIMULATION §7.4, §8; ADR-023)
+
+```ts
+export function xxhash32(bytes: Uint8Array, seed?: number): number;
+export interface StateHash { global: number; perDomain: ReadonlyMap<DomainName, number>; }
+export function hashState(registry: StoreRegistry, extras: HashContributor[]): StateHash;
+
+export interface SnapshotWriter { header(h: SnapshotHeader): void;
+  chunk(id: ChunkId, schemaVersion: number, bytes: Uint8Array): void;
+  finish(codec: 'none'|'deflate'): Promise<Uint8Array>; }
+export interface SnapshotReader { readonly header: SnapshotHeader;
+  chunk(id: ChunkId): { schemaVersion: number; bytes: Uint8Array } | undefined; }
+export function readSnapshot(bytes: Uint8Array): Promise<Result<SnapshotReader, SnapshotError>>;
+```
+
+- Hash: xxHash32 (SIMULATION §7.4 allows FNV-1a or xxHash32; xxHash32 is faster on typed-array
+  bytes). Implemented in-house, tested against published test vectors. Byte order is
+  little-endian; the host asserts a little-endian platform at start-up.
+- Global hash = xxHash32 over the ordered list of `(domain id, store id, column id, column hash)`,
+  plus scheduler state, message seq, command cursor and clock.
+- CSSNAP layout exactly as SIMULATION §8.1. Phase 0 has no world, so `worldHash = 0` and data-pack
+  ids are the test pack's. Every chunk has a CRC32 and schema version; the reader validates magic,
+  format version, lengths, bounds and CRCs before any allocation sized from the file (save files are
+  untrusted input, ARCHITECTURE §11).
+- Compression: `CompressionStream('deflate-raw')` in both Node 24 and browsers. Snapshots are taken
+  only between instants (after step 5), when the message queue is empty (SIMULATION §8.3).
+- Migration: `migrate.ts` holds per-chunk `(fromVersion → toVersion)` functions; Phase 0 ships the
+  mechanism and one test migration on a toy chunk. A golden schema manifest test fails on any
+  unversioned column change (SIMULATION §8.2).
+
+### 4.7 Domain contract and host (ARCHITECTURE §6.10, SIMULATION §3.3)
+
+```ts
+export interface DomainModule {
+  readonly name: DomainName;
+  readonly order: number;                 // same-time order class (SIMULATION §3.3)
+  register(ctx: RegisterContext): void;   // tables, event kinds + handlers, message kinds,
+                                          // subscriptions, command kinds, micro participation
+  init(ctx: InitContext): void;           // build initial state from config + seed
+  extraChunks?(): SnapshotChunkCodec[];   // state not in tables (rare)
+  checkInvariants(ctx: InvariantContext): InvariantReport;
+}
+
+export interface MicroParticipant {       // (new, §9 D3) mobility is the only real one, from Phase 3
+  active(): boolean;
+  step(t: SimTime): void;                 // integrate [t − TICK, t]
+  resolveBoundaries(t: SimTime): void;
+}
+
+export interface SimHost {
+  readonly clock: ClockView;
+  advanceTo(target: SimTime, budget: WallBudget): AdvanceResult;
+  submit(cmd: Command): void;
+  stateHash(): StateHash;
+  save(): Promise<Uint8Array>;
+  telemetry(): TelemetrySnapshot;
+}
+export function createSimHost(config: SimConfig, domains: readonly DomainModule[],
+  opts?: { snapshot?: Uint8Array; commandLog?: CommandLog; audit?: AuditMode }): Promise<SimHost>;
+```
+
+`advanceTo` is the SIMULATION §3.3 pseudocode, with the micro calls going through the registered
+`MicroParticipant`s in registration order and `fidelity.applyPending` a no-op hook in Phase 0.
+
+**Housekeeping (§9 D4):** a recurring kernel-owned DES event every game minute (order 1000) only
+*sets a flag*. The host computes the state hash and samples invariants after step 5 of that instant,
+so the hash covers same-time events scheduled later in the instant.
+
+**Pacing (SIMULATION §2.2):** `owed += wallElapsed × speed`; `target = now + min(owed, maxBacklog)`;
+`advanceTo(target, sliceBudget)`; telemetry reports achieved speed and "speed limited". Wall time is
+read only in the host adapters (`node-host.ts`, `worker-host.ts`), never in kernel or domains.
+
+---
+
+## 5. Task breakdown
+
+Sizes: S ≤ 1 day, M 2–3 days, L 4–5 days of focused work. Each task ends with its tests green.
+Tasks are grouped into reviewable PRs into `v3-development`.
+
+| ID | Task | Depends on | Size | Spec | Done when |
+| --- | --- | --- | --- | --- | --- |
+| **PR A — workspace and guard rails** |||||
+| T0.1 | Workspace: pnpm, root scripts, TS 7 project refs, `tsconfig.base.json`, `.node-version`; toolchain compatibility spike (TS 7 × typescript-eslint × Vitest) | — | S | ADR-002, ADR-024 | `pnpm build` and `pnpm test` run on an empty package |
+| T0.2 | ESLint flat config with layer-scoped bans; `tools/lint-fixtures` with one violation per ban | T0.1 | S | ARCH §5 r5, ADR-009 | Each fixture fails lint; clean tree passes |
+| T0.3 | dependency-cruiser with the full §5.1 graph (incl. future packages), cycle ban, `ports.ts`-only cross-domain imports, `testkit` only from tests/apps/tools | T0.1 | S | ARCH §5 r1–4 | A deliberate cross-layer import fixture fails CI (A0-4) |
+| T0.4 | Vitest workspace, fast-check, coverage thresholds (kernel ≥ 90% lines), Playwright skeleton | T0.1 | S | ADR-026 | Sample unit, property and e2e tests run |
+| T0.5 | CI: `ci.yml` (install, build, lint, depcruise, unit+property short, determinism short, bench smoke), `nightly.yml` (long property runs, RNG battery long, cross-process + Chrome determinism, G0 bench vs runner baseline) | T0.2–T0.4 | S | ROADMAP §4, PERF §9 | Green on PR; negative-fixture job proves rules bite |
+| **PR B — kernel primitives** |||||
+| T1.1 | `time`, `ids`, `result`, `errors`, `log` (ring buffer, sim-time stamped) | T0.1 | S | SIM §2.1, ARCH §8, §11 | Unit tests incl. handle generation wrap, safe-integer guards |
+| T1.2 | `collections`: `DetMap` (insertion-ordered by construction), `HandleSet` (bitset + dense list), `IntQueue` | T1.1 | S | SIM §7.2 | Property: iteration order independent of deletion history where specified |
+| T1.3 | `dmath` | T0.1 | M | SIM §7.3, ADR-009 | ≤ 2 ulp vs `Math.*` over 10⁶ sampled inputs per function + golden bit vectors (same bits in Node and Chrome) |
+| T1.4 | `rng`: keyed + sequential + statistical battery | T1.1 | M | SIM §7.1, ADR-008 | A0-3: battery passes (§6.3) |
+| **PR C — stores, hashing, ownership** |||||
+| T2.1 | `store`: tables, columns, free list, grow-by-doubling, arenas, read-only views, `OwnerToken` | T1.1, T1.2 | M | ARCH §8, ADR-010/011 | Unit + property (alloc/free sequences keep invariants) |
+| T2.2 | `hash`: xxHash32 + state hash over registry | T2.1 | S | SIM §7.4 | Published vectors pass; hash independent of capacity slack (only live range hashed) |
+| T2.3 | Ownership audit (debug/test) | T2.1, T2.2 | S | SIM §5 r1 | Foreign write in a fixture throws `OwnershipViolation` |
+| **PR D — scheduling, messages, commands** |||||
+| T3.1 | Scheduler arena + 4-ary heap | T2.1 | M | SIM §3.2 | Property: pop order equals sort by `(time, order, seq)` for random schedule/cancel/reschedule mixes |
+| T3.2 | Far queue + migration; recurring events | T3.1 | M | SIM §3.2 | Property: heap-only and heap+far-queue configurations pop identical sequences |
+| T3.3 | Message bus + registry; command queue + NDJSON command log | T1.1 | S | ARCH §7.1, SIM §6 | Delivery order, depth-limit and replay-equality tests |
+| **PR E — snapshots** |||||
+| T4.1 | CSSNAP writer/reader, CRC32, codec, header, migrations, schema manifest | T2.1, T3.2, T3.3 | M | SIM §8, ADR-023 | Round-trip property; corrupted/truncated/oversized inputs rejected without crash (fuzz) |
+| **PR F — contracts, data, protocol** |||||
+| T5.1 | `contracts`: `DomainName`, order classes, kind registries (types + registry builders) | T1.1 | S | ARCH §5 | Compiles; no domain-specific kinds |
+| T5.2 | `data`: pack manifest schema (Zod), loader, canonical-JSON pack hash, one test pack | T0.1 | S | ADR-025 | Invalid pack rejected with path-specific errors; hash stable across key order |
+| T5.3 | `protocol`: Phase 0 `Command` subset, `FrameHeader`, `QueryEnvelope`, `EventLogRecord` | T5.1 | S | SIM §6, §9; ARCH §9 | Type tests; structured-clone round-trip |
+| **PR G — host and toy domain** |||||
+| T6.1 | `sim-host` composition, domain registry, `advanceTo`, `MicroParticipant`, housekeeping, `SimConfig` identity | T3.*, T4.1, T5.* | L | SIM §3.3, ARCH §6.10 | Scheduler/loop tests in §6.2 pass |
+| T6.2 | `testkit`: toy domain (§6.1) and toy micro participant; synthetic 50k-row stores | T6.1 | M | ROADMAP A0-1 | Toy runs 1 game day headless |
+| T6.3 | Save/load through host (between instants), command-log replay | T6.1, T4.1 | M | SIM §6, §8 | SD-3 on toy domain |
+| T6.4 | `NodeHost` + pacing loop + telemetry | T6.1 | S | SIM §2.2 | SD-4 on toy domain |
+| **PR H — headless CLI and determinism tooling** |||||
+| T7.1 | `apps/headless`: `run`, `verify --determinism` (same-process, cross-process, save/load), `bench` | T6.* | M | SIM §10 | A0-1 |
+| T7.2 | `tools/determinism-diff`: bisect by game time, then by store column | T7.1 | S | SIM §7.4 | Finds an injected divergence to the minute and column |
+| **PR I — worker and browser shell** |||||
+| T8.1 | `WorkerHost` + `worker-entry`; `apps/web` DOM clock, speed buttons (pause, 1×, 5×, 600×), achieved speed | T6.4 | M | ADR-003, A0-5 | A0-5 Playwright test |
+| T8.2 | Chrome determinism: toy run in headless Chromium worker, hash compared with Node | T8.1, T7.1 | S | SD-2 | Nightly job green |
+| **PR J — benchmarks and gate G0** |||||
+| T9.1 | `tools/bench` harness: warm-up, iterations, median/p95, GC counts, machine fingerprint, JSON output, compare vs baseline | T6.* | M | PERF §8, §9 | Stable within ±5% across 5 runs on one machine |
+| T9.2 | G0 suite (§7) + reference run on the M1 Pro + `docs/implementation/PHASE_0_REPORT.md` | T9.1 | S | PERF §12 G0 | Report filed with [M] numbers and pass/fail per gate |
+
+```mermaid
+flowchart LR
+  A["PR A\nworkspace, lint,\ndepcruise, CI"] --> B["PR B\ntime, ids,\ncollections, dmath, rng"]
+  B --> C["PR C\nstores, hash,\nownership"]
+  C --> D["PR D\nscheduler, messages,\ncommands"]
+  D --> E["PR E\nsnapshots"]
+  B --> F["PR F\ncontracts, data,\nprotocol"]
+  E --> G["PR G\nsim-host,\ntoy domain"]
+  F --> G
+  G --> H["PR H\nheadless CLI,\ndeterminism-diff"]
+  G --> I["PR I\nworker + web clock"]
+  H --> J["PR J\nbenchmarks, G0"]
+  I --> J
+```
+
+Critical path: A → B → C → D → E → G → H → J. PR F and PR I can proceed in parallel with D/E and H.
+
+---
+
+## 6. Test plan
+
+### 6.1 The toy domain (`testkit`, test-only)
+
+Deterministic but busy enough to catch ordering bugs:
+
+- `N` agents (default 10,000) in a SoA table: `counter u32`, `energy f64`, `pings u32`, `rngCtr u32`.
+- Event `act` per agent: draws from `rand(seed, TOY_ACT, agent, rngCtr++)`; schedules its next `act`
+  at `now + delay` where `delay` is exponential (via `dmath.log`), rounded to whole ms, with a 5%
+  chance of delay 0 (same-time cascade); 20% chance to `send(ToyPing{to})` to a keyed-random agent.
+- Subscriber updates `energy` of the recipient and occasionally schedules an event at the current
+  time with a lower `order` than the sender (tests the pass rule).
+- Recurring event every 15 game minutes (tests `every`), cancellations of 3% of pending events
+  (tests lazy cancel), and an occasional far-future event > 1 h (tests the far queue).
+- Toy micro participant: 500 particles active only in configured windows; positions integrated
+  with `dmath.sin/cos` per micro step (tests grid alignment and the micro/event order at shared
+  instants).
+- Toy command `poke{agent}` (tests command stamping and replay).
+- Invariants: `sum(pings)` equals messages delivered; every agent has exactly one pending `act`.
+
+### 6.2 Test matrix
+
+| Area | Tests | Tier |
+| --- | --- | --- |
+| Clock | `nextGrid`; day/time-of-day/day-of-week maths across epochs; safe-integer limits | unit |
+| Scheduler ordering | Property: random interleavings of schedule/cancel/reschedule/every → pop sequence equals reference model sorted by `(time, order, seq)`; far queue equivalent to heap-only; same-time insertion during drain runs in next pass; past-time schedule throws | property (PR short 1k runs, nightly 100k) |
+| Scheduler correctness at scale | 10⁶ events with duplicate timestamps; cancel half; drain; zero leaks in arena | unit + bench |
+| Advance loop | Events processed at exact timestamps; micro step precedes events at shared grid instants; off-grid materialisation waits for grid; empty instants (target-only) change no state; `MAX_SAME_TIME_PASSES` overflow continues deterministically | unit |
+| SD-9 equivalence | Toy day with micro inactive: "force grid step every 100 ms" vs "jump between events" → identical minute hashes | PR |
+| SD-10 | All-inactive toy day: zero micro steps; instants ≤ 1.1 × distinct event timestamps (+ housekeeping) | PR |
+| Determinism A0-1 / SD-1 | Same config twice in one process; two Node processes; paced at 1× and 5× (simulated wall clock) vs headless → identical hashes every game minute | PR (2 game hours), nightly (3 game days) |
+| Save/load SD-3 / A0-1 | Save at random instants (property) and at fixed checkpoints, load into a fresh host, continue → hash equal to uninterrupted run at every later minute; with and without pending commands, far-queue events, recurring events, mid-cascade boundaries | PR + nightly |
+| Snapshot robustness | Round-trip for every column type; truncated, bit-flipped, wrong-version and oversized-length files rejected with `SnapshotError`, no throw, no huge allocation; schema manifest golden | PR (fuzz 1k), nightly (fuzz 100k) |
+| Commands | Live run with commands vs replay from command log → identical hashes; `setSpeed`/pause do not change hashes | PR |
+| Ownership | Foreign write detected; owner write allowed; read-only view has no mutators (type test) | PR |
+| Throttling SD-4 | Slice budget 25% → achieved speed lower, hashes identical | PR |
+| RNG battery A0-3 | §6.3 | PR short, nightly long |
+| dmath | Accuracy and golden bit vectors; Node vs Chrome bit equality | PR / nightly |
+| Lint and boundaries A0-4 | Negative fixtures must fail | PR |
+| Browser A0-5 | Worker boots; clock advances at 1×/5×/600×; achieved-speed telemetry within ±10% of requested when not limited; pause stops game time; resume continues; no console errors | PR (smoke) |
+
+### 6.3 RNG statistical battery (A0-3)
+
+For `rand` and `rand53`, keyed over consecutive and random keys:
+
+- chi-square uniformity over 1,024 bins (p in [0.001, 0.999]);
+- lag-1..8 serial correlation |r| < 0.002 at n = 10⁶;
+- cross-key independence: correlation between adjacent `entity`, adjacent `stream` and adjacent
+  `counter` sequences |r| < 0.002;
+- avalanche: flipping any input bit flips each output bit with probability 0.5 ± 0.01;
+- monobit and runs tests on the bit stream.
+
+PR tier uses 10⁶ draws per test with a fixed seed set; nightly uses 10⁸ and rotating seeds (the
+seed is printed on failure). Thresholds are chosen so a correct generator fails < 1 in 1,000 runs;
+a failure is re-run once with the same seed before it is reported, so flakiness is visible.
+
+---
+
+## 7. Benchmarks and the M1 Pro reference (PERFORMANCE §8, §9, §12 G0)
+
+### 7.1 G0 suite
+
+| Bench | What | Gate [T] | Spec |
+| --- | --- | --- | --- |
+| `sched-1e6` | Schedule 10⁶ events (random times over 1 game day, 10% duplicates), drain all | ≤ 1.5 s | A0-2, SD-6 |
+| `advance-sparse` | `advanceTo` over 10⁶ sparse no-op events, micro inactive | per-instant overhead ≤ 2 µs | G0 |
+| `advance-equivalence-cost` | Same with forced 100 ms grid, to show the cost the next-event loop avoids | reported only | SIM §3.4 |
+| `snapshot-50k` | Save and load synthetic stores sized like 50k citizens (≈ 25–30 MB raw: 50k rows × 40 f64/u32 columns + arenas) | save ≤ 1.5 s, load ≤ 3 s; size reported (synthetic data does not compress like real data, so no size gate) | G0, SD-7 (partial) |
+| `hash-50k` | Global state hash of the same stores | reported; informs minute-hash budget | SIM §7.4 |
+| `rng-throughput` | `rand` and `rand53` per second | reported | — |
+| `toy-day` | 10k toy agents, 1 game day headless | reported (no gate in Phase 0) | A0-1 |
+
+### 7.2 Method
+
+- Node 24 LTS pinned; run with `--expose-gc`; GC before each sample; 3 warm-up + 10 measured
+  iterations; report min, median, p95, GC count and heap delta.
+- Every result file records: commit SHA, Node version, OS, CPU model, core count, power source
+  (macOS `pmset`), and a `machineId` label.
+- Results are JSON in `bench-results/<machineId>/<date>-<sha>.json`. `bench-results/local/` stays
+  git-ignored.
+- **Reference results** (`reference-m1pro`) are produced on the M1 Pro 16 GB, on mains power, with
+  other apps closed, by one command: `pnpm bench:reference`. They decide gate pass/fail and replace
+  [E] values with [M] values in `PERFORMANCE_STRATEGY.md` (PERF §12). The owner runs it at the
+  end of PR J (Q1, §10); the procedure is in §7.3.
+- **CI** cannot run on an M1 Pro. CI benchmarks compare against a baseline recorded on the same
+  runner type (PERF §9 "relative gates"): PR tier runs a smoke subset with no gate; nightly runs the
+  full G0 suite with a +10% regression gate against the runner baseline.
+
+### 7.3 Reference run procedure (owner, M1 Pro, end of PR J)
+
+1. In a fresh clone checked out at the PR J head commit, on mains power with other apps closed:
+   `pnpm install --frozen-lockfile && pnpm bench:reference`.
+2. The command builds, runs the full G0 suite (§7.1) and writes exactly **one file**:
+   `bench-results/reference-m1pro/<YYYY-MM-DD>-<short-sha>.json`. It also prints a one-screen
+   summary with PASS/FAIL per gate. It refuses to run with uncommitted changes or on battery power,
+   so every result is tied to a commit.
+3. **What to hand back:** that one JSON file, either attached to a comment on PR J or committed on
+   the PR J branch. Nothing else from the Mac is needed. The file contains only the machine
+   fingerprint (§7.2), commit SHA and timings; no paths, user names or environment variables.
+4. The implementer then records the numbers in `PHASE_0_REPORT.md` and updates the [E] values
+   the run makes measurable. The clone can be deleted afterwards.
+
+---
+
+## 8. Acceptance criteria for Phase 0
+
+Phase 0 is done when all of the following hold on `v3-development`:
+
+| ID | Criterion | Source | Evidence |
+| --- | --- | --- | --- |
+| A0-1 | `cityscape verify --determinism` passes for the toy domain (10k agents) across 2 processes and save/load mid-run | ROADMAP | CI log |
+| A0-2 | Scheduler: 10⁶ events drain ≤ 1.5 s on the M1 Pro; ordering property tests pass | ROADMAP, SD-6 | Reference JSON + CI |
+| A0-3 | Keyed RNG passes the §6.3 battery in CI | ROADMAP | CI log |
+| A0-4 | Dependency rules and lint bans enforced; deliberate violations fail CI | ROADMAP | CI negative job |
+| A0-5 | Worker host runs at 1×/5×/600× with correct achieved-speed telemetry; pause/resume works | ROADMAP | Playwright test |
+| P0-6 | SD-1, SD-3, SD-4, SD-9, SD-10 pass on the toy domain | SIM §12 | CI |
+| P0-7 | Snapshot reader rejects malformed input without crashing (fuzz) | ARCH §11, SIM §8 | CI |
+| P0-8 | Per-instant loop overhead ≤ 2 µs and `snapshot-50k` save ≤ 1.5 s / load ≤ 3 s on the M1 Pro | PERF §12 G0 | Reference JSON |
+| P0-9 | Node and headless Chrome produce identical toy hashes (3 game days) | SD-2 | Nightly |
+| P0-10 | No package imports `assets/`, V2 code or a not-yet-allowed layer; `assets/` and `docs/v2-audit/` unchanged | Owner constraints | depcruise + `git diff --stat` |
+| P0-11 | `PHASE_0_REPORT.md` filed: measured numbers, gate results, any fallback taken, spec updates made | PERF §12, ROADMAP §5 | PR |
+
+A gate failure does not silently pass: the report states the measurement and the fallback from
+PERF §12 (e.g. calendar queue instead of heap; column codec tuning).
+
+---
+
+## 9. Deviations and clarifications (approved 2026-12-13)
+
+Each is small, but each changes or sharpens what the specification says. If approved, the spec
+documents are updated in the same PR as the code (ROADMAP §5).
+
+| ID | Topic | Specification says | Plan proposes | Why |
+| --- | --- | --- | --- | --- |
+| D1 | Command timing | SIM §6: commands are stamped with the current `now` and "applied at the next instant ≥ that time". | Stamp `applyAt = now + 1 ms` (strictly after the last processed instant) and log `applyAt`. | With `≥ now`, a live run applies the command *after* the events already drained at `now`, but a replay that has the command queued from the start would apply it *before* them. Same log, different result. `now + 1` makes live and replay identical. |
+| D2 | Scheduler interface | SIM §3.2 lists `drainUntil(t, …)`; the §3.3 pseudocode calls `peekTime()` and `drainAt(t, …)`. | Interface is `peekTime` + `drainAt` (+ `cancelRecurring`); `drainUntil` removed. | Align the interface with the advance-loop contract. |
+| D3 | Micro hook | SIM §3.3 pseudocode calls `mobility.microStep` directly. | Host calls registered `MicroParticipant`s; `mobility` registers in Phase 3. | Phase 0 has no mobility; keeps `sim-host` free of a hard mobility dependency and lets the toy domain test grid logic. Same order and semantics. |
+| D4 | When the minute hash is taken | SIM §7.4: "a recurring housekeeping DES event". | The event only sets a flag; the hash is computed after step 5 of that instant. | Same-time events scheduled during the instant would otherwise run after the hash. |
+| D5 | Toy domain package | Not in ARCH §5. | New `packages/testkit` (test fixtures only); importable only from tests, `apps/headless` (`verify`, `bench`) and `tools`; enforced by depcruise. | ROADMAP A0-1 needs a toy domain; it must not look like a real domain. |
+| D6 | `apps/web` in Phase 0 | ROADMAP: "boots a worker and shows the clock". | DOM text only: clock, speed buttons, achieved speed. No `presentation`, `ui` package, Three.js or canvas. | Honours "no rendering in Phase 0". |
+| D7 | Ownership enforcement | SIM §5: "debug builds wrap stores with write guards". | Compile-time owner tokens + read-only views, and a sampled before/after column audit in debug/test builds. | Typed-array writes cannot be intercepted cheaply; the audit is the practical guard. |
+| D8 | Hash function | SIM §7.4: "FNV-1a/xxHash32". | xxHash32 only. | Faster on bytes; one algorithm keeps golden hashes simple. |
+
+---
+
+## 10. Open questions for the owner
+
+| ID | Question | Status |
+| --- | --- | --- |
+| Q1 | Who runs the reference M1 Pro benchmarks? | **Answered** (PR #2 comment): the owner runs `pnpm bench:reference` on the M1 Pro at the end of PR J and returns the one JSON file described in §7.3. |
+| Q2 | Where does implementation run? | **Answered** (PR #2 comment): primarily in cloud sessions on `claude/*` branches with the reviewable PRs in §5. Fallback to the owner's server (HP NAS) only when a task cannot be done reliably in the cloud (missing permissions or tooling, session limits, e.g. workflow files, R3). The fallback uses the same Git history, branches, PRs, tests and reviews; no separate or untracked implementation path. |
+| Q3 | Approve D1–D8? | **Approved** by the owner on 2026-12-13. Each is written into the architecture docs in PR A, before the code that relies on it. |
+
+---
+
+## 11. Risks
+
+| # | Risk | Mitigation |
+| --- | --- | --- |
+| R1 | TypeScript 7 toolchain compatibility (typescript-eslint, dependency-cruiser and Vitest with the native compiler). | T0.1 spike first. Fallback: keep TS 7 for builds and pin a supported TypeScript version only as the lint parser dependency. Record the outcome in the PR. |
+| R2 | `dmath` accuracy vs. speed trade-off. | Accept ≤ 2 ulp; benchmark; functions are pure so they can be swapped without touching callers. |
+| R3 | Pushing `.github/workflows/*` from a cloud session may need a token scope the session lacks. | Push workflows from the server clone (authenticated `gh`) if refused; everything else from the cloud. |
+| R4 | Shared CI runners are noisy, so benchmark gates flap. | Relative gates on nightly only, median of 10, re-run once on failure before reporting. |
+| R5 | Scope creep into Phase 1 (e.g. "just a little world"). | Out-of-scope table in §1; depcruise has no allowance for domain packages in Phase 0. |
+
+---
+
+## 12. What happens after approval
+
+1. PR #1 (architecture) is approved and merged into `v3-development`; ADRs move from Proposed to
+   Accepted only when you say so.
+2. This plan is approved, including the owner's decision on D1–D8 (Q3); approved deviations are written into
+   the architecture docs in PR A.
+3. PRs A → J are opened in order, each linked to its tasks here and reviewed before merge.
+4. Phase 0 closes with `PHASE_0_REPORT.md` and tag `v3.0.0-alpha.0` (ROADMAP §1 milestone M0).
