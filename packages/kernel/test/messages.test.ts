@@ -235,6 +235,23 @@ describe('MessageBus', () => {
     expect(inside.bus.hash()).not.toBe(outside.bus.hash());
   });
 
+  it('hash encoding is unambiguous for delimiter-bearing payload keys (review on PR #6)', () => {
+    type W = { a: Record<string, number> };
+    const hashOf = (payload: Record<string, number>) => {
+      const clock = new SimClock();
+      const bus = new MessageBus<W>(clock);
+      bus.register('a', 'alpha');
+      bus.seal();
+      bus.send('a', payload);
+      return bus.hash();
+    };
+    expect(hashOf({ 'x=1;y': 2 })).not.toBe(hashOf({ x: 1, y: 2 }));
+    expect(hashOf({ 'a;1': 2 })).not.toBe(hashOf({ a: 1, '1': 2 }));
+    expect(hashOf({ '': 1 })).not.toBe(hashOf({ ' ': 1 }));
+    // Key insertion order is still irrelevant, including for unusual keys.
+    expect(hashOf({ 'x=1;y': 2, b: 3, '9': 4 })).toBe(hashOf({ '9': 4, b: 3, 'x=1;y': 2 }));
+  });
+
   it('hash covers seq and pending messages', () => {
     const a = setup();
     const b = setup();

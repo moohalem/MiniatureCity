@@ -165,15 +165,17 @@ export class MessageBus<M extends PayloadMap> {
    * Digest of the bus state (a `HashContributor` for the host): `seq`, and for every pending message
    * everything that decides its future delivery: seq, time, causal depth, kind, source and payload
    * (keys sorted, so key insertion order does not matter; `-0` is distinguished from `0`).
+   * The encoding is unambiguous: every string (kind, source, key) is length-prefixed, the key count
+   * is written, and numbers use their shortest round-trip text, which never contains `;`.
    */
   hash(): number {
     let text = `${this.#seq};${this.pending}`;
     for (let i = this.#head; i < this.#queue.length; i++) {
       const q = this.#queue[i] as Queued;
       const m = q.msg;
-      text += `\n${m.seq};${m.time};${q.depth};${m.kind};${m.source}`;
       const keys = Object.keys(m.payload).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-      for (const k of keys) text += `;${k}=${numberText(m.payload[k] ?? 0)}`;
+      text += `\n${m.seq};${m.time};${q.depth};${lp(m.kind)};${lp(m.source)};${keys.length}`;
+      for (const k of keys) text += `;${lp(k)};${numberText(m.payload[k] ?? 0)}`;
     }
     const units = new Uint16Array(text.length); // UTF-16 code units, little-endian bytes
     for (let i = 0; i < text.length; i++) units[i] = text.charCodeAt(i);
@@ -189,6 +191,11 @@ export class MessageBus<M extends PayloadMap> {
   #requireOpen(): void {
     if (this.#sealed) throw new KernelError('state', 'message bus is sealed');
   }
+}
+
+/** Length-prefixed string: `<UTF-16 length>:<text>`. */
+function lp(s: string): string {
+  return `${s.length}:${s}`;
 }
 
 /** Exact text of a finite double (shortest round-trip form), keeping the sign of zero. */

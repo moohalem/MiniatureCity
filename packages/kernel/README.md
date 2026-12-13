@@ -130,7 +130,7 @@ Specified in SIMULATION §3.2–3.3 and §6, ARCHITECTURE §7.1, ADR-006, PHASE_
 - **Stale handles:** payload handles may be stale on delivery. Subscribers check them with the
   owner's view (`view.isLive(h)`).
 - `hash()` covers `seq` and, for each pending message, its seq, time, causal depth, kind, source
-  and payload (keys sorted, `-0` distinct from `0`).
+  and payload (keys sorted, `-0` distinct from `0`), in an unambiguous length-prefixed encoding.
 - **Errors:** a handler exception propagates out of `flush`. Later messages stay queued, and the
   host halts the run.
 
