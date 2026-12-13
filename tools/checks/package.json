@@ -1,0 +1,19 @@
+{
+  "name": "@cityscape/checks",
+  "private": true,
+  "type": "module",
+  "description": "Repository guard-rail checks: proves lint and dependency rules reject deliberate violations (PHASE_0_PLAN.md A0-4).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "cityscape-checks": "./dist/src/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}

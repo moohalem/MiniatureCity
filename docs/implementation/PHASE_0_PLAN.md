@@ -572,7 +572,7 @@ documents are updated in the same PR as the code (ROADMAP §5).
 
 | # | Risk | Mitigation |
 | --- | --- | --- |
-| R1 | TypeScript 7 toolchain compatibility (typescript-eslint, dependency-cruiser and Vitest with the native compiler). | T0.1 spike first. Fallback: keep TS 7 for builds and pin a supported TypeScript version only as the lint parser dependency. Record the outcome in the PR. |
+| R1 | TypeScript 7 toolchain compatibility (typescript-eslint, dependency-cruiser and Vitest with the native compiler). | **Outcome (PR A):** TS 7 builds and project references work; Vitest needs no TypeScript. TS 7 has no JS compiler API, so typescript-eslint 8.75 (peer `<6.1`) and dependency-cruiser 18.9 cannot use it. `tools/lint` pins `typescript@6.0.3` as their parser only; builds and type checks stay on TS 7 with no option weakened (`tools/lint/README.md`). |
 | R2 | `dmath` accuracy vs. speed trade-off. | Accept ≤ 2 ulp; benchmark; functions are pure so they can be swapped without touching callers. |
 | R3 | Pushing `.github/workflows/*` from a cloud session may need a token scope the session lacks. | Push workflows from the server clone (authenticated `gh`) if refused; everything else from the cloud. |
 | R4 | Shared CI runners are noisy, so benchmark gates flap. | Relative gates on nightly only, median of 10, re-run once on failure before reporting. |

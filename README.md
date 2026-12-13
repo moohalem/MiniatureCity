@@ -4,9 +4,9 @@ Cityscape 3.0 is a living, autonomous city simulator: a procedurally generated c
 whose citizens live, work, study, shop, travel and react to events on their own,
 presented with the visual ambition of Version 2.
 
-**Status:** architecture design. There is no Version 3 code yet. The architecture
-specification is written first, in `docs/architecture/`, and implementation starts
-only after it is approved.
+**Status:** Phase 0 (foundations). The architecture specification in
+`docs/architecture/` is approved as the implementation baseline; the Phase 0 plan is
+`docs/implementation/PHASE_0_PLAN.md`.
 
 ## Version 2
 
@@ -30,6 +30,7 @@ convenience: anything taken from Version 2 is re-justified first, and recorded i
 ```
 docs/
   architecture/     Version 3 architecture specification (authoritative)
+  implementation/   Phase plans and reports
   v2-audit/         Audit of Version 2 assets, algorithms and lessons
 assets/
   v2-reference/     Version 2 files kept as visual and technical reference only
@@ -42,3 +43,21 @@ tools/              Benchmarks, verification and build tooling
 Reusable assets live under `assets/`, never next to code, and legacy simulation
 code is not copied into this branch at all. To read Version 2 code, use the tag:
 `git show v2.0-final:src/simulation/Simulation.ts`.
+
+## Development
+
+Requires Node 24 (`.node-version`) and pnpm (version pinned in `package.json`).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build            # TypeScript 7, project references
+pnpm lint             # ESLint, including layer-scoped determinism bans
+pnpm deps             # dependency-cruiser: the architecture's layer graph
+pnpm test             # Vitest unit + property tests (fast-check)
+pnpm test:e2e         # Playwright (browser harness)
+pnpm verify:fixtures  # proves lint and dependency rules reject deliberate violations
+pnpm check            # build + lint + deps + test + fixtures
+```
+
+`tools/lint/README.md` explains why the lint toolchain pins a TypeScript 6 parser while
+the project builds with TypeScript 7.
