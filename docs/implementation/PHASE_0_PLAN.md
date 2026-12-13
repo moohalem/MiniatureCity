@@ -495,11 +495,25 @@ a failure is re-run once with the same seed before it is reported, so flakiness 
   git-ignored.
 - **Reference results** (`reference-m1pro`) are produced on the M1 Pro 16 GB, on mains power, with
   other apps closed, by one command: `pnpm bench:reference`. They decide gate pass/fail and replace
-  [E] values with [M] values in `PERFORMANCE_STRATEGY.md` (PERF §12). Who runs this is open
-  question Q1 (§10).
+  [E] values with [M] values in `PERFORMANCE_STRATEGY.md` (PERF §12). The owner runs it at the
+  end of PR J (Q1, §10); the procedure is in §7.3.
 - **CI** cannot run on an M1 Pro. CI benchmarks compare against a baseline recorded on the same
   runner type (PERF §9 "relative gates"): PR tier runs a smoke subset with no gate; nightly runs the
   full G0 suite with a +10% regression gate against the runner baseline.
+
+### 7.3 Reference run procedure (owner, M1 Pro, end of PR J)
+
+1. In a fresh clone checked out at the PR J head commit, on mains power with other apps closed:
+   `pnpm install --frozen-lockfile && pnpm bench:reference`.
+2. The command builds, runs the full G0 suite (§7.1) and writes exactly **one file**:
+   `bench-results/reference-m1pro/<YYYY-MM-DD>-<short-sha>.json`. It also prints a one-screen
+   summary with PASS/FAIL per gate. It refuses to run with uncommitted changes or on battery power,
+   so every result is tied to a commit.
+3. **What to hand back:** that one JSON file, either attached to a comment on PR J or committed on
+   the PR J branch. Nothing else from the Mac is needed. The file contains only the machine
+   fingerprint (§7.2), commit SHA and timings; no paths, user names or environment variables.
+4. The implementer then records the numbers in `PHASE_0_REPORT.md` and updates the [E] values
+   the run makes measurable. The clone can be deleted afterwards.
 
 ---
 
@@ -546,11 +560,11 @@ documents are updated in the same PR as the code (ROADMAP §5).
 
 ## 10. Open questions for the owner
 
-| ID | Question | Recommendation |
+| ID | Question | Status |
 | --- | --- | --- |
-| Q1 | Who runs the reference M1 Pro benchmarks? Your Mac is not used for coding. | You run one command (`pnpm bench:reference`) in a throwaway clone on the Mac at the end of PR J and paste or push the JSON; nothing else runs there. Alternative: GitHub's macOS arm64 runners as a proxy (M1-class, fewer cores), which would give indicative numbers only. |
-| Q2 | Where does implementation run? | In cloud sessions on `claude/*` branches with PRs into `v3-development`, one PR per group in §5. The server folder (`miniature-city-3`) is used when a step needs a local toolchain or a push the cloud session cannot make (e.g. workflow files, see R3). |
-| Q3 | Approve D1–D8? | Yes; each keeps to the architecture's intent and fixes a gap found while planning. |
+| Q1 | Who runs the reference M1 Pro benchmarks? | **Answered** (PR #2 comment): the owner runs `pnpm bench:reference` on the M1 Pro at the end of PR J and returns the one JSON file described in §7.3. |
+| Q2 | Where does implementation run? | **Answered** (PR #2 comment): primarily in cloud sessions on `claude/*` branches with the reviewable PRs in §5. Fallback to the owner's server (HP NAS) only when a task cannot be done reliably in the cloud (missing permissions or tooling, session limits, e.g. workflow files, R3). The fallback uses the same Git history, branches, PRs, tests and reviews; no separate or untracked implementation path. |
+| Q3 | Approve D1–D8? | **Pending owner decision.** None of D1–D8 is treated as approved. Recommendation: approve; each keeps to the architecture's intent and fixes a gap found while planning. |
 
 ---
 
@@ -570,7 +584,7 @@ documents are updated in the same PR as the code (ROADMAP §5).
 
 1. PR #1 (architecture) is approved and merged into `v3-development`; ADRs move from Proposed to
    Accepted only when you say so.
-2. This plan is approved (with answers to Q1–Q3 and D1–D8); approved deviations are written into
+2. This plan is approved, including the owner's decision on D1–D8 (Q3); approved deviations are written into
    the architecture docs in PR A.
 3. PRs A → J are opened in order, each linked to its tasks here and reviewed before merge.
 4. Phase 0 closes with `PHASE_0_REPORT.md` and tag `v3.0.0-alpha.0` (ROADMAP §1 milestone M0).
