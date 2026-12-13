@@ -51,9 +51,22 @@ export interface TableSchema {
   readonly columns: Readonly<Record<string, ColumnType>>;
 }
 
-/** Identity helper that keeps literal types: `defineSchema({ name: 'agent', ... } as const)`. */
+/**
+ * Returns a frozen copy of `schema` (and of its `columns`), keeping literal types:
+ * `defineSchema({ name: 'agent', version: 1, columns: { x: 'u32' } })`. Tables also take their own
+ * frozen snapshot at construction, so mutating the object passed in never affects a table.
+ */
 export function defineSchema<const S extends TableSchema>(schema: S): S {
-  return schema;
+  return snapshotSchema(schema);
+}
+
+/** A deep-frozen copy of a schema: columns copied in key order, each property read once. */
+export function snapshotSchema<S extends TableSchema>(schema: S): S {
+  const src: unknown = schema.columns;
+  requireRange(typeof src === 'object' && src !== null, `table '${String(schema.name)}' has no columns object`);
+  const columns: Record<string, ColumnType> = {};
+  for (const k of Object.keys(src)) columns[k] = (src as Record<string, ColumnType>)[k] as ColumnType;
+  return Object.freeze({ name: schema.name, version: schema.version, columns: Object.freeze(columns) }) as unknown as S;
 }
 
 export type ColumnName<S extends TableSchema> = keyof S['columns'] & string;
@@ -107,7 +120,7 @@ export interface Table<S extends TableSchema, D extends string = string> {
 }
 
 export function validateSchema(schema: TableSchema): readonly string[] {
-  requireRange(NAME_PATTERN.test(schema.name), `invalid table name: '${schema.name}'`);
+  requireRange(typeof schema.name === 'string' && NAME_PATTERN.test(schema.name), `invalid table name: '${String(schema.name)}'`);
   requireRange(Number.isSafeInteger(schema.version) && schema.version >= 0, `invalid schema version: ${schema.version}`);
   const names = Object.keys(schema.columns);
   requireRange(names.length > 0, `table '${schema.name}' has no columns`);
@@ -137,7 +150,10 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
   readonly #meta = new Uint32Array(3);
   readonly #view: ReadonlyTable<S, D>;
 
-  constructor(owner: D, schema: S, opts: TableOptions = {}) {
+  constructor(owner: D, input: S, opts: TableOptions = {}) {
+    // Own immutable snapshot: later changes to `input` cannot desync schema, columns or registry
+    // metadata (review on PR #5).
+    const schema = snapshotSchema(input);
     this.#names = validateSchema(schema);
     const maxRows = opts.maxRows ?? MAX_ROWS;
     requireRange(Number.isSafeInteger(maxRows) && maxRows >= 1 && maxRows <= MAX_ROWS, `maxRows must be in 1..${MAX_ROWS}: ${maxRows}`);

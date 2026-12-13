@@ -18,6 +18,10 @@
  * `top`, `len[0..top)` and `data[0..top)` are hashed. Zero-length blocks are allowed: they occupy
  * nothing and `(offset, 0)` is always a valid empty block.
  *
+ * `push` validates `data.length` (a non-negative safe integer, read once) and checks the limit
+ * before changing anything; if reading an input element throws, the written range is cleared and
+ * the allocator is left exactly as it was.
+ *
  * Errors: `release`/`read` of anything other than a live block (double release, partial range,
  * never allocated) throws `KernelError('state')`; out-of-range numbers throw `KernelError('range')`;
  * growing past `maxLength` throws `KernelError('overflow')`. Growth replaces the data array, so the
@@ -140,13 +144,34 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
   }
 
   push(data: ArrayLike<number>): ArenaBlock {
-    const n = data.length;
+    // Read `length` once and validate it before touching any state (review on PR #5).
+    const n: unknown = data.length;
+    requireRange(typeof n === 'number' && Number.isSafeInteger(n) && n >= 0, `arena push length must be a non-negative safe integer: ${String(n)}`);
     if (n === 0) return { offset: 0, length: 0 };
-    let offset = -1;
-    for (let k = 0; k < this.#freeOff.length; k++) {
+    // 1. Choose the place (first fit by offset, else the end) without changing allocator state.
+    let k = 0;
+    while (k < this.#freeOff.length && (this.#freeLen[k] ?? 0) < n) k++;
+    const fromFree = k < this.#freeOff.length;
+    const offset = fromFree ? (this.#freeOff[k] ?? 0) : this.#top;
+    if (!fromFree) {
+      if (n > this.maxLength - this.#top) {
+        throw new KernelError('overflow', `arena '${this.name}' is full (${this.maxLength} elements)`);
+      }
+      this.#ensure(this.#top + n); // capacity only: not part of the logical state
+    }
+    // 2. Copy. Reading the input may throw (getters, proxies, non-numeric values): if it does, clear
+    //    what was written (the range was all zero, A3/A4) and rethrow with the allocator unchanged.
+    const d = this.#data;
+    let i = 0;
+    try {
+      for (; i < n; i++) d[offset + i] = data[i] ?? 0;
+    } catch (e) {
+      d.fill(0, offset, offset + i);
+      throw e;
+    }
+    // 3. Commit.
+    if (fromFree) {
       const len = this.#freeLen[k] ?? 0;
-      if (len < n) continue;
-      offset = this.#freeOff[k] ?? 0;
       if (len === n) {
         this.#freeOff.splice(k, 1);
         this.#freeLen.splice(k, 1);
@@ -154,18 +179,9 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
         this.#freeOff[k] = offset + n;
         this.#freeLen[k] = len - n;
       }
-      break;
-    }
-    if (offset < 0) {
-      if (this.#top + n > this.maxLength) {
-        throw new KernelError('overflow', `arena '${this.name}' is full (${this.maxLength} elements)`);
-      }
-      offset = this.#top;
-      this.#ensure(this.#top + n);
+    } else {
       this.#top += n;
     }
-    const d = this.#data;
-    for (let i = 0; i < n; i++) d[offset + i] = data[i] ?? 0;
     this.#len[offset] = n;
     this.#live += 1;
     return { offset, length: n };

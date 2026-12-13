@@ -9,6 +9,7 @@ import {
   MAX_INDEX,
   MAX_ROWS,
   NULL_HANDLE,
+  hashState,
   StoreRegistry,
   type Handle,
   type OwnerToken,
@@ -192,6 +193,69 @@ describe('Table: invalid handles, limits and validation', () => {
   });
 });
 
+describe('Table schemas are immutable snapshots (review on PR #5)', () => {
+  it('mutating the original schema after registration does not change the table', () => {
+    const reg = new StoreRegistry();
+    const tok = reg.registerDomain('owner', 0);
+    const input = { name: 'mut', version: 1, columns: { x: 'u32', y: 'f64' } } as { name: string; version: number; columns: Record<string, string> };
+    const t = reg.createTable(tok, input as unknown as Thing);
+    const h = t.alloc();
+    input.name = 'renamed';
+    input.version = 99;
+    input.columns['x'] = 'u8';
+    input.columns['z'] = 'u32';
+    delete input.columns['y'];
+    expect(t.schema).not.toBe(input);
+    expect(t.schema).toEqual({ name: 'mut', version: 1, columns: { x: 'u32', y: 'f64' } });
+    expect(Object.keys(t.view().schema.columns)).toEqual(['x', 'y']);
+    expect(reg.table('mut')).toBe(t.view());
+    expect(() => reg.table('renamed')).toThrow(KernelError);
+    // Columns still match the snapshot: x is u32 and y exists.
+    t.col('x' as 'a')[t.index(h)] = 70000;
+    expect(t.view().col('x' as 'a').get(0)).toBe(70000);
+    expect(t.view().col('y' as 'a').get(0)).toBe(0);
+    expect(t.checkInvariants()).toEqual([]);
+    reg.seal();
+    const before = hashState(reg).global;
+    input.columns['x'] = 'f64';
+    expect(hashState(reg).global).toBe(before);
+  });
+
+  it('exposes a frozen schema and frozen columns that cannot be modified at runtime', () => {
+    const { t } = setup();
+    for (const schema of [t.schema, t.view().schema]) {
+      expect(Object.isFrozen(schema)).toBe(true);
+      expect(Object.isFrozen(schema.columns)).toBe(true);
+      expect(() => {
+        (schema as { name: string }).name = 'other';
+      }).toThrow(TypeError); // ES modules are strict mode
+      expect(() => {
+        (schema.columns as Record<string, string>)['a'] = 'f64';
+      }).toThrow(TypeError);
+      expect(() => {
+        (schema.columns as Record<string, string>)['extra'] = 'u8';
+      }).toThrow(TypeError);
+    }
+    expect(t.schema.name).toBe('thing');
+    expect(t.col('a')).toBeInstanceOf(Uint8Array);
+  });
+
+  it('defineSchema returns a frozen copy with the same contents', () => {
+    const raw = { name: 'ds', version: 3, columns: { p: 'u16' } } as const;
+    const s = defineSchema(raw);
+    expect(s).not.toBe(raw);
+    expect(s).toEqual(raw);
+    expect([Object.isFrozen(s), Object.isFrozen(s.columns)]).toEqual([true, true]);
+  });
+
+  it('rejects schemas whose name or columns are not the right kind of value', () => {
+    const reg = new StoreRegistry();
+    const tok = reg.registerDomain('owner', 0);
+    expect(() => reg.createTable(tok, { name: 'nocols', version: 1, columns: null } as unknown as Thing)).toThrow(KernelError);
+    expect(() => reg.createTable(tok, { name: 7, version: 1, columns: { x: 'u8' } } as unknown as Thing)).toThrow(KernelError);
+  });
+});
+
 describe('Read-only views', () => {
   it('reflect the owner state live, across growth, without exposing arrays', () => {
     const { t } = setup({ initialCapacity: 0 });
@@ -290,6 +354,55 @@ describe('Arena', () => {
     a.release(b.offset, b.length);
     expect(code(() => a.release(b.offset, b.length))).toBe('state');
     expect(a.checkInvariants()).toEqual([]);
+  });
+
+  it('validates push lengths before changing any state (review on PR #5)', () => {
+    const a = arena({ maxLength: 100 });
+    const b = a.push([1, 2]);
+    a.push([3]);
+    a.release(b.offset, b.length); // leaves a free range at 0..2
+    const snapshot = () => [a.top, a.blocks, a.capacity, a.checkInvariants(), Array.from(a.data.subarray(0, 4))];
+    const before = snapshot();
+    for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2 ** 53, '3', undefined]) {
+      expect(code(() => a.push({ length } as unknown as ArrayLike<number>))).toBe('range');
+      expect(snapshot()).toEqual(before);
+    }
+    expect(code(() => a.push({ length: 1000 }))).toBe('overflow');
+    expect(snapshot()).toEqual(before);
+    expect(a.push([7, 8]).offset).toBe(0); // first fit still reuses the free range
+    expect(a.checkInvariants()).toEqual([]);
+  });
+
+  it('leaves the allocator unchanged when reading an input element throws (review on PR #5)', () => {
+    /** An input of `length` elements whose element `k` throws when read; the others are 9. */
+    const throwingAt = (length: number, k: number): ArrayLike<number> =>
+      new Proxy({ length } as ArrayLike<number>, {
+        get: (target, prop) => {
+          if (prop === String(k)) throw new RangeError('input read failed');
+          return prop === 'length' ? target.length : 9;
+        },
+      });
+    for (const reuse of [true, false]) {
+      const a = arena({ initialCapacity: 0 });
+      const first = a.push([1, 2, 3, 4]);
+      a.push([5]);
+      if (reuse) a.release(first.offset, first.length); // free range 0..4, live block at 4
+      const state = () => [a.top, a.blocks, a.checkInvariants(), Array.from(a.data)];
+      const before = state();
+      // Reuse: fits the free range at 0. Tail: 70 elements > capacity 64, so the arena grows first.
+      const bad = reuse ? throwingAt(3, 2) : throwingAt(70, 40);
+      expect(() => a.push(bad)).toThrow(RangeError);
+      const after = state();
+      expect(after.slice(0, 3)).toEqual(before.slice(0, 3));
+      const data = after[3] as number[];
+      expect(data.slice(0, (before[3] as number[]).length)).toEqual(before[3]);
+      expect(data.slice((before[3] as number[]).length).every((v) => v === 0)).toBe(true); // growth tail stays zero
+      // A symbol cannot become a number (TypeError): same guarantee.
+      expect(() => a.push([1, Symbol('s') as unknown as number])).toThrow(TypeError);
+      expect(state().slice(0, 3)).toEqual(before.slice(0, 3));
+      expect(a.push([6, 6, 6]).offset).toBe(reuse ? 0 : 5); // first fit unchanged
+      expect(a.checkInvariants()).toEqual([]);
+    }
   });
 
   it('grows by doubling up to maxLength, then throws overflow', () => {
