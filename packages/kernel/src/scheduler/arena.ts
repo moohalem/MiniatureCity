@@ -14,6 +14,19 @@ export const CANCELLED = 2;
 /** Every usable handle index. */
 export const MAX_EVENTS = MAX_INDEX + 1;
 
+/** The arena's columns over `[0, highWater)` (snapshot form). */
+export interface EventColumns {
+  readonly time: Float64Array;
+  readonly order: Uint16Array;
+  readonly seq: Float64Array;
+  readonly kind: Uint16Array;
+  readonly target: Uint32Array;
+  readonly arg: Uint32Array;
+  readonly rec: Uint32Array;
+  readonly gen: Uint8Array;
+  readonly state: Uint8Array;
+}
+
 export class EventArena {
   time: Float64Array;
   order: Uint16Array;
@@ -79,6 +92,37 @@ export class EventArena {
     this.rec[i] = 0;
     this.#free[this.#freeTop] = i;
     this.#freeTop += 1;
+  }
+
+  /** The free list, bottom to top (a copy; snapshot export). */
+  freeList(): Uint32Array {
+    return this.#free.slice(0, this.#freeTop);
+  }
+
+  /**
+   * Replaces the whole arena (snapshot restore, already validated by the scheduler): columns hold
+   * `highWater` slots, `free` is the free list bottom to top.
+   */
+  load(cols: EventColumns, free: Uint32Array): void {
+    const hw = cols.state.length;
+    const cap = Math.min(this.maxEvents, Math.max(16, hw));
+    const put = <A extends Float64Array | Uint16Array | Uint32Array | Uint8Array>(src: A): A => {
+      const n = new (src.constructor as new (len: number) => A)(cap);
+      n.set(src as never);
+      return n;
+    };
+    this.time = put(cols.time);
+    this.order = put(cols.order);
+    this.seq = put(cols.seq);
+    this.kind = put(cols.kind);
+    this.target = put(cols.target);
+    this.arg = put(cols.arg);
+    this.rec = put(cols.rec);
+    this.gen = put(cols.gen);
+    this.state = put(cols.state);
+    this.#free = put(free);
+    this.#freeTop = free.length;
+    this.#highWater = hw;
   }
 
   #grow(): void {

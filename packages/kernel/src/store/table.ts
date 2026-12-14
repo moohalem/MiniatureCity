@@ -40,7 +40,7 @@ import {
   type MutableColumn,
   type ReadonlyColumn,
 } from './column.js';
-import type { StoreSegments } from './segments.js';
+import { copyBytes, type StoreSegments } from './segments.js';
 
 export interface TableSchema {
   /** Entity kind; also the handle brand (`Handle<name>`) and the store name. */
@@ -271,6 +271,72 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
     fn(s++, columnBytes(this.#gen, hw));
     fn(s++, columnBytes(this.#live, hw));
     fn(s, columnBytes(this.#free, this.#freeTop));
+  }
+
+  /**
+   * Validates a snapshot of this table's segments (in `segmentNames` order, as `forEachSegment`
+   * produces them) and returns a function that installs it. Nothing changes until that function is
+   * called, so a caller restoring several stores can validate all of them first (PHASE_0_PLAN
+   * §4.6, T4.1). Throws `KernelError('range')` for anything that is not a state this table could
+   * have reached: wrong segment count or sizes, `highWater > maxRows`, live flags other than 0/1, a
+   * free list that is not exactly the non-live slots, or a non-zero freed row (I1–I4).
+   */
+  prepareRestore(segments: readonly Uint8Array[]): () => void {
+    const nCols = this.#names.length;
+    requireRange(segments.length === nCols + 4, `table '${this.name}': expected ${nCols + 4} segments, got ${segments.length}`);
+    const seg = (k: number): Uint8Array => segments[k] as Uint8Array;
+    const meta = new Uint32Array(3);
+    copyBytes(meta, seg(nCols), 3, `${this.name}.$meta`);
+    const hw = meta[0] ?? 0;
+    const count = meta[1] ?? 0;
+    const freeTop = meta[2] ?? 0;
+    requireRange(hw <= this.maxRows, `table '${this.name}': highWater ${hw} exceeds maxRows ${this.maxRows}`);
+    requireRange(count <= hw && freeTop === hw - count, `table '${this.name}': inconsistent counts (highWater ${hw}, count ${count}, free ${freeTop})`);
+    const cap = Math.min(this.maxRows, Math.max(MIN_CAPACITY, hw));
+    const cols = this.#names.map((n, c) => {
+      const col = allocColumn(this.schema.columns[n] as ColumnType, cap);
+      copyBytes(col, seg(c), hw, `${this.name}.${n}`);
+      return col;
+    });
+    const gen = new Uint8Array(cap);
+    const live = new Uint8Array(cap);
+    const free = new Uint32Array(cap);
+    copyBytes(gen, seg(nCols + 1), hw, `${this.name}.$gen`);
+    copyBytes(live, seg(nCols + 2), hw, `${this.name}.$live`);
+    copyBytes(free, seg(nCols + 3), freeTop, `${this.name}.$free`);
+    let liveCount = 0;
+    for (let i = 0; i < hw; i++) {
+      const f = live[i] ?? 0;
+      requireRange(f === 0 || f === 1, `table '${this.name}': live flag ${f} at slot ${i}`);
+      liveCount += f;
+    }
+    requireRange(liveCount === count, `table '${this.name}': ${liveCount} live flags but count ${count}`);
+    const seen = new Uint8Array(hw);
+    for (let k = 0; k < freeTop; k++) {
+      const i = free[k] ?? 0;
+      requireRange(i < hw && live[i] === 0 && seen[i] === 0, `table '${this.name}': bad free-list entry ${i}`);
+      seen[i] = 1;
+    }
+    // I4, bitwise: a freed row is all zero bytes (so -0 and NaN are rejected too).
+    cols.forEach((col, c) => {
+      const bytes = seg(c);
+      const w = col.BYTES_PER_ELEMENT;
+      for (let i = 0; i < hw; i++) {
+        if (live[i] === 1) continue;
+        for (let b = i * w; b < (i + 1) * w; b++) {
+          requireRange(bytes[b] === 0, `table '${this.name}': freed row ${i} of '${this.#names[c] ?? ''}' is not zero`);
+        }
+      }
+    });
+    return () => {
+      this.#cols = cols;
+      this.#gen = gen;
+      this.#live = live;
+      this.#free = free;
+      this.#freeTop = freeTop;
+      this.#count = count;
+      this.#highWater = hw;
+    };
   }
 
   /** Verifies I1–I4. Returns the list of violations (empty when consistent). O(capacity). */

@@ -45,6 +45,14 @@ export interface Message<M extends PayloadMap, K extends keyof M & string = keyo
   readonly payload: Readonly<M[K]>;
 }
 
+/** Message counters between instants (snapshot form). */
+export interface MessageBusState {
+  /** Next message sequence number. */
+  readonly seq: number;
+  /** Messages delivered so far. */
+  readonly delivered: number;
+}
+
 interface Queued {
   readonly msg: Message<PayloadMap>;
   readonly depth: number;
@@ -160,6 +168,35 @@ export class MessageBus<M extends PayloadMap> {
       }
     }
     return n;
+  }
+
+  /**
+   * The bus state between instants (snapshot "msgq", SIMULATION §8.1): the message counters. The
+   * queue is always empty between instants, so exporting with messages pending throws
+   * `KernelError('state')` instead of writing a snapshot that could not be resumed exactly.
+   */
+  exportState(): MessageBusState {
+    if (this.#flushing || this.pending > 0) throw new KernelError('state', 'messages are pending: snapshots are taken between instants');
+    return { seq: this.#seq, delivered: this.#delivered };
+  }
+
+  /**
+   * Validates `s` and returns a function that installs it (nothing changes before that call).
+   * Requires a sealed bus with nothing pending; the kinds and subscriptions are the run's
+   * configuration and are not part of a snapshot.
+   */
+  prepareRestore(s: MessageBusState): () => void {
+    if (!this.#sealed || this.#flushing || this.pending > 0) throw new KernelError('state', 'restore needs a sealed, idle bus');
+    requireRange(
+      Number.isSafeInteger(s.seq) && Number.isSafeInteger(s.delivered) && s.delivered >= 0 && s.delivered <= s.seq,
+      `message bus snapshot: invalid counters (seq ${s.seq}, delivered ${s.delivered})`,
+    );
+    return () => {
+      this.#seq = s.seq;
+      this.#delivered = s.delivered;
+      this.#queue = [];
+      this.#head = 0;
+    };
   }
 
   /**

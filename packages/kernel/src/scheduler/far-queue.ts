@@ -58,4 +58,21 @@ export class FarQueue {
     this.#size -= list.length;
     return list;
   }
+
+  /** Buckets in ascending key order, each with its slots in insertion order (copies; snapshot export). */
+  buckets(): { readonly key: number; readonly slots: Uint32Array }[] {
+    return this.#keys.map((key) => ({ key, slots: Uint32Array.from(this.#buckets.get(key) ?? []) }));
+  }
+
+  /** Replaces every bucket (snapshot restore; keys ascending and non-empty, validated by the caller). */
+  load(buckets: readonly { readonly key: number; readonly slots: Uint32Array }[]): void {
+    this.#buckets.clear();
+    this.#keys.length = 0;
+    this.#size = 0;
+    for (const b of buckets) {
+      this.#buckets.set(b.key, Array.from(b.slots));
+      this.#keys.push(b.key);
+      this.#size += b.slots.length;
+    }
+  }
 }

@@ -36,7 +36,7 @@ import {
   type MutableColumn,
   type ReadonlyColumnSlice,
 } from './column.js';
-import type { StoreSegments } from './segments.js';
+import { copyBytes, type StoreSegments } from './segments.js';
 
 export type ArenaType = 'u32' | 'i32' | 'f64';
 
@@ -238,6 +238,66 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
     fn(0, columnBytes(this.#data, this.#top));
     fn(1, columnBytes(this.#meta, 2));
     fn(2, columnBytes(this.#len, this.#top));
+  }
+
+  /**
+   * Validates a snapshot of this arena's segments (`data`, `$meta`, `$len`, as `forEachSegment`
+   * produces them) and returns a function that installs it; nothing changes before that call. The
+   * free list is rebuilt from `$len` (it is derivable, A1/A2), so first-fit placement after a
+   * restore is identical. Throws `KernelError('range')` unless the segments describe a state this
+   * arena could have reached: `top <= maxLength`, blocks inside `[0, top)` with zero interior
+   * lengths, free elements zero, no free range ending at `top`, and `blocks` matching.
+   */
+  prepareRestore(segments: readonly Uint8Array[]): () => void {
+    requireRange(segments.length === 3, `arena '${this.name}': expected 3 segments, got ${segments.length}`);
+    const meta = new Uint32Array(2);
+    copyBytes(meta, segments[1] as Uint8Array, 2, `${this.name}.$meta`);
+    const top = meta[0] ?? 0;
+    const blocks = meta[1] ?? 0;
+    requireRange(top <= this.maxLength, `arena '${this.name}': top ${top} exceeds maxLength ${this.maxLength}`);
+    let cap = Math.max(MIN_CAPACITY, top);
+    cap = Math.min(cap, this.maxLength);
+    const data = allocColumn(this.type, cap);
+    const len = new Uint32Array(cap);
+    const dataBytes = segments[0] as Uint8Array;
+    copyBytes(data, dataBytes, top, `${this.name}.data`);
+    copyBytes(len, segments[2] as Uint8Array, top, `${this.name}.$len`);
+    const w = data.BYTES_PER_ELEMENT;
+    const freeOff: number[] = [];
+    const freeLen: number[] = [];
+    let live = 0;
+    let pos = 0;
+    while (pos < top) {
+      const n = len[pos] ?? 0;
+      if (n > 0) {
+        requireRange(n <= top - pos, `arena '${this.name}': block at ${pos} overruns top`);
+        for (let k = pos + 1; k < pos + n; k++) requireRange(len[k] === 0, `arena '${this.name}': length inside block at ${k}`);
+        live += 1;
+        pos += n;
+        continue;
+      }
+      const start = pos;
+      while (pos < top && len[pos] === 0) {
+        for (let b = pos * w; b < (pos + 1) * w; b++) requireRange(dataBytes[b] === 0, `arena '${this.name}': free element ${pos} is not zero`);
+        pos += 1;
+      }
+      requireRange(pos < top, `arena '${this.name}': a free range ends at top`);
+      freeOff.push(start);
+      freeLen.push(pos - start);
+    }
+    requireRange(live === blocks, `arena '${this.name}': ${live} blocks but blocks=${blocks}`);
+    return () => {
+      this.#data = data;
+      this.#len = len;
+      this.#top = top;
+      this.#live = live;
+      this.#freeOff.length = 0;
+      this.#freeLen.length = 0;
+      for (let k = 0; k < freeOff.length; k++) {
+        this.#freeOff.push(freeOff[k] ?? 0);
+        this.#freeLen.push(freeLen[k] ?? 0);
+      }
+    };
   }
 
   /** Verifies A1–A3. Returns the list of violations (empty when consistent). O(top). */

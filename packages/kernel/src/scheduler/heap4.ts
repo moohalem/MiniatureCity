@@ -75,6 +75,14 @@ export class Heap4 {
     return top;
   }
 
+  /** Replaces the heap with `slots` in heap-array order (snapshot restore; the caller validated it). */
+  load(slots: Uint32Array): void {
+    const a = new Uint32Array(Math.max(64, slots.length));
+    a.set(slots);
+    this.#a = a;
+    this.#n = slots.length;
+  }
+
   /** Slots in heap-array order (for hashing/serialization; not sorted). */
   slots(): Uint32Array {
     return this.#a.subarray(0, this.#n);
