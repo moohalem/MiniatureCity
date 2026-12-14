@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "kernelChunks": {
+    "manifest": 1,
+    "sched": 1,
+    "msgq": 1,
+    "cmdq": 1,
+    "cmdlog": 1
+  },
+  "stores": [
+    {
+      "chunk": 65536,
+      "columns": [
+        [
+          "value",
+          "i32"
+        ],
+        [
+          "tag",
+          "u8"
+        ],
+        [
+          "weight",
+          "f64"
+        ]
+      ],
+      "domain": "aux",
+      "kind": "table",
+      "name": "counter",
+      "version": 1
+    },
+    {
+      "chunk": 131072,
+      "columns": [
+        [
+          "energy",
+          "f64"
+        ],
+        [
+          "pings",
+          "u32"
+        ],
+        [
+          "ctr",
+          "u32"
+        ],
+        [
+          "self",
+          "handle"
+        ],
+        [
+          "pending",
+          "u32"
+        ],
+        [
+          "mood",
+          "i32"
+        ],
+        [
+          "level",
+          "u8"
+        ],
+        [
+          "zone",
+          "u16"
+        ],
+        [
+          "series",
+          "u32"
+        ]
+      ],
+      "domain": "toy",
+      "kind": "table",
+      "name": "agent",
+      "version": 1
+    },
+    {
+      "chunk": 131073,
+      "domain": "toy",
+      "kind": "arena",
+      "name": "trail",
+      "type": "u32",
+      "version": 1
+    }
+  ]
+}
