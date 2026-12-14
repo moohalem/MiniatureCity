@@ -581,6 +581,22 @@ None of these changes an approved decision. Each one fills in something §4 left
 
 ---
 
+### 9.2 Clarifications made while implementing PR D (for review)
+
+None of these changes D1, D2 or an ADR. Each one fills in behaviour that §4.4 and §4.5 left open.
+The contracts are in `packages/kernel/README.md`.
+
+| ID | Topic | Plan said | Implemented | Why |
+| --- | --- | --- | --- | --- |
+| E1 | `cancel` result | `void` | `boolean`: false for stale, consumed or already-cancelled handles; malformed handle → `KernelError('range')`; an occurrence of a series → `KernelError('state')` | Cancelling an event that already fired is a normal race for domains (e.g. a citizen's `pendingEvent`) |
+| E2 | `ScheduledEvent` | 6 fields | Adds `handle` (consumed) and `recurring`; one object is reused per dispatch | Lets a recurring handler stop its own series; no allocation per event |
+| E3 | First occurrence of `every` | Not specified | Smallest `phase + k·period` strictly after `now` | Avoids a same-instant surprise when a series is created during a drain |
+| E4 | `MessageBus` typing and lifecycle | `register`/`subscribe`/`send`/`flush` | Generic over a payload map (`contracts` supplies it in PR F); `source` = the kind's owner; explicit `seal()`; payloads validated as plain objects of finite numbers, copied and frozen | Closed registry; ARCH §7.1 "plain numbers / handles only" |
+| E5 | `CommandQueue.submit` errors | Returns `StampedCommand` | Same signature; invalid commands throw `KernelError('range')`; `validate()` returns a `Result` first; `enqueue()` added for replay | Keeps the plan's interface and gives the host a non-throwing check |
+| E6 | `takeDue(t)` | "commands due" | Exactly `applyAt === t`; an overdue command throws `KernelError('state')` | A skipped instant would break live/replay equality (D1) |
+| E7 | Hash contributors (§4.6 extras) | "scheduler state, message seq, command cursor" | Scheduler: pending events and series by slot + `seq`; bus: `seq` + every pending message's seq, time, depth, kind, source and payload; queue: the command cursor (commands applied) | Replay preloads future commands, so queued ones must not be hashed |
+| E8 | File layout | `messages/registry.ts` | Registry folded into `messages/bus.ts`; `commands/command.ts` holds validation and canonical JSON | Small modules; no behaviour difference |
+
 ## 10. Open questions for the owner
 
 | ID | Question | Status |

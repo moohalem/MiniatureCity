@@ -3,12 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   defineSchema,
+  f64leBytes,
   hashState,
   KernelError,
   NULL_HANDLE,
   StoreRegistry,
   xxhash32,
   xxhash32Words,
+  utf16leBytes,
   type Handle,
 } from '../src/index.js';
 
@@ -158,5 +160,16 @@ describe('hashState', () => {
         ],
       }
     `);
+  });
+});
+
+describe('explicit little-endian encodings (review on PR #6)', () => {
+  it('utf16leBytes writes each code unit low byte first', () => {
+    expect(Array.from(utf16leBytes('Aé中;'))).toEqual([0x41, 0x00, 0xe9, 0x00, 0x2d, 0x4e, 0x3b, 0x00]);
+    expect(utf16leBytes('').length).toBe(0);
+  });
+
+  it('f64leBytes writes IEEE-754 binary64 little-endian', () => {
+    expect(Array.from(f64leBytes([1, -0]))).toEqual([0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0x80]);
   });
 });

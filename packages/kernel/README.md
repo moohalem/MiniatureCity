@@ -76,3 +76,91 @@ and §9 D7/D8. This section is the contract that domain code relies on.
 - Guarantees: equal logical state ⇒ equal hash, whatever the capacities or growth history. The
   hash is bitwise (`-0` ≠ `+0`, NaN payloads differ) and includes the free-list order, because it
   decides future handles.
+
+## Scheduler, messages and commands (PR D)
+
+Specified in SIMULATION §3.2–3.3 and §6, ARCHITECTURE §7.1, ADR-006, PHASE_0_PLAN §4.4–4.5 and
+§9 D1/D2. Clarifications made while implementing are listed in PHASE_0_PLAN §9.2 (E1–E8).
+
+### Scheduler (`createScheduler(clock, { initialCapacity, maxEvents, farBucket })`)
+
+- **Order:** the total order `(time, order, seq)`. `seq` is a global counter of scheduled
+  occurrences. `order` is the same-time class (0..65535; environment 0 … mobility 60,
+  housekeeping 1000). `kind` (0..65535), `target` and `arg` (u32) are opaque to the kernel; the
+  host maps each kind to its owning domain's handler.
+- **Instants:** `peekTime()` gives the next pending time (+Infinity when empty). `drainAt(t, fn)`
+  runs every event at `t` that was queued when the call started, in `(order, seq)` order. Events
+  scheduled at `t` during the call, whatever their `order`, run in the next pass (call `drainAt(t)`
+  again while `peekTime() === t`). `drainAt` refuses to run if an earlier event is pending, and it is
+  not reentrant. Scheduling before `clock.now` throws `KernelError('range')`. The handler receives
+  one reused `ScheduledEvent` object, so copy any fields you keep.
+- **Identity and lifecycle:** `EventHandle` = slot index + 8-bit generation.
+  - A pending event is consumed when popped: its handle is stale before the handler runs.
+  - `cancel(h)` is O(1). It returns `true`, or `false` for a stale, consumed or already cancelled
+    handle, and throws `KernelError('range')` for a malformed handle.
+  - `reschedule(h, t)` gives a new handle and a new `seq`, and throws `stale-handle` when `h` is not
+    pending.
+  - `isPending(h)` never throws.
+  - Cancelled slots are recycled when they reach the front of the queue.
+- **Recurring:** `every(period, phase, …)` fires at `phase + k·period`, with the first occurrence
+  strictly after `now`. The next occurrence is scheduled before the handler runs, so a handler can
+  stop its own series with `cancelRecurring`. Single occurrences cannot be cancelled or rescheduled
+  (`KernelError('state')`).
+- **Far queue:** events beyond the horizon wait in hour buckets (`farBucket`, 0 disables the far
+  queue). They migrate into the heap before the heap could pop anything later than them. Pop order
+  is identical with and without the far queue (property-tested).
+- **Limits:** `maxEvents` pending events (default 2^24 − 1); exceeding it throws `KernelError('overflow')`.
+  Times are safe integers; a recurring series whose next occurrence would pass
+  `Number.MAX_SAFE_INTEGER` ends cleanly after its last representable occurrence.
+- `hash()` covers pending events and live series by slot index, plus `seq`. It never covers the
+  free list or the queue layout.
+
+### Messages (`new MessageBus<PayloadMap>(clock)`)
+
+- **Closed registry:** `register(kind, owner)` and `subscribe(kind, domain, handler)` are allowed
+  only before `seal()`.
+- **Send:** `send(kind, payload)` validates the payload (a plain object of finite numbers: numbers
+  and handles only), copies and freezes it, stamps `time = clock.now`, `seq` and `source` (the
+  kind's owner), and queues it.
+- **Flush:** `flush(t)` delivers in `seq` order, each message to its subscribers in subscription
+  order. Messages sent during the flush are delivered in the same flush, after those already
+  queued. Chains deeper than 8 throw `KernelError('overflow')`. `pending` is 0 between instants.
+- **Routing:** messages are routed by kind, with no destination address. Unknown kinds throw
+  `KernelError('range')`.
+- **Stale handles:** payload handles may be stale on delivery. Subscribers check them with the
+  owner's view (`view.isLive(h)`).
+- `hash()` covers `seq` and, for each pending message, its seq, time, causal depth, kind, source
+  and payload (keys sorted, `-0` distinct from `0`), in an unambiguous length-prefixed encoding.
+- **Errors:** a handler exception propagates out of `flush`. Later messages stay queued, and the
+  host halts the run.
+
+### Commands (`new CommandQueue({ kinds, log })`, `CommandLog`, `commandLogFromNdjson`)
+
+- **Stamping (D1):** `submit(cmd, receivedAt)` stamps `applyAt = receivedAt + 1 ms` and `cseq`.
+  `receivedAt` is the last processed instant and never goes backwards. The command is validated
+  against the closed `kinds` list and must be JSON-plain (16 levels at most). It is deep-copied and
+  frozen, and appended to `log`.
+- **Applying:** the host makes `applyAt` an instant and applies `takeDue(t)` first in it.
+  `takeDue(t)` returns exactly the commands with `applyAt === t`, in `cseq` order. Finding an
+  overdue command throws `KernelError('state')`.
+- **Replay:** `enqueue(stamped)` takes commands from a parsed log; `cseq` must be contiguous and
+  `applyAt` non-decreasing. Live and replay runs apply each command at the same instant, in the same
+  order.
+- **The log:** `toNdjson()` writes canonical JSON (sorted keys), one line per command.
+  `commandLogFromNdjson(text, kinds)` validates everything and returns `Result` with the line number
+  of the first problem. It never throws.
+- `hash()` is the command cursor: the number of commands applied. Queued commands are excluded,
+  because a replay holds the whole future log in its queue.
+- Time-control commands (`setSpeed`, pause, resume) never enter the queue (host pacing).
+
+### Integration contract for domains and the host (PR G)
+
+The host owns one `SimClock`, one `StoreRegistry`, one scheduler, one bus and one command queue.
+
+- **Order per instant (SIMULATION §3.3):**
+  1. `takeDue(t)`.
+  2. The micro step.
+  3. `while (peekTime() === t) { drainAt(t, dispatch); bus.flush(t) }`.
+  4. `bus.flush(t)`.
+- **Dispatch:** in debug and test builds, `dispatch` wraps each handler in `OwnershipAudit.run(owner, …)`.
+- **Minute hash:** `hashState(registry, [scheduler, bus, queue, clock])`, with each as a `HashContributor`.
