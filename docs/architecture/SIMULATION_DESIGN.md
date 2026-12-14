@@ -409,8 +409,14 @@ CSSNAP container (little-endian)
           columns written as raw typed-array bytes; arenas as (offsets, data) pairs
   chunk "sched": scheduler arena + far-queue buckets
   chunk "msgq": undelivered messages (always empty between instants; kept for format safety)
+  chunk "cmdq": command-queue counters + commands stamped but not yet applied
+  chunk "manifest": store names, kinds, schema versions and columns
   chunk "cmdlog": optional command log since last full snapshot
 ```
+
+Exact byte layout, CRC coverage, chunk ids, validation and error codes: `packages/kernel/README.md`
+("Snapshots"; Phase 0 plan clarifications F1–F11). A restore is all-or-nothing and reproduces the
+uninterrupted run exactly, including future handles.
 
 - The world definition is **not** stored when it can be regenerated: a snapshot records
   `worldHash` + generation inputs; load regenerates and verifies the hash. A `--embed-world` option
