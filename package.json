@@ -7,7 +7,8 @@
     "node": ">=24.0.0 <25"
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && pnpm run bundle",
+    "bundle": "pnpm --filter @cityscape/web --filter @cityscape/chrome-determinism run bundle",
     "clean": "tsc -b --clean",
     "typecheck": "tsc -b",
     "lint": "tools/lint/node_modules/.bin/eslint --max-warnings 0 .",

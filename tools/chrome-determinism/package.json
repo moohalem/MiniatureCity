@@ -1,0 +1,25 @@
+{
+  "name": "@cityscape/chrome-determinism",
+  "private": true,
+  "type": "module",
+  "description": "Chrome determinism harness (PHASE_0_PLAN.md T8.2, SD-2, P0-9): runs the toy simulation in a headless Chromium Web Worker and compares its minute hashes with a Node headless run.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/tsc/src/index.d.ts",
+      "default": "./dist/tsc/src/index.js"
+    }
+  },
+  "scripts": {
+    "bundle": "vite build"
+  },
+  "dependencies": {
+    "@cityscape/sim-host": "workspace:*",
+    "@cityscape/testkit": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "vite": "8.4.2"
+  }
+}

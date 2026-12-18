@@ -41,10 +41,16 @@
       "path": "apps/headless"
     },
     {
+      "path": "apps/web"
+    },
+    {
       "path": "tools/checks"
     },
     {
       "path": "tools/determinism-diff"
+    },
+    {
+      "path": "tools/chrome-determinism"
     }
   ]
 }

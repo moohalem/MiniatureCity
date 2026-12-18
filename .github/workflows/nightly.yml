@@ -1,7 +1,8 @@
 # Nightly tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4, PERFORMANCE_STRATEGY.md §9).
 # Long property runs, the long RNG battery (10^8 draws, rotating seed) and the long dmath accuracy
-# run. Cross-process determinism over 3 game days (PR H, SD-2 Node part); Chrome determinism
-# (PR I) and the G0 benchmark suite with relative gates (PR J) are added by the PRs that create them.
+# run. Cross-process determinism over 3 game days (PR H, SD-2 Node part); Chrome determinism over
+# 3 game days (PR I, SD-2 browser part, P0-9); the G0 benchmark suite with relative gates (PR J) is
+# added by the PR that creates it.
 name: nightly
 
 on:
@@ -79,3 +80,34 @@ jobs:
       - run: pnpm build
       - name: verify --determinism (10k toy agents; save in day 2 at 12:00)
         run: node apps/headless/dist/src/main.js verify --determinism --hours 72 --save-at 2160 --timeout 3000
+
+  chrome-determinism-3-days:
+    name: Chrome determinism, 3 game days, Node vs Chromium worker (SD-2, P0-9)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v3-development
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: Toy run (10k agents, seed 42) in a Chromium worker vs the Node CLI, every game minute compared
+        env:
+          CHROME_DETERMINISM_MINUTES: '4320'
+          CHROME_DETERMINISM_AGENTS: '10000'
+          CHROME_DETERMINISM_TIMEOUT_MS: '3000000'
+        run: pnpm exec playwright test --project chrome-determinism
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-determinism-records
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

@@ -61,6 +61,25 @@ read-only, never logged or hashed, and work while paused. `validateQueryRequest(
 takes the receiver's closed list of kinds; each handler validates its own `args`. JSON values are
 copied with depth ≤ `MAX_JSON_DEPTH` (16) and no `"__proto__"` keys.
 
+## Worker channel (`channel.ts`, PR I)
+
+Envelopes between the page thread and the simulation worker, each `{ v: 1, t, … }`:
+
+| Direction | `t` | Fields | Answer |
+| --- | --- | --- | --- |
+| page → worker | `command` | `id` u32, `command` (JSON; checked by `validateCommand` in the host) | one `command-result` with the same `id` |
+| page → worker | `query` | `request` (a `QueryRequest`; checked by the host with its kinds) | one `query-result` |
+| page → worker | `shutdown` | — | `closed` |
+| worker → page | `ready` | `configId` u32, `commandKinds`, `queryKinds`, `speed` preset, `paused` | sent once, first |
+| worker → page | `frame` | `frame`: transferred `ArrayBuffer` starting with the frame header | — |
+| worker → page | `command-result` | `id`, `ok: true, outcome` or `ok: false, error {code, path, message}` | — |
+| worker → page | `query-result` | `response` (`QueryResponse`) | — |
+| worker → page | `error` | `fatal`, `message` (≤ 4096 characters) | `fatal`: the simulation stopped |
+| worker → page | `closed` | — | last message |
+
+`validateToWorker` copies the payload (JSON-plain, no `-0`); `validateFromWorker` validates every
+field and reads the frame header (`ReceivedFrame.header`).
+
 ## Event-log records (`event-log.ts`)
 
 SIMULATION §9 exactly: `{ time: SimTime, seq, level: 'city' | 'domain' | 'trace' | 'debug', kind,

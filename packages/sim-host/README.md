@@ -18,8 +18,9 @@ domain lives in `@cityscape/testkit`, real ones come in later phases).
 | `host.ts` | `PacedHost`: one `Simulation` + `Pacer` + save slots behind `protocol.validateCommand`; `WallClock` and `SaveSlots` are injected |
 | `node-host.ts` | `NodeHost`: `PacedHost` on Node timers and `performance.now()` |
 | `run-record.ts` | Run records (PR H): NDJSON hash history of a run (header with config, config id, `reproduce` arguments; one checkpoint per minute, detailed every n minutes; end line); `parseRunRecord` validates strictly with line numbers |
-
-`worker-host.ts`, `worker-entry.ts` and inspection queries come with the browser host (PR I).
+| `worker-host.ts` | `WorkerHost` (PR I): a `PacedHost` in a Web Worker, talking only through the protocol's worker channel; frames, command results, inspection queries, fatal errors, `runUntil` harness mode |
+| `worker-entry.ts` | `startWorker(opts)`: starts a `WorkerHost` on the worker's global scope |
+| `worker-client.ts` | `WorkerClient` (PR I): the page-thread end of the channel; typed promises for commands and queries, `onFrame`, `onError` |
 
 ## The advance loop (SIMULATION §3.3)
 
@@ -63,6 +64,36 @@ from `onMinute`. `apps/headless` writes it into run records and `tools/determini
 `index.ts` also re-exports the few kernel values an application needs (`simTime`, `MINUTE`,
 `HOUR`, `DAY`, `CommandLog`, `commandLogFromNdjson`), because apps may import only sim-host.
 
+## Browser hosting (PR I, ADR-003)
+
+The simulation runs in a module Web Worker; the page thread holds only a `WorkerClient`. A worker
+script is two lines:
+
+```ts
+import { defaultSimConfig, startWorker } from '@cityscape/sim-host';
+startWorker({ config: defaultSimConfig(1), modules: () => [/* domain modules */] });
+```
+
+and the page:
+
+```ts
+const client = new WorkerClient(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }), { onFrame, onError });
+const ready = await client.ready;                  // configId, commandKinds, queryKinds, speed, paused
+await client.command({ k: 'setSpeed', speed: 600 }); // { ok: true, outcome } or { ok: false, error }
+await client.query('host.minuteHashes', { from: 0 }); // QueryResponse
+```
+
+- Messages are the envelopes in `protocol/src/channel.ts` (plan §9.7 J1); both ends validate.
+- The worker runs a slice every `sliceMs` (8) wall ms with a 6 ms budget and posts a frame (24-byte
+  header) whenever game time or achieved speed changed, and right after time control or a load.
+- Queries (read-only, work while paused and after a failure): `host.config`, `host.telemetry`,
+  `host.stateHash`, `host.hashDetail {level: domains|stores|columns}`, `host.minuteHashes {from}`
+  (the last `minuteHistory` minute checkpoints, default 1440; a load clears them).
+- A throw while building or advancing stops the worker: `error {fatal: true}`; later commands get
+  `stopped`; queries still answer. The client rejects pending commands and reports `onError`.
+- `shutdown` → `closed` (last message); the client then terminates the worker.
+- `runUntil` (harness use): simulate unpaced to exactly that game time, then pause.
+
 ## Pacing (SIMULATION §2.2)
 
 `owed += wallElapsed × speed`; `target = now + floor(min(owed, maxBacklog))`; `advanceTo(target,
@@ -71,7 +102,7 @@ budget)`; `owed −= advanced`; `owed > maxBacklog` → clamp and report "speed 
 Pause sets `owed = 0` (no catch-up). Speeds are the protocol presets 1, 5 (default), 30, 120, 600.
 `PacedHost` slice budget defaults to 6 wall ms; `NodeHost` runs a slice every 8 ms.
 
-Wall time is read only through `WallClock` in `host.ts`/`node-host.ts`. The lint rule
+Wall time is read only through `WallClock` in `host.ts` and the host adapters. The lint rule
 `cityscape/sim-host-core` applies the deterministic-package bans (wall clock, `Math.random`, host
 timers, transcendental `Math`, raw `Map`/`Set`) to every file in `src/` except the host adapters
-(`node-host.ts`, later `worker-host.ts`, `worker-entry.ts`).
+(`node-host.ts`, `worker-host.ts`, `worker-entry.ts`). `worker-client.ts` stays under the rules.
