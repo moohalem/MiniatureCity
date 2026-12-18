@@ -26,7 +26,7 @@ function run(list: readonly Op[], initialCapacity: number) {
   for (const op of list) {
     if (op.kind === 'alloc') {
       const h = t.alloc();
-      expect(model.has(h)).toBe(false);
+      if (model.has(h)) throw new Error(`alloc returned live handle ${h}`);
       const i = t.index(h);
       t.col('v')[i] = op.value;
       t.col('w')[i] = op.value / 3;
