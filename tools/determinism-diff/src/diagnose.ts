@@ -127,12 +127,18 @@ export function diagnose(a: RunRecord, b: RunRecord): Diagnosis {
   const i = common.findIndex(([x, y]) => x.global !== y.global);
   if (i < 0) {
     const last = common[common.length - 1]?.[0].t ?? 0;
-    // Equal where both have data is not "identical": both records must be complete, cover the same
-    // checkpoint times and end at the same game time, or part of the runs was never compared.
+    // Equal where both have data is not "identical": both records must be complete, end at their
+    // requested time, and hold every game-minute checkpoint up to it (the run-record contract), or
+    // part of the runs was never compared.
     const gaps: string[] = [];
     if (!a.complete || !b.complete) gaps.push('a record was cut short');
     if (common.length !== a.checkpoints.length || common.length !== b.checkpoints.length) gaps.push('the records cover different checkpoint times');
     if (a.complete && b.complete && a.end !== b.end) gaps.push(`the runs end at different times (${a.end ?? '?'} vs ${b.end ?? '?'})`);
+    for (const [label, r] of [['A', a], ['B', b]] as const) {
+      if (r.complete && r.end !== r.header.until) gaps.push(`record ${label} ends at ${r.end ?? '?'}, before its requested end ${r.header.until}`);
+      const missing = missingMinutes(r);
+      if (missing.length > 0) gaps.push(`record ${label} lacks ${missing.length} minute checkpoint(s) up to its requested end (first: t=${missing[0] ?? '?'})`);
+    }
     if (gaps.length === 0) {
       notes.push(`all ${common.length} checkpoints are equal, up to t=${last}`);
       return { verdict: 'identical', compared: common.length, notes };
@@ -167,6 +173,16 @@ export function diagnose(a: RunRecord, b: RunRecord): Diagnosis {
     notes,
   };
 }
+
+/** Game-minute checkpoint times the run-record contract requires (minute 1 … `until`) that `r` lacks. */
+export function missingMinutes(r: RunRecord): number[] {
+  const have = new Set(r.checkpoints.map((c) => c.t));
+  const out: number[] = [];
+  for (let t = MINUTE_MS; t <= r.header.until; t += MINUTE_MS) if (!have.has(t)) out.push(t);
+  return out;
+}
+
+const MINUTE_MS = 60_000;
 
 /** What the data cannot show at the localised level, if anything. */
 function limits(l: Localisation): string | undefined {

@@ -36,12 +36,12 @@ Exit codes: 0 identical; 1 divergent; 2 usage or unreadable input; 3 not compara
 
 | Verdict / level | Needs | Report |
 | --- | --- | --- |
-| identical | both records complete, same checkpoint times, same end time, all equal | number of checkpoints and the last time |
+| identical | both records complete, ending at their requested `until`, with every game-minute checkpoint up to it, same times, all equal | number of checkpoints and the last time |
 | divergent: column | per-segment hashes (`--detail columns`, or probes) | domain, store, first differing column (or structural segment), all differing columns |
 | divergent: store | per-store hashes (`--detail stores`) | domain, store; asks for `--detail columns` |
 | divergent: domain | per-domain hashes (always recorded) | domain; asks for `--detail stores/columns` |
 | divergent: host | contributor hashes (stores/columns detail) | which host state differs (scheduler, bus, commands, clock, extra chunks) |
-| insufficient | — | the global hash differs but nothing recorded explains it; or no common checkpoints; or every common checkpoint is equal but a record is cut short, has gaps, or ends at another time ("equal where compared", exit 3) |
+| insufficient | — | the global hash differs but nothing recorded explains it; or no common checkpoints; or every common checkpoint is equal but a record is cut short, lacks a minute checkpoint (even one both lack), ends before its requested `until`, or the two end at different times ("equal where compared", exit 3) |
 
 Bisection outcomes: `found`; `not-reproduced` (both sides re-run equal here although the records
 differ: the cause is the machine, Node version or build, not the inputs); `bad-probe` (a probe does

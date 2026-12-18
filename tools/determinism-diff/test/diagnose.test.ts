@@ -4,12 +4,12 @@ import { between, bisectTime, commonCheckpoints, diagnose, formatReport, type Pr
 
 const MIN = 60_000;
 
-const header = (configId = 1): RunRecord['header'] => ({
+const header = (configId = 1, until = 10 * MIN): RunRecord['header'] => ({
   kind: 'cityscape.run-record',
   format: 1,
   config: {},
   configId,
-  until: 10 * MIN,
+  until,
   detail: 'columns',
   detailEvery: 1,
   reproduce: [],
@@ -17,7 +17,7 @@ const header = (configId = 1): RunRecord['header'] => ({
 });
 
 /** A record whose minute m has hashes derived from `state(m)`, at the given detail. */
-function record(minutes: number, opts: { configId?: number; detail?: 'domains' | 'stores' | 'columns'; contributors?: boolean; complete?: boolean; mutate?: (m: number, c: MutableCp) => void; skip?: number[] } = {}): RunRecord {
+function record(minutes: number, opts: { configId?: number; until?: number; detail?: 'domains' | 'stores' | 'columns'; contributors?: boolean; complete?: boolean; mutate?: (m: number, c: MutableCp) => void; skip?: number[] } = {}): RunRecord {
   const cps: Checkpoint[] = [];
   for (let m = 1; m <= minutes; m++) {
     if (opts.skip?.includes(m)) continue;
@@ -39,7 +39,7 @@ function record(minutes: number, opts: { configId?: number; detail?: 'domains' |
     cps.push(c as Checkpoint);
   }
   const complete = opts.complete ?? true;
-  return { header: header(opts.configId), checkpoints: cps, complete, ...(complete ? { end: minutes * MIN } : {}) };
+  return { header: header(opts.configId, opts.until ?? minutes * MIN), checkpoints: cps, complete, ...(complete ? { end: minutes * MIN } : {}) };
 }
 interface MutableCp {
   t: number;
@@ -176,6 +176,19 @@ describe('diagnose', () => {
     // A shared checkpoint that differs is still divergent, whatever the coverage.
     expect(diagnose(record(120), record(10, { complete: false, mutate: diverge(4) })).verdict).toBe('divergent');
     expect(diagnose(record(10), record(10)).verdict).toBe('identical');
+  });
+
+  it('requires every minute up to the requested end, even when both records lack the same ones (PR #10 review 2)', () => {
+    const both = diagnose(record(10, { skip: [5] }), record(10, { skip: [5] }));
+    expect(both.verdict).toBe('insufficient');
+    expect(both.notes.join(' ')).toContain('record A lacks 1 minute checkpoint(s) up to its requested end (first: t=300000)');
+    // Both ended at minute 10 although 20 were requested.
+    const early = diagnose(record(10, { until: 20 * MIN }), record(10, { until: 20 * MIN }));
+    expect(early.verdict).toBe('insufficient');
+    expect(early.notes.join(' ')).toContain('record A ends at 600000, before its requested end 1200000');
+    expect(early.notes.join(' ')).toContain('record B ends at 600000');
+    // Divergence detection is unchanged.
+    expect(diagnose(record(10, { skip: [5] }), record(10, { skip: [5], mutate: diverge(7) })).verdict).toBe('divergent');
   });
 
   it('handles missing data: no common times, gaps, cut-short records, early and non-persistent divergence', () => {

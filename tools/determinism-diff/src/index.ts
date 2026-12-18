@@ -4,6 +4,6 @@
  */
 export { between, bisectTime, type BisectResult, type Prober } from './bisect.js';
 export { main, USAGE, type Io } from './cli.js';
-export { commonCheckpoints, diagnose, localise, type Diagnosis, type HashPair, type Level, type Localisation, type Verdict } from './diagnose.js';
+export { commonCheckpoints, diagnose, localise, missingMinutes, type Diagnosis, type HashPair, type Level, type Localisation, type Verdict } from './diagnose.js';
 export { commandProber, liveProbes, ProbeError } from './probe.js';
 export { clock, formatLocalisation, formatReport, hex } from './report.js';
