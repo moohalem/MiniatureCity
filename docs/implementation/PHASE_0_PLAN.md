@@ -103,8 +103,8 @@ tooling that keeps it honest:
 │   │   ├── invariants.ts  log.ts
 │   │   └── index.ts
 │   ├── contracts/src/   domains.ts  kinds.ts  index.ts
-│   ├── data/src/        manifest.ts  loader.ts  hash.ts  schemas/pack.ts  index.ts
-│   ├── protocol/src/    commands.ts  frame.ts  query.ts  event-log.ts  index.ts
+│   ├── data/src/        manifest.ts  loader.ts  hash.ts  json.ts  issues.ts  index.ts   (§9.4 G8)
+│   ├── protocol/src/    commands.ts  frame.ts  query.ts  event-log.ts  common.ts  index.ts
 │   ├── sim-host/src/
 │   │   ├── domain.ts           # DomainModule contract
 │   │   ├── composition.ts      # builds domains in dependency order
@@ -610,7 +610,7 @@ SIMULATION §8.1 left open. The contract is in `packages/kernel/README.md` ("Sna
 | F1 | Container layout | SIM §8.1 field list | Fixed 20-byte header (magic, version, flags, header length, chunk count, header CRC) + canonical-JSON header; 20-byte chunk descriptors; chunk CRC covers descriptor *and* bytes; ids strictly ascending; no trailing bytes | Every byte under a CRC (any 1-bit change detected); one byte form per state |
 | F2 | Chunk set | stores, `sched`, `msgq`, optional `cmdlog` | Adds `manifest` (store names, kinds, versions, columns) and `cmdq` (queue counters + commands stamped but not yet applied); store ids `(domainId + 1) << 16 \| storeId`, kernel ids 1–5 | Without `cmdq` a save between a command's receipt and its `applyAt` (D1) would lose it; the manifest lets restore match stores by name and detect unversioned column changes |
 | F3 | Codec | "codec: none\|deflate", `finish(codec)` | Per chunk; deflate kept only when smaller; CRC over stored bytes; declared raw length bounds decompression | Deflate bytes differ between hosts, so only decoded bytes and hashes are canonical |
-| F4 | Header values | SimConfig, data-pack ids + hashes, world hash, … | `config` is a JSON value (SimConfig arrives in PR G); `dataPacks: { id, hash: u32 }` (xxHash32, D8; to be confirmed by PR F); `stateHash` is re-checked after restore (`hash-mismatch`) | Kernel cannot depend on `data`/`sim-host`; the hash check catches anything CRCs cannot |
+| F4 | Header values | SimConfig, data-pack ids + hashes, world hash, … | `config` is a JSON value (SimConfig arrives in PR G); `dataPacks: { id, hash: u32 }` (xxHash32, D8; confirmed in PR F, §9.4 G6); `stateHash` is re-checked after restore (`hash-mismatch`) | Kernel cannot depend on `data`/`sim-host`; the hash check catches anything CRCs cannot |
 | F5 | Restore mechanics | `SnapshotReader.chunk` only | All-or-nothing: `exportState`/`prepareRestore` on scheduler, bus and queue, `prepareRestore` on stores (`StoreSegments`), validated first and installed together; free lists, heap array, far buckets and horizon restored exactly; `DesScheduler.farBucket` getter | Future handles and slot recycling must match the uninterrupted run, not just the pending set |
 | F6 | Errors | `SnapshotError` | Codes `bad-magic`, `unsupported-version`, `truncated`, `corrupt`, `malformed`, `too-large`, `incompatible`, `hash-mismatch`, `internal`; read/restore never throw; capture throws `KernelError` for programming errors | Untrusted input vs. caller mistakes (ARCH §11) |
 | F7 | Compatibility | "current and previous version via per-chunk migrations" | Exact store set and kinds; same version ⇒ identical columns; older ⇒ registered `SnapshotMigrations` chain; newer, missing step, unknown chunk (unless listed in `otherChunks`) or different far-queue bucket ⇒ `incompatible` | Refuse clearly rather than load something half-converted |
@@ -622,6 +622,33 @@ SIMULATION §8.1 left open. The contract is in `packages/kernel/README.md` ("Sna
 What PR E leaves to PR G (T6.3): taking the snapshot at step 5 of the advance loop, the SimConfig
 and data-pack values in the header, the hash contributor list (including the clock), domain
 `extraChunks`, autosave, and replaying the command log after a load.
+
+---
+
+### 9.4 Clarifications made while implementing PR F (for review)
+
+None of these changes D1–D8, an ADR or a PR A–E contract; the kernel is unchanged. Each fills in
+something T5.1–T5.3 left open. The contracts are in the READMEs of `packages/contracts`,
+`packages/data` and `packages/protocol`.
+
+| ID | Topic | Plan / spec said | Implemented | Why |
+| --- | --- | --- | --- | --- |
+| G1 | Domain table | "`DomainName`, order classes" | `DOMAIN_ORDER` = SIMULATION §3.3 order (environment 0 … mobility 60, gaps of 10); `DomainName` is its key union; orders 0–999 for domains, ≥ 1000 host (D4); two domains may not share an order; `defineDomains` builds other tables (toy domain, D5) with the same rules | A total same-time order; room to insert domains without renumbering |
+| G2 | Kind registries | "kind registries (types + registry builders)" | Four spaces: `event` (explicit u16 ids), `stream` (explicit u32 ids), `message` (names + payload-map type), `command` (names). Names unique per space across the run, ids unique per space; atomic `add` that re-validates every entry (names, id ranges, duplicate names/ids within the set and against the registry), `seal()`, sorted listings | Ids live in snapshots and RNG keys, so they must not depend on registration order; §4.3 "two domains cannot collide" |
+| G3 | Wiring | — | `contracts` does not call the kernel's `MessageBus`/`CommandQueue`; the host (PR G) passes `commandNames()` and registers message kinds | Keeps contracts a vocabulary; no kernel change |
+| G4 | Pack document | ADR-025 "versioned JSON data packs" | One JSON document `{ manifest, sections }`; strict manifest `{ format: 1, id, version (MAJOR.MINOR.PATCH), title, description? }`; sections validated by schemas owned by consumers; unknown keys rejected everywhere | One file = one hash; no silent ignoring |
+| G5 | JSON reading | — | Own strict reader: duplicate keys, `"__proto__"` keys, depth > 64 and text > 16 Mi are errors with paths; `-0` read as `0` | `JSON.parse` keeps the last duplicate silently, and Zod drops `__proto__`, so the hashed and the used value could differ |
+| G6 | Pack hash (PR E F4) | "`dataPacks[].hash` u32, xxHash32, to be confirmed by PR F" | **Confirmed, no change:** xxHash32 (seed 0, D8) of the UTF-8 canonical JSON (kernel `canonicalJson`) of the whole *validated* document (Zod output after defaults/transforms, which must be exact JSON) → u32 = `DataPackRef.hash`, so it identifies the values the simulation uses. Version is inside the hashed document; SimConfig (PR G) carries ids and versions (ARCH §11). Golden value pinned in tests | Fits the existing header without a kernel or format change. Limits: 32 bits, an identity check against drift, not a security digest |
+| G7 | Load errors | "path-specific errors" | `DataIssue { path, code, message }` with codes `syntax`, `duplicate-key`, `reserved-key`, `too-deep`, `too-large`, `schema`, `mismatch`; sorted by path; never thrown | Deterministic, testable reports |
+| G8 | File layout | `data/src/schemas/pack.ts` | Manifest schema in `manifest.ts`; `json.ts` (reader) and `issues.ts` added; `protocol/src/common.ts` holds shared rules | Small modules; no behaviour difference |
+| G9 | Command subset | SIM §6 union | Phase 0: `setSpeed` (presets 1, 5, 30, 120, 600 only), `pause`, `resume` (time control), `save`/`load` (session), plus generic domain commands from the closed registry; host kinds reserved; the protocol boundary refuses `-0` in domain commands. `setAttention`, `setWeather`, `triggerEvent`, `closeRoad`, `declareHoliday`, `governor` come with their systems | Phase 0 needs only what `apps/web` and save/load use (A0-5, T6.3); refusing `-0` at the boundary avoids the F11 live/replay gap for client input without touching the kernel (F11 itself stays open) |
+| G10 | Frame header bytes | `{ schema: u16; seq: u32; now: SimTime; speed: f32; attentionVersion: u32 }` | 24 bytes LE: schema u16, reserved u16 (0), seq u32, **now f64**, speed f32, attentionVersion u32 | A u32 of ms overflows after 49.7 game days; f64 holds every SimTime exactly |
+| G11 | Query envelope | "inspection queries" | `{ v, id: u32, kind: dotted, args: JSON object }` → `{ v, id, ok: true, result } \| { v, id, ok: false, error: { code, message } }`; read-only, not logged | Request/response matching over `postMessage` |
+| G12 | Event-log record | SIM §9 shape | Same shape; limits: dotted `kind` ≤ 64, `subject` u32, `seq` safe integer, `data` ≤ 16 flat fields, strings ≤ 256 | "small, flat" made checkable |
+| G13 | Versioning | "versioned schema" | `PROTOCOL_VERSION` = 1 for commands, queries and log records (queries carry `v`; log streams state it in their header); `FRAME_SCHEMA` = 1 in every frame header; `PACK_FORMAT` = 1 in every manifest | One explicit number per format; readers refuse unknown versions |
+
+What PR F leaves open: whether `save`/`load` are written to the command log (PR G, T6.3); the
+`governor` command shape (with the fidelity governor); F11 for kernel `checkCommand`.
 
 ---
 

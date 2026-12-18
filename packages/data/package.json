@@ -1,0 +1,18 @@
+{
+  "name": "@cityscape/data",
+  "private": true,
+  "type": "module",
+  "description": "L0 data packs: manifest schema (Zod), strict JSON loader, canonical pack hashing (ADR-025).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/kernel": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

@@ -8,6 +8,24 @@
       "path": "packages/kernel/test"
     },
     {
+      "path": "packages/contracts"
+    },
+    {
+      "path": "packages/contracts/test"
+    },
+    {
+      "path": "packages/data"
+    },
+    {
+      "path": "packages/data/test"
+    },
+    {
+      "path": "packages/protocol"
+    },
+    {
+      "path": "packages/protocol/test"
+    },
+    {
       "path": "tools/checks"
     }
   ]

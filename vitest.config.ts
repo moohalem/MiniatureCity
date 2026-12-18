@@ -37,6 +37,9 @@ export default defineConfig({
       thresholds: {
         // PHASE_0_PLAN.md T0.4: kernel ≥ 90% lines. Applies as soon as packages/kernel exists (PR B).
         'packages/kernel/src/**/*.ts': { lines: 90 },
+        'packages/contracts/src/**/*.ts': { lines: 90 },
+        'packages/data/src/**/*.ts': { lines: 90 },
+        'packages/protocol/src/**/*.ts': { lines: 90 },
         'tools/checks/src/**/*.ts': { lines: 90 },
       },
     },
