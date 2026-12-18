@@ -1,0 +1,31 @@
+/**
+ * @cityscape/sim-host (ARCHITECTURE.md §6.10): the only orchestrator. Composes domains, runs the
+ * advance loop (SIMULATION §3.3), micro participants (D3), housekeeping (D4), save/load and replay
+ * (SIMULATION §6, §8), pacing (§2.2) and the Node host. Wall time is read only in host adapters.
+ */
+export { defaultSimConfig, packRefs, SIM_CONFIG_FORMAT, simConfigIdentity, simConfigText, validateSimConfig, type PackPin, type SimConfig } from './config.js';
+export type { DomainModule, DomainScheduler, ExtraChunk, InitContext, InvariantContext, InvariantReport, MessageSender, RegisterContext, StoreViews } from './domain.js';
+export type { MicroParticipant } from './micro.js';
+export {
+  createSimulation,
+  EXTRA_CHUNK_BASE,
+  HOUSEKEEPING_EVENT,
+  InvariantError,
+  MAX_PASSES_PER_INSTANT,
+  MAX_SAME_TIME_PASSES,
+  restoreSimulation,
+  Simulation,
+  UNLIMITED,
+  type AdvanceResult,
+  type InvariantMode,
+  type InvariantViolation,
+  type MinuteRecord,
+  type RestoreSimulationOptions,
+  type SaveOptions,
+  type SimTelemetry,
+  type SimulationOptions,
+  type WallBudget,
+} from './simulation.js';
+export { DEFAULT_MAX_BACKLOG_WALL_MS, DEFAULT_SPEED, DEFAULT_SPEED_WINDOW_MS, Pacer, type Advanceable, type PacerOptions, type SliceResult } from './pacing.js';
+export { MemorySlots, PacedHost, type CommandOutcome, type HostError, type HostTelemetry, type PacedHostOptions, type SaveSlots, type WallClock } from './host.js';
+export { NodeHost, SYSTEM_WALL_CLOCK, type NodeHostOptions } from './node-host.js';

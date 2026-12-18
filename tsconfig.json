@@ -26,6 +26,18 @@
       "path": "packages/protocol/test"
     },
     {
+      "path": "packages/sim-host"
+    },
+    {
+      "path": "packages/testkit"
+    },
+    {
+      "path": "packages/sim-host/test"
+    },
+    {
+      "path": "packages/testkit/test"
+    },
+    {
       "path": "tools/checks"
     }
   ]

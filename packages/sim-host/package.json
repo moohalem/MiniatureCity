@@ -1,0 +1,20 @@
+{
+  "name": "@cityscape/sim-host",
+  "private": true,
+  "type": "module",
+  "description": "L3 sim-host: domain composition, the advance loop, micro participants, housekeeping, SimConfig identity, save/load and replay, pacing and the Node host (ARCHITECTURE.md §6.10, SIMULATION_DESIGN.md §2.2, §3.3).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/data": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/protocol": "workspace:*"
+  }
+}

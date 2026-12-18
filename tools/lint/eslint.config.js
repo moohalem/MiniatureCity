@@ -146,6 +146,15 @@ export default tseslint.config(
     rules: deterministicRules,
   },
   {
+    // sim-host core (composition, advance loop, pacing logic, host protocol boundary) follows the
+    // same determinism rules; only the host adapters may read wall time or use host timers
+    // (SIMULATION_DESIGN.md §2.2, PHASE_0_PLAN.md §9.5 H9).
+    name: 'cityscape/sim-host-core',
+    files: ['packages/sim-host/src/**/*.ts'],
+    ignores: ['packages/sim-host/src/node-host.ts', 'packages/sim-host/src/worker-host.ts', 'packages/sim-host/src/worker-entry.ts'],
+    rules: deterministicRules,
+  },
+  {
     // Kernel collections are the one place allowed to build on Map/Set, because they define a
     // deterministic order by construction (SIMULATION_DESIGN.md §7.2).
     name: 'cityscape/kernel-collections',

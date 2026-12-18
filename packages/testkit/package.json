@@ -1,0 +1,20 @@
+{
+  "name": "@cityscape/testkit",
+  "private": true,
+  "type": "module",
+  "description": "Test-only fixtures (PHASE_0_PLAN.md \u00a76.1, \u00a79 D5): the toy domain, the toy micro participant and synthetic 50k-row stores. Importable only from tests, apps/headless and tools.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/protocol": "workspace:*",
+    "@cityscape/sim-host": "workspace:*"
+  }
+}
