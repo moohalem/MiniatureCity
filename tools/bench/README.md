@@ -42,8 +42,11 @@ Gates are evaluated in every G0 result file and are **decisive only on the refer
 
 `compare` checks every timed median and derived metric against a baseline (`--baseline-dir`:
 the newest file recorded on a comparable machine: same CPU model, cores, OS, architecture and
-Node major). A metric regresses when it is worse by more than `--threshold` (0.10). Exit codes:
-0 pass, 1 regression, 2 usage, 3 not comparable. See `bench-results/README.md`.
+Node major). A metric regresses when it is worse by more than `--threshold` (0.10).
+A pass requires every baseline metric to be compared: if no metric overlaps, or a baseline bench
+or metric is missing (or unusable) in the current run, the result is not comparable. A regression
+among the compared metrics is still reported as a regression. Exit codes: 0 pass, 1 regression,
+2 usage, 3 not comparable. See `bench-results/README.md`.
 
 ## Reference run (§7.3)
 

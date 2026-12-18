@@ -168,10 +168,11 @@ describe('gates and comparison', () => {
   });
 
   it('flags regressions over the threshold in the worse direction only', () => {
-    const base = file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' }, cost: { value: 10, better: 'lower' } }), gone: result({ t: 1 }) });
+    const base = file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' }, cost: { value: 10, better: 'lower' } }) });
     const same = compareResults(file({ a: result({ t: 109 }, { rate: { value: 920, better: 'higher' }, cost: { value: 10.5, better: 'lower' } }), extra: result({ t: 1 }) }), base);
     expect(same.verdict).toBe('pass');
-    expect(same.notes).toEqual(['extra: not in the baseline', 'gone: in the baseline but not run']);
+    expect(same.missing).toEqual([]);
+    expect(same.notes).toEqual(['extra: not in the baseline']);
     const worse = compareResults(file({ a: result({ t: 120 }, { rate: { value: 800, better: 'higher' }, cost: { value: 5, better: 'lower' } }, { x: 2 }) }), base);
     expect(worse.verdict).toBe('regression');
     expect(worse.deltas.map((x) => [x.metric, x.regression])).toEqual([
@@ -184,6 +185,56 @@ describe('gates and comparison', () => {
     expect(compareResults(file({}, { suite: 'smoke' }), base).verdict).toBe('not-comparable');
     expect(compareResults(file({}, { machine: { ...MACHINE, cpuModel: 'Other' } }), base).verdict).toBe('not-comparable');
     expect(() => compareResults(base, base, 0)).toThrow(RangeError);
+  });
+
+  it('is not-comparable unless every baseline metric was compared (review: zero-overlap must not pass)', () => {
+    const base = file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }), b: result({ u: 50 }) });
+    // disjoint bench sets: nothing compared
+    const disjoint = compareResults(file({ x: result({ t: 100 }), y: result({ u: 50 }) }), base);
+    expect(disjoint.verdict).toBe('not-comparable');
+    expect(disjoint.deltas).toEqual([]);
+    expect(disjoint.notes).toContain('no metric was compared');
+    // shared benches, no overlapping metric names
+    const noOverlap = compareResults(file({ a: result({ other: 100 }, { speed: { value: 1, better: 'higher' } }), b: result({ v: 50 }) }), base);
+    expect(noOverlap.verdict).toBe('not-comparable');
+    expect(noOverlap.deltas).toEqual([]);
+    expect(noOverlap.missing).toEqual(['a timings.t.median', 'a derived.rate', 'b timings.u.median']);
+    expect(noOverlap.notes).toContain('a timings.other.median: not in the baseline');
+    // partial coverage: everything compared is fine, but a baseline bench / metric is missing
+    const partialBench = compareResults(file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }) }), base);
+    expect(partialBench.verdict).toBe('not-comparable');
+    expect(partialBench.missing).toEqual(['b timings.u.median']);
+    expect(partialBench.notes).toContain('b: in the baseline but not run');
+    const partialMetric = compareResults(file({ a: result({ t: 100 }), b: result({ u: 50 }) }), base);
+    expect(partialMetric.verdict).toBe('not-comparable');
+    expect(partialMetric.missing).toEqual(['a derived.rate']);
+    // unusable values count as not compared
+    const zero = compareResults(file({ a: result({ t: 0 }, { rate: { value: 1000, better: 'higher' } }), b: result({ u: 50 }) }), base);
+    expect(zero.missing).toEqual(['a timings.t.median']);
+    expect(zero.verdict).toBe('not-comparable');
+    // a regression among the compared metrics still wins over incomplete coverage
+    const regressedPartial = compareResults(file({ a: result({ t: 200 }) }), base);
+    expect(regressedPartial.verdict).toBe('regression');
+    expect(formatComparison(disjoint)).toContain('NOT-COMPARABLE');
+  });
+
+  it('cli compare exits 3 for zero-overlap and partial baselines', async () => {
+    const base = file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }), b: result({ u: 50 }) });
+    const bp = join(tmp, 'cov-base.json');
+    writeFileSync(bp, JSON.stringify(base));
+    const cases: [string, BenchFile, number][] = [
+      ['disjoint', file({ x: result({ t: 100 }) }), 3],
+      ['no-overlap', file({ a: result({ other: 100 }), b: result({ v: 50 }) }), 3],
+      ['partial', file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }) }), 3],
+      ['complete', file({ a: result({ t: 101 }, { rate: { value: 990, better: 'higher' } }), b: result({ u: 51 }) }), 0],
+    ];
+    for (const [name, f, code] of cases) {
+      const p = join(tmp, `cov-${name}.json`);
+      writeFileSync(p, JSON.stringify(f));
+      const x = io();
+      expect(await main(['compare', p, bp], x), name).toBe(code);
+      if (code === 3) expect(x.o.join(''), name).toContain('NOT-COMPARABLE');
+    }
   });
 });
 

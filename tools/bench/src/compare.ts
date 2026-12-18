@@ -3,6 +3,12 @@
  * every timed median and every derived metric of the current run against the same metric of a
  * baseline recorded on a comparable machine. A metric regresses when it is worse by more than the
  * threshold (default 10%). Runs on different machines are `not-comparable`, never a pass or fail.
+ *
+ * Coverage: a `pass` means every metric of the baseline was compared. If no metric was compared, or
+ * any baseline bench or metric is missing from the current run (or has no usable value), the
+ * verdict is `not-comparable` with a note per gap, so an incomplete or stale baseline can never make
+ * the gate green. A regression found among the metrics that were compared is still `regression`.
+ * Benches or metrics that only the current run has are noted and do not affect the verdict.
  */
 import type { BenchFile } from './result.js';
 import { comparableKey } from './machine.js';
@@ -23,6 +29,8 @@ export interface Comparison {
   readonly verdict: CompareVerdict;
   readonly threshold: number;
   readonly deltas: readonly MetricDelta[];
+  /** Baseline metrics that could not be compared (`bench metric`); non-empty means `not-comparable` unless a regression was found. */
+  readonly missing: readonly string[];
   readonly notes: readonly string[];
 }
 
@@ -31,15 +39,19 @@ export const DEFAULT_THRESHOLD = 0.1;
 export function compareResults(current: BenchFile, baseline: BenchFile, threshold = DEFAULT_THRESHOLD): Comparison {
   if (!(threshold > 0 && threshold < 10)) throw new RangeError('threshold must be in (0, 10)');
   const notes: string[] = [];
-  if (current.suite !== baseline.suite) return { verdict: 'not-comparable', threshold, deltas: [], notes: [`suites differ: ${current.suite} vs baseline ${baseline.suite}`] };
+  if (current.suite !== baseline.suite) return { verdict: 'not-comparable', threshold, deltas: [], missing: [], notes: [`suites differ: ${current.suite} vs baseline ${baseline.suite}`] };
   const a = comparableKey(current.machine);
   const b = comparableKey(baseline.machine);
-  if (a !== b) return { verdict: 'not-comparable', threshold, deltas: [], notes: [`machines differ: ${a} vs baseline ${b}`] };
+  if (a !== b) return { verdict: 'not-comparable', threshold, deltas: [], missing: [], notes: [`machines differ: ${a} vs baseline ${b}`] };
   const deltas: MetricDelta[] = [];
-  for (const [name, cur] of Object.entries(current.benches)) {
-    const base = baseline.benches[name];
-    if (base === undefined) {
-      notes.push(`${name}: not in the baseline`);
+  const missing: string[] = [];
+  for (const name of Object.keys(current.benches)) if (!(name in baseline.benches)) notes.push(`${name}: not in the baseline`);
+  for (const [name, base] of Object.entries(baseline.benches)) {
+    const cur = current.benches[name];
+    if (cur === undefined) {
+      notes.push(`${name}: in the baseline but not run`);
+      for (const label of Object.keys(base.timings)) missing.push(`${name} timings.${label}.median`);
+      for (const k of Object.keys(base.derived)) missing.push(`${name} derived.${k}`);
       continue;
     }
     if (JSON.stringify(cur.facts) !== JSON.stringify(base.facts)) notes.push(`${name}: deterministic facts changed since the baseline (the workload differs; timings compared anyway)`);
@@ -47,17 +59,25 @@ export function compareResults(current: BenchFile, baseline: BenchFile, threshol
       const worse = higherBetter ? bv / c - 1 : c / bv - 1;
       deltas.push({ bench: name, metric, baseline: bv, current: c, worse: Number(worse.toFixed(4)), regression: worse > threshold });
     };
-    for (const [label, s] of Object.entries(cur.timings)) {
-      const bs = base.timings[label];
-      if (bs !== undefined && bs.median > 0) push(`timings.${label}.median`, s.median, bs.median, false);
+    const usable = (x: number | undefined): x is number => x !== undefined && Number.isFinite(x) && x > 0;
+    for (const [label, bs] of Object.entries(base.timings)) {
+      const metric = `timings.${label}.median`;
+      const c = cur.timings[label]?.median;
+      if (usable(bs.median) && usable(c)) push(metric, c, bs.median, false);
+      else missing.push(`${name} ${metric}`);
     }
-    for (const [k, dv] of Object.entries(cur.derived)) {
-      const bd = base.derived[k];
-      if (bd !== undefined && bd.value > 0 && dv.value > 0) push(`derived.${k}`, dv.value, bd.value, dv.better === 'higher');
+    for (const [k, bd] of Object.entries(base.derived)) {
+      const dv = cur.derived[k];
+      if (usable(bd.value) && dv !== undefined && usable(dv.value)) push(`derived.${k}`, dv.value, bd.value, dv.better === 'higher');
+      else missing.push(`${name} derived.${k}`);
     }
+    for (const label of Object.keys(cur.timings)) if (!(label in base.timings)) notes.push(`${name} timings.${label}.median: not in the baseline`);
+    for (const k of Object.keys(cur.derived)) if (!(k in base.derived)) notes.push(`${name} derived.${k}: not in the baseline`);
   }
-  for (const name of Object.keys(baseline.benches)) if (!(name in current.benches)) notes.push(`${name}: in the baseline but not run`);
-  return { verdict: deltas.some((x) => x.regression) ? 'regression' : 'pass', threshold, deltas, notes };
+  for (const m of missing) notes.push(`${m}: in the baseline but not compared (missing or unusable in this run)`);
+  if (deltas.length === 0) notes.push('no metric was compared');
+  const verdict: CompareVerdict = deltas.some((x) => x.regression) ? 'regression' : deltas.length === 0 || missing.length > 0 ? 'not-comparable' : 'pass';
+  return { verdict, threshold, deltas, missing, notes };
 }
 
 export function formatComparison(c: Comparison): string {
