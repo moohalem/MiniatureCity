@@ -218,6 +218,25 @@ describe('gates and comparison', () => {
     expect(formatComparison(disjoint)).toContain('NOT-COMPARABLE');
   });
 
+  it('derived metrics compare only when unit and better direction match the baseline (review)', () => {
+    const derived = (value: number, unit: string, better: 'lower' | 'higher'): BenchResult => ({ ...result({ t: 100 }), derived: { thr: { value, unit, better } } });
+    const base = file({ a: derived(100, 'items/s', 'higher') });
+    expect(compareResults(file({ a: derived(100, 'items/s', 'higher') }), base).verdict).toBe('pass');
+    const unit = compareResults(file({ a: derived(100, 'items/min', 'higher') }), base);
+    expect(unit.verdict).toBe('not-comparable');
+    expect(unit.missing).toEqual(['a derived.thr']);
+    expect(unit.deltas.map((x) => x.metric)).toEqual(['timings.t.median']);
+    expect(unit.notes.join('\n')).toContain('a derived.thr: incompatible with the baseline (items/s, higher is better → items/min, higher is better)');
+    const dir = compareResults(file({ a: derived(100, 'items/s', 'lower') }), base);
+    expect(dir.verdict).toBe('not-comparable');
+    expect(dir.missing).toEqual(['a derived.thr']);
+    const both = compareResults(file({ a: derived(100, 'items/min', 'lower') }), base);
+    expect(both.verdict).toBe('not-comparable');
+    // an established regression elsewhere still wins
+    const slow = compareResults(file({ a: { ...derived(100, 'items/min', 'lower'), timings: result({ t: 200 }).timings } }), base);
+    expect(slow.verdict).toBe('regression');
+  });
+
   it('cli compare exits 3 for zero-overlap and partial baselines', async () => {
     const base = file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }), b: result({ u: 50 }) });
     const bp = join(tmp, 'cov-base.json');
@@ -226,6 +245,8 @@ describe('gates and comparison', () => {
       ['disjoint', file({ x: result({ t: 100 }) }), 3],
       ['no-overlap', file({ a: result({ other: 100 }), b: result({ v: 50 }) }), 3],
       ['partial', file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }) }), 3],
+      ['unit-mismatch', file({ a: { ...result({ t: 100 }), derived: { rate: { value: 1000, unit: 'other', better: 'higher' } } }, b: result({ u: 50 }) }), 3],
+      ['better-mismatch', file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'lower' } }), b: result({ u: 50 }) }), 3],
       ['complete', file({ a: result({ t: 101 }, { rate: { value: 990, better: 'higher' } }), b: result({ u: 51 }) }), 0],
     ];
     for (const [name, f, code] of cases) {

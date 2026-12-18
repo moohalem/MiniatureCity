@@ -8,6 +8,8 @@
  * any baseline bench or metric is missing from the current run (or has no usable value), the
  * verdict is `not-comparable` with a note per gap, so an incomplete or stale baseline can never make
  * the gate green. A regression found among the metrics that were compared is still `regression`.
+ * A derived metric counts as compared only when its `unit` and `better` direction match the
+ * baseline's exactly; otherwise it is incompatible, which is a gap like a missing metric.
  * Benches or metrics that only the current run has are noted and do not affect the verdict.
  */
 import type { BenchFile } from './result.js';
@@ -68,7 +70,11 @@ export function compareResults(current: BenchFile, baseline: BenchFile, threshol
     }
     for (const [k, bd] of Object.entries(base.derived)) {
       const dv = cur.derived[k];
-      if (usable(bd.value) && dv !== undefined && usable(dv.value)) push(`derived.${k}`, dv.value, bd.value, dv.better === 'higher');
+      if (dv !== undefined && (dv.unit !== bd.unit || dv.better !== bd.better)) {
+        // Same key, different definition: the values cannot be compared.
+        notes.push(`${name} derived.${k}: incompatible with the baseline (${bd.unit}, ${bd.better} is better → ${dv.unit}, ${dv.better} is better)`);
+        missing.push(`${name} derived.${k}`);
+      } else if (usable(bd.value) && dv !== undefined && usable(dv.value)) push(`derived.${k}`, dv.value, bd.value, bd.better === 'higher');
       else missing.push(`${name} derived.${k}`);
     }
     for (const label of Object.keys(cur.timings)) if (!(label in base.timings)) notes.push(`${name} timings.${label}.median: not in the baseline`);
