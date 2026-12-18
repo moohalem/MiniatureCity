@@ -120,6 +120,14 @@ after the reference run. This is also why CI gates are relative and nightly only
 | P0-10 | No forbidden imports; `assets/`, `docs/v2-audit/` unchanged | Pass | depcruise; no changes under those paths since PR A |
 | P0-11 | This report filed | Draft | This file; final after §3 |
 
+**Owner's local run (M1 Pro, Node 24.24.0, 2026-12-18).** `pnpm build`, `pnpm lint` and `pnpm deps` passed;
+`pnpm test` had 478 of 479 passing. The failure was the dmath golden test: `sin(Infinity)` gave NaN bits
+`0x7ff8…` on Apple silicon against `0xfff8…` recorded on x86-64. Root cause: the sign of a NaN created by an
+invalid operation is chosen by the CPU, and dmath passed it through. Fixed by returning the canonical quiet NaN
+from every dmath function (plan §9.8 K12); the golden file and Chromium check use the canonical bits, and the
+golden vectors were checked on x64 and on arm64 Node 24 under emulation. Local verification on the M1 Pro is
+still to be re-run by the owner.
+
 ## 5. Spec updates to make after the reference run
 
 - `PERFORMANCE_STRATEGY.md` §12 G0: replace the gate row's targets with the measured [M] values.
