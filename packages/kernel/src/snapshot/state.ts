@@ -110,7 +110,12 @@ export function writeKernelChunks(w: SnapshotWriter, k: KernelTargets, opts: Pic
   w.chunk(KERNEL_CHUNKS.sched, KERNEL_CHUNK_VERSIONS.sched, encodeScheduler(k.scheduler.exportState()));
   w.chunk(KERNEL_CHUNKS.msgq, KERNEL_CHUNK_VERSIONS.msgq, encodeBus(k.bus.exportState()));
   w.chunk(KERNEL_CHUNKS.cmdq, KERNEL_CHUNK_VERSIONS.cmdq, encodeQueue(k.commands.exportState()));
-  if (opts.commandLog !== undefined) w.chunk(KERNEL_CHUNKS.cmdlog, KERNEL_CHUNK_VERSIONS.cmdlog, utf8Encode(opts.commandLog.toNdjson()));
+  if (opts.commandLog !== undefined) {
+    // Same rule as queued commands (F11): a command whose canonical JSON would not reproduce it
+    // exactly (e.g. -0 written as 0) is refused instead of being silently rewritten.
+    for (const c of opts.commandLog.entries()) requireExactJson(c.cmd, `logged command ${c.cseq}`);
+    w.chunk(KERNEL_CHUNKS.cmdlog, KERNEL_CHUNK_VERSIONS.cmdlog, utf8Encode(opts.commandLog.toNdjson()));
+  }
 }
 
 /**
@@ -258,14 +263,19 @@ function encodeQueue(s: CommandQueueState<Command>): Uint8Array {
   for (const c of s.pending) {
     w.f64(c.applyAt);
     w.f64(c.cseq);
-    try {
-      checkJson(c.cmd);
-    } catch (e) {
-      throw new KernelError('range', `queued command ${c.cseq} cannot be saved exactly: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    requireExactJson(c.cmd, `queued command ${c.cseq}`);
     w.string(canonicalJson(c.cmd));
   }
   return w.finish();
+}
+
+/** Throws `KernelError('range')` unless `cmd` has an exact canonical JSON form (no -0, NaN, …). */
+function requireExactJson(cmd: unknown, what: string): void {
+  try {
+    checkJson(cmd);
+  } catch (e) {
+    throw new KernelError('range', `${what} cannot be saved exactly: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 function decodeQueue(bytes: Uint8Array): CommandQueueState<Command> {

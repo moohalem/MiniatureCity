@@ -260,6 +260,6 @@ than thrown; fuzzing asserts it never occurs).
   commands, far-queue events and recurring series, and in Chromium (the Node-written golden file
   restores in the browser to the same state hash).
 - Limits: deflate output bytes are host-specific (only decoded bytes and hashes are canonical); a
-  command value containing `-0` cannot be saved exactly and capture refuses it (see PHASE_0_PLAN
+  command value containing `-0` (queued, or in the command log being saved) cannot be saved exactly and capture refuses it (see PHASE_0_PLAN
   §9.3 F11); state outside the kernel objects (domain extra chunks, host pacing, the live-input
   buffer, SimConfig itself) is the host's to save (PR G).

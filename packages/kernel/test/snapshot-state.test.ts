@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   captureSnapshot,
+  CommandLog,
   CommandQueue,
   createScheduler,
   createSnapshotWriter,
@@ -293,6 +294,20 @@ describe('component state validation', () => {
     await expect(captureSnapshot({ ...k, registry: open }, META)).rejects.toThrow(KernelError);
     k.commands.submit({ k: 'go', v: -0 }, simTime(1));
     await expect(captureSnapshot(k, META)).rejects.toThrow(/exact JSON/);
+  });
+
+  it('refuses a command log holding an applied command with -0 (F11; review on PR #7)', async () => {
+    const log = new CommandLog();
+    const k = mini(ITEM_V1);
+    const q = new CommandQueue({ kinds: ['go'], log });
+    q.submit({ k: 'go', v: -0 }, simTime(0));
+    expect(q.takeDue(simTime(1)).length).toBe(1); // applied: no longer queued, only in the log
+    const t = { ...k, commands: q };
+    await expect(captureSnapshot(t, META)).resolves.toBeInstanceOf(Uint8Array); // without the log: fine
+    await expect(captureSnapshot(t, META, { commandLog: log })).rejects.toThrow(/logged command 0 cannot be saved exactly/);
+    const clean = new CommandLog();
+    clean.append({ applyAt: simTime(1), cseq: 0, cmd: { k: 'go', v: 0 } });
+    await expect(captureSnapshot(t, META, { commandLog: clean })).resolves.toBeInstanceOf(Uint8Array);
   });
 
   it('restore refuses an unsealed registry', async () => {
