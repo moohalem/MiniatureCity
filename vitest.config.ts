@@ -31,7 +31,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts'],
+      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts'],
       // Browser-only entry points (worker and page scripts) are covered by the Playwright tests.
       exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/toy-worker.ts'],
       reporter: ['text-summary', 'json-summary'],
@@ -48,6 +48,7 @@ export default defineConfig({
         'tools/determinism-diff/src/**/*.ts': { lines: 90 },
         'apps/web/src/**/*.ts': { lines: 90 },
         'tools/chrome-determinism/src/**/*.ts': { lines: 90 },
+        'tools/bench/src/**/*.ts': { lines: 90 },
       },
     },
   },

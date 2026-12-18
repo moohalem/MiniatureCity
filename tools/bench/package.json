@@ -1,0 +1,25 @@
+{
+  "name": "@cityscape/bench",
+  "private": true,
+  "type": "module",
+  "description": "Benchmark harness and the G0 suite (PHASE_0_PLAN.md T9.1, T9.2, §7; PERFORMANCE_STRATEGY.md §8, §9, §12): warm-up, GC before each sample, median/p95, GC counts, machine fingerprint, JSON results, G0 gates and relative comparison against a baseline.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "cityscape-bench": "./dist/src/main.js"
+  },
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/sim-host": "workspace:*",
+    "@cityscape/testkit": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}

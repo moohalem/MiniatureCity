@@ -16,7 +16,7 @@ export const HELP = `cityscape <command> [options]   (Phase 0: toy domain only)
 Commands:
   run      run the simulation headless; prints a deterministic JSON summary, optional run record
   verify   verify --determinism: same process, separate processes, save/load (A0-1)
-  bench    benchmark entry point (suites grow in PR J)
+  bench    quick toy-scenario benchmarks (the G0 suite is tools/bench)
   probe    print hash detail at given game times (used by tools/determinism-diff to bisect)
   help     help for a command: cityscape help <command>
 `;

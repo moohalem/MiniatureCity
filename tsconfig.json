@@ -51,6 +51,9 @@
     },
     {
       "path": "tools/chrome-determinism"
+    },
+    {
+      "path": "tools/bench"
     }
   ]
 }
