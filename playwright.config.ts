@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Playwright skeleton (PHASE_0_PLAN.md T0.4, ADR-026). Browser smoke and determinism tests for
-// apps/web are added in PR I; until then this proves the harness and a module worker run.
+// Playwright (PHASE_0_PLAN.md T0.4, ADR-026). Project `chromium`: apps/web e2e (kernel in Chromium,
+// the A0-5 browser-shell test). Project `chrome-determinism`: the T8.2 Node-vs-Chromium worker
+// comparison (short run on PRs; the nightly sets CHROME_DETERMINISM_* for 3 game days). Both serve
+// built output, so run `pnpm build` first.
 const executablePath = process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE'];
 
 export default defineConfig({
@@ -14,6 +16,14 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(executablePath ? { launchOptions: { executablePath } } : {}),
+      },
+    },
+    {
+      name: 'chrome-determinism',
+      testDir: 'tools/chrome-determinism/e2e',
       use: {
         ...devices['Desktop Chrome'],
         ...(executablePath ? { launchOptions: { executablePath } } : {}),

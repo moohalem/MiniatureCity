@@ -1,0 +1,17 @@
+{
+  "name": "@cityscape/web",
+  "private": true,
+  "type": "module",
+  "description": "Phase 0 browser shell (PHASE_0_PLAN.md T8.1, A0-5, D6): boots the simulation worker and shows the game clock, speed buttons and achieved speed as DOM text. No renderer.",
+  "scripts": {
+    "bundle": "vite build"
+  },
+  "dependencies": {
+    "@cityscape/sim-host": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "vite": "8.4.2"
+  }
+}

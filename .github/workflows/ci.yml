@@ -1,6 +1,7 @@
 # PR tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4).
 # The unit project includes the RNG statistical battery (10^6 draws, fixed seed; A0-3) and the
-# dmath accuracy suite (10^6 samples per function). The e2e job checks dmath golden bits in Chromium.
+# dmath accuracy suite (10^6 samples per function). The e2e job checks dmath golden bits in Chromium,
+# the browser shell (A0-5) and Node-vs-Chromium worker determinism over 2 game hours (T8.2, PR I).
 # PR H adds the determinism verification (A0-1, 2 game hours); PR J adds the benchmark smoke.
 name: ci
 
@@ -57,12 +58,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Build (e2e serves packages/kernel/dist to the browser)
+      - name: Build (e2e serves packages/kernel/dist and the Vite bundles to the browser)
         run: pnpm build
-      - run: pnpm test:e2e
+      - name: Playwright (kernel in Chromium, A0-5 browser shell, Chrome determinism 10k agents × 2 game hours)
+        run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            test-results/
           retention-days: 7

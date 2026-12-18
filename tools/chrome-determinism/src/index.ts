@@ -1,0 +1,3 @@
+/** Chrome determinism harness (T8.2): parameters and Node-side record helpers. */
+export { checkParams, cliRunArgs, DEFAULT_PARAMS, harnessConfig, harnessModules, paramsFromEnv, type HarnessParams } from './params.js';
+export { browserRecordText, CHROME_PRODUCER, detailDifferences, type BrowserResult } from './record.js';
