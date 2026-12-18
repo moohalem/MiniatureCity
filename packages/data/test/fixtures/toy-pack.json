@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "format": 1,
+    "id": "test.toy",
+    "version": "1.0.0",
+    "title": "Toy test pack",
+    "description": "Representative pack for the data package tests. Content is neutral on purpose: real sections belong to the packages that consume them."
+  },
+  "sections": {
+    "settings": { "scale": 1.5, "enabled": true, "label": "toy" },
+    "items": [
+      { "id": "a", "weight": 1, "tags": ["x"] },
+      { "id": "b", "weight": 0.25, "tags": [] }
+    ]
+  }
+}

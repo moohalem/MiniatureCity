@@ -1,0 +1,17 @@
+{
+  "name": "@cityscape/protocol",
+  "private": true,
+  "type": "module",
+  "description": "L0 protocol: the only channel between the simulation and its clients. Phase 0 commands, frame header, query envelope, event-log record (ARCHITECTURE.md §9, SIMULATION_DESIGN.md §6, §9).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/kernel": "workspace:*"
+  }
+}
