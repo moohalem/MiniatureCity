@@ -1,6 +1,6 @@
 # Phase 0 report
 
-Status: **G0 passed on the M1 Pro reference; Phase 0 acceptance still has open items (§4.1).**
+Status: **G0 passed and T9.1 stability passed on the M1 Pro reference; Phase 0 acceptance still has open items (§4.1).**
 The gate verdicts come from the owner's reference file
 `bench-results/reference-m1pro/2026-12-18-ccf4a86.json` (PHASE_0_PLAN §7.3; §3 below). The [E]
 values that G0 measures are replaced by [M] values in `docs/architecture/PERFORMANCE_STRATEGY.md`,
@@ -76,8 +76,8 @@ Observations:
 snapshot medians stay within ±5% (save ±4.5%, load ±5.0%, uncompressed save ±4.9%). The other
 benches spread by ±9% to ±40%; even `rng-throughput`, a tight arithmetic loop with no allocation,
 spreads ±22–32%, which points at the shared host rather than the harness. T9.1's acceptance has to
-be shown on a dedicated machine: on the M1 Pro, `pnpm bench stability --runs 5` (about 10 minutes)
-after the reference run. This is also why CI gates are relative and nightly only (R4).
+be shown on a dedicated machine; it passed on the M1 Pro (§3.3). This is also why CI gates are
+relative and nightly only (R4).
 
 | Metric | Spread | Run medians |
 | --- | --- | --- |
@@ -139,8 +139,9 @@ Observations:
   §2.1. The deflate size (26 349 983 bytes) is identical too, although it is not a gated fact.
 - **`advance-sparse` is bimodal on the M1 Pro**: one sample took 358 ms and the others ≈ 540 ms
   (cv 17.5%, every other timing ≤ 3%). The gate uses the median, so the verdict does not depend on
-  it, but it is the bench most likely to miss ±5% in the stability run (§4.1). A likely cause is P-
-  versus E-core or JIT-tier placement; it is not investigated in Phase 0.
+  it. The outlier did not recur across processes: the five-run stability medians of this bench
+  stay within ±1.5% (§3.3). A likely cause is P- versus E-core or JIT-tier placement for one
+  sample; it is not investigated in Phase 0.
 - **What the next-event loop saves** (equivalence bench): the same sparse workload on a forced
   100 ms grid costs 2.70 µs per event instead of 0.54 µs (≈ 5×). An empty grid instant costs
   0.24 µs.
@@ -152,13 +153,43 @@ Observations:
   domain is a harness load, not a model of citizens; it is not compared with the PERF §6.2
   estimates.
 
+### 3.3 T9.1 stability on the M1 Pro
+
+Run by the owner on the same M1 Pro after the reference run (§3.1):
+`pnpm bench stability --runs 5`, i.e. `cityscape-bench stability --suite g0 --runs 5 --tolerance
+0.05`. Method (plan §9.8 K10): the full G0 suite runs in 5 separate Node processes (each with
+`--expose-gc`, 3 warm-up + 10 samples, GC before each sample); for every timed median and every
+derived metric the spread is max |run value / mean of the 5 runs − 1|; the result is stable only if
+every spread is ≤ 5% and every metric is present in every run.
+
+Result: **STABLE**. All seven benches completed in all five runs and every measured metric was
+within ±5%. Largest spread per bench, as reported by the owner from the command's output:
+
+| Bench | Largest spread over 5 runs | Tolerance | Verdict |
+| --- | --- | --- | --- |
+| `sched-1e6` | ±0.4% | ±5% | ok |
+| `advance-sparse` | ±1.5% | ±5% | ok |
+| `advance-equivalence-cost` | ±2.3% | ±5% | ok |
+| `snapshot-50k` save (deflate) | ±0.2% | ±5% | ok |
+| `snapshot-50k` load (deflate) | ±0.7% | ±5% | ok |
+| `hash-50k` | ±0.4% | ±5% | ok |
+| `rng-throughput` | ±0.3% | ±5% | ok |
+| `toy-day` | ±0.6% | ±5% | ok |
+
+The command prints, for every metric, the spread and the five run values; the per-run values and
+the uncompressed snapshot rows (`saveRaw`, `loadRaw`) are not reproduced here. They were within
+±5% (the command reports STABLE only if every metric is). The stability command keeps its run
+files in a temporary directory and deletes them, so no JSON is committed for this run. Compared
+with the shared container (§2.2, ±9–40%), the dedicated machine is roughly 6–100× steadier per bench, which
+confirms that the container spreads were host noise.
+
 ## 4. Phase 0 acceptance status (plan §8)
 
 | ID | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
 | A0-1 | `verify --determinism`, 10k agents, 2 processes, save/load | Pass | CI `checks` job (2 game hours, every PR); the nightly 3-game-day run is extra coverage and has not run yet (§4.1) |
 | A0-2 | 10⁶ events drain ≤ 1.5 s on the M1 Pro; ordering properties | **Pass** | Reference: 570.5 ms median (§3.1); ordering property tests in CI |
-| A0-3 | RNG battery | Pass | CI unit project; nightly 10⁸ draws |
+| A0-3 | RNG battery | Pass | CI unit project (every PR); the nightly 10⁸-draw run is extra coverage and has not run yet (§4.1) |
 | A0-4 | Rules enforced; violations fail | Pass | `tools/checks` 49/49 in CI |
 | A0-5 | Worker host 1×/5×/600×, telemetry, pause/resume | Pass | Playwright `app.spec.ts` (PR I) |
 | P0-6 | SD-1, SD-3, SD-4, SD-9, SD-10 | Pass | CI (PR G, PR H) |
@@ -172,7 +203,7 @@ T9.1 and T9.2 (plan §6):
 
 | Task | Acceptance | Status |
 | --- | --- | --- |
-| T9.1 harness | Stable within ±5% across 5 runs on one machine | **Open**: not met on the shared container (§2.2); the M1 Pro five-run result has not been run yet |
+| T9.1 harness | Stable within ±5% across 5 runs on one machine | **PASS** on the M1 Pro: largest spread ±2.3% (§3.3); not met on the shared container (§2.2), which is not the reference |
 | T9.2 G0 suite + reference + report | Report filed with [M] numbers and pass/fail per gate | **Done** (§3, this file) |
 
 **Owner's local verification (native M1 Pro, Node 24.24.0, 2026-12-18).** The first run, at
@@ -185,13 +216,12 @@ re-run at `ccf4a86` passed: `pnpm build`, `pnpm lint` and `pnpm deps` pass, `pnp
 
 ### 4.1 Remaining Phase 0 acceptance items
 
-1. **T9.1 stability on the M1 Pro.** Run `pnpm bench stability --runs 5` (about 10 minutes, on AC
-   power) and record the spreads here. T9.1 stays open until every median is within ±5%, or the
-   owner accepts named exceptions (the bimodal `advance-sparse`, §3.2, is the likely one).
-2. **Nightly tier has never run.** GitHub only runs scheduled workflows from the default branch,
+T9.1 stability is closed (§3.3). Open:
+
+1. **Nightly tier has never run.** GitHub only runs scheduled workflows from the default branch,
    which is still `phase-7d-camera-optics`. Switching the default branch to `v3-development` lets
    the 3-game-day Node and Chrome determinism jobs run (P0-9, extra A0-1 coverage).
-3. **Runner baseline for the relative G0 gate.** After the first nightly `bench-g0` run, commit its
+2. **Runner baseline for the relative G0 gate.** After the first nightly `bench-g0` run, commit its
    result to `bench-results/ci-ubuntu-latest/`; until then the nightly comparison reports "not
    comparable" (exit 3) and passes (K8).
 
