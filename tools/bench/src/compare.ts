@@ -8,6 +8,8 @@
  * any baseline bench or metric is missing from the current run (or has no usable value), the
  * verdict is `not-comparable` with a note per gap, so an incomplete or stale baseline can never make
  * the gate green. A regression found among the metrics that were compared is still `regression`.
+ * A bench whose deterministic facts differ from the baseline's measured a different workload, so
+ * none of its metrics are compared (all count as gaps).
  * A derived metric counts as compared only when its `unit` and `better` direction match the
  * baseline's exactly; otherwise it is incompatible, which is a gap like a missing metric.
  * Benches or metrics that only the current run has are noted and do not affect the verdict.
@@ -56,7 +58,13 @@ export function compareResults(current: BenchFile, baseline: BenchFile, threshol
       for (const k of Object.keys(base.derived)) missing.push(`${name} derived.${k}`);
       continue;
     }
-    if (JSON.stringify(cur.facts) !== JSON.stringify(base.facts)) notes.push(`${name}: deterministic facts changed since the baseline (the workload differs; timings compared anyway)`);
+    if (JSON.stringify(cur.facts) !== JSON.stringify(base.facts)) {
+      // Different facts mean a different workload was timed: none of this bench's metrics compare.
+      notes.push(`${name}: deterministic facts changed since the baseline (the workload differs; not compared)`);
+      for (const label of Object.keys(base.timings)) missing.push(`${name} timings.${label}.median`);
+      for (const k of Object.keys(base.derived)) missing.push(`${name} derived.${k}`);
+      continue;
+    }
     const push = (metric: string, c: number, bv: number, higherBetter: boolean): void => {
       const worse = higherBetter ? bv / c - 1 : c / bv - 1;
       deltas.push({ bench: name, metric, baseline: bv, current: c, worse: Number(worse.toFixed(4)), regression: worse > threshold });

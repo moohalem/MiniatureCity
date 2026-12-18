@@ -173,14 +173,13 @@ describe('gates and comparison', () => {
     expect(same.verdict).toBe('pass');
     expect(same.missing).toEqual([]);
     expect(same.notes).toEqual(['extra: not in the baseline']);
-    const worse = compareResults(file({ a: result({ t: 120 }, { rate: { value: 800, better: 'higher' }, cost: { value: 5, better: 'lower' } }, { x: 2 }) }), base);
+    const worse = compareResults(file({ a: result({ t: 120 }, { rate: { value: 800, better: 'higher' }, cost: { value: 5, better: 'lower' } }) }), base);
     expect(worse.verdict).toBe('regression');
     expect(worse.deltas.map((x) => [x.metric, x.regression])).toEqual([
       ['timings.t.median', true],
       ['derived.rate', true],
       ['derived.cost', false],
     ]);
-    expect(worse.notes[0]).toContain('deterministic facts changed');
     expect(formatComparison(worse)).toContain('REGRESSION');
     expect(compareResults(file({}, { suite: 'smoke' }), base).verdict).toBe('not-comparable');
     expect(compareResults(file({}, { machine: { ...MACHINE, cpuModel: 'Other' } }), base).verdict).toBe('not-comparable');
@@ -218,6 +217,21 @@ describe('gates and comparison', () => {
     expect(formatComparison(disjoint)).toContain('NOT-COMPARABLE');
   });
 
+  it('a bench whose deterministic facts changed is not compared (review)', () => {
+    const base = file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }), b: result({ u: 50 }) });
+    // facts differ, timings identical or faster: must not pass
+    for (const t of [100, 50]) {
+      const c = compareResults(file({ a: result({ t }, { rate: { value: 2000, better: 'higher' } }, { x: 2 }), b: result({ u: 50 }) }), base);
+      expect(c.verdict).toBe('not-comparable');
+      expect(c.deltas.map((x) => `${x.bench} ${x.metric}`)).toEqual(['b timings.u.median']);
+      expect(c.missing).toEqual(['a timings.t.median', 'a derived.rate']);
+      expect(c.notes.join('\n')).toContain('a: deterministic facts changed since the baseline (the workload differs; not compared)');
+    }
+    // a slower changed bench cannot produce a regression either; a regression in a comparable bench still wins
+    expect(compareResults(file({ a: result({ t: 500 }, {}, { x: 2 }), b: result({ u: 50 }) }), base).verdict).toBe('not-comparable');
+    expect(compareResults(file({ a: result({ t: 50 }, {}, { x: 2 }), b: result({ u: 80 }) }), base).verdict).toBe('regression');
+  });
+
   it('derived metrics compare only when unit and better direction match the baseline (review)', () => {
     const derived = (value: number, unit: string, better: 'lower' | 'higher'): BenchResult => ({ ...result({ t: 100 }), derived: { thr: { value, unit, better } } });
     const base = file({ a: derived(100, 'items/s', 'higher') });
@@ -247,6 +261,7 @@ describe('gates and comparison', () => {
       ['partial', file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'higher' } }) }), 3],
       ['unit-mismatch', file({ a: { ...result({ t: 100 }), derived: { rate: { value: 1000, unit: 'other', better: 'higher' } } }, b: result({ u: 50 }) }), 3],
       ['better-mismatch', file({ a: result({ t: 100 }, { rate: { value: 1000, better: 'lower' } }), b: result({ u: 50 }) }), 3],
+      ['facts-changed', file({ a: result({ t: 90 }, { rate: { value: 1100, better: 'higher' } }, { x: 2 }), b: result({ u: 50 }) }), 3],
       ['complete', file({ a: result({ t: 101 }, { rate: { value: 990, better: 'higher' } }), b: result({ u: 51 }) }), 0],
     ];
     for (const [name, f, code] of cases) {
