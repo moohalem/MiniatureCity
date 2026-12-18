@@ -127,8 +127,18 @@ export function diagnose(a: RunRecord, b: RunRecord): Diagnosis {
   const i = common.findIndex(([x, y]) => x.global !== y.global);
   if (i < 0) {
     const last = common[common.length - 1]?.[0].t ?? 0;
-    notes.push(`all ${common.length} common checkpoints are equal, up to t=${last}`);
-    return { verdict: 'identical', compared: common.length, notes };
+    // Equal where both have data is not "identical": both records must be complete, cover the same
+    // checkpoint times and end at the same game time, or part of the runs was never compared.
+    const gaps: string[] = [];
+    if (!a.complete || !b.complete) gaps.push('a record was cut short');
+    if (common.length !== a.checkpoints.length || common.length !== b.checkpoints.length) gaps.push('the records cover different checkpoint times');
+    if (a.complete && b.complete && a.end !== b.end) gaps.push(`the runs end at different times (${a.end ?? '?'} vs ${b.end ?? '?'})`);
+    if (gaps.length === 0) {
+      notes.push(`all ${common.length} checkpoints are equal, up to t=${last}`);
+      return { verdict: 'identical', compared: common.length, notes };
+    }
+    notes.push(`all ${common.length} common checkpoints are equal, up to t=${last}, but ${gaps.join('; ')}: the rest of the runs was not compared, so they are not shown to be identical`);
+    return { verdict: 'insufficient', compared: common.length, notes };
   }
   const [ea, eb] = common[i] as [Checkpoint, Checkpoint];
   const lastEqual = i > 0 ? common[i - 1]?.[0].t : undefined;

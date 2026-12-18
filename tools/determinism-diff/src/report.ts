@@ -32,7 +32,7 @@ export function formatReport(names: readonly [string, string], d: Diagnosis, b?:
     divergent: 'DIVERGENT',
     insufficient: 'DIVERGENT (insufficient detail)',
   };
-  const verdict = d.verdict === 'insufficient' && d.earliest === undefined ? 'INSUFFICIENT DATA' : title[d.verdict];
+  const verdict = d.verdict === 'insufficient' && d.earliest === undefined ? (d.compared > 0 ? 'EQUAL WHERE COMPARED (insufficient coverage)' : 'INSUFFICIENT DATA') : title[d.verdict];
   const out = [`determinism-diff: ${verdict}`, `  A: ${names[0]}`, `  B: ${names[1]}`, `  common checkpoints compared: ${d.compared}`];
   if (d.earliest !== undefined) {
     out.push(`  earliest divergent checkpoint: ${clock(d.earliest.t)} (t=${d.earliest.t})  A ${hex(d.earliest.a)}  B ${hex(d.earliest.b)}`);

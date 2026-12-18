@@ -69,6 +69,15 @@ describe('determinism-diff CLI', () => {
     expect(o.text).toContain('per-store hashes were not recorded');
   });
 
+  it('a truncated record is not reported identical (exit 3)', async () => {
+    const lines = readFileSync(join(dir, 'a2.ndjson'), 'utf8').split('\n');
+    writeFileSync(join(dir, 'cut.ndjson'), `${lines.slice(0, 11).join('\n')}\n`);
+    const o = io();
+    expect(await main(['a.ndjson', 'cut.ndjson'], o)).toBe(3);
+    expect(o.text).toContain('EQUAL WHERE COMPARED (insufficient coverage)');
+    expect(o.text).toContain('all 10 common checkpoints are equal');
+  });
+
   it('different seeds are not comparable (exit 3)', async () => {
     const o = io();
     expect(await main(['a.ndjson', 's7.ndjson'], o)).toBe(3);

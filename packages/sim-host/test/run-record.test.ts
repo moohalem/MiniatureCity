@@ -67,9 +67,11 @@ describe('run records', () => {
     const text = `${header()}\n${cp(60_000)}${cp(120_000)}${recordLine({ end: { t: 120_000, checkpoints: 2 } })}`;
     const r = parseRunRecord(text);
     expect(r.ok && r.value.complete).toBe(true);
+    expect(r.ok && r.value.end).toBe(120_000);
     expect(r.ok && r.value.checkpoints.map((c) => c.t)).toEqual([60_000, 120_000]);
     const cut = parseRunRecord(`${header()}\n${cp(60_000)}`);
     expect(cut.ok && cut.value.complete).toBe(false);
+    expect(cut.ok && cut.value.end).toBeUndefined();
   });
 
   it('rejects malformed input with the line number', () => {

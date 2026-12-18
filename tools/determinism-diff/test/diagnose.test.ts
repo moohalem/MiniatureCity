@@ -38,7 +38,8 @@ function record(minutes: number, opts: { configId?: number; detail?: 'domains' |
     if (opts.detail === 'stores') for (const s of Object.values(c.stores ?? {})) delete s.segments;
     cps.push(c as Checkpoint);
   }
-  return { header: header(opts.configId), checkpoints: cps, complete: opts.complete ?? true };
+  const complete = opts.complete ?? true;
+  return { header: header(opts.configId), checkpoints: cps, complete, ...(complete ? { end: minutes * MIN } : {}) };
 }
 interface MutableCp {
   t: number;
@@ -153,13 +154,37 @@ describe('diagnose', () => {
     expect(withContrib.notes.join(' ')).toContain('no recorded component does');
   });
 
+  it('never calls partly compared runs identical (PR #10 review)', () => {
+    // A truncated prefix: B stopped after minute 10 of 120; the first 10 minutes match.
+    const prefix = diagnose(record(120), record(10, { complete: false }));
+    expect(prefix.verdict).toBe('insufficient');
+    expect(prefix.earliest).toBeUndefined();
+    expect(prefix.compared).toBe(10);
+    expect(prefix.notes.join(' ')).toContain('all 10 common checkpoints are equal, up to t=600000, but a record was cut short; the records cover different checkpoint times');
+    expect(formatReport(['a', 'b'], prefix)).toContain('EQUAL WHERE COMPARED (insufficient coverage)');
+    // Both complete, but B ends early (a shorter run).
+    const shorter = diagnose(record(120), record(10));
+    expect(shorter.verdict).toBe('insufficient');
+    expect(shorter.notes.join(' ')).toContain('the runs end at different times (7200000 vs 600000)');
+    // Gaps: a minute missing from one record.
+    const gap = diagnose(record(10), record(10, { skip: [5] }));
+    expect(gap.verdict).toBe('insufficient');
+    expect(gap.notes.join(' ')).toContain('the records cover different checkpoint times');
+    // Same checkpoints, different end markers.
+    const ends = diagnose(record(10), { ...record(10), end: 11 * MIN });
+    expect(ends.verdict).toBe('insufficient');
+    // A shared checkpoint that differs is still divergent, whatever the coverage.
+    expect(diagnose(record(120), record(10, { complete: false, mutate: diverge(4) })).verdict).toBe('divergent');
+    expect(diagnose(record(10), record(10)).verdict).toBe('identical');
+  });
+
   it('handles missing data: no common times, gaps, cut-short records, early and non-persistent divergence', () => {
     const none = diagnose(record(3), { ...record(3), checkpoints: [] });
     expect(none.verdict).toBe('insufficient');
     expect(none.earliest).toBeUndefined();
     expect(formatReport(['a', 'b'], none)).toContain('INSUFFICIENT DATA');
     const gaps = diagnose(record(6, { skip: [2, 3] }), record(6, { complete: false }));
-    expect(gaps.verdict).toBe('identical');
+    expect(gaps.verdict).toBe('insufficient');
     expect(gaps.compared).toBe(4);
     expect(gaps.notes.join(' ')).toContain('record B has no end line');
     expect(gaps.notes.join(' ')).toContain('only 4 checkpoint times');

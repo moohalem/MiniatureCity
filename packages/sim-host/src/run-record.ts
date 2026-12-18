@@ -66,6 +66,8 @@ export interface RunRecord {
   readonly checkpoints: readonly Checkpoint[];
   /** The `end` line was present (the run finished writing). */
   readonly complete: boolean;
+  /** Game time in the `end` line (undefined when not complete). */
+  readonly end?: number;
 }
 
 export interface RunRecordError {
@@ -165,6 +167,7 @@ export function parseRunRecord(text: string): Result<RunRecord, RunRecordError> 
   let header: RunRecordHeader | undefined;
   const checkpoints: Checkpoint[] = [];
   let complete = false;
+  let end: number | undefined;
   for (let i = 0; i < lines.length; i++) {
     const line = i + 1;
     let v: unknown;
@@ -187,6 +190,7 @@ export function parseRunRecord(text: string): Result<RunRecord, RunRecordError> 
         return err({ line, message: `end line must be {"t":…,"checkpoints":${checkpoints.length}}` });
       }
       complete = true;
+      end = e['t'];
       continue;
     }
     const c = parseCheckpoint(v);
@@ -196,5 +200,5 @@ export function parseRunRecord(text: string): Result<RunRecord, RunRecordError> 
     checkpoints.push(c.value);
   }
   if (header === undefined) return err({ line: 0, message: 'run record has no header' });
-  return ok({ header, checkpoints, complete });
+  return ok({ header, checkpoints, complete, ...(end === undefined ? {} : { end }) });
 }
