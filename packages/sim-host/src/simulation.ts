@@ -23,6 +23,7 @@ import {
   eventKind,
   f64leBytes,
   hashState,
+  hashStoreSegments,
   KernelError,
   LogRing,
   MessageBus,
@@ -39,6 +40,7 @@ import {
   err,
   ok,
   xxhash32,
+  xxhash32Words,
   type AuditMode,
   type ChunkCodec,
   type ChunkId,
@@ -142,6 +144,29 @@ export interface SimTelemetry {
   readonly minutes: number;
   readonly invariantViolations: number;
   readonly auditedCalls: number;
+}
+
+/** One store's hashes (diagnostics, `tools/determinism-diff`). */
+export interface StoreHashDetail {
+  readonly domain: string;
+  readonly store: string;
+  readonly kind: 'table' | 'arena';
+  /** xxHash32 over the segment hashes (a summary for quick comparison). */
+  readonly hash: number;
+  /** Segment name → hash: data columns, then structural `$` segments, in `segmentNames` order. */
+  readonly segments: readonly { readonly name: string; readonly hash: number }[];
+}
+
+/**
+ * The state hash broken down to stores and their columns (SIMULATION §7.4). `global` and
+ * `perDomain` equal `stateHash()`; `contributors` are the host contributors in hash order.
+ */
+export interface HashDetail {
+  readonly time: SimTime;
+  readonly global: number;
+  readonly domains: readonly { readonly name: string; readonly hash: number }[];
+  readonly contributors: readonly { readonly name: string; readonly hash: number }[];
+  readonly stores: readonly StoreHashDetail[];
 }
 
 export interface InvariantViolation {
@@ -330,6 +355,35 @@ export class Simulation {
   /** The state hash (SIMULATION §7.4): stores + scheduler, bus, command cursor, clock, extra chunks. */
   stateHash(): StateHash {
     return hashState(this.#registry, this.#contributors);
+  }
+
+  /**
+   * The state hash with per-domain, per-contributor, per-store and per-column hashes, for
+   * divergence diagnosis. Read-only; may also be called from `onMinute`. Costs about one extra
+   * `stateHash()`.
+   */
+  hashDetail(): HashDetail {
+    const h = this.stateHash();
+    const domainNames = this.#registry.domains();
+    const seg: number[] = [];
+    const stores = this.#registry.stores().map((s): StoreHashDetail => {
+      hashStoreSegments(s.store, seg);
+      const names = s.store.segmentNames;
+      return Object.freeze({
+        domain: domainNames[s.domainId] ?? '?',
+        store: s.store.name,
+        kind: s.kind,
+        hash: xxhash32Words(Uint32Array.from(seg)),
+        segments: Object.freeze(seg.map((hash, i) => Object.freeze({ name: names[i] ?? `#${i}`, hash }))),
+      });
+    });
+    return Object.freeze({
+      time: this.#clock.now,
+      global: h.global,
+      domains: Object.freeze([...h.perDomain.entries()].map(([name, hash]) => Object.freeze({ name, hash }))),
+      contributors: Object.freeze(this.#contributors.map((c) => Object.freeze({ name: c.name, hash: c.hash() >>> 0 }))),
+      stores: Object.freeze(stores),
+    });
   }
 
   /**

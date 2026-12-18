@@ -17,6 +17,7 @@ domain lives in `@cityscape/testkit`, real ones come in later phases).
 | `pacing.ts` | `Pacer`: owed/backlog model, speed presets, pause/resume, achieved speed, "speed limited" |
 | `host.ts` | `PacedHost`: one `Simulation` + `Pacer` + save slots behind `protocol.validateCommand`; `WallClock` and `SaveSlots` are injected |
 | `node-host.ts` | `NodeHost`: `PacedHost` on Node timers and `performance.now()` |
+| `run-record.ts` | Run records (PR H): NDJSON hash history of a run (header with config, config id, `reproduce` arguments; one checkpoint per minute, detailed every n minutes; end line); `parseRunRecord` validates strictly with line numbers |
 
 `worker-host.ts`, `worker-entry.ts` and inspection queries come with the browser host (PR I).
 
@@ -53,6 +54,14 @@ snapshot may be taken at. Empty instants (pacing targets) move the clock and not
   continues the log stored in the snapshot. Replay = `createSimulation(config, modules, { replay: log })`.
 - While `PacedHost` saves or loads, domain commands, `save` and `load` get `busy` (nothing queued or
   logged); time control stays available.
+
+## Diagnostics (PR H)
+
+`hashDetail()` breaks the state hash down: per domain, per host contributor, per store (a summary
+hash) and per segment (each data column, then the structural segments). Read-only, also allowed
+from `onMinute`. `apps/headless` writes it into run records and `tools/determinism-diff` compares it.
+`index.ts` also re-exports the few kernel values an application needs (`simTime`, `MINUTE`,
+`HOUR`, `DAY`, `CommandLog`, `commandLogFromNdjson`), because apps may import only sim-host.
 
 ## Pacing (SIMULATION §2.2)
 

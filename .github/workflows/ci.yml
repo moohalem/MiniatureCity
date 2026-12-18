@@ -1,7 +1,7 @@
 # PR tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4).
 # The unit project includes the RNG statistical battery (10^6 draws, fixed seed; A0-3) and the
 # dmath accuracy suite (10^6 samples per function). The e2e job checks dmath golden bits in Chromium.
-# Determinism and benchmark-smoke steps are added by the PRs that create them (PR H, PR J).
+# PR H adds the determinism verification (A0-1, 2 game hours); PR J adds the benchmark smoke.
 name: ci
 
 on:
@@ -41,6 +41,8 @@ jobs:
         run: pnpm test:coverage
       - name: Guard rails reject deliberate violations (A0-4)
         run: node tools/checks/dist/src/cli.js
+      - name: Determinism (A0-1, SD-1/SD-3; 10k toy agents, 2 game hours, 2 processes, save/load)
+        run: node apps/headless/dist/src/main.js verify --determinism --hours 2
 
   e2e:
     name: browser harness (Playwright)

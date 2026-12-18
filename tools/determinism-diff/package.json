@@ -1,0 +1,22 @@
+{
+  "name": "@cityscape/determinism-diff",
+  "private": true,
+  "type": "module",
+  "description": "Diagnoses diverging simulation runs from their run records (SIMULATION_DESIGN.md §7.4; PHASE_0_PLAN.md T7.2): earliest divergent checkpoint, bisection by game time, then domain, store and column.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "determinism-diff": "./dist/src/main.js"
+  },
+  "dependencies": {
+    "@cityscape/sim-host": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}

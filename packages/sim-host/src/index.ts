@@ -17,6 +17,8 @@ export {
   Simulation,
   UNLIMITED,
   type AdvanceResult,
+  type HashDetail,
+  type StoreHashDetail,
   type InvariantMode,
   type InvariantViolation,
   type MinuteRecord,
@@ -29,3 +31,21 @@ export {
 export { DEFAULT_MAX_BACKLOG_WALL_MS, DEFAULT_SPEED, DEFAULT_SPEED_WINDOW_MS, Pacer, type Advanceable, type PacerOptions, type SliceResult } from './pacing.js';
 export { MemorySlots, PacedHost, type CommandOutcome, type HostError, type HostTelemetry, type PacedHostOptions, type SaveSlots, type WallClock } from './host.js';
 export { NodeHost, SYSTEM_WALL_CLOCK, type NodeHostOptions } from './node-host.js';
+export {
+  DETAIL_LEVELS,
+  detailCheckpoint,
+  minuteCheckpoint,
+  parseRunRecord,
+  recordLine,
+  RUN_RECORD_FORMAT,
+  RUN_RECORD_KIND,
+  storeKey,
+  type Checkpoint,
+  type DetailLevel,
+  type RunRecord,
+  type RunRecordError,
+  type RunRecordHeader,
+  type StoreCheckpoint,
+} from './run-record.js';
+// Kernel values an application needs to drive a run (apps import only sim-host, ARCHITECTURE §5.1).
+export { CommandLog, commandLogFromNdjson, DAY, HOUR, MINUTE, simTime, type SimTime } from '@cityscape/kernel';
