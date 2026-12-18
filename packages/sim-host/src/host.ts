@@ -12,6 +12,8 @@
  *   (plan §9.5 H7): saving changes no state, and after a load the log is the one saved in the
  *   snapshot (every domain command since the run's start), which later commands extend.
  * - Any other kind is a domain command: stamped `applyAt = now + 1` (D1), logged, applied.
+ * - While a save or load is in progress, domain commands, `save` and `load` are refused with
+ *   `busy` (nothing is queued or logged); time control stays available (plan §9.5 H15).
  */
 import { DetMap, err, ok, type Result } from '@cityscape/kernel';
 import { isHostCommand, validateCommand, type ProtocolError, type SpeedPreset } from '@cityscape/protocol';
@@ -112,6 +114,9 @@ export class PacedHost {
     if (!v.ok) return v;
     const c = v.value;
     if (!isHostCommand(c)) {
+      // While a save or load is in flight the simulation may be replaced: refuse rather than queue
+      // a command on a simulation that is about to be discarded (plan §9.5 H15).
+      if (this.#busy) return busyError();
       const stamped = this.#sim.submit(c);
       return ok({ k: 'queued', applyAt: stamped.applyAt, cseq: stamped.cseq });
     }
@@ -138,7 +143,7 @@ export class PacedHost {
   }
 
   async #save(slot: string): Promise<Result<CommandOutcome, HostError>> {
-    if (this.#busy) return err({ code: 'busy', path: '$', message: 'a save or load is in progress' });
+    if (this.#busy) return busyError();
     this.#busy = true;
     try {
       const bytes = await this.#sim.save({ includeLog: true });
@@ -150,7 +155,7 @@ export class PacedHost {
   }
 
   async #load(slot: string): Promise<Result<CommandOutcome, HostError>> {
-    if (this.#busy) return err({ code: 'busy', path: '$', message: 'a save or load is in progress' });
+    if (this.#busy) return busyError();
     const bytes = this.slots.get(slot);
     if (bytes === undefined) return err({ code: 'no-such-slot', path: '$.slot', message: `no save in slot '${slot}'` });
     this.#busy = true;
@@ -178,4 +183,8 @@ export class PacedHost {
       slices: this.#slices,
     });
   }
+}
+
+function busyError(): Result<never, HostError> {
+  return err({ code: 'busy', path: '$', message: 'a save or load is in progress' });
 }

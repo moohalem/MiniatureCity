@@ -356,6 +356,43 @@ describe('PacedHost and NodeHost', () => {
     expect(host.telemetry()).toMatchObject({ speed: 30, paused: false, speedLimited: false });
   });
 
+  it('refuses domain commands, saves and loads while a save or load is in progress (review #9)', async () => {
+    const wall = new FakeWall();
+    const host = mk(wall);
+    wall.t = 100;
+    host.tick();
+    expect(await host.command({ k: 'save', slot: 'a' })).toMatchObject({ ok: true });
+    const before = host.sim;
+    // A load is in flight (restore awaits): nothing may be queued on the simulation it replaces.
+    // The commands are issued before the load can resolve (each checks `busy` synchronously).
+    const loading = host.command({ k: 'load', slot: 'a' });
+    const during = [
+      host.command({ k: 'mark', x: 1 }),
+      host.command({ k: 'save', slot: 'b' }),
+      host.command({ k: 'load', slot: 'a' }),
+      // Time control acts on the pacer, which the load keeps: it stays available.
+      host.command({ k: 'pause' }),
+    ];
+    const [mark, save, load, pause] = await Promise.all(during);
+    expect(mark).toMatchObject({ ok: false, error: { code: 'busy' } });
+    expect(save).toMatchObject({ ok: false, error: { code: 'busy' } });
+    expect(load).toMatchObject({ ok: false, error: { code: 'busy' } });
+    expect(pause).toEqual(ok({ k: 'time-control', speed: 5, paused: true }));
+    expect(before.commandLog.size).toBe(0);
+    expect(await loading).toEqual(ok({ k: 'loaded', slot: 'a', now: 500 }));
+    expect(host.sim).not.toBe(before);
+    expect(host.sim.commandLog.size).toBe(0);
+    expect(host.pacer.paused).toBe(true);
+    expect(host.slots.get('b')).toBeUndefined();
+    // Same while a save is in flight; afterwards commands are accepted again, exactly once.
+    const saving = host.command({ k: 'save', slot: 'c' });
+    const markDuringSave = host.command({ k: 'mark', x: 2 });
+    expect(await markDuringSave).toMatchObject({ ok: false, error: { code: 'busy' } });
+    expect(await saving).toMatchObject({ ok: true, value: { k: 'saved', slot: 'c' } });
+    expect(await host.command({ k: 'mark', x: 3 })).toEqual(ok({ k: 'queued', applyAt: 501, cseq: 0 }));
+    expect([...host.sim.commandLog.entries()].map((c) => c.cmd)).toEqual([{ k: 'mark', x: 3 }]);
+  });
+
   it('rejects invalid client commands with protocol errors', async () => {
     const host = mk(new FakeWall());
     expect(await host.command({ k: 'setSpeed', speed: 2 })).toMatchObject({ ok: false, error: { code: 'bad-value', path: '$.speed' } });

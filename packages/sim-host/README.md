@@ -51,6 +51,8 @@ snapshot may be taken at. Empty instants (pacing targets) move the clock and not
   missing/other-version extra chunk), `malformed` (extra chunk rejects its bytes), `hash-mismatch`.
 - Host `save`/`load` never enter the command log. The log runs from the start of the run; a load
   continues the log stored in the snapshot. Replay = `createSimulation(config, modules, { replay: log })`.
+- While `PacedHost` saves or loads, domain commands, `save` and `load` get `busy` (nothing queued or
+  logged); time control stays available.
 
 ## Pacing (SIMULATION §2.2)
 
