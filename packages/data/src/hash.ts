@@ -1,6 +1,7 @@
 /**
  * Pack hash (ADR-025, plan D8, F4): xxHash32 (seed 0) of the UTF-8 bytes of the canonical JSON of
- * the whole pack document (manifest and sections), as an unsigned 32-bit integer. Canonical JSON
+ * the whole pack document (manifest and sections), as an unsigned 32-bit integer. `loadPack`
+ * hashes the validated output (what the simulation uses), not the raw text. Canonical JSON
  * is the kernel's: object keys sorted by UTF-16 code unit, no whitespace, numbers as
  * `JSON.stringify` writes them. So the hash depends on the values only, not on key order,
  * whitespace or number spelling (`1`, `1.0` and `1e0` hash alike), and it covers id and version.

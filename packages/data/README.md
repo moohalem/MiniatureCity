@@ -47,7 +47,7 @@ bad pack (only for caller mistakes: an invalid expectation or a schema not built
 | `duplicate-key` | an object has the same key twice (`JSON.parse` would silently keep the last) |
 | `reserved-key` | the key `"__proto__"` (Zod and plain object code turn it into a prototype change, so used and hashed values would differ) |
 | `too-deep`, `too-large` | nesting > `MAX_PACK_DEPTH` (64), text > `MAX_PACK_TEXT_LENGTH` (16 Mi code units) |
-| `schema` | manifest or section validation (all issues, Zod messages) |
+| `schema` | manifest or section validation (all issues, Zod messages), or schema output that is not exact JSON |
 | `mismatch` | valid pack but not the expected id, version or hash |
 
 Paths look like `$.manifest.id`, `$.sections.items[2].weight`, `$.sections.map["odd key"]`. Issues
@@ -57,7 +57,13 @@ expectation issues are all reported.
 ## Pack hash
 
 `packHash(document)` = xxHash32 (seed `PACK_HASH_SEED` = 0) of the UTF-8 bytes of the kernel's
-canonical JSON of the **whole** document (manifest and sections), as a u32:
+canonical JSON of the **whole** document (manifest and sections), as a u32. `loadPack` hashes the
+**validated output** `{ manifest, sections }`, i.e. the values the simulation uses after any Zod
+defaults, transforms or coercions, not the raw text. That output must be exact JSON (no
+`undefined`, `-0`, non-finite numbers, `Map`s, functions or class instances); otherwise the load
+fails with a `schema` issue at the offending path. For schemas without defaults or transforms the
+output equals the file content, so the hash is also the content hash; with them, a change to a
+default or transform changes the hash, as it changes the loaded values.
 
 - Canonical JSON: object keys sorted by UTF-16 code unit, no whitespace, numbers as
   `JSON.stringify` writes them. The hash depends on values only: key order, whitespace and number

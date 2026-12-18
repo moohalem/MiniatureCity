@@ -40,7 +40,7 @@ order must be total).
 
 `KindRegistry<D>(domains)` collects every set of a run:
 
-- `add(set)`: all or nothing. Unknown owner → `range`; a name already registered in the same space,
+- `add(set)`: all or nothing, and every entry is re-validated (a hand-built set gets the builders' checks). Unknown owner, bad name or id range → `range`; two entries of the set with one name or id, a name already registered in the same space,
   or an id already used in the same space → `state` (the message names both owners). The same name
   may exist in different spaces.
 - `seal()`: idempotent; any `add` afterwards → `state`.

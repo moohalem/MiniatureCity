@@ -274,3 +274,46 @@ describe('expectations', () => {
 
 /** packHash of fixtures/toy-pack.json. Update only with a recorded reason (it is run identity). */
 const GOLDEN_TOY_HASH = 2602050584;
+
+describe('the hash describes the loaded values (schema defaults and transforms)', () => {
+  const manifest = (): unknown => toy()['manifest'];
+  const load = <S extends Record<string, z.ZodType>>(sections: S, values: unknown) => loadPack(text({ manifest: manifest(), sections: values }), definePackSchema(sections));
+  const hashOfValues = (values: unknown): number => packHash({ manifest: manifest(), sections: values } as JsonValue);
+
+  it('a transform changes the hash to that of the transformed value', () => {
+    const r = load({ n: z.number().transform((n) => n + 1) }, { n: 1 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.sections.n).toBe(2);
+    expect(r.value.hash).toBe(hashOfValues({ n: 2 }));
+    expect(r.value.hash).not.toBe(hashOfValues({ n: 1 }));
+    // two files that load to the same values have the same identity
+    const same = load({ n: z.number() }, { n: 2 });
+    expect(same.ok && same.value.hash).toBe(r.value.hash);
+  });
+
+  it('defaults and coercions are hashed as loaded', () => {
+    const r = load({ cfg: z.strictObject({ a: z.number(), b: z.number().default(7) }), s: z.coerce.number() }, { cfg: { a: 1 }, s: '3' });
+    expect(r.ok && r.value.sections).toEqual({ cfg: { a: 1, b: 7 }, s: 3 });
+    expect(r.ok && r.value.hash).toBe(hashOfValues({ cfg: { a: 1, b: 7 }, s: 3 }));
+  });
+
+  it('rejects schema output that is not exact JSON, with its path', () => {
+    const cases: [Record<string, z.ZodType>, string][] = [
+      [{ x: z.number().transform(() => -0) }, '$.sections.x'],
+      [{ x: z.number().transform(() => Number.NaN) }, '$.sections.x'],
+      [{ x: z.strictObject({ y: z.number().transform(() => undefined) }) }, '$.sections.x.y'],
+      [{ x: z.number().transform((n) => new Map([[n, n]])) }, '$.sections.x'],
+      [{ x: z.number().transform(() => [1, () => 2]) }, '$.sections.x[1]'],
+    ];
+    for (const [sections, path] of cases) {
+      const r = load(sections, { x: sections['x'] instanceof z.ZodObject ? { y: 1 } : 1 });
+      expect(r.ok ? 'ok' : r.error.map((i) => [i.path, i.code]), path).toEqual([[path, 'schema']]);
+    }
+  });
+
+  it('without transforms the hash equals the hash of the file content', () => {
+    const r = loadPack(TOY_TEXT, TOY_SCHEMA);
+    expect(r.ok && r.value.hash).toBe(packHash(JSON.parse(TOY_TEXT) as JsonValue));
+  });
+});

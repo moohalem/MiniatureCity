@@ -174,6 +174,29 @@ describe('KindRegistry', () => {
     expect(r.list('event')).toEqual([]);
   });
 
+  it('re-validates hand-built sets atomically (the registry is the trust boundary)', () => {
+    const r = new KindRegistry(TOY).add(eventKinds('alpha', { act: 1 }));
+    const ev = (entries: object[]) => ({ space: 'event', owner: 'beta', entries: entries.map((e) => ({ space: 'event', owner: 'beta', ...e })) }) as never;
+    // two names, one id: would overwrite the byId mapping
+    expect(code(() => r.add(ev([{ name: 'a', id: 7 }, { name: 'b', id: 7 }])))).toBe('state');
+    expect(code(() => r.add(ev([{ name: 'a', id: 7 }, { name: 'Bad', id: 8 }])))).toBe('range');
+    expect(code(() => r.add(ev([{ name: 'a', id: 7 }, { name: 'b', id: 0x1_0000 }])))).toBe('range');
+    expect(code(() => r.add(ev([{ name: 'a', id: 7 }, { name: 'b', id: 1.5 }])))).toBe('range');
+    expect(code(() => r.add(ev([{ name: 'a', id: 7 }, { name: 'b' }])))).toBe('range');
+    expect(code(() => r.add(ev([{ name: 'a', id: 7 }, null as unknown as object])))).toBe('range');
+    const cmdSet = { space: 'command', owner: 'beta', entries: [{ space: 'command', owner: 'beta', name: 'x', id: 3 }] } as never;
+    expect(code(() => r.add(cmdSet))).toBe('range');
+    const oddSpace = { space: 'weird', owner: 'beta', entries: [{ space: 'weird', owner: 'beta', name: 'x', id: undefined }] } as never;
+    expect(code(() => r.add(oddSpace))).toBe('range');
+    // nothing from any rejected set was added
+    expect(r.list('event').map((e) => e.name)).toEqual(['act']);
+    expect(r.byId('event', 7)).toBeUndefined();
+    expect(r.list('command')).toEqual([]);
+    // a well-formed hand-built set is accepted
+    r.add(ev([{ name: 'a', id: 7 }, { name: 'b', id: 8 }]));
+    expect([r.byId('event', 7)?.name, r.byId('event', 8)?.name]).toEqual(['a', 'b']);
+  });
+
   it('refuses registration after seal', () => {
     const r = full();
     r.seal();

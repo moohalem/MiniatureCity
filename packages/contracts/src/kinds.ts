@@ -151,14 +151,30 @@ export class KindRegistry<D extends string> {
     return this.#sealed;
   }
 
-  /** Adds every kind of `set`, or none of them. */
+  /**
+   * Adds every kind of `set`, or none of them. Every entry is re-validated (name, id range, duplicate
+   * names and ids inside the set and against the registry), so a hand-built set gets the same checks
+   * as one from the builders.
+   */
   add<O extends D>(set: AnyKindSet<O>): this {
     if (this.#sealed) throw new KernelError('state', 'kind registry is sealed');
     requireRange(typeof set === 'object' && set !== null && Array.isArray(set.entries), 'not a kind set');
     if (!this.domains.has(set.owner)) throw new KernelError('range', `${set.space} kinds: unknown owner domain '${String(set.owner)}'`);
     const pending: KindEntry<D>[] = [];
     for (const e of set.entries) {
+      // The registry is the trust boundary: sets are plain objects and may not come from the builders.
+      requireRange(typeof e === 'object' && e !== null, 'kind set entries must be objects');
       if (e.space !== set.space || e.owner !== set.owner) throw new KernelError('range', 'kind set entries do not match the set');
+      checkName(e.space, e.owner, e.name);
+      const space: KindSpace = e.space;
+      if (space === 'event' || space === 'stream') {
+        const max = MAX_KIND_ID[space];
+        requireRange(typeof e.id === 'number' && Number.isInteger(e.id) && e.id >= 0 && e.id <= max, `${space} kind '${e.name}' of '${e.owner}': id must be an integer in 0..${max}, got ${String(e.id)}`);
+        if (pending.some((p) => p.id === e.id)) throw new KernelError('state', `${e.space} id ${e.id} ('${e.owner}.${e.name}') is declared twice in the set`);
+      } else {
+        requireRange(space === 'message' || space === 'command', `unknown kind space '${String(space)}'`);
+        requireRange(e.id === undefined, `${e.space} kind '${e.name}' must not have an id`);
+      }
       const nameKey = `${e.space}:${e.name}`;
       const prev = this.#byName.get(nameKey);
       if (prev !== undefined || pending.some((p) => p.name === e.name)) {
