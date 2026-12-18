@@ -1,9 +1,10 @@
 # Phase 0 report
 
-Status: **draft, waiting for the M1 Pro reference run.** The gate verdicts (P0-8, the A0-2 timing,
-G0) can only be decided from `bench-results/reference-m1pro/<date>-<sha>.json` (PHASE_0_PLAN §7.3).
-Once that file arrives, §3 is filled in from it and the [E] values it measures are replaced by [M]
-values in `docs/architecture/PERFORMANCE_STRATEGY.md`.
+Status: **G0 passed on the M1 Pro reference; Phase 0 acceptance still has open items (§4.1).**
+The gate verdicts come from the owner's reference file
+`bench-results/reference-m1pro/2026-12-18-ccf4a86.json` (PHASE_0_PLAN §7.3; §3 below). The [E]
+values that G0 measures are replaced by [M] values in `docs/architecture/PERFORMANCE_STRATEGY.md`,
+and the snapshot observations are recorded in `docs/architecture/SIMULATION_DESIGN.md` §8.1 (§5).
 
 ## 1. How the numbers are produced
 
@@ -13,8 +14,8 @@ values in `docs/architecture/PERFORMANCE_STRATEGY.md`.
   bench; min, median, nearest-rank p95, max, mean and coefficient of variation per timed label;
   GC events and heap delta per sample.
 - Every sample's deterministic facts (state hashes, counts) must be identical, so the benches
-  measure the same simulation on every machine. The facts below are therefore the same on the
-  M1 Pro; only the timings differ.
+  measure the same simulation on every machine. The facts in §2.1 are the same on the M1 Pro
+  (checked in §3); only the timings differ.
 - G0 gates [T] are evaluated in every G0 result but are decisive only for `reference-m1pro`.
 
 Reproduce: `pnpm build && pnpm bench run --suite g0` (≈ 3 minutes on the container below).
@@ -49,24 +50,23 @@ Deterministic facts (identical on every sample and on every machine):
 | `sched-1e6` | 1 000 000 drained, order hash `f52d67ef` |
 | `advance-sparse` | 1 016 800 instants, 1 016 816 events (16 816 minute housekeeping), 0 micro steps, state hash `a14b11ef` |
 | `advance-equivalence-cost` | 1 108 000 instants for 101 681 events (≈ 10 grid instants per event), state hash `b2158f5c` |
-| `snapshot-50k` | state hash `8bc909f0`; snapshot 42 901 638 bytes uncompressed, 26 349 983 bytes deflate (machine-dependent, reported only) |
+| `snapshot-50k` | state hash `8bc909f0`; snapshot 42 901 638 bytes uncompressed, 26 349 983 bytes deflate (not a gated fact; the same on the M1 Pro) |
 | `toy-day` | state hash `61a3fe0e`; 1 593 826 events, 309 133 messages, 15 000 micro steps, 1 480 261 instants |
 
 Observations:
 
 - **Snapshot save with deflate is over the 1.5 s gate on this CPU** (1.76 s), while uncompressed
   save is 0.29 s: almost all of it is deflating 41 MiB of keyed-random bytes, which barely compress
-  (26 MB, 61%). Real city data compresses much better and deflates faster. Whether the gate holds
-  is decided on the M1 Pro. If it fails there, the PERF §12 fallback is codec tuning: a faster
-  compression level or deflating only the larger chunks, or keeping deflate for user saves and
-  writing autosaves uncompressed.
-- **Snapshot size:** the stores hold 26.7 MiB of data, but the uncompressed snapshot is 40.9 MiB.
-  Arenas store a u32 length word per *element* (the `$len` segment, PR C), so a u32 arena doubles
-  and an f64 arena grows by half. That is within SD-7's raw estimate (20–40 MB) only just; storing
-  lengths per block would cut it by ~14 MB. Noted for the snapshot work in Phase 1 rather than
+  (26 MB, 61%). Real city data should compress better and deflate faster. The gate is decided on
+  the M1 Pro, where it passes (§3.1), so no codec fallback is needed.
+- **Snapshot size:** the stores hold 28.8 MB of data (12.8 MB table, 16 MB arenas), but the
+  uncompressed snapshot is 42.9 MB. Arenas store a u32 length word per *element* (the `$len`
+  segment, PR C), so a u32 arena doubles and an f64 arena grows by half: 14 MB of the 42.9 MB.
+  That is slightly above SD-7's raw estimate for a city (20–40 MB); storing lengths per block
+  would remove almost all of the 14 MB. Noted for the snapshot work in Phase 1 rather than
   changed here (it is a kernel format change).
-- **Per-instant overhead** (0.95 µs) is well inside the 2 µs gate even on this slower CPU.
-- **What the next-event loop saves:** with a forced 100 ms grid the same sparse workload costs
+- **Per-instant overhead** (0.95 µs) is well inside the 2 µs gate even on this slower CPU (M1 Pro: 0.535 µs, §3.1).
+- **What the next-event loop saves:** with a forced 100 ms grid (container numbers; M1 Pro in §3.2) the same sparse workload costs
   4.5 µs per event instead of 0.97 µs (≈ 4.6×), although an empty grid instant (0.41 µs) is cheaper
   than an event instant.
 
@@ -95,42 +95,114 @@ after the reference run. This is also why CI gates are relative and nightly only
 
 ## 3. M1 Pro reference run
 
-*Pending: filled from the owner's `bench-results/reference-m1pro/*.json`.*
+File: `bench-results/reference-m1pro/2026-12-18-ccf4a86.json`, written by `pnpm bench:reference`
+(preflight passed: darwin arm64, AC power, clean tree, `--expose-gc`).
 
-| Gate | Limit [T] | M1 Pro [M] | Verdict |
-| --- | --- | --- | --- |
-| G0-sched: `sched-1e6` | ≤ 1500 ms | — | — |
-| G0-instant: `advance-sparse` per instant | ≤ 2 µs | — | — |
-| G0-save: `snapshot-50k` save (deflate) | ≤ 1500 ms | — | — |
-| G0-load: `snapshot-50k` load (deflate) | ≤ 3000 ms | — | — |
+Machine: Apple M1 Pro, 10 cores (8 P + 2 E), 16 GiB, macOS (Darwin 27.2.0) arm64, Node v24.24.0
+(V8 13.6.233.17-node.66). Commit `ccf4a86` (clean). Method: 3 warm-up + 10 samples, GC before each
+sample. Run at 2026-12-18 22:32 UTC.
+
+### 3.1 G0 gates
+
+| Gate | Limit [T] | M1 Pro median [M] | p95 [M] | Verdict |
+| --- | --- | --- | --- | --- |
+| G0-sched: `sched-1e6` schedule + drain 10⁶ events | ≤ 1500 ms | **570.5 ms** | 585.7 ms | **PASS** (38% of limit) |
+| G0-instant: `advance-sparse` loop cost per instant | ≤ 2 µs | **0.535 µs** | 0.544 µs¹ | **PASS** (27% of limit) |
+| G0-save: `snapshot-50k` save, deflate | ≤ 1500 ms | **789.8 ms** | 797.5 ms | **PASS** (53% of limit) |
+| G0-load: `snapshot-50k` load, deflate | ≤ 3000 ms | **241.1 ms** | 245.3 ms | **PASS** (8% of limit) |
+
+¹ p95 of the advance time (552.8 ms) divided by the 1 016 800 instants.
+
+No G0 fallback (PERF §12: calendar queue, column codec tuning) is needed.
+
+### 3.2 All measurements
+
+| Bench | Min | Median | p95 | cv | Derived (from the median) | GC / sample |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sched-1e6` total | 544.1 ms | 570.5 ms | 585.7 ms | 2.2% | 571 ns/event | 3 |
+| `advance-sparse` advance | 357.9 ms | 543.8 ms | 552.8 ms | 17.5% | 0.535 µs/instant, 0.544 µs/event | 7 |
+| `advance-equivalence-cost` advance | 267.0 ms | 269.6 ms | 271.4 ms | 0.4% | 0.243 µs/instant, 2.70 µs/event | 4 |
+| `snapshot-50k` save, deflate | 787.8 ms | 789.8 ms | 797.5 ms | 0.4% | | 40 (whole sample) |
+| `snapshot-50k` load, deflate | 232.2 ms | 241.1 ms | 245.3 ms | 1.5% | | |
+| `snapshot-50k` save, uncompressed | 135.0 ms | 135.4 ms | 136.6 ms | 0.4% | | |
+| `snapshot-50k` load, uncompressed | 198.4 ms | 199.4 ms | 203.3 ms | 0.8% | | |
+| `hash-50k` | 15.1 ms | 15.3 ms | 15.4 ms | 0.7% | 1795 MiB/s | 0 |
+| `rng-throughput` `rand` (10⁷) | 45.5 ms | 46.6 ms | 48.4 ms | 2.3% | 215 M draws/s | 4 |
+| `rng-throughput` `rand53` (10⁷) | 129.7 ms | 132.1 ms | 136.2 ms | 1.7% | 76 M draws/s | |
+| `toy-day` (10k agents, 1 game day) | 3399 ms | 3561 ms | 3686 ms | 2.9% | 24 260× real time | 53 |
+
+Observations:
+
+- **Determinism across CPU families.** Every deterministic fact in the reference file (order hash
+  `f52d67ef`, state hashes `a14b11ef`, `b2158f5c`, `8bc909f0`, `61a3fe0e`, all event, message,
+  instant and micro-step counts, snapshot raw size) is identical to the x86-64 container run in
+  §2.1. The deflate size (26 349 983 bytes) is identical too, although it is not a gated fact.
+- **`advance-sparse` is bimodal on the M1 Pro**: one sample took 358 ms and the others ≈ 540 ms
+  (cv 17.5%, every other timing ≤ 3%). The gate uses the median, so the verdict does not depend on
+  it, but it is the bench most likely to miss ±5% in the stability run (§4.1). A likely cause is P-
+  versus E-core or JIT-tier placement; it is not investigated in Phase 0.
+- **What the next-event loop saves** (equivalence bench): the same sparse workload on a forced
+  100 ms grid costs 2.70 µs per event instead of 0.54 µs (≈ 5×). An empty grid instant costs
+  0.24 µs.
+- **Snapshot**: compression is 83% of save time (790 ms deflate vs 135 ms uncompressed). The
+  synthetic stores are keyed-random data, which barely compresses (26.3 MB of 42.9 MB, 61%), so
+  this is the slow end for the codec; a real city should compress better and faster. See §5 for
+  the size observations recorded in SIM §8.1.
+- **Toy day**: one game day of the 10k-agent toy domain takes 3.6 s (24 260× real time). The toy
+  domain is a harness load, not a model of citizens; it is not compared with the PERF §6.2
+  estimates.
 
 ## 4. Phase 0 acceptance status (plan §8)
 
 | ID | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| A0-1 | `verify --determinism`, 10k agents, 2 processes, save/load | Pass | CI `checks` job (2 game hours); nightly 3 game days |
-| A0-2 | 10⁶ events drain ≤ 1.5 s on the M1 Pro; ordering properties | Properties pass in CI; timing pending reference | §3 |
+| A0-1 | `verify --determinism`, 10k agents, 2 processes, save/load | Pass | CI `checks` job (2 game hours, every PR); the nightly 3-game-day run is extra coverage and has not run yet (§4.1) |
+| A0-2 | 10⁶ events drain ≤ 1.5 s on the M1 Pro; ordering properties | **Pass** | Reference: 570.5 ms median (§3.1); ordering property tests in CI |
 | A0-3 | RNG battery | Pass | CI unit project; nightly 10⁸ draws |
 | A0-4 | Rules enforced; violations fail | Pass | `tools/checks` 49/49 in CI |
 | A0-5 | Worker host 1×/5×/600×, telemetry, pause/resume | Pass | Playwright `app.spec.ts` (PR I) |
 | P0-6 | SD-1, SD-3, SD-4, SD-9, SD-10 | Pass | CI (PR G, PR H) |
 | P0-7 | Snapshot reader rejects malformed input | Pass | CI fuzz (PR E) |
-| P0-8 | ≤ 2 µs per instant; snapshot save ≤ 1.5 s / load ≤ 3 s on the M1 Pro | Pending reference | §3 |
-| P0-9 | Node and headless Chrome identical toy hashes, 3 game days | Pass locally (PR I); nightly job ready | Nightly runs once `v3-development` is the default branch |
+| P0-8 | ≤ 2 µs per instant; snapshot save ≤ 1.5 s / load ≤ 3 s on the M1 Pro | **Pass** | Reference: 0.535 µs, 789.8 ms, 241.1 ms (§3.1) |
+| P0-9 | Node and headless Chrome identical toy hashes, 3 game days | **Open**: Node vs Chrome passes in CI (PR runs); the 3-game-day nightly has not run yet | Nightly job `chrome-determinism-3-days`; runs once `v3-development` is the default branch (§4.1) |
 | P0-10 | No forbidden imports; `assets/`, `docs/v2-audit/` unchanged | Pass | depcruise; no changes under those paths since PR A |
-| P0-11 | This report filed | Draft | This file; final after §3 |
+| P0-11 | This report filed: measured numbers, gate results, fallbacks, spec updates | **Filed**, pending the §4.1 items | This file; §3 numbers, §5 spec updates; no fallback taken |
 
-**Owner's local run (M1 Pro, Node 24.24.0, 2026-12-18).** `pnpm build`, `pnpm lint` and `pnpm deps` passed;
-`pnpm test` had 478 of 479 passing. The failure was the dmath golden test: `sin(Infinity)` gave NaN bits
-`0x7ff8…` on Apple silicon against `0xfff8…` recorded on x86-64. Root cause: the sign of a NaN created by an
-invalid operation is chosen by the CPU, and dmath passed it through. Fixed by returning the canonical quiet NaN
-from every dmath function (plan §9.8 K12); the golden file and Chromium check use the canonical bits, and the
-golden vectors were checked on x64 and on arm64 Node 24 under emulation. Local verification on the M1 Pro is
-still to be re-run by the owner.
+T9.1 and T9.2 (plan §6):
 
-## 5. Spec updates to make after the reference run
+| Task | Acceptance | Status |
+| --- | --- | --- |
+| T9.1 harness | Stable within ±5% across 5 runs on one machine | **Open**: not met on the shared container (§2.2); the M1 Pro five-run result has not been run yet |
+| T9.2 G0 suite + reference + report | Report filed with [M] numbers and pass/fail per gate | **Done** (§3, this file) |
 
-- `PERFORMANCE_STRATEGY.md` §12 G0: replace the gate row's targets with the measured [M] values.
-- `SIMULATION_DESIGN.md` SD-7: note the measured save/load and the arena `$len` overhead.
-- Any gate that fails: record the measurement and the fallback chosen (PERF §12), here and in the
-  phase review.
+**Owner's local verification (native M1 Pro, Node 24.24.0, 2026-12-18).** The first run, at
+`db8e7c1`, had 478 of 479 tests passing: the dmath golden test failed on `sin(Infinity)` (NaN bits
+`0x7ff8…` on Apple silicon against `0xfff8…` recorded on x86-64). Root cause: the sign of a NaN
+created by an invalid operation is chosen by the CPU, and dmath passed it through. Fixed in
+`ccf4a86` by returning the canonical quiet NaN from every dmath function (plan §9.8 K12). The
+re-run at `ccf4a86` passed: `pnpm build`, `pnpm lint` and `pnpm deps` pass, `pnpm test` **488 of
+488** pass. The reference benchmark (§3) was taken at the same commit.
+
+### 4.1 Remaining Phase 0 acceptance items
+
+1. **T9.1 stability on the M1 Pro.** Run `pnpm bench stability --runs 5` (about 10 minutes, on AC
+   power) and record the spreads here. T9.1 stays open until every median is within ±5%, or the
+   owner accepts named exceptions (the bimodal `advance-sparse`, §3.2, is the likely one).
+2. **Nightly tier has never run.** GitHub only runs scheduled workflows from the default branch,
+   which is still `phase-7d-camera-optics`. Switching the default branch to `v3-development` lets
+   the 3-game-day Node and Chrome determinism jobs run (P0-9, extra A0-1 coverage).
+3. **Runner baseline for the relative G0 gate.** After the first nightly `bench-g0` run, commit its
+   result to `bench-results/ci-ubuntu-latest/`; until then the nightly comparison reports "not
+   comparable" (exit 3) and passes (K8).
+
+## 5. Spec updates made from the reference run
+
+- `PERFORMANCE_STRATEGY.md`: §6.2 advance-loop overhead [E] 1–2 µs → [M] 0.53 µs per instant (and
+  the day total); §10.2 save/load row annotated with the G0 synthetic measurement; §12 new G0 result
+  subsection with the four gates. Estimates that G0 does not measure (citizen events, decisions,
+  routing, micro steps, memory) stay [E] until their own gates.
+- `SIMULATION_DESIGN.md` §3.4: per-instant overhead [M]; §8.1: measured synthetic 50k-row
+  save/load, and the arena length-word overhead (42.9 MB uncompressed for 28.8 MB of store data;
+  per-block lengths would remove ≈ 14 MB). SD-7 itself (a real 50k-citizen city, ≤ 15 MB
+  compressed) is proven at G8, not by G0's synthetic random data.
+- No gate failed, so no fallback is recorded.
