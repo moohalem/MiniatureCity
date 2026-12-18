@@ -1,0 +1,68 @@
+# @cityscape/sim-host
+
+L3 simulation host (ARCHITECTURE.md §6.10; SIMULATION_DESIGN.md §2.2, §3.3, §6, §8; PHASE_0_PLAN
+T6.1, T6.3, T6.4). It composes domain modules on top of the kernel, runs the advance loop, owns
+housekeeping, hashing, snapshots and the command log, and paces the run against a wall clock.
+Imports `kernel`, `contracts`, `data` and `protocol` only; it knows no concrete domain (the toy
+domain lives in `@cityscape/testkit`, real ones come in later phases).
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `config.ts` | `SimConfig` (format 1): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
+| `domain.ts` | `DomainModule` contract: `register(ctx)` (tables, arenas, event/stream/message/command kinds and handlers, subscriptions, micro participants), `init(ctx)`, `extraChunks?()`, `checkInvariants(ctx)`; `requires` names earlier modules |
+| `micro.ts` | `MicroParticipant { active, step, resolveBoundaries }` (D3). `active()` depends only on state; activation happens in events |
+| `simulation.ts` | `Simulation` (`createSimulation` / `restoreSimulation`): composition, `advanceTo`, housekeeping, state hash, `submit`, `save`, telemetry, invariant sampling |
+| `pacing.ts` | `Pacer`: owed/backlog model, speed presets, pause/resume, achieved speed, "speed limited" |
+| `host.ts` | `PacedHost`: one `Simulation` + `Pacer` + save slots behind `protocol.validateCommand`; `WallClock` and `SaveSlots` are injected |
+| `node-host.ts` | `NodeHost`: `PacedHost` on Node timers and `performance.now()` |
+
+`worker-host.ts`, `worker-entry.ts` and inspection queries come with the browser host (PR I).
+
+## The advance loop (SIMULATION §3.3)
+
+`advanceTo(target, budget)` processes instants until `now = target` or the budget runs out. Each
+instant `t = min(next event, next grid point if a micro participant is active, next command, target)`:
+
+0. commands due at `t` (stamped `applyAt = now + 1`, D1), in `cseq` order;
+1. on grid instants with an active participant: `step(t)` for each, in registration order;
+2. events at `t` in passes by `(order, seq)`; events scheduled at `t` during a pass run in the next
+   pass; messages are flushed after each pass;
+3. after `MAX_SAME_TIME_PASSES` (8) passes the loop returns to the top at the same `t` (no time
+   passes); more than `MAX_PASSES_PER_INSTANT` (100,000) → `KernelError('overflow')`;
+4. `resolveBoundaries(t)` for micro participants on grid instants;
+5. when the instant is complete and the housekeeping event fired in it: minute hash, invariant
+   sampling (D4).
+
+The budget is checked only between complete instants, so a run stops at the same boundaries a
+snapshot may be taken at. Empty instants (pacing targets) move the clock and nothing else.
+
+## Hashing, snapshots, command log
+
+- State hash = kernel `hashState` over every store plus contributors `scheduler`, `bus`,
+  `commands`, `clock` (`now` only) and one per extra chunk (xxHash32 of its bytes).
+- Extra chunks get ids `storeChunkId(domainIndex, 0xff00 + i)`; store ids from `0xff00` are reserved.
+- `save()` refuses during an instant; capture changes nothing. The header carries the canonical
+  config, pack refs, `worldHash` 0, seed, state hash, `now`, micro steps. `includeLog` adds the
+  `cmdlog` chunk.
+- `restoreSimulation` builds the modules fresh (no `init`), restores kernel chunks and extra chunks
+  all-or-nothing, and refuses with `SnapshotError`: `incompatible` (other config text, packs, a world,
+  missing/other-version extra chunk), `malformed` (extra chunk rejects its bytes), `hash-mismatch`.
+- Host `save`/`load` never enter the command log. The log runs from the start of the run; a load
+  continues the log stored in the snapshot. Replay = `createSimulation(config, modules, { replay: log })`.
+- While `PacedHost` saves or loads, domain commands, `save` and `load` get `busy` (nothing queued or
+  logged); time control stays available.
+
+## Pacing (SIMULATION §2.2)
+
+`owed += wallElapsed × speed`; `target = now + floor(min(owed, maxBacklog))`; `advanceTo(target,
+budget)`; `owed −= advanced`; `owed > maxBacklog` → clamp and report "speed limited".
+`maxBacklog = speed × 250` wall ms. Achieved speed = game ms / wall ms over the last 1000 wall ms.
+Pause sets `owed = 0` (no catch-up). Speeds are the protocol presets 1, 5 (default), 30, 120, 600.
+`PacedHost` slice budget defaults to 6 wall ms; `NodeHost` runs a slice every 8 ms.
+
+Wall time is read only through `WallClock` in `host.ts`/`node-host.ts`. The lint rule
+`cityscape/sim-host-core` applies the deterministic-package bans (wall clock, `Math.random`, host
+timers, transcendental `Math`, raw `Map`/`Set`) to every file in `src/` except the host adapters
+(`node-host.ts`, later `worker-host.ts`, `worker-entry.ts`).

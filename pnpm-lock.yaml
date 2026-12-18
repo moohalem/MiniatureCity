@@ -229,6 +229,36 @@ importers:
         specifier: workspace:*
         version: link:../kernel
 
+  packages/sim-host:
+    dependencies:
+      '@cityscape/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@cityscape/data':
+        specifier: workspace:*
+        version: link:../data
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@cityscape/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+
+  packages/testkit:
+    dependencies:
+      '@cityscape/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@cityscape/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@cityscape/sim-host':
+        specifier: workspace:*
+        version: link:../sim-host
+
   tools/checks:
     devDependencies:
       '@types/node':
