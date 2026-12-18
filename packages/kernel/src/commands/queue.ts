@@ -24,6 +24,17 @@ import { checkCommand, type Command, type CommandError, type StampedCommand } fr
 import type { Result } from '../result.js';
 import type { CommandLog } from './log.js';
 
+/** Command queue state between instants (snapshot form). */
+export interface CommandQueueState<C extends Command = Command> {
+  readonly nextCseq: number;
+  readonly lastReceivedAt: number;
+  readonly lastApplyAt: number;
+  /** The command cursor: commands applied so far. */
+  readonly applied: number;
+  /** Commands queued and not yet applied, in `(applyAt, cseq)` order. */
+  readonly pending: readonly StampedCommand<C>[];
+}
+
 export interface CommandQueueOptions {
   /** The closed list of command kinds this run accepts. */
   readonly kinds: readonly string[];
@@ -127,6 +138,54 @@ export class CommandQueue<C extends Command = Command> {
    */
   hash(): number {
     return xxhash32(f64leBytes([this.#applied]));
+  }
+
+  /** The queue state between instants (snapshot form): counters and the commands not yet applied. */
+  exportState(): CommandQueueState<C> {
+    return {
+      nextCseq: this.#nextCseq,
+      lastReceivedAt: this.#lastReceivedAt,
+      lastApplyAt: this.#lastApplyAt,
+      applied: this.#applied,
+      pending: this.#pending.slice(this.#head),
+    };
+  }
+
+  /**
+   * Validates `s` against this queue's kinds and the instant `now` the snapshot was taken at, and
+   * returns a function that installs it (nothing changes before that call). Throws
+   * `KernelError('range')` unless: counters are safe integers; the queued commands continue the
+   * applied ones (`cseq` from `applied` to `nextCseq − 1`); they are in `applyAt` order and all due
+   * after `now` (a command due at or before `now` would already have been applied); and every command
+   * is valid for this queue.
+   */
+  prepareRestore(s: CommandQueueState<C>, now: number): () => void {
+    const bad = (m: string): never => {
+      throw new KernelError('range', `command queue snapshot: ${m}`);
+    };
+    for (const v of [s.nextCseq, s.lastReceivedAt, s.lastApplyAt, s.applied, now]) if (!Number.isSafeInteger(v) || v < 0) bad(`invalid counter ${v}`);
+    if (s.nextCseq !== s.applied + s.pending.length) bad(`nextCseq ${s.nextCseq} != applied ${s.applied} + queued ${s.pending.length}`);
+    const pending: StampedCommand<C>[] = [];
+    let prevApply = 0;
+    s.pending.forEach((c, k) => {
+      if (c.cseq !== s.applied + k) bad(`queued command ${k} has cseq ${c.cseq}`);
+      if (!Number.isSafeInteger(c.applyAt) || c.applyAt <= now || c.applyAt < prevApply) bad(`queued command ${c.cseq} has applyAt ${c.applyAt}`);
+      prevApply = c.applyAt;
+      const checked = this.validate(c.cmd);
+      if (!checked.ok) bad(`queued command ${c.cseq}: ${checked.error.message}`);
+      else pending.push(Object.freeze({ applyAt: c.applyAt, cseq: c.cseq, cmd: checked.value }));
+    });
+    const last = pending[pending.length - 1];
+    if (last !== undefined ? s.lastApplyAt !== last.applyAt : s.lastApplyAt > now) bad(`lastApplyAt ${s.lastApplyAt} is inconsistent`);
+    if (s.nextCseq > 0 && s.lastReceivedAt < s.lastApplyAt - 1) bad(`lastReceivedAt ${s.lastReceivedAt} is before lastApplyAt − 1`);
+    return () => {
+      this.#pending = pending;
+      this.#head = 0;
+      this.#nextCseq = s.nextCseq;
+      this.#lastReceivedAt = s.lastReceivedAt;
+      this.#lastApplyAt = s.lastApplyAt;
+      this.#applied = s.applied;
+    };
   }
 
   #push(c: StampedCommand<C>): void {

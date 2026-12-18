@@ -14,7 +14,7 @@ time, no host timers, no `Math.random`, no transcendental `Math.*` (lint-enforce
 | `rng` | SIMULATION §7.1, ADR-008 | B |
 | `store`, `hash`, ownership | ARCHITECTURE §8, SIMULATION §5, §7.4 | C |
 | `scheduler`, `messages`, `commands` | SIMULATION §3.2, §6; ARCHITECTURE §7.1 | D |
-| `snapshot` | SIMULATION §8 | E |
+| `snapshot` | SIMULATION §8, ADR-023 | E |
 
 ## Stores, ownership and hashing (PR C)
 
@@ -164,3 +164,102 @@ The host owns one `SimClock`, one `StoreRegistry`, one scheduler, one bus and on
   4. `bus.flush(t)`.
 - **Dispatch:** in debug and test builds, `dispatch` wraps each handler in `OwnershipAudit.run(owner, …)`.
 - **Minute hash:** `hashState(registry, [scheduler, bus, queue, clock])`, with each as a `HashContributor`.
+
+## Snapshots (PR E)
+
+Specified in SIMULATION §8, ADR-023, ARCHITECTURE §11 and PHASE_0_PLAN §4.6 / T4.1.
+Clarifications made while implementing are listed in PHASE_0_PLAN §9.3 (F1–F11).
+
+### API
+
+- `captureSnapshot(kernel, meta, { codec, commandLog })` → `Promise<Uint8Array>`. `kernel` is the
+  host's `{ clock, registry, scheduler, bus, commands }`; `meta` is the header without `now` and
+  `microSteps` (taken from the clock). Only between instants: it throws `KernelError` when messages
+  are pending, the scheduler is draining or the registry is not sealed. Capturing is pure: it
+  changes no state, so a run that saves behaves exactly like one that does not.
+- `restoreSnapshot(bytes, kernel, { migrations, stateHash, otherChunks, maxChunkBytes, maxTotalBytes })`
+  → `Promise<Result<Restored, SnapshotError>>`. Never throws. All-or-nothing: every chunk is decoded
+  and validated against the target objects first, and only then installed; an error result means
+  nothing changed. The one exception is `hash-mismatch`: `stateHash()` is recomputed after
+  installing and compared with the header, so on that error the targets hold the snapshot's state
+  and must be discarded (the host restores into a freshly built simulation).
+- Lower level: `createSnapshotWriter()` (`header`, `chunk`, `finish(codec)`), `readSnapshot(bytes)`
+  (validated container, decoded chunks), `writeKernelChunks`, `restoreKernelState`,
+  `SnapshotMigrations`, `encodeSegments`/`decodeSegments` (store chunk payloads, for migrations).
+- Component hooks used by the snapshot module: `exportState()` / `prepareRestore(state)` on
+  `DesScheduler`, `MessageBus` and `CommandQueue`, and `prepareRestore(segments)` on every store
+  (`StoreSegments`). `prepareRestore` validates and returns the function that installs.
+
+### Format (CSSNAP, little-endian; exact layout in `snapshot/format.ts`)
+
+- Fixed 20-byte header: magic `CSS3`, format version (1), flags (0), header length, chunk count,
+  header CRC. Then the header as **canonical JSON** (keys sorted, no whitespace; anything else is
+  refused): `config` (the run's SimConfig, PR G), `dataPacks` (`{ id, hash }`), `worldHash`, `now`,
+  `microSteps`, `seed`, `stateHash`.
+- Chunks in strictly ascending id order, each with a 20-byte descriptor (id, schema version, codec,
+  stored length, raw length) and a CRC-32 over the descriptor and the stored bytes. The file ends
+  after the last chunk. Every byte is under a CRC, so any single-bit change is detected (tested
+  exhaustively on a sample file).
+- Chunk ids: `(domainId + 1) << 16 | storeId` for stores (registry order); kernel chunks
+  `manifest` 1, `sched` 2, `msgq` 3, `cmdq` 4, `cmdlog` 5 (optional).
+  - `manifest`: canonical JSON listing every store chunk with domain, name, kind, schema version and
+    columns (`[name, type]` in order) or arena type.
+  - Store chunks: the store's segments exactly as hashing sees them (data columns as raw
+    little-endian typed-array bytes over the used range, then `$meta`, `$gen`, `$live`, `$free`;
+    arenas `data`, `$meta`, `$len`), each length-prefixed. Bitwise: `-0` and NaN payloads survive.
+  - `sched`: the complete scheduler (slot columns, free lists, heap array, far-queue buckets,
+    horizon, `seq`, recurring series), explicit little-endian.
+  - `msgq`: message `seq` and `delivered`; the pending count is always 0 between instants.
+  - `cmdq`: queue counters and the commands stamped but not yet applied (canonical JSON).
+  - `cmdlog`: the command log as NDJSON (optional).
+- Codec per chunk: `none`, or `deflate-raw` (`CompressionStream`) when that is smaller. The CRC
+  covers the stored bytes; the raw length is declared and decompression stops as soon as it would
+  be exceeded.
+
+### Validation (save files are untrusted input, ARCHITECTURE §11)
+
+The reader checks magic, format version, flags, header and chunk lengths against the bytes present
+and the limits (header ≤ 1 MiB, chunk ≤ 256 MiB and total ≤ 1 GiB decoded, both configurable)
+*before* allocating anything sized from the file, then every CRC, codec and chunk order, and refuses
+trailing bytes. Decoders bounds-check every read. Each component then refuses any state it could
+not have reached: tables I1–I4 (bitwise-zero freed rows, free list exactly the non-live slots),
+arenas A1–A3 (free list rebuilt from block lengths), the scheduler (every slot in exactly one of
+free list, heap or far queue; heap order; bucket keys; distinct `seq`; no pending event before
+`now`; series and their single pending occurrence pointing at each other), the bus (no pending
+messages) and the queue (`cseq` continuity, `applyAt > now`, valid commands).
+
+Error codes: `bad-magic`, `unsupported-version`, `truncated`, `corrupt` (CRC), `malformed`,
+`too-large`, `incompatible`, `hash-mismatch`, `internal` (an unexpected exception, reported rather
+than thrown; fuzzing asserts it never occurs).
+
+### Compatibility and migration (SIMULATION §8.2)
+
+- The store set must match by `(domain, name)` and kind; extra or missing stores are
+  `incompatible`. At the same schema version the columns (or arena type) must be identical: a
+  column change without a version bump is `incompatible`.
+- An older chunk version is upgraded through registered `SnapshotMigrations` steps
+  (`kernel.<chunk>` or `<domain>.<store>`); a missing step or a newer version is `incompatible`.
+  Which older versions a build reads is decided by the steps it registers (spec: current and
+  previous).
+- Unknown chunks are refused unless the caller lists them in `otherChunks` (domain extra chunks,
+  PR G). The scheduler's far-queue bucket must match the run's.
+- Any change to the container or a kernel chunk layout bumps `FORMAT_VERSION` /
+  `KERNEL_CHUNK_VERSIONS`. The golden snapshot test (`test/fixtures/snapshot-golden.cssnap`,
+  `snapshot-schema-manifest.json`) fails on any byte change of the format; regenerate it only with a
+  version bump (`CITYSCAPE_UPDATE_GOLDEN=1`, see the test).
+
+### Determinism guarantees and limits
+
+- Same state ⇒ byte-identical snapshot with codec `none` (canonical header, ascending chunks,
+  explicit little-endian, no dependence on object iteration order or platform). Restore followed by
+  capture reproduces the file exactly.
+- After a successful restore, every later call sequence gives the same results, **handles**, minute
+  hashes and command log as the original run from the moment of capture: free-list order, heap
+  layout, far buckets and horizon are restored exactly, not rebuilt. Tested against uninterrupted
+  runs at fixed and random save points, with and without deflate, chained save/load, pending
+  commands, far-queue events and recurring series, and in Chromium (the Node-written golden file
+  restores in the browser to the same state hash).
+- Limits: deflate output bytes are host-specific (only decoded bytes and hashes are canonical); a
+  command value containing `-0` (queued, or in the command log being saved) cannot be saved exactly and capture refuses it (see PHASE_0_PLAN
+  §9.3 F11); state outside the kernel objects (domain extra chunks, host pacing, the live-input
+  buffer, SimConfig itself) is the host's to save (PR G).

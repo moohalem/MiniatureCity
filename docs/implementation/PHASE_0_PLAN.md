@@ -307,6 +307,9 @@ export function readSnapshot(bytes: Uint8Array): Promise<Result<SnapshotReader, 
 - Migration: `migrate.ts` holds per-chunk `(fromVersion → toVersion)` functions; Phase 0 ships the
   mechanism and one test migration on a toy chunk. A golden schema manifest test fails on any
   unversioned column change (SIMULATION §8.2).
+- As implemented in PR E (contract in `packages/kernel/README.md`, clarifications F1–F11 in §9.3):
+  `captureSnapshot` / `restoreSnapshot` over the host's kernel objects, all-or-nothing restore,
+  `manifest` and `cmdq` chunks added, `SnapshotError` codes, configurable size limits.
 
 ### 4.7 Domain contract and host (ARCHITECTURE §6.10, SIMULATION §3.3)
 
@@ -596,6 +599,31 @@ The contracts are in `packages/kernel/README.md`.
 | E6 | `takeDue(t)` | "commands due" | Exactly `applyAt === t`; an overdue command throws `KernelError('state')` | A skipped instant would break live/replay equality (D1) |
 | E7 | Hash contributors (§4.6 extras) | "scheduler state, message seq, command cursor" | Scheduler: pending events and series by slot + `seq`; bus: `seq` + every pending message's seq, time, depth, kind, source and payload; queue: the command cursor (commands applied) | Replay preloads future commands, so queued ones must not be hashed |
 | E8 | File layout | `messages/registry.ts` | Registry folded into `messages/bus.ts`; `commands/command.ts` holds validation and canonical JSON | Small modules; no behaviour difference |
+
+### 9.3 Clarifications made while implementing PR E (for review)
+
+None of these changes D1–D8, an ADR or a PR A–D contract. Each fills in something §4.6 and
+SIMULATION §8.1 left open. The contract is in `packages/kernel/README.md` ("Snapshots").
+
+| ID | Topic | Plan / spec said | Implemented | Why |
+| --- | --- | --- | --- | --- |
+| F1 | Container layout | SIM §8.1 field list | Fixed 20-byte header (magic, version, flags, header length, chunk count, header CRC) + canonical-JSON header; 20-byte chunk descriptors; chunk CRC covers descriptor *and* bytes; ids strictly ascending; no trailing bytes | Every byte under a CRC (any 1-bit change detected); one byte form per state |
+| F2 | Chunk set | stores, `sched`, `msgq`, optional `cmdlog` | Adds `manifest` (store names, kinds, versions, columns) and `cmdq` (queue counters + commands stamped but not yet applied); store ids `(domainId + 1) << 16 \| storeId`, kernel ids 1–5 | Without `cmdq` a save between a command's receipt and its `applyAt` (D1) would lose it; the manifest lets restore match stores by name and detect unversioned column changes |
+| F3 | Codec | "codec: none\|deflate", `finish(codec)` | Per chunk; deflate kept only when smaller; CRC over stored bytes; declared raw length bounds decompression | Deflate bytes differ between hosts, so only decoded bytes and hashes are canonical |
+| F4 | Header values | SimConfig, data-pack ids + hashes, world hash, … | `config` is a JSON value (SimConfig arrives in PR G); `dataPacks: { id, hash: u32 }` (xxHash32, D8; to be confirmed by PR F); `stateHash` is re-checked after restore (`hash-mismatch`) | Kernel cannot depend on `data`/`sim-host`; the hash check catches anything CRCs cannot |
+| F5 | Restore mechanics | `SnapshotReader.chunk` only | All-or-nothing: `exportState`/`prepareRestore` on scheduler, bus and queue, `prepareRestore` on stores (`StoreSegments`), validated first and installed together; free lists, heap array, far buckets and horizon restored exactly; `DesScheduler.farBucket` getter | Future handles and slot recycling must match the uninterrupted run, not just the pending set |
+| F6 | Errors | `SnapshotError` | Codes `bad-magic`, `unsupported-version`, `truncated`, `corrupt`, `malformed`, `too-large`, `incompatible`, `hash-mismatch`, `internal`; read/restore never throw; capture throws `KernelError` for programming errors | Untrusted input vs. caller mistakes (ARCH §11) |
+| F7 | Compatibility | "current and previous version via per-chunk migrations" | Exact store set and kinds; same version ⇒ identical columns; older ⇒ registered `SnapshotMigrations` chain; newer, missing step, unknown chunk (unless listed in `otherChunks`) or different far-queue bucket ⇒ `incompatible` | Refuse clearly rather than load something half-converted |
+| F8 | Golden schema manifest | "fails on any unversioned column change" | Golden snapshot file + manifest JSON in `packages/kernel/test/fixtures/` (kernel test scenario; no real domains yet); byte-exact capture test; regenerate only with a version bump | Pins the whole byte layout, not only column lists |
+| F9 | Limits | "before any allocation sized from the file" | Header ≤ 1 MiB; decoded chunk ≤ 256 MiB, total ≤ 1 GiB (both configurable); counts checked against remaining bytes before allocating | Bounded memory on hostile files; 50k-citizen saves are ~25–30 MB |
+| F10 | File layout | `format, writer, reader, crc32, codec, migrate` | Also `bytes.ts` (LE reader/writer, strict UTF-8: no `TextEncoder` in the kernel's ES2023 lib), `json.ts` (canonical JSON), `state.ts` (kernel chunks) | Small modules; no behaviour difference |
+| F11 | `-0` in commands | — | Capture refuses a queued command, or a command in the `cmdlog` chunk, containing `-0` (no exact JSON form) | **Pre-existing PR D gap, not changed here:** `checkCommand` accepts `-0` but canonical JSON writes `0`, so a live run and its log replay could differ. Proposed follow-up: reject or normalise `-0` in `checkCommand` (needs your decision) |
+
+What PR E leaves to PR G (T6.3): taking the snapshot at step 5 of the advance loop, the SimConfig
+and data-pack values in the header, the hash contributor list (including the clock), domain
+`extraChunks`, autosave, and replaying the command log after a load.
+
+---
 
 ## 10. Open questions for the owner
 

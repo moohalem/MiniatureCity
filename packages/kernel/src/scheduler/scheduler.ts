@@ -35,10 +35,10 @@ import { f64leBytes } from '../hash/encode.js';
 import { xxhash32 } from '../hash/xxhash32.js';
 import type { ClockView, Duration, SimTime } from '../time.js';
 import { HOUR } from '../time.js';
-import { CANCELLED, EventArena, MAX_EVENTS, PENDING } from './arena.js';
+import { CANCELLED, EventArena, FREE, MAX_EVENTS, PENDING, type EventColumns } from './arena.js';
 import { FarQueue } from './far-queue.js';
 import { Heap4 } from './heap4.js';
-import { RecurringTable } from './recurring.js';
+import { RecurringTable, type RecurringColumns } from './recurring.js';
 
 export type EventKind = number & { readonly __brand: 'EventKind' };
 export type EventHandle = Handle<'event'>;
@@ -87,6 +87,30 @@ export interface Scheduler {
 }
 
 const NULL = NULL_HANDLE as number;
+
+/**
+ * The scheduler's complete state between instants (snapshot form, PHASE_0_PLAN §4.6 "sched"):
+ * everything that decides future pops *and* future handles, so a restored scheduler behaves
+ * exactly like the original: slot columns over `[0, highWater)`, the free lists (their order
+ * decides the next handles), the heap array and far-queue buckets as laid out (the layout decides
+ * when cancelled slots are recycled), the horizon, `seq` and the recurring series.
+ */
+export interface SchedulerState {
+  /** Far-queue bucket width (0: no far queue). A restore needs the same value. */
+  readonly farBucket: number;
+  /** Far-queue horizon bucket key (+Infinity without a far queue). */
+  readonly horizon: number;
+  /** Next sequence number. */
+  readonly seq: number;
+  readonly slots: EventColumns;
+  /** Free event slots, bottom to top. */
+  readonly free: Uint32Array;
+  /** Heap array (slots, heap order). */
+  readonly heap: Uint32Array;
+  /** Far-queue buckets, ascending keys, slots in insertion order. */
+  readonly far: readonly { readonly key: number; readonly slots: Uint32Array }[];
+  readonly recurring: RecurringColumns;
+}
 
 class EventView implements ScheduledEvent {
   time = 0 as SimTime;
@@ -142,6 +166,10 @@ export class DesScheduler implements Scheduler {
   /** Event slots allocated (grows by doubling up to `maxEvents`). */
   get capacity(): number {
     return this.#arena.capacity;
+  }
+  /** Far-queue bucket width in ms (0: no far queue). */
+  get farBucket(): number {
+    return this.#far?.bucket ?? 0;
   }
   /** Entries waiting in the far queue (including cancelled ones not yet recycled). */
   get farSize(): number {
@@ -289,6 +317,68 @@ export class DesScheduler implements Scheduler {
     return xxhash32(f64leBytes(words));
   }
 
+  /**
+   * Copies the complete state (see `SchedulerState`). Pure: it does not settle the queue, so taking
+   * a snapshot never changes what happens next. Only between instants (not during `drainAt`).
+   */
+  exportState(): SchedulerState {
+    if (this.#draining) throw new KernelError('state', 'cannot export the scheduler during drainAt');
+    const a = this.#arena;
+    const hw = a.highWater;
+    const r = this.#rec;
+    return {
+      farBucket: this.#far?.bucket ?? 0,
+      horizon: this.#horizon,
+      seq: this.#seq,
+      slots: {
+        time: a.time.slice(0, hw),
+        order: a.order.slice(0, hw),
+        seq: a.seq.slice(0, hw),
+        kind: a.kind.slice(0, hw),
+        target: a.target.slice(0, hw),
+        arg: a.arg.slice(0, hw),
+        rec: a.rec.slice(0, hw),
+        gen: a.gen.slice(0, hw),
+        state: a.state.slice(0, hw),
+      },
+      free: a.freeList(),
+      heap: this.#heap.slots().slice(),
+      far: this.#far?.buckets() ?? [],
+      recurring: {
+        period: Float64Array.from(r.period),
+        phase: Float64Array.from(r.phase),
+        kind: Uint16Array.from(r.kind),
+        target: Uint32Array.from(r.target),
+        order: Uint16Array.from(r.order),
+        gen: Uint8Array.from(r.gen),
+        live: Uint8Array.from(r.live, (x) => (x ? 1 : 0)),
+        pending: Uint32Array.from(r.pending),
+        free: r.freeList(),
+      },
+    };
+  }
+
+  /**
+   * Validates `s` as a state this scheduler could have reached by `now` and returns a function that
+   * installs it; nothing changes before that call. Throws `KernelError('range')` on any
+   * inconsistency (see the checks below), `KernelError('state')` during `drainAt`.
+   */
+  prepareRestore(s: SchedulerState, now: number): () => void {
+    if (this.#draining) throw new KernelError('state', 'cannot restore the scheduler during drainAt');
+    checkSchedulerState(s, now, this.#far?.bucket ?? 0, this.#arena.maxEvents);
+    const pending = countPending(s.slots.state);
+    return () => {
+      this.#arena.load(s.slots, s.free);
+      this.#heap.load(s.heap);
+      this.#far?.load(s.far);
+      this.#rec.load(s.recurring);
+      this.#seq = s.seq;
+      this.#size = pending;
+      this.#horizon = s.horizon;
+      this.#deferred.length = 0;
+    };
+  }
+
   #validate(time: number, kind: number, target: number, arg: number, order: number): void {
     requireRange(Number.isSafeInteger(time), `event time must be a safe integer: ${time}`);
     if (time < this.#clock.now) throw new KernelError('range', `cannot schedule at ${time}, before now (${this.#clock.now})`);
@@ -362,6 +452,126 @@ export class DesScheduler implements Scheduler {
       throw new KernelError('range', `event handle 0x${(h >>> 0).toString(16)} does not name a slot`);
     }
     return i;
+  }
+}
+
+function countPending(state: Uint8Array): number {
+  let n = 0;
+  for (const x of state) if (x === PENDING) n += 1;
+  return n;
+}
+
+/**
+ * Throws `KernelError('range')` unless `s` is a reachable scheduler state at time `now` with the
+ * given far-queue bucket. Checks: column lengths; slot states; FREE slots all zero; every slot below
+ * `highWater` in exactly one of free list, heap or far queue (FREE ⇔ free list); live slots with
+ * distinct `seq` below `s.seq`; pending events not before `now`; the heap property; far buckets
+ * ascending, non-empty, beyond the horizon and holding only their own times; heap entries within
+ * the horizon; recurring series and their single pending occurrence pointing at each other.
+ */
+function checkSchedulerState(s: SchedulerState, now: number, farBucket: number, maxEvents: number): void {
+  const bad = (m: string): never => {
+    throw new KernelError('range', `scheduler snapshot: ${m}`);
+  };
+  const c = s.slots;
+  const hw = c.state.length;
+  if ([c.time, c.order, c.seq, c.kind, c.target, c.arg, c.rec, c.gen].some((x) => x.length !== hw)) bad('slot columns differ in length');
+  if (hw > maxEvents) bad(`${hw} slots exceed maxEvents ${maxEvents}`);
+  if (s.farBucket !== farBucket) bad(`far-queue bucket ${s.farBucket} differs from this scheduler's ${farBucket}`);
+  if (!Number.isSafeInteger(s.seq) || s.seq < 0) bad(`invalid seq ${s.seq}`);
+  if (farBucket === 0 ? s.horizon !== Infinity : !Number.isSafeInteger(s.horizon)) bad(`invalid horizon ${s.horizon}`);
+  if (!Number.isSafeInteger(now) || now < 0) bad(`invalid now ${now}`);
+  const where = new Uint8Array(hw); // 0 unseen, 1 free list, 2 queued
+  const seqs: number[] = [];
+  for (let i = 0; i < hw; i++) {
+    const st = c.state[i] ?? 0;
+    const time = c.time[i] ?? 0;
+    const sq = c.seq[i] ?? 0;
+    if (st === FREE) {
+      if (time !== 0 || sq !== 0 || c.order[i] !== 0 || c.kind[i] !== 0 || c.target[i] !== 0 || c.arg[i] !== 0 || c.rec[i] !== 0 || Object.is(time, -0) || Object.is(sq, -0)) {
+        bad(`free slot ${i} is not cleared`);
+      }
+      continue;
+    }
+    if (st !== PENDING && st !== CANCELLED) bad(`slot ${i} has state ${st}`);
+    if (!Number.isSafeInteger(time) || time < 0) bad(`slot ${i} has time ${time}`);
+    if (!Number.isSafeInteger(sq) || sq < 0 || sq >= s.seq) bad(`slot ${i} has seq ${sq}`);
+    if (st === PENDING && time < now) bad(`pending slot ${i} at ${time} is before now (${now})`);
+    seqs.push(sq);
+  }
+  seqs.sort((x, y) => x - y);
+  for (let k = 1; k < seqs.length; k++) if (seqs[k] === seqs[k - 1]) bad(`duplicate seq ${seqs[k] ?? 0}`);
+  for (const i of s.free) {
+    if (i >= hw || c.state[i] !== FREE || where[i] !== 0) bad(`bad free-list entry ${i}`);
+    where[i] = 1;
+  }
+  const queued = (i: number): void => {
+    if (i >= hw || c.state[i] === FREE || where[i] !== 0) bad(`bad queue entry ${i}`);
+    where[i] = 2;
+  };
+  const less = (x: number, y: number): boolean => {
+    const tx = c.time[x] ?? 0;
+    const ty = c.time[y] ?? 0;
+    if (tx !== ty) return tx < ty;
+    const ox = c.order[x] ?? 0;
+    const oy = c.order[y] ?? 0;
+    return ox !== oy ? ox < oy : (c.seq[x] ?? 0) < (c.seq[y] ?? 0);
+  };
+  s.heap.forEach((slot, k) => {
+    queued(slot);
+    if (k > 0 && less(slot, s.heap[(k - 1) >> 2] ?? 0)) bad(`heap order broken at ${k}`);
+    if (farBucket > 0 && Math.floor((c.time[slot] ?? 0) / farBucket) > s.horizon) bad(`heap slot ${slot} lies beyond the horizon`);
+  });
+  let lastKey = -Infinity;
+  for (const b of s.far) {
+    if (farBucket === 0) bad('far-queue buckets without a far queue');
+    if (!Number.isSafeInteger(b.key) || b.key <= lastKey || b.key <= s.horizon || b.slots.length === 0) bad(`bad far bucket ${b.key}`);
+    lastKey = b.key;
+    for (const slot of b.slots) {
+      queued(slot);
+      if (Math.floor((c.time[slot] ?? 0) / farBucket) !== b.key) bad(`slot ${slot} is in far bucket ${b.key} but its time is not`);
+    }
+  }
+  for (let i = 0; i < hw; i++) if (where[i] === 0) bad(`slot ${i} is neither free nor queued`);
+
+  const r = s.recurring;
+  const rhw = r.live.length;
+  if ([r.period, r.phase, r.kind, r.target, r.order, r.gen, r.pending].some((x) => x.length !== rhw)) bad('recurring columns differ in length');
+  if (rhw > MAX_INDEX + 1) bad('too many recurring series');
+  const rFree = new Uint8Array(rhw);
+  for (const i of r.free) {
+    if (i >= rhw || r.live[i] !== 0 || rFree[i] !== 0) bad(`bad recurring free-list entry ${i}`);
+    rFree[i] = 1;
+  }
+  for (let i = 0; i < rhw; i++) {
+    const lv = r.live[i];
+    const period = r.period[i] ?? 0;
+    const phase = r.phase[i] ?? 0;
+    if (lv === 0) {
+      if (rFree[i] !== 1) bad(`recurring slot ${i} is neither live nor free`);
+      if (period !== 0 || phase !== 0 || r.kind[i] !== 0 || r.target[i] !== 0 || r.order[i] !== 0 || r.pending[i] !== 0 || Object.is(period, -0) || Object.is(phase, -0)) {
+        bad(`free recurring slot ${i} is not cleared`);
+      }
+      continue;
+    }
+    if (lv !== 1) bad(`recurring slot ${i} has live flag ${lv ?? 0}`);
+    if (!Number.isSafeInteger(period) || period < 1 || !Number.isSafeInteger(phase) || phase < 0 || phase >= period) bad(`series ${i} has period ${period}, phase ${phase}`);
+    const p = r.pending[i] ?? 0;
+    const e = handleIndex(p as EventHandle);
+    const rh = makeHandle<'recurring'>(i, r.gen[i] ?? 0) as number;
+    if (e >= hw || c.state[e] !== PENDING || c.gen[e] !== handleGen(p as EventHandle) || c.rec[e] !== rh) bad(`series ${i} does not own a pending occurrence`);
+  }
+  for (let i = 0; i < hw; i++) {
+    if (c.state[i] !== PENDING || c.rec[i] === NULL) continue;
+    const h = c.rec[i] ?? 0;
+    const k = handleIndex(h as RecurringHandle);
+    if (k >= rhw || r.live[k] !== 1 || r.gen[k] !== handleGen(h as RecurringHandle) || r.pending[k] !== (makeHandle<'event'>(i, c.gen[i] ?? 0) as number)) {
+      bad(`pending slot ${i} names a series that does not own it`);
+    }
+    const time = c.time[i] ?? 0;
+    if (c.kind[i] !== r.kind[k] || c.target[i] !== r.target[k] || c.order[i] !== r.order[k] || c.arg[i] !== 0 || time % (r.period[k] ?? 1) !== r.phase[k]) {
+      bad(`occurrence ${i} does not match its series`);
+    }
   }
 }
 
