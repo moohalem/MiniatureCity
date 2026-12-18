@@ -206,6 +206,19 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@24.19.5))
 
+  apps/headless:
+    dependencies:
+      '@cityscape/sim-host':
+        specifier: workspace:*
+        version: link:../../packages/sim-host
+      '@cityscape/testkit':
+        specifier: workspace:*
+        version: link:../../packages/testkit
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+
   packages/contracts:
     dependencies:
       '@cityscape/kernel':
@@ -260,6 +273,16 @@ importers:
         version: link:../sim-host
 
   tools/checks:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+
+  tools/determinism-diff:
+    dependencies:
+      '@cityscape/sim-host':
+        specifier: workspace:*
+        version: link:../../packages/sim-host
     devDependencies:
       '@types/node':
         specifier: 24.19.5

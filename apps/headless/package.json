@@ -1,0 +1,23 @@
+{
+  "name": "@cityscape/headless",
+  "private": true,
+  "type": "module",
+  "description": "Headless CLI (SIMULATION_DESIGN.md §10; PHASE_0_PLAN.md T7.1): run, probe, verify --determinism and bench, on the Phase 0 toy domain. No renderer, browser or UI.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "cityscape": "./dist/src/main.js"
+  },
+  "dependencies": {
+    "@cityscape/sim-host": "workspace:*",
+    "@cityscape/testkit": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}

@@ -1,4 +1,6 @@
 # apps/
 
-Version 3 entry points (planned): the browser application and the headless
-simulation runner. Defined in `docs/architecture/ARCHITECTURE.md`.
+Version 3 entry points, defined in `docs/architecture/ARCHITECTURE.md`:
+
+- `headless/` — the `cityscape` CLI: `run`, `verify --determinism`, `bench`, `probe` (Phase 0 PR H).
+- `web/` — the browser application (so far only its Playwright harness, `e2e/`; the app and worker host come in PR I).

@@ -31,8 +31,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts'],
-      exclude: ['**/cli.ts', '**/index.ts'],
+      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts'],
+      exclude: ['**/cli.ts', '**/index.ts', '**/main.ts'],
       reporter: ['text-summary', 'json-summary'],
       thresholds: {
         // PHASE_0_PLAN.md T0.4: kernel ≥ 90% lines. Applies as soon as packages/kernel exists (PR B).
@@ -43,6 +43,8 @@ export default defineConfig({
         'packages/sim-host/src/**/*.ts': { lines: 90 },
         'packages/testkit/src/**/*.ts': { lines: 90 },
         'tools/checks/src/**/*.ts': { lines: 90 },
+        'apps/headless/src/**/*.ts': { lines: 90 },
+        'tools/determinism-diff/src/**/*.ts': { lines: 90 },
       },
     },
   },

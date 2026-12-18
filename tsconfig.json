@@ -38,7 +38,13 @@
       "path": "packages/testkit/test"
     },
     {
+      "path": "apps/headless"
+    },
+    {
       "path": "tools/checks"
+    },
+    {
+      "path": "tools/determinism-diff"
     }
   ]
 }

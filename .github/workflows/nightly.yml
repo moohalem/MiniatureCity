@@ -1,7 +1,7 @@
 # Nightly tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4, PERFORMANCE_STRATEGY.md §9).
 # Long property runs, the long RNG battery (10^8 draws, rotating seed) and the long dmath accuracy
-# run. Cross-process and Chrome determinism (PR H, PR I) and the G0 benchmark suite with relative
-# gates (PR J) are added by the PRs that create them.
+# run. Cross-process determinism over 3 game days (PR H, SD-2 Node part); Chrome determinism
+# (PR I) and the G0 benchmark suite with relative gates (PR J) are added by the PRs that create them.
 name: nightly
 
 on:
@@ -61,3 +61,21 @@ jobs:
         env:
           DMATH_SAMPLES: '10000000'
         run: pnpm vitest run --project unit packages/kernel/test/dmath.test.ts
+
+  determinism-3-days:
+    name: determinism, 3 game days, separate processes and save/load (A0-1, SD-2 Node, SD-3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v3-development
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: verify --determinism (10k toy agents; save in day 2 at 12:00)
+        run: node apps/headless/dist/src/main.js verify --determinism --hours 72 --save-at 2160 --timeout 3000
