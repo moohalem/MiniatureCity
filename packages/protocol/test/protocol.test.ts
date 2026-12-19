@@ -104,14 +104,17 @@ describe('commands', () => {
     expect(bad(cmd(null))).toEqual(['bad-shape', '$']);
     expect(bad(cmd([{ k: 'pause' }]))).toEqual(['bad-shape', '$']);
     expect(bad(cmd(new (class C { k = 'pause'; })()))).toEqual(['bad-shape', '$']);
-    expect(bad(cmd({ k: 'poke', agent: Number.POSITIVE_INFINITY }))).toEqual(['bad-value', '$']);
-    expect(bad(cmd({ k: 'poke', agent: () => 1 }))).toEqual(['bad-value', '$']);
-    expect(bad(cmd({ k: 'poke', agent: undefined }))).toEqual(['bad-value', '$']);
+    // Paths come from the kernel's CommandError.at (Phase 1 PR 0; previously reported at '$').
+    expect(bad(cmd({ k: 'poke', agent: Number.POSITIVE_INFINITY }))).toEqual(['bad-value', '$.agent']);
+    expect(bad(cmd({ k: 'poke', agent: () => 1 }))).toEqual(['bad-value', '$.agent']);
+    expect(bad(cmd({ k: 'poke', agent: undefined }))).toEqual(['bad-value', '$.agent']);
+    expect(bad(cmd({ k: 'poke', 'odd key': [0, Number.NaN] }))).toEqual(['bad-value', '$["odd key"][1]']);
   });
 
   it('rejects -0 anywhere in a domain command (no exact JSON form, plan F11)', () => {
     expect(bad(cmd({ k: 'poke', agent: -0 }))).toEqual(['bad-value', '$.agent']);
     expect(bad(cmd({ k: 'poke', agent: 1, nested: { list: [1, -0] } }))).toEqual(['bad-value', '$.nested.list[1]']);
+    expect(bad(cmd({ k: 'poke', 'a-b': -0 }))).toEqual(['bad-value', '$["a-b"]']);
   });
 
   it('refuses a domain kind list that reuses a host kind', () => {

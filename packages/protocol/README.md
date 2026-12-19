@@ -30,7 +30,9 @@ SIMULATION_DESIGN.md §6, §9; RENDERING_ARCHITECTURE.md §3.1; PHASE_0_PLAN T5.
 | any other `k` | kernel `Command` | domain | `k` must be in the run's closed list (`KindRegistry.commandNames()`); stamped `applyAt = now + 1 ms` (D1) and logged |
 
 `validateCommand<D>(value, domainKinds)` checks host commands field by field (no extra fields) and
-domain commands with the kernel's `checkCommand` plus the `-0` rule. `HOST_COMMAND_KINDS` are
+domain commands with the kernel's `checkCommand` (which itself refuses `-0` since Phase 1 PR 0)
+plus the protocol's own `-0` rule; a `bad-value` path is the offending value's path, from the
+kernel's `CommandError.at` (for example `$.nested.list[1]`). `HOST_COMMAND_KINDS` are
 reserved: passing one in `domainKinds` throws. `isTimeControl(c)` and `isHostCommand(c)` classify.
 The rest of SIMULATION §6 (`setAttention`, `setWeather`, `triggerEvent`, `closeRoad`,
 `declareHoliday`, `governor`) is added with the systems that consume it.

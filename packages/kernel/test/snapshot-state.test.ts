@@ -86,7 +86,7 @@ async function rewrite(bytes: Uint8Array, id: number, f: (b: Uint8Array) => Uint
 }
 
 describe('compatibility of the store set and schemas', () => {
-  it('restores into an identically built target, bit for bit (-0 and NaN payloads kept)', async () => {
+  it('restores into an identically built target, bit for bit (-0 kept, NaN canonical)', async () => {
     const { bytes } = await sample();
     const t = mini(ITEM_V1);
     const r = await restoreSnapshot(bytes, t);
@@ -292,22 +292,53 @@ describe('component state validation', () => {
     const open = new StoreRegistry();
     open.registerDomain('x', 0);
     await expect(captureSnapshot({ ...k, registry: open }, META)).rejects.toThrow(KernelError);
-    k.commands.submit({ k: 'go', v: -0 }, simTime(1));
-    await expect(captureSnapshot(k, META)).rejects.toThrow(/exact JSON/);
+    // -0 cannot even be queued any more (PR 0): checkCommand refuses it before it is stamped.
+    expect(() => k.commands.submit({ k: 'go', v: -0 }, simTime(1))).toThrow(/negative zero/);
+    expect(k.commands.pending).toBe(0);
   });
 
-  it('refuses a command log holding an applied command with -0 (F11; review on PR #7)', async () => {
+  it('refuses a command log holding a command with -0 (F11; review on PR #7; defence in depth)', async () => {
+    // The queue no longer accepts -0 (PR 0), but CommandLog.append does not validate, so capture
+    // keeps its own exact-JSON check for a log built by hand.
     const log = new CommandLog();
     const k = mini(ITEM_V1);
     const q = new CommandQueue({ kinds: ['go'], log });
-    q.submit({ k: 'go', v: -0 }, simTime(0));
-    expect(q.takeDue(simTime(1)).length).toBe(1); // applied: no longer queued, only in the log
+    expect(() => q.submit({ k: 'go', v: -0 }, simTime(0))).toThrow(/negative zero/);
+    expect(log.size).toBe(0);
+    log.append({ applyAt: simTime(1), cseq: 0, cmd: { k: 'go', v: -0 } });
     const t = { ...k, commands: q };
     await expect(captureSnapshot(t, META)).resolves.toBeInstanceOf(Uint8Array); // without the log: fine
     await expect(captureSnapshot(t, META, { commandLog: log })).rejects.toThrow(/logged command 0 cannot be saved exactly/);
     const clean = new CommandLog();
     clean.append({ applyAt: simTime(1), cseq: 0, cmd: { k: 'go', v: 0 } });
     await expect(captureSnapshot(t, META, { commandLog: clean })).resolves.toBeInstanceOf(Uint8Array);
+  });
+
+  it('restore refuses -0 in a serialized queued or logged command, changing nothing (PR 0)', async () => {
+    const { bytes } = await sample();
+    const enc = new TextEncoder();
+    // cmdq: 4 f64 counters, u32 count, then per command f64 applyAt, f64 cseq, u32 length, JSON.
+    const forged = await rewrite(bytes, KERNEL_CHUNKS.cmdq, (b) => {
+      const json = enc.encode('{"k":"go","n":-0}');
+      const out = new Uint8Array(56 + json.length);
+      out.set(b.subarray(0, 52));
+      new DataView(out.buffer).setUint32(52, json.length, true);
+      out.set(json, 56);
+      return out;
+    });
+    const t = mini(ITEM_V1);
+    const before = await captureSnapshot(t, META);
+    const r = await restoreSnapshot(forged, t);
+    expect(!r.ok && r.error.code).toBe('malformed');
+    expect(await captureSnapshot(t, META)).toEqual(before);
+
+    const withLog = await rewrite(bytes, -1, (b) => b, [KERNEL_CHUNKS.cmdlog, enc.encode('{"applyAt":1,"cmd":{"k":"go","v":-0},"cseq":0}\n')]);
+    const r2 = await restoreSnapshot(withLog, t);
+    expect(r2.ok).toBe(false);
+    if (!r2.ok) expect(r2.error.message).toMatch(/cmdlog line 1: negative zero \(-0\) at cmd\.v/);
+    expect(await captureSnapshot(t, META)).toEqual(before);
+    const cleanLog = await rewrite(bytes, -1, (b) => b, [KERNEL_CHUNKS.cmdlog, enc.encode('{"applyAt":1,"cmd":{"k":"go","v":0},"cseq":0}\n')]);
+    expect((await restoreSnapshot(cleanLog, mini(ITEM_V1))).ok).toBe(true);
   });
 
   it('restore refuses an unsealed registry', async () => {
