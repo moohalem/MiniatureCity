@@ -1,6 +1,6 @@
 # Phase 0 report
 
-Status: **G0 passed and T9.1 stability passed on the M1 Pro reference; Phase 0 acceptance still has open items (§4.1).**
+Status: **G0 passed and T9.1 stability passed on the M1 Pro reference; every Phase 0 acceptance criterion has passing evidence on the merged commit `e1df62a`; operational follow-ups in §4.1.** Post-merge audit: `PHASE_0_POST_MERGE_AUDIT.md`.
 The gate verdicts come from the owner's reference file
 `bench-results/reference-m1pro/2026-12-18-ccf4a86.json` (PHASE_0_PLAN §7.3; §3 below). The [E]
 values that G0 measures are replaced by [M] values in `docs/architecture/PERFORMANCE_STRATEGY.md`,
@@ -187,17 +187,17 @@ confirms that the container spreads were host noise.
 
 | ID | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| A0-1 | `verify --determinism`, 10k agents, 2 processes, save/load | Pass | CI `checks` job (2 game hours, every PR); the nightly 3-game-day run is extra coverage and has not run yet (§4.1) |
+| A0-1 | `verify --determinism`, 10k agents, 2 processes, save/load | Pass | CI `checks` job (2 game hours, every PR); nightly 3-game-day run with save at d2 12:00 passed on `e1df62a` (run 50415593798) |
 | A0-2 | 10⁶ events drain ≤ 1.5 s on the M1 Pro; ordering properties | **Pass** | Reference: 570.5 ms median (§3.1); ordering property tests in CI |
-| A0-3 | RNG battery | Pass | CI unit project (every PR); the nightly 10⁸-draw run is extra coverage and has not run yet (§4.1) |
+| A0-3 | RNG battery | Pass | CI unit project (every PR); nightly 10⁸-draw run passed on `e1df62a` (run 50415593798, seed 50415593798) |
 | A0-4 | Rules enforced; violations fail | Pass | `tools/checks` 49/49 in CI |
 | A0-5 | Worker host 1×/5×/600×, telemetry, pause/resume | Pass | Playwright `app.spec.ts` (PR I) |
 | P0-6 | SD-1, SD-3, SD-4, SD-9, SD-10 | Pass | CI (PR G, PR H) |
 | P0-7 | Snapshot reader rejects malformed input | Pass | CI fuzz (PR E) |
 | P0-8 | ≤ 2 µs per instant; snapshot save ≤ 1.5 s / load ≤ 3 s on the M1 Pro | **Pass** | Reference: 0.535 µs, 789.8 ms, 241.1 ms (§3.1) |
-| P0-9 | Node and headless Chrome identical toy hashes, 3 game days | **Open**: Node vs Chrome passes in CI (PR runs); the 3-game-day nightly has not run yet | Nightly job `chrome-determinism-3-days`; runs once `v3-development` is the default branch (§4.1) |
+| P0-9 | Node and headless Chrome identical toy hashes, 3 game days | **Pass** | Nightly job `chrome-determinism-3-days`: passed on `e1df62a` (run 50415593798, manual dispatch) and on `3f7f4c0` (run 50408042213); the first scheduled run is still to come (§4.1) |
 | P0-10 | No forbidden imports; `assets/`, `docs/v2-audit/` unchanged | Pass | depcruise; no changes under those paths since PR A |
-| P0-11 | This report filed: measured numbers, gate results, fallbacks, spec updates | **Filed**, pending the §4.1 items | This file; §3 numbers, §5 spec updates; no fallback taken |
+| P0-11 | This report filed: measured numbers, gate results, fallbacks, spec updates | **Filed** | This file; §3 numbers, §5 spec updates; no fallback taken |
 
 T9.1 and T9.2 (plan §6):
 
@@ -214,16 +214,22 @@ created by an invalid operation is chosen by the CPU, and dmath passed it throug
 re-run at `ccf4a86` passed: `pnpm build`, `pnpm lint` and `pnpm deps` pass, `pnpm test` **488 of
 488** pass. The reference benchmark (§3) was taken at the same commit.
 
-### 4.1 Remaining Phase 0 acceptance items
+### 4.1 Remaining operational items (updated after the merge of PR J)
 
-T9.1 stability is closed (§3.3). Open:
+T9.1 stability is closed (§3.3). No acceptance criterion is open. Operational follow-ups (details and
+procedure in `PHASE_0_POST_MERGE_AUDIT.md` §4):
 
-1. **Nightly tier has never run.** GitHub only runs scheduled workflows from the default branch,
-   which is still `phase-7d-camera-optics`. Switching the default branch to `v3-development` lets
-   the 3-game-day Node and Chrome determinism jobs run (P0-9, extra A0-1 coverage).
-2. **Runner baseline for the relative G0 gate.** After the first nightly `bench-g0` run, commit its
-   result to `bench-results/ci-ubuntu-latest/`; until then the nightly comparison reports "not
-   comparable" (exit 3) and passes (K8).
+1. **First scheduled nightly.** The default branch has been `v3-development` since 2026-12-18 and
+   `nightly.yml` is active (cron 19:00 UTC). GitHub registered it after that day's slot, so the
+   first scheduled run is due 2026-12-19 19:00 UTC. The whole nightly tier already passed on the
+   merged commit `e1df62a` in a manually dispatched run (50415593798): long property tests on
+   Linux and macOS arm64, the 10⁸-draw RNG battery, Node and Chrome 3-game-day determinism.
+2. **Runner baselines for the relative G0 gate.** None is committed yet, so the nightly `bench-g0`
+   job reports "not comparable" (exit 3) and passes with a notice: **no performance gate is
+   evaluated until a baseline exists** (K8). `ubuntu-latest` runners rotate CPU models (four seen
+   so far) and baselines only compare on the same CPU model, so one baseline per common CPU model
+   is needed. The first candidate is the `bench-g0` artifact of run 50415593798 (Intel Xeon
+   Platinum 8573C, `e1df62a`).
 
 ## 5. Spec updates made from the reference run
 
