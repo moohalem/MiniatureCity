@@ -33,15 +33,16 @@ and a post-merge audit like Phase 0's confirms it.
 | AR5 | No domain imports a rendering or browser API; the renderer only reads frames, the static world and query results | depcruise; lint |
 | AR6 | Activity kinds, needs, facility types, capabilities, day templates, prices, wages and decision weights are data; adding a new shop type is data-only (test fixture: a "bakery" type added in a test pack changes no code) | fixture test (CS-8 analogue) |
 | AR7 | External identifiers are uids; no handle crosses the worker boundary | protocol tests |
-| AR8 | The `ChoicePolicy` seam exists with one implementation; decision inputs are fixed-layout observations | code review; unit tests |
-| AR9 | ARCHITECTURE.md, ARCHITECTURAL_DECISIONS.md (ADR-030…037), DEVELOPMENT_ROADMAP.md and CITIZEN/MOBILITY docs updated to the implemented design | docs diff |
+| AR8 | The world is immutable by encapsulation (no public API exposes its backing typed arrays) and its hash is unchanged at the end of every run; the browser receives a dedicated serialized copy, and the worker's world stays usable after the hand-off | D12, D13; PR 2 and PR 14 tests |
+| AR9 | The `ChoicePolicy` seam exists with one implementation; decision inputs are fixed-layout observations | code review; unit tests |
+| AR10 | ARCHITECTURE.md, ARCHITECTURAL_DECISIONS.md (ADR-030…037), DEVELOPMENT_ROADMAP.md and CITIZEN/MOBILITY docs updated to the implemented design | docs diff |
 
 ## 3. Required test coverage
 
 | # | Requirement |
 | --- | --- |
 | T1 | Unit and property tests per PHASE_1_VALIDATION §§2–3; ≥ 90% line coverage per new package |
-| T2 | Determinism tests D1–D12 green (PR tier on every PR; nightly tier on the final commit) |
+| T2 | Determinism tests D1–D13 green (PR tier on every PR; nightly tier on the final commit) |
 | T3 | Scenarios of PHASE_1_VALIDATION §5 green: the E2E `district-day.json` on 3 seeds in the PR tier; `district-week.json` nightly |
 | T4 | Snapshot tests of §7 green, including saves with riders aboard and mid-cascade |
 | T5 | Browser smoke and RA-4 renderer-restart test green |

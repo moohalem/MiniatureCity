@@ -92,10 +92,17 @@ identity. Larger worlds for scale tests replicate the template on a lattice with
 pedestrian links, each replica keeping its own bus route; they are explicitly synthetic scale
 fixtures, not plausible cities.
 
-**Consequences.** `RegisterContext` gains a read-only `world`; `create` builds and hashes the world
-before modules register; `restore` rebuilds it and refuses a mismatching `worldHash`. World
+**Consequences.** `RegisterContext` gains a read-only `world` (a `WorldView`, see below); `create`
+builds and hashes the world before modules register; `restore` rebuilds it and refuses a mismatching `worldHash`. World
 golden hashes join CI (Node and Chrome). The district template becomes a maintained asset; its
 data-pack version bumps when it changes.
+
+**Immutability.** `Object.freeze` throws on non-empty typed arrays, so "frozen world" (ARCHITECTURE
+§8, conflict C12) is implemented by encapsulation: the world's typed arrays are private to the
+`world` package; other packages receive a read-only `WorldView` with scalar accessors, index-range
+iteration and copy-out helpers, and no API returns a backing array or a view of its buffer.
+Metadata objects are deep-frozen. Tests and the daily debug invariant re-hash the world and compare
+it with `worldHash`, which catches any write that slips through package-internal code.
 
 **Reversibility.** High for the template (data), low for the `WorldDefinition` shape (every
 domain reads it), which is why the shape follows `WORLD_GENERATION.md` §3 rather than the
@@ -265,14 +272,16 @@ Three.js for the renderer but the roadmap starts rendering in Phase 5a.
 | --- | --- | --- |
 | Frame content | (a) JSON snapshots per frame; (b) **frame schema 2: the existing header plus a section table and fixed-stride typed sections, transferred** | (b), as RENDERING §3.1 intends; sections `travellers`, `vehicles`, `facilities` (changed rows only) |
 | Who fills frames | (a) the host reads domain stores directly; (b) **domains register read-only frame contributors** | (b): domains know how to derive meso positions; contributors run between instants and are audited read-only in tests |
-| Static world | (a) the main thread rebuilds the world from config itself; (b) **the worker transfers the serialized world once** | (b): one builder, one hash, no packs needed on the main thread |
+| Static world | (a) the main thread rebuilds the world from config itself; (b) **the worker serializes a dedicated copy of the world into a fresh buffer and transfers only that copy, once**; (c) transfer the worker's own buffers; (d) `SharedArrayBuffer` | (b): one builder, one hash, no packs needed on the main thread. (c) is wrong: transfer detaches the worker's buffers, which the simulation still needs (conflict C13). (d) needs cross-origin isolation (ADR-004) and gives the main thread write access to simulation input |
 | Inspection | (a) fixed query list in the host; (b) **domain query registry (`ctx.queries`)** with kinds named `<domain>.<name>`, read-only, JSON results | (b) |
 | Renderer for Phase 1 | (a) minimal Three.js scene; (b) **Canvas 2D debug map in `packages/presentation`**; (c) DOM text only | (b): proves the contract with no new dependency; `FrameBuffer` and `Interpolator` are reused by Three.js in Phase 5a; ADR-021 unchanged |
 
 **Recommendation.** As in the table.
 
-**Consequences.** `protocol` gets frame schema 2 and a world-transfer envelope; the worker channel
-version increases; `WORKER_QUERY_KINDS` becomes host kinds + registered domain kinds. `apps/web`
+**Consequences.** `protocol` gets frame schema 2 and a world-transfer envelope carrying the copy
+and its `worldHash`; the main thread verifies the hash after deserializing; a test proves the
+worker's world is still usable (queries, a walk route, an unchanged hash, non-detached buffers)
+after the hand-off; the worker channel version increases; `WORKER_QUERY_KINDS` becomes host kinds + registered domain kinds. `apps/web`
 replaces the shell domain with the city modules. Playwright checks: map renders, inspector answers,
 no console errors, renderer restart does not change the hash (RA-4).
 

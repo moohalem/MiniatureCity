@@ -170,7 +170,7 @@ flowchart LR
 
 | State | Owner | Store(s) | Readers | Other writers |
 | --- | --- | --- | --- | --- |
-| District geometry, networks, facility definitions, transit supply | `world` (immutable) | plain frozen typed arrays, not kernel stores | everyone, incl. presentation | none |
+| District geometry, networks, facility definitions, transit supply | `world` (immutable) | typed arrays private to the `world` package behind a read-only `WorldView` API (§5.2), not kernel stores | everyone, incl. presentation (its own copy, §12.1) | none |
 | Calendar facts (holidays), daylight values | `environment` | `calendarDay` (small) | everyone | none |
 | Facility runtime: open state, occupancy by role, staff present | `facilities` | `facilityState`, `occupant` | everyone via ports/views | requests `requestEntry`, `leave` |
 | Accounts, postings, ledger days, positions, prices, attendance | `economy` | `account`, `posting`, `ledgerDay`, `position`, `attendance` | everyone via ports | requests `purchase`, `recordAttendance` |
@@ -197,6 +197,19 @@ nodes, one route, patterns as stop sequences mapped to road links, trips as stop
 blocks, depot facility), `zones` (one zone per district replica, used only for statistics).
 Indexes: facility-by-capability uniform grid (CSR buckets), packed R-tree over facility and edge
 bounds for picking, ped-node nearest lookup. `validateWorld()` and `hashWorld()` are pure.
+
+*Immutability boundary.* `Object.freeze` cannot make typed arrays immutable (freezing a non-empty
+typed array throws `TypeError: Cannot freeze array buffer views with elements`, checked on Node
+24), so the world is **not** a set of frozen arrays. Instead the backing typed arrays are private
+to the `world` package: the builder in `worldgen` hands them to `world`'s constructor, which keeps
+them in module-private fields, and every other package sees only a read-only `WorldView`:
+scalar accessors (`facility(i).capacity(role)`, `pedEdge(e).length`), CSR neighbour iteration by
+callback or index range, and copy-out helpers that write into a caller-provided buffer. No public
+API returns a backing typed array or a view of its buffer. Plain metadata objects (ids, names,
+type ids) are deep-frozen as usual. As a second line of defence, tests re-hash the world at the end
+of every scenario and determinism run and assert that the hash still equals `worldHash` (a write
+through package-internal code would show up there), and the debug invariant sampler does the same
+daily.
 
 **`worldgen` (L1).** `buildDistrict(template, replicas, rng) → WorldDefinition`. The template is a
 data-pack section (`district`), authored as JSON; the replicator places `n` copies on a lattice
@@ -603,9 +616,17 @@ The toy domain stays as the kernel's test fixture; Phase 0 tests are not changed
 
 ### 12.1 What the renderer receives
 
-1. **Static world, once.** After the worker builds the world it posts the serialized immutable
-   world (typed arrays, transferred). The main thread rebuilds `WorldDefinition` with
-   `world.deserializeWorld` (presentation may import `world`).
+1. **Static world, once, as a dedicated copy.** Transferring an `ArrayBuffer` detaches it in the
+   sender, and the worker keeps using its world for routing, candidate search and frames. So the
+   worker never transfers its own world buffers: `world.serializeWorld(view)` writes a **fresh**
+   buffer (one `ArrayBuffer` holding a header and all sections), and only that copy is transferred
+   to the main thread, which rebuilds its own `WorldView` with `world.deserializeWorld` (presentation
+   may import `world`) and checks its hash against the `worldHash` sent alongside. The worker's
+   buffers are never in a transfer list; a test posts the copy and then asserts that the worker's
+   world still answers queries, routes a walk and hashes to `worldHash` (PR 14). Shared memory
+   (`SharedArrayBuffer`) is not used: it needs cross-origin isolation (ADR-004) and would let the
+   main thread write simulation input. The copy costs one serialization per session (a few MB at
+   10k citizens).
 2. **Frames.** Frame schema 2 keeps the 24-byte header and adds a section table
    (`u16 kind, u16 version, u32 count, u32 byteOffset`) followed by fixed-stride sections:
    - `travellers` (16 B): citizen uid u32, x f32, z f32, mode u8, state u8, flags u16 (followed).
@@ -698,6 +719,8 @@ validated by the protocol boundary that already refuses `-0`.
 | C9 | `RENDERING_ARCHITECTURE.md` §3.1: frames carry entities in the attention region | No attention regions in Phase 1 | All travellers are sent (canonical mode); attention filtering slots in later |
 | C10 | `ARCHITECTURE.md` §6.4: environment publishes `WeatherChanged` | No weather | Environment is calendar-only; the message kind is not registered until weather exists |
 | C11 | `SIMULATION_DESIGN.md` §7.1: keyed RNG keyed by entity handle | Handles can be reused after free | Keys use the persistent `uid` (ADR-033); identical for citizens that are never freed |
+| C12 | `ARCHITECTURE.md` §8: the world definition is "built once, frozen, and shared" | Non-empty typed arrays cannot be frozen | Immutability by encapsulation: private buffers behind a read-only `WorldView`, plus world re-hash checks (§5.2, ADR-031); §8 wording updated in PR 2 |
+| C13 | `WORLD_GENERATION.md` §7 and `ARCHITECTURE.md` §9: the world is "transferred" to the main thread (and route workers) | Transfer detaches the sender's buffers, and the worker still needs its world | Transfer a dedicated serialized copy, never the worker's own buffers (§12.1, ADR-036); the same rule will apply to route workers |
 
 No Phase 1 decision depends on the open product questions U1–U7. ADR-001…029 are still Proposed
 (owner decision O4); Phase 1 builds on ADR-001, 003, 005–012, 014, 017, 023, 025–027 and 029, so

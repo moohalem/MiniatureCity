@@ -72,6 +72,7 @@ Coverage thresholds stay at ≥ 90% lines per package (Phase 0 rule) for every n
 | D10 Long run | district10, 7 game days; district100 (10k), 1 game day | nightly | identical across 2 processes; save/load at day 3 12:00 |
 | D11 Cross-CPU | x86-64 CI vs macOS arm64 CI (existing nightly matrix) | nightly | identical district world hash and day-1 final hash |
 | D12 World golden | district, district10, district100 world hashes | PR | equal to committed goldens in Node and Chromium |
+| D13 World integrity | every scenario and determinism run; static-world hand-off in the worker | PR | `hashWorld` at the end equals `worldHash`; after posting the world copy the worker's world still answers queries and routes, has no detached buffer, and minute hashes equal a run without the hand-off |
 
 On mismatch, `tools/determinism-diff` bisects by game time and store column (already built in
 Phase 0; PR 16 adds the district workload).

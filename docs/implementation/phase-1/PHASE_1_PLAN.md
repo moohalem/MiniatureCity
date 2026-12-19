@@ -103,6 +103,9 @@ flowchart LR
   streams `w/district/*`; replicator; world uids (ADR-033: facility uid = world index); host builds
   the world before `register`, header `worldHash`, restore rebuild-and-verify.
 - **Tests.** Golden world hashes (district, district10, district100) in Node and Chromium;
+  API test that no public `WorldView` member returns a typed array or `ArrayBuffer` that aliases
+  the world's storage (mutating any returned value leaves `hashWorld` unchanged);
+  `serializeWorld` returns a fresh buffer (writing into it leaves the source hash unchanged);
   property tests (graph CSR invariants, every entrance reachable, A* = Dijkstra on random pairs);
   restore with a tampered pack refuses with `incompatible`; depcruise fixtures.
 - **Acceptance.** `inspect --world district` prints counts, capacities and validation report; save
@@ -250,6 +253,10 @@ flowchart LR
 - **Files.** `packages/protocol/src/frame.ts`, `channel.ts`; `packages/sim-host/src/worker-*.ts`;
   new `packages/presentation/`; `apps/web/src/`, `apps/web/e2e/`.
 - **Tests.** Frame encode/decode round trip and fuzzed reader; contributors read-only under audit;
+  **static-world hand-off**: after the worker posts the world copy, its own world still answers a
+  facility query, routes a walk, has no detached buffer (`byteLength > 0`) and still hashes to
+  `worldHash`, and the run's minute hashes equal a run without the hand-off; the main thread's
+  deserialized copy hashes to the same `worldHash`;
   interpolation unit tests; Playwright: map draws, inspector shows a citizen's agenda, follow
   highlights, no console errors; renderer recreated mid-run leaves the hash unchanged (RA-4);
   frames on/off hash-neutral.
@@ -303,7 +310,7 @@ clarifications" section like Phase 0's §9.x for anything the plan did not say.
 | 11 | `citizens`: policy seam, utility, HFSM, reactions, purchases, traces; first living day | L | citizens | 10 | `district-walk-day.json` green on 3 seeds; plausibility checker passes |
 | 12 | `mobility`: bus operations, wait/ride/transfer legs, transit options | L | mobility | 11 | Bus property tests; save/load with riders aboard |
 | 13 | `citizens`: mode choice, habits, disruption reactions; E2E district day | M | citizens | 12 | `district-day.json`, `bus-capacity.json` green |
-| 14 | Protocol frame schema 2, frame contributors, static world transfer | M | protocol, sim-host, mobility/facilities (contributors) | 9 | Round-trip and fuzz tests; hash-neutral frames |
+| 14 | Protocol frame schema 2, frame contributors, static world transfer (dedicated copy) | M | protocol, sim-host, mobility/facilities (contributors) | 9 | Round-trip and fuzz tests; hash-neutral frames; worker world usable and unchanged after the hand-off |
 | 15 | `presentation` debug map; web app with city modules, inspector, follow | M | presentation, apps/web | 14 | Playwright smoke; RA-4 renderer restart test |
 | 16 | Determinism tooling and CI tiers on the district | M | headless, tools, workflows | 13, 15 | PR and nightly tiers green (PHASE_1_VALIDATION §4) |
 | 17 | `g1s` benchmarks, M1 Pro reference, Phase 1 report | M | tools/bench, docs | 16 | Report filed with [M] numbers and gate verdicts |
