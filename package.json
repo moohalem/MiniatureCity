@@ -18,7 +18,10 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "verify:fixtures": "pnpm build && node tools/checks/dist/src/cli.js",
-    "check": "pnpm build && pnpm lint && pnpm deps && pnpm test && node tools/checks/dist/src/cli.js"
+    "check": "pnpm build && pnpm lint && pnpm deps && pnpm test && node tools/checks/dist/src/cli.js",
+    "bench": "node --expose-gc tools/bench/dist/src/main.js",
+    "bench:smoke": "node --expose-gc tools/bench/dist/src/main.js run --suite smoke",
+    "bench:reference": "pnpm build && node --expose-gc tools/bench/dist/src/main.js reference"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

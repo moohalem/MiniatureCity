@@ -11,7 +11,7 @@ Build first (`pnpm build`), then `node apps/headless/dist/src/main.js <command>`
 | --- | --- |
 | `run` | One headless run from game time 0. Stdout: deterministic JSON summary (seed, config id, final time, state hash, per-domain hashes, event/message/micro counts). Stderr: wall-clock timing. `--record` writes the run record (NDJSON hash history) for `tools/determinism-diff` |
 | `verify --determinism` | A0-1: two runs in this process; N separate Node processes (`run --record`); save part-way, restore into fresh modules, continue. Compares every game-minute hash. Exit 0 pass, 1 fail |
-| `bench` | Benchmark entry point: suites `toy-smoke`, `toy-hour`, `toy-meso-hour`, `toy-day`; JSON with `deterministic` (hashes, counts; checked equal per iteration) apart from `timing` (wall ms) and `machine`. PR J adds the G0 suite |
+| `bench` | Benchmark entry point: suites `toy-smoke`, `toy-hour`, `toy-meso-hour`, `toy-day`; JSON with `deterministic` (hashes, counts; checked equal per iteration) apart from `timing` (wall ms) and `machine`. The G0 suite is `tools/bench` (`cityscape-bench`, plan §9.8 K1) |
 | `probe` | Re-runs a spec and prints hash detail at given game ms as a run record: the probe contract `determinism-diff --bisect` uses |
 
 Run options (shared): `--seed <u32>` (42), `--agents <n>` (10,000), `--no-micro`,

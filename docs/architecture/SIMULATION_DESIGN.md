@@ -262,7 +262,8 @@ The loop costs `O(instants)` plus the work done at each instant:
 
 At 600× and 50k citizens (all meso) that is roughly 70,000 instants per wall second, each doing
 real event work, instead of 6,000 empty 100 ms ticks *plus* the events. The fixed per-instant
-overhead (≈ 1–2 µs: peek, min, flush check) is what the budget in `PERFORMANCE_STRATEGY.md` §6.2
+overhead (peek, min, flush check; estimated at 1–2 µs, measured at G0 as 0.535 µs median on the
+M1 Pro, `PERFORMANCE_STRATEGY.md` §12.1) is what the budget in `PERFORMANCE_STRATEGY.md` §6.2
 includes. Micro stepping above 30× is limited by the governor (§2.3), because each micro step
 costs roughly 1 µs per micro entity.
 
@@ -423,6 +424,15 @@ uninterrupted run exactly, including future handles.
   stores it (needed once player edits exist).
 - Compression: `CompressionStream('deflate-raw')` (browser and Node ≥ 18). Expected size at 50k
   citizens: 20–40 MB raw, 5–12 MB compressed.
+- Measured at G0 (`PERFORMANCE_STRATEGY.md` §12.1; M1 Pro, Node 24): a synthetic 50k-row
+  snapshot (one 40-column table plus two arenas, 28.8 MB of keyed-random data) saves in 0.79 s
+  and loads in 0.24 s with deflate, and in 0.135 s / 0.199 s uncompressed. Compression is ≈ 83% of
+  save time. Random data is the worst case for the codec (26.3 MB compressed, 61%), so this is not
+  a measurement of SD-7's compressed size; SD-7 is proven on a real city at G8.
+- Storage overhead (Phase 0 kernel format): arenas store a u32 length word per *element*, so a
+  u32 arena doubles and an f64 arena grows by half. In the G0 snapshot that is 14 MB of the
+  42.9 MB uncompressed. Storing one length per block would remove almost all of it; this is a
+  snapshot-format change for later work, not made in Phase 0.
 - Storage: IndexedDB (browser, one object per slot + metadata); files in Node. Export/import as a
   downloadable `.cssave` file.
 

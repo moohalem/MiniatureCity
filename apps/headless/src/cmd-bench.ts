@@ -1,8 +1,7 @@
 /**
- * `cityscape bench`: the headless benchmark entry point (SIMULATION §10, PERFORMANCE §8). Phase 0
- * PR H ships the command, its JSON output and a small suite registry on the toy domain; the G0
- * suite, warm-up/GC methodology, machine fingerprinting and baseline comparison come with
- * `tools/bench` in PR J, which adds suites here without changing the command interface.
+ * `cityscape bench`: quick toy-scenario benchmarks from the headless CLI (SIMULATION §10). The G0
+ * suite, GC methodology, machine fingerprint, gates and baseline comparison live in `tools/bench`
+ * (`cityscape-bench`, PR J, plan §9.8 K1): apps may not import tools, so the two stay separate.
  *
  * The output keeps simulation results (`deterministic`: hashes and counts, identical on every
  * iteration and machine) apart from measurements (`timing`: wall-clock ms, machine-dependent).
@@ -26,7 +25,7 @@ export interface BenchSuite {
 
 const toy = (agents: number, micro: boolean): RunSpec => ({ seed: DEFAULT_SEED, agents, micro, syntheticRows: 0, invariantsEvery: 0 });
 
-/** Suites by name. PR J adds the G0 suite (PHASE_0_PLAN §7.1) here. */
+/** Toy suites by name. The G0 suite (PHASE_0_PLAN §7.1) is `cityscape-bench run --suite g0`. */
 export const BENCH_SUITES: Readonly<Record<string, BenchSuite>> = {
   'toy-hour': { description: '10k toy agents, game hour 00:00–01:00 headless', spec: toy(10_000, true), minutes: 60 },
   'toy-day': { description: '10k toy agents, 1 game day headless (PHASE_0_PLAN §7.1 toy-day)', spec: toy(10_000, true), minutes: 24 * 60 },

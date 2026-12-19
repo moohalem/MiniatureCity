@@ -288,6 +288,25 @@ importers:
         specifier: workspace:*
         version: link:../sim-host
 
+  tools/bench:
+    dependencies:
+      '@cityscape/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../../packages/kernel
+      '@cityscape/sim-host':
+        specifier: workspace:*
+        version: link:../../packages/sim-host
+      '@cityscape/testkit':
+        specifier: workspace:*
+        version: link:../../packages/testkit
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+
   tools/checks:
     devDependencies:
       '@types/node':

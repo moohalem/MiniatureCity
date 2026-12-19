@@ -2,7 +2,8 @@
 # The unit project includes the RNG statistical battery (10^6 draws, fixed seed; A0-3) and the
 # dmath accuracy suite (10^6 samples per function). The e2e job checks dmath golden bits in Chromium,
 # the browser shell (A0-5) and Node-vs-Chromium worker determinism over 2 game hours (T8.2, PR I).
-# PR H adds the determinism verification (A0-1, 2 game hours); PR J adds the benchmark smoke.
+# PR H adds the determinism verification (A0-1, 2 game hours); PR J adds the benchmark smoke (no
+# gate: shared runners are too noisy for absolute timings, PERFORMANCE §9, PHASE_0_PLAN §7.2).
 name: ci
 
 on:
@@ -44,6 +45,13 @@ jobs:
         run: node tools/checks/dist/src/cli.js
       - name: Determinism (A0-1, SD-1/SD-3; 10k toy agents, 2 game hours, 2 processes, save/load)
         run: node apps/headless/dist/src/main.js verify --determinism --hours 2
+      - name: Benchmark smoke (G0 benches at small sizes; reported, no gate)
+        run: pnpm bench:smoke --machine-id ci-ubuntu-latest --out bench-results/local/smoke.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-smoke
+          path: bench-results/local/smoke.json
+          retention-days: 14
 
   e2e:
     name: browser harness (Playwright)

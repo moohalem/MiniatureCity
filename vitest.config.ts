@@ -3,6 +3,12 @@ import { defineConfig } from 'vitest/config';
 // One config for the workspace (ADR-026). Unit and property tests run on every PR; nightly runs
 // the property project with FC_NUM_RUNS raised (see .github/workflows/nightly.yml).
 const numRuns = Number(process.env['FC_NUM_RUNS'] ?? '1000');
+// Property tests scale with FC_NUM_RUNS, so their timeout does too: 0.3 ms per run, never below the
+// 5 s default. PR tier (1000 runs) keeps 5 s; nightly (100 000 runs) gets 30 s. Measured at 100k on
+// ubuntu-latest: slowest property test without its own timeout 5.9 s (≈ 60 µs per run, dominated by
+// building fresh stores/schedulers per run), so 30 s leaves 5× headroom and still catches a real
+// slowdown. Tests with their own budget (snapshot.property.test.ts) keep it. Unit tests stay at 5 s.
+const propertyTimeout = Math.max(5_000, Math.ceil(numRuns * 0.3));
 const testRoots = ['packages', 'apps', 'tools'].map((d) => `${d}/*/test/**`);
 
 export default defineConfig({
@@ -26,12 +32,13 @@ export default defineConfig({
           exclude: ['**/node_modules/**', '**/dist/**'],
           setupFiles: ['./vitest.fast-check.ts'],
           env: { FC_NUM_RUNS: String(numRuns) },
+          testTimeout: propertyTimeout,
         },
       },
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts'],
+      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts'],
       // Browser-only entry points (worker and page scripts) are covered by the Playwright tests.
       exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/toy-worker.ts'],
       reporter: ['text-summary', 'json-summary'],
@@ -48,6 +55,7 @@ export default defineConfig({
         'tools/determinism-diff/src/**/*.ts': { lines: 90 },
         'apps/web/src/**/*.ts': { lines: 90 },
         'tools/chrome-determinism/src/**/*.ts': { lines: 90 },
+        'tools/bench/src/**/*.ts': { lines: 90 },
       },
     },
   },

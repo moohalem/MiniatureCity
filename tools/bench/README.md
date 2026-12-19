@@ -1,0 +1,73 @@
+# @cityscape/bench
+
+Benchmark harness and the G0 suite (PHASE_0_PLAN T9.1, T9.2, §7; PERFORMANCE_STRATEGY §8, §9,
+§12). CLI: `cityscape-bench` (`tools/bench/dist/src/main.js`, after `pnpm build`).
+
+```sh
+pnpm bench run --suite g0              # full G0 suite → bench-results/local/<date>-<sha>.json
+pnpm bench:smoke                        # small sizes, what PR CI runs (no gate)
+pnpm bench compare a.json b.json        # relative gate: exit 1 if a metric is > 10% worse
+pnpm bench stability --runs 5           # T9.1: medians agree within ±5% across 5 processes
+pnpm bench:reference                    # the owner's M1 Pro reference run (§7.3)
+```
+
+## Method (§7.2)
+
+- Node 24, started with `--expose-gc` (the scripts do it); a full GC before every sample.
+- Per bench: one unmeasured `setup`, then 3 warm-up and 10 measured samples (smoke: 1 + 3).
+- A sample times only what the bench wraps in `t.time(label, …)`; building fixtures is not timed.
+- Per label: min, median, nearest-rank p95, max, mean, coefficient of variation, raw samples (ms).
+- Per sample: GC events (`PerformanceObserver` `gc` entries that started inside the sample) and
+  heap delta; the medians are reported.
+- Every sample returns deterministic facts (state hashes, counts). They must be identical on every
+  sample, or the run fails: an optimisation that changes simulation results is a bug.
+- Derived metrics come from the medians (µs per instant, draws per second, …).
+
+## The G0 suite (§7.1)
+
+| Bench | Measures | Gate [T] |
+| --- | --- | --- |
+| `sched-1e6` | Schedule 10⁶ events (keyed-random times over one game day, every 10th a duplicate time) and drain them, kernel scheduler alone | `total` ≤ 1500 ms |
+| `advance-sparse` | `Simulation.advanceTo` over a chain of 10⁶ no-op events 1009 ms apart, micro inactive; `perInstantUs` = time / instants (includes dispatch and minute housekeeping) | ≤ 2 µs per instant |
+| `advance-equivalence-cost` | 10⁵ of the same events with a forced 100 ms grid (≈ 10 grid instants per event); compare `perSparseEventUs` with `advance-sparse` | reported |
+| `snapshot-50k` | Save and load stores sized like 50k citizens: one 40-column table (24 f64 + 16 u32) and two arenas, 26.7 MiB raw, keyed-random contents. `save`/`load` use deflate (the shipping codec), `saveRaw`/`loadRaw` none; a load includes building the simulation and is checked against the saved state hash | `save` ≤ 1500 ms, `load` ≤ 3000 ms |
+| `hash-50k` | Global state hash of the same stores | reported |
+| `rng-throughput` | 10⁷ `rand` and 10⁷ `rand53` draws | reported |
+| `toy-day` | 10k toy agents, one game day headless | reported |
+
+Gates are evaluated in every G0 result file and are **decisive only on the reference machine**
+(`reference-m1pro`). The smoke suite runs the same benches at small sizes and has no gates.
+
+## Comparison and baselines
+
+`compare` checks every timed median and derived metric against a baseline (`--baseline-dir`:
+the newest file recorded on a comparable machine: same CPU model, cores, OS, architecture and
+Node major). A metric regresses when it is worse by more than `--threshold` (0.10).
+A pass requires every baseline metric to be compared: if no metric overlaps, or a baseline bench
+or metric is missing (or unusable) in the current run, a derived metric's unit or better
+direction differs from the baseline's, or a bench's deterministic facts changed (a different
+workload; none of its metrics are compared), the result is not comparable. A regression
+among the compared metrics is still reported as a regression. Exit codes: 0 pass, 1 regression,
+2 usage, 3 not comparable. See `bench-results/README.md`.
+
+## Reference run (§7.3)
+
+`pnpm bench:reference` builds, then refuses unless the machine is macOS arm64 on mains power, the
+tree is clean and GC is exposed (`reference --check-only` runs just these checks). It writes exactly
+one file, `bench-results/reference-m1pro/<YYYY-MM-DD>-<sha7>.json`, and prints a one-screen summary
+with PASS/FAIL per gate. The file holds the machine fingerprint, commit and timings only: no paths,
+user or host names, or environment variables.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `src/harness.ts` | `runBench`: warm-up, GC, samples, deterministic facts, statistics |
+| `src/stats.ts` | min, median, p95, mean, cv |
+| `src/machine.ts` | Machine fingerprint, power source (`pmset`), commit and dirty flag |
+| `src/suites/g0.ts` | The G0 and smoke suites |
+| `src/suites/fixtures.ts` | Bench-only domain modules: sparse event chain, 50k-row wide stores |
+| `src/gates.ts` | G0 gates [T] |
+| `src/compare.ts` | Relative comparison |
+| `src/result.ts` | Result file format and parser |
+| `src/cli.ts`, `src/main.ts` | The command line |

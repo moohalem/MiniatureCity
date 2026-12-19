@@ -1,8 +1,8 @@
 # Nightly tier (PHASE_0_PLAN.md T0.5, DEVELOPMENT_ROADMAP.md §4, PERFORMANCE_STRATEGY.md §9).
 # Long property runs, the long RNG battery (10^8 draws, rotating seed) and the long dmath accuracy
 # run. Cross-process determinism over 3 game days (PR H, SD-2 Node part); Chrome determinism over
-# 3 game days (PR I, SD-2 browser part, P0-9); the G0 benchmark suite with relative gates (PR J) is
-# added by the PR that creates it.
+# 3 game days (PR I, SD-2 browser part, P0-9); the G0 benchmark suite with a +10% relative gate
+# against the committed runner baseline (PR J, PERFORMANCE §9, PHASE_0_PLAN §7.2).
 name: nightly
 
 on:
@@ -111,3 +111,38 @@ jobs:
             test-results/
             playwright-report/
           retention-days: 14
+
+  bench-g0:
+    name: G0 benchmarks, +10% relative gate vs the ubuntu-latest baseline (PERFORMANCE §9)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v3-development
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: G0 suite (3 warm-up + 10 samples, GC before each), compared with the newest comparable baseline
+        # A regression is re-run once before it is reported (PHASE_0_PLAN R4). Exit 3 = no baseline
+        # for this runner's CPU: pass with a notice; commit the uploaded result to start gating.
+        run: |
+          set +e
+          gate() {
+            node --expose-gc tools/bench/dist/src/main.js run --suite g0 --machine-id ci-ubuntu-latest --out bench-results/local/g0.json || return 2
+            node tools/bench/dist/src/main.js compare bench-results/local/g0.json --baseline-dir bench-results/ci-ubuntu-latest
+          }
+          gate; code=$?
+          if [ "$code" = 1 ]; then echo "::warning::regression over 10%; re-running once"; gate; code=$?; fi
+          if [ "$code" = 3 ]; then echo "::notice::no comparable baseline in bench-results/ci-ubuntu-latest; commit the bench-g0 artifact there to start gating"; exit 0; fi
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench-g0
+          path: bench-results/local/g0.json
+          retention-days: 30

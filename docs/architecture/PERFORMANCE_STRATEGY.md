@@ -166,8 +166,8 @@ Per simulated day at 50,000 citizens [E]:
 | Transit dwell/boarding events | 0.2 M | 5 µs | 1.0 |
 | Economy postings | 0.4 M | 1 µs | 0.4 |
 | Events, emergency, environment, housekeeping | small | — | < 1 |
-| Advance-loop overhead: ~4.5 M event instants × 1–2 µs | 4.5 M | 1–2 µs | 4.5–9 |
-| **Total** | | | **≈ 41–124 s** |
+| Advance-loop overhead: ~4.5 M event instants × 0.53 µs [M] | 4.5 M | **[M] 0.53 µs** (G0) | 2.4 |
+| **Total** | | | **≈ 39–118 s** |
 
 For comparison, the rejected "global 100 ms tick" design would add 864,000 ticks/day; at an
 assumed 15–30 µs fixed cost per tick (phase dispatch, flushes, checks) that is another 13–26 s/day
@@ -177,6 +177,8 @@ What these estimates imply [E]:
 
 - Routing dominates the upper range. Route cache, habit reuse and (if needed) 3 route workers on
   the remaining performance cores are expected to bring routing to ≈ 5–25 s/day of wall time.
+- The advance loop itself is no longer an estimate: G0 measured **[M] 0.535 µs per instant** on the
+  M1 Pro (median, synthetic sparse events, §12.1), below the 1–2 µs that was assumed here.
 - **600× is one day per 144 wall seconds.** 50k citizens at 600× fits on paper only with route
   workers and the lower half of the estimates; it is a **long-term target to be proven at gate G8**,
   not an established fact. 10k citizens at 600× is expected to fit on one thread (≈ 9–27 s/day).
@@ -287,7 +289,7 @@ change.
 | Frame rate (High, 1600×1000) | 60 fps p95 | 60 fps p95 at 50k-city visible load | G5 |
 | Sim worker memory | ≤ 250 MB | ≤ 600 MB | G2, G8 |
 | 90-day soak | Zero invariant violations, heap growth ≤ 5%/30 days | Same at 50k | G8 |
-| Save / load | ≤ 1 s / ≤ 2 s (10k) | ≤ 1.5 s / ≤ 3 s (50k) | G0, G8 |
+| Save / load | ≤ 1 s / ≤ 2 s (10k) | ≤ 1.5 s / ≤ 3 s (50k); G0 synthetic 50k rows: [M] 0.79 s / 0.24 s | G0, G8 |
 | City generation | medium ≤ 10 s | large ≤ 25 s | G1 |
 
 ---
@@ -323,3 +325,22 @@ values from V3.
 
 A gate failure is reported in the phase review with measurements and the chosen fallback; it does
 not block the next phase unless the fallback changes an interface.
+
+### 12.1 Measured results [M]
+
+**G0 (Phase 0) — passed.** Reference run `bench-results/reference-m1pro/2026-12-18-ccf4a86.json`
+(Apple M1 Pro 16 GB, macOS arm64, Node 24.24.0, 3 warm-up + 10 samples, GC before each sample);
+details in `docs/implementation/PHASE_0_REPORT.md` §3.
+
+| Measurement | Target [T] | Median [M] | p95 [M] | Verdict |
+| --- | --- | --- | --- | --- |
+| Schedule + drain 10⁶ events (SD-6) | ≤ 1.5 s | 0.571 s | 0.586 s | Pass |
+| Advance-loop cost per instant (sparse events, next-event loop) | ≤ 2 µs | 0.535 µs | 0.544 µs | Pass |
+| Snapshot save, synthetic 50k rows, deflate | ≤ 1.5 s | 0.790 s | 0.797 s | Pass |
+| Snapshot load, same | ≤ 3 s | 0.241 s | 0.245 s | Pass |
+
+Also measured (reported, no gate): forced 100 ms grid on the same sparse workload 2.70 µs per event
+(≈ 5× the next-event loop), empty grid instant 0.24 µs; uncompressed save/load 0.135 s / 0.199 s
+(42.9 MB); state hash 1.75 GiB/s; keyed RNG 215 M draws/s (`rand`), 76 M/s (`rand53`). The G0
+stores are synthetic random data; citizen, routing, micro-step and memory estimates in §§3–7 stay
+[E] until G2/G3/G8.
