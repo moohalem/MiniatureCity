@@ -7,6 +7,7 @@
  * short or malformed input throws `SnapshotFault`, which the snapshot API turns into a
  * `SnapshotError` result. No read allocates more than the bytes actually present.
  */
+import { setCanonicalFloat64 } from '../hash/nan.js';
 import { SnapshotFault } from './format.js';
 
 export class ByteWriter {
@@ -33,10 +34,13 @@ export class ByteWriter {
     this.#view.setUint32(this.#n, v, true);
     this.#n += 4;
   }
-  /** IEEE-754 binary64, little-endian (exact for every safe integer, ±Infinity, -0, NaN bits). */
+  /**
+   * IEEE-754 binary64, little-endian: exact for every non-NaN value (safe integers, ±Infinity,
+   * -0, subnormals); every NaN is written as the canonical `0x7ff8000000000000` (hash/nan.ts).
+   */
   f64(v: number): void {
     this.#room(8);
-    this.#view.setFloat64(this.#n, v, true);
+    setCanonicalFloat64(this.#view, this.#n, v);
     this.#n += 8;
   }
   bytes(b: Uint8Array): void {

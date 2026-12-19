@@ -74,8 +74,13 @@ and §9 D7/D8. This section is the contract that domain code relies on.
   hashed per domain and globally; extras (scheduler, messages, commands, clock: PR D/G) are
   appended to the global hash in list order.
 - Guarantees: equal logical state ⇒ equal hash, whatever the capacities or growth history. The
-  hash is bitwise (`-0` ≠ `+0`, NaN payloads differ) and includes the free-list order, because it
-  decides future handles.
+  hash is bitwise (`-0` ≠ `+0`, subnormals exact) and includes the free-list order, because it
+  decides future handles. The one exception is NaN: every f64 NaN (any sign, quiet or signalling,
+  any payload) is hashed as the canonical `0x7ff8000000000000`, because the bits of a NaN produced
+  by arithmetic depend on the CPU (x86-64 `0xfff8…`, ARM64 `0x7ff8…`). f64 columns and f64 arena
+  data are canonicalized as their segments are emitted (a copy only when a non-canonical NaN is
+  present; live state is never changed), and `f64leBytes` writes NaN canonically
+  (`hash/nan.ts`, Phase 1 plan PR 0).
 
 ## Scheduler, messages and commands (PR D)
 
@@ -138,8 +143,14 @@ Specified in SIMULATION §3.2–3.3 and §6, ARCHITECTURE §7.1, ADR-006, PHASE_
 
 - **Stamping (D1):** `submit(cmd, receivedAt)` stamps `applyAt = receivedAt + 1 ms` and `cseq`.
   `receivedAt` is the last processed instant and never goes backwards. The command is validated
-  against the closed `kinds` list and must be JSON-plain (16 levels at most). It is deep-copied and
-  frozen, and appended to `log`.
+  against the closed `kinds` list and must be JSON-plain (16 levels at most) with finite numbers
+  other than `-0`. It is deep-copied and frozen, and appended to `log`. `-0` is refused
+  (`bad-value`, ``negative zero (-0) at cmd.<path>: commands must use 0``, with the location in
+  `CommandError.at`) because canonical JSON writes it as `0`, so the log, a replay and a snapshot
+  could not reproduce it (PHASE_0_PLAN §9.3 F11, Phase 1 plan PR 0). Every stamping path
+  (`submit`, `enqueue`, `commandLogFromNdjson`, queue restore) runs this check, so a `-0` never
+  reaches the scheduler, the log or a snapshot. Invalid commands throw `KernelError('range')`
+  before anything changes.
 - **Applying:** the host makes `applyAt` an instant and applies `takeDue(t)` first in it.
   `takeDue(t)` returns exactly the commands with `applyAt === t`, in `cseq` order. Finding an
   overdue command throws `KernelError('state')`.
@@ -206,7 +217,10 @@ Clarifications made while implementing are listed in PHASE_0_PLAN §9.3 (F1–F1
     columns (`[name, type]` in order) or arena type.
   - Store chunks: the store's segments exactly as hashing sees them (data columns as raw
     little-endian typed-array bytes over the used range, then `$meta`, `$gen`, `$live`, `$free`;
-    arenas `data`, `$meta`, `$len`), each length-prefixed. Bitwise: `-0` and NaN payloads survive.
+    arenas `data`, `$meta`, `$len`), each length-prefixed. Bitwise for every non-NaN value (`-0`
+    survives); every f64 NaN is written as the canonical `0x7ff8000000000000`, and restore
+    installs canonical NaNs even from a file written with other NaN bits (Phase 1 plan PR 0).
+    Kernel chunks write f64 fields through `ByteWriter.f64`, which also writes NaN canonically.
   - `sched`: the complete scheduler (slot columns, free lists, heap array, far-queue buckets,
     horizon, `seq`, recurring series), explicit little-endian.
   - `msgq`: message `seq` and `delivered`; the pending count is always 0 between instants.
@@ -260,6 +274,7 @@ than thrown; fuzzing asserts it never occurs).
   commands, far-queue events and recurring series, and in Chromium (the Node-written golden file
   restores in the browser to the same state hash).
 - Limits: deflate output bytes are host-specific (only decoded bytes and hashes are canonical); a
-  command value containing `-0` (queued, or in the command log being saved) cannot be saved exactly and capture refuses it (see PHASE_0_PLAN
-  §9.3 F11); state outside the kernel objects (domain extra chunks, host pacing, the live-input
+  command value containing `-0` cannot be queued (PR 0), and capture still refuses one in a command
+  log built by hand with `CommandLog.append` (defence in depth; PHASE_0_PLAN §9.3 F11); NaN
+  payloads are not preserved by save/load (all NaNs become canonical); state outside the kernel objects (domain extra chunks, host pacing, the live-input
   buffer, SimConfig itself) is the host's to save (PR G).
