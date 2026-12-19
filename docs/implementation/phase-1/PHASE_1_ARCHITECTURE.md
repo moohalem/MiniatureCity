@@ -143,7 +143,7 @@ flowchart LR
       MOB["mobility (meso)"]
     end
     WG["worldgen\n(district builder)"]
-    W["world\n(WorldDefinition, indexes)"]
+    W["world\n(WorldView, indexes)"]
     K["kernel · contracts · data"]
     HOST --> Domains
     HOST --> WG --> W
@@ -201,8 +201,7 @@ bounds for picking, ped-node nearest lookup. `validateWorld()` and `hashWorld()`
 *Immutability boundary.* `Object.freeze` cannot make typed arrays immutable (freezing a non-empty
 typed array throws `TypeError: Cannot freeze array buffer views with elements`, checked on Node
 24), so the world is **not** a set of frozen arrays. Instead the backing typed arrays are private
-to the `world` package: the builder in `worldgen` hands them to `world`'s constructor, which keeps
-them in module-private fields, and every other package sees only a read-only `WorldView`:
+to the `world` package, and every other package sees only a read-only `WorldView`:
 scalar accessors (`facility(i).capacity(role)`, `pedEdge(e).length`), CSR neighbour iteration by
 callback or index range, and copy-out helpers that write into a caller-provided buffer. No public
 API returns a backing typed array or a view of its buffer. Plain metadata objects (ids, names,
@@ -211,7 +210,24 @@ of every scenario and determinism run and assert that the hash still equals `wor
 through package-internal code would show up there), and the debug invariant sampler does the same
 daily.
 
-**`worldgen` (L1).** `buildDistrict(template, replicas, rng) → WorldDefinition`. The template is a
+*Construction input versus public type.* Two distinct types, so the boundary is unambiguous:
+
+| Type | What it is | Who sees it |
+| --- | --- | --- |
+| `WorldParts` | Construction input only: a plain record of typed arrays and metadata (CSR offsets and targets, facility columns, stop times, …), exported by `world` for builders | `worldgen` (and test fixtures) while building |
+| `WorldView` | The **only** public world type: an opaque class instance with private fields (`#…`), read-only accessors, iteration and copy-out helpers, `hash` | everyone, incl. domains, sim-host and presentation |
+
+`world.createWorld(parts: WorldParts): Result<WorldView, WorldIssue[]>` is the single constructor.
+It **copies** every typed array from `parts` into storage it allocates itself, then validates and
+hashes the copy, so a builder that keeps (or later mutates) its `parts` arrays cannot alias the
+world. `deserializeWorld(bytes)` also returns a `WorldView` built from its own buffers. In this
+document and in ADR-031, "`WorldDefinition`" names the logical content of the world
+(`WORLD_GENERATION.md` §3); its implemented public form is `WorldView`. The copy costs one pass
+over a few MB once per run.
+
+**`worldgen` (L1).** `buildDistrict(template, replicas, rng) → Result<WorldView, WorldIssue[]>`:
+it assembles a `WorldParts` record internally, passes it to `world.createWorld`, and returns only
+the resulting `WorldView` (the parts never leave `worldgen`). The template is a
 data-pack section (`district`), authored as JSON; the replicator places `n` copies on a lattice
 with inter-replica pedestrian links and gives each replica its own bus route. It is the seed of
 the real generator, not a parallel system: its output type and validators are the ones W13 will

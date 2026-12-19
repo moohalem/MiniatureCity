@@ -96,7 +96,9 @@ flowchart LR
 - **Files.** New `packages/world/`, `packages/worldgen/`, `packs/core/`; `packages/sim-host/src/`
   (`RegisterContext.world`, create/restore world handling, `createCityModules` skeleton);
   `.dependency-cruiser.cjs`, `tools/lint-fixtures/`; `apps/headless/src/` (`inspect`).
-- **Tasks.** PR 2: ped graph and road-link CSR builders; facility, entrance, stop, pattern, trip,
+- **Tasks.** PR 2: `WorldParts` (construction input) and `WorldView` (opaque public type,
+  private fields) with `createWorld(parts)` copying into private storage; ped graph and road-link
+  CSR builders; facility, entrance, stop, pattern, trip,
   block types; capability grid and packed R-tree; `validateWorld` (connectivity, entrances,
   capacities, timetable sanity); `hashWorld` over canonical arrays; `serializeWorld` /
   `deserializeWorld`. PR 3: template schema (Zod, owned by worldgen); builder with sequential
@@ -105,6 +107,9 @@ flowchart LR
 - **Tests.** Golden world hashes (district, district10, district100) in Node and Chromium;
   API test that no public `WorldView` member returns a typed array or `ArrayBuffer` that aliases
   the world's storage (mutating any returned value leaves `hashWorld` unchanged);
+  `createWorld(parts)` copies: mutating every array of `parts` after construction leaves the
+  world's hash and accessors unchanged; `buildDistrict` returns a `WorldView`, never `WorldParts`
+  (type-level test);
   `serializeWorld` returns a fresh buffer (writing into it leaves the source hash unchanged);
   property tests (graph CSR invariants, every entrance reachable, A* = Dijkstra on random pairs);
   restore with a tampered pack refuses with `incompatible`; depcruise fixtures.

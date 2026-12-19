@@ -85,8 +85,10 @@ depends on data packs, while `ARCHITECTURE.md` §5.1 and `.dependency-cruiser.cj
 
 **Recommendation.** Source (b), identity (a), schema (a): add the edge `worldgen → data` to
 `ARCHITECTURE.md` §5.1 and to `.dependency-cruiser.cjs` (with a passing fixture and a still-failing
-`world → data` fixture). The builder takes `(template, replicas, rng)` and produces the general
-`WorldDefinition`. `SimConfig.sizePreset` names the preset (`district`, `district10`,
+`world → data` fixture). The builder takes `(template, replicas, rng)`, assembles the general
+world content (`WorldDefinition` in `WORLD_GENERATION.md` §3) as a `WorldParts` construction record,
+and returns only the opaque `WorldView` produced by `world.createWorld(parts)`, which copies the
+arrays into private storage (see "Immutability" below). `SimConfig.sizePreset` names the preset (`district`, `district10`,
 `district100`), and `SimConfig.domains.world` may carry `{ replicas }`; both are part of the run
 identity. Larger worlds for scale tests replicate the template on a lattice with inter-replica
 pedestrian links, each replica keeping its own bus route; they are explicitly synthetic scale
@@ -99,8 +101,11 @@ data-pack version bumps when it changes.
 
 **Immutability.** `Object.freeze` throws on non-empty typed arrays, so "frozen world" (ARCHITECTURE
 §8, conflict C12) is implemented by encapsulation: the world's typed arrays are private to the
-`world` package; other packages receive a read-only `WorldView` with scalar accessors, index-range
-iteration and copy-out helpers, and no API returns a backing array or a view of its buffer.
+`world` package; other packages receive a read-only `WorldView` (an opaque class with private
+fields) with scalar accessors, index-range iteration and copy-out helpers, and no API returns a
+backing array or a view of its buffer. Raw typed arrays exist publicly only in `WorldParts`, the
+construction input of `world.createWorld`, which copies them, so the builder's arrays never alias
+the world.
 Metadata objects are deep-frozen. Tests and the daily debug invariant re-hash the world and compare
 it with `worldHash`, which catches any write that slips through package-internal code.
 
