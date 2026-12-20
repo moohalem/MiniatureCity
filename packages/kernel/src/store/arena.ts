@@ -37,7 +37,7 @@ import {
   type ReadonlyColumnSlice,
 } from './column.js';
 import { canonicalF64Bytes, canonicalizeNaNs } from '../hash/nan.js';
-import { copyBytes, type StoreSegments } from './segments.js';
+import { copyBytes, type RawF64Segment, type StoreSegments } from './segments.js';
 
 export type ArenaType = 'u32' | 'i32' | 'f64';
 
@@ -233,12 +233,15 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
     this.#data[offset + i] = value;
   }
 
-  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void): void {
+  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void, f64?: RawF64Segment): void {
     this.#meta[0] = this.#top;
     this.#meta[1] = this.#live;
-    // f64 data goes out with every NaN canonical, without changing the arena (hash/nan.ts).
+    // f64 data goes out with every NaN canonical, without changing the arena (hash/nan.ts), or
+    // raw to `f64` when given (see `StoreSegments.forEachSegment`).
     const d = this.#data;
-    fn(0, d instanceof Float64Array ? canonicalF64Bytes(d, this.#top) : columnBytes(d, this.#top));
+    if (!(d instanceof Float64Array)) fn(0, columnBytes(d, this.#top));
+    else if (f64 !== undefined) f64(0, d, this.#top);
+    else fn(0, canonicalF64Bytes(d, this.#top));
     fn(1, columnBytes(this.#meta, 2));
     fn(2, columnBytes(this.#len, this.#top));
   }

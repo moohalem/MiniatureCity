@@ -41,7 +41,7 @@ import {
   type ReadonlyColumn,
 } from './column.js';
 import { canonicalF64Bytes, canonicalizeNaNs } from '../hash/nan.js';
-import { copyBytes, type StoreSegments } from './segments.js';
+import { copyBytes, type RawF64Segment, type StoreSegments } from './segments.js';
 
 export interface TableSchema {
   /** Entity kind; also the handle brand (`Handle<name>`) and the store name. */
@@ -264,12 +264,18 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
   /**
    * Emits the table's segments. f64 columns go out with every NaN canonical (a copy is made only
    * when a column holds a non-canonical NaN; the column itself is not changed), so hashes, the
-   * ownership audit and snapshots never see a CPU-specific NaN bit pattern (hash/nan.ts).
+   * ownership audit and snapshots never see a CPU-specific NaN bit pattern (hash/nan.ts). With
+   * `f64`, f64 columns go to it raw instead (see `StoreSegments.forEachSegment`).
    */
-  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void): void {
+  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void, f64?: RawF64Segment): void {
     const hw = this.#highWater;
     let s = 0;
-    for (const c of this.#cols) fn(s++, c instanceof Float64Array ? canonicalF64Bytes(c, hw) : columnBytes(c, hw));
+    for (const c of this.#cols) {
+      if (!(c instanceof Float64Array)) fn(s, columnBytes(c, hw));
+      else if (f64 !== undefined) f64(s, c, hw);
+      else fn(s, canonicalF64Bytes(c, hw));
+      s++;
+    }
     this.#meta[0] = hw;
     this.#meta[1] = this.#count;
     this.#meta[2] = this.#freeTop;

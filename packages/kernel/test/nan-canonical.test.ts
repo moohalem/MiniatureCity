@@ -18,6 +18,7 @@ import {
   defineSchema,
   f64leBytes,
   hashState,
+  hashStoreSegments,
   KernelError,
   MessageBus,
   readSnapshot,
@@ -25,6 +26,8 @@ import {
   setCanonicalFloat64,
   SimClock,
   StoreRegistry,
+  xxhash32,
+  xxhash32F64,
   type SnapshotMeta,
 } from '../src/index.js';
 
@@ -203,6 +206,54 @@ describe('canonical NaN helpers', () => {
       { numRuns: RUNS },
     );
   }, PROP_TIMEOUT);
+});
+
+describe('xxhash32F64: fused canonical hashing', () => {
+  it('equals xxhash32 over the canonical bytes for every length 0..40 and several seeds', () => {
+    const all = [CANONICAL, ...OTHER_NANS, ...EXACT];
+    const col = new Float64Array(48);
+    for (let i = 0; i < col.length; i++) poke(col, i, all[(i * 7) % all.length] as Bits);
+    const before = new Uint8Array(col.buffer).slice();
+    for (const seed of [0, 1, 0x9e37_79b1, 0xffff_ffff]) {
+      for (let n = 0; n <= 40; n++) expect(xxhash32F64(col, n, seed)).toBe(xxhash32(canonicalF64Bytes(col, n), seed));
+    }
+    expect(new Uint8Array(col.buffer)).toEqual(before); // never modifies the column
+  });
+
+  it('works at a non-zero byte offset and rejects ranges outside the column', () => {
+    const col = new Float64Array(new ArrayBuffer(8 * 9), 16, 7);
+    for (let i = 0; i < 7; i++) poke(col, i, (i % 2 === 0 ? OTHER_NANS[i % OTHER_NANS.length] : EXACT[i % EXACT.length]) as Bits);
+    for (let n = 0; n <= 7; n++) expect(xxhash32F64(col, n)).toBe(xxhash32(canonicalF64Bytes(col, n)));
+    for (const n of [-1, 8, 1.5, Number.NaN]) expect(() => xxhash32F64(col, n)).toThrow(KernelError);
+  });
+
+  it('property: equals xxhash32 over the canonical bytes for random bit patterns', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.integer({ min: 0, max: 0xffff_ffff }), fc.integer({ min: 0, max: 0xffff_ffff }), fc.boolean()), { maxLength: 37 }),
+        fc.integer({ min: 0, max: 0xffff_ffff }),
+        (els, seed) => {
+          const col = new Float64Array(els.length);
+          els.forEach(([hi, lo, nan], i) => poke(col, i, [nan ? (hi | 0x7ff0_0000) >>> 0 : hi, lo]));
+          expect(xxhash32F64(col, els.length, seed)).toBe(xxhash32(canonicalF64Bytes(col, els.length), seed));
+        },
+      ),
+      { numRuns: RUNS },
+    );
+  }, PROP_TIMEOUT);
+
+  it('hashStoreSegments (fused path) equals hashing forEachSegment bytes (canonical copy path)', () => {
+    for (const b of [CANONICAL, ...OTHER_NANS, ...EXACT]) {
+      const k = withBits(b);
+      for (const s of k.registry.stores()) {
+        const fused: number[] = [];
+        hashStoreSegments(s.store, fused);
+        const viaBytes: number[] = [];
+        s.store.forEachSegment((_, bytes) => viaBytes.push(xxhash32(bytes)));
+        expect(fused).toEqual(viaBytes);
+      }
+    }
+  });
 });
 
 describe('state hashing with canonical NaN', () => {

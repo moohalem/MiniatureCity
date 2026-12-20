@@ -80,7 +80,9 @@ and §9 D7/D8. This section is the contract that domain code relies on.
   by arithmetic depend on the CPU (x86-64 `0xfff8…`, ARM64 `0x7ff8…`). f64 columns and f64 arena
   data are canonicalized as their segments are emitted (a copy only when a non-canonical NaN is
   present; live state is never changed), and `f64leBytes` writes NaN canonically
-  (`hash/nan.ts`, Phase 1 plan PR 0).
+  (`hash/nan.ts`, Phase 1 plan PR 0). State hashing takes f64 segments raw and hashes them with
+  `xxhash32F64`, which swaps NaN words for the canonical ones inside the hash loop: the same
+  value as hashing the canonical bytes, without a separate scan or copy.
 
 ## Scheduler, messages and commands (PR D)
 
