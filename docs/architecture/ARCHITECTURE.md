@@ -539,8 +539,10 @@ sequenceDiagram
   C->>C: location = InJourney(j)
   Note over M: legs executed (micro or meso)
   M-->>C: message JourneyArrived{j, at B entrance}
-  C->>F: requestEntry(citizen, B, activity)
-  F-->>C: Admitted
+  C->>M: enter(citizen, activity)
+  M->>F: requestEntry(citizen, B, activity)
+  F-->>M: Admitted
+  M-->>C: Admitted, journey over
   C->>C: location = AtFacility(B), activity starts (DES end event)
 ```
 
