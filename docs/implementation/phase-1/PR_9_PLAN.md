@@ -153,8 +153,8 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
 ## 5. Corrections to the approved docs
 
-Made in the same PR as this plan. ADR-034 gets a clarification for the first row, which the owner accepted on
-2026-12-24.
+Made in the same PR as this plan. ADR-034 is updated for the needs, the straight lines and the state
+machine. The owner accepted these three on 2026-12-24.
 
 | Was | Now | Why |
 | --- | --- | --- |
