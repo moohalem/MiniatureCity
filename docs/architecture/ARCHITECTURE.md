@@ -245,21 +245,23 @@ requires to fail.
 Every domain follows the same shape:
 
 ```ts
-// packages/<domain>/src/index.ts — the only public entry
-export interface DomainModule<Ports> {
-  readonly name: DomainName;
-  /** Build state from the world + data packs (or from a snapshot). */
-  init(ctx: DomainInitContext): void;
-  /** Register DES event handlers, pipeline phases, message subscriptions, imposition kinds. */
-  register(reg: Registrar): void;
-  /** Read-only queries and request APIs other domains may use. */
-  readonly ports: Ports;
-  /** Snapshot support: every owned store, scheduler handles included. */
-  serialize(w: SnapshotWriter): void;
-  deserialize(r: SnapshotReader): void;
-  /** Cheap structural invariants; run every N ticks in debug, every day in release. */
-  checkInvariants(report: InvariantReport): void;
+// packages/<domain>/src/index.ts — the only public entry (contract: packages/sim-host/src/domain.ts)
+export interface DomainModule {
+  readonly name: string;
+  readonly order: number;                 // same-time order class
+  readonly requires?: readonly string[];  // domains whose ports it may use; constructed first
+  /** Stores, event/message/command kinds, subscriptions, ports. */
+  register(ctx: RegisterContext): void;
+  /** Initial state of a fresh run; audited like a handler. */
+  init(ctx: InitContext): void;
+  /** State kept outside stores (rare); stores are snapshotted by the kernel. */
+  extraChunks?(): readonly ExtraChunk[];
+  checkInvariants(ctx: InvariantContext): InvariantReport;
 }
+
+// In register(): publish ports once, and take those of required domains (ADR-032).
+ctx.exposePorts({ read: { occupancy }, request: { requestEntry, leave } });
+const facilities = ctx.portsOf<FacilitiesPorts>('facilities');
 ```
 
 ### 6.1 Ownership matrix
@@ -504,6 +506,19 @@ interface Message<K extends MessageKind = MessageKind> {
 Requests are the *only* way to change another domain's state. The owner validates against its
 own invariants and may refuse (`Result<T, Refusal>`). Example: `facilities.requestEntry(citizen,
 facility, activity, t)` → `Admitted | Queued(ticket) | Refused(Closed|Full|NotEligible)`.
+
+Queries and requests go through **ports** (ADR-032), which the host wraps once at registration:
+
+- **Read ports** answer queries. They run in a read-only context: writing any store (the owner's
+  included), calling a request port, sending a message or changing the schedule throws
+  `ReadOnlyViolation`, in release builds too. The owner reads its own stores through `view()` there.
+- **Request ports** run in the owner's **request scope**. The owner may write its own stores and
+  request from the domains it requires; the ownership audit still reports any other write, with the
+  request path. A request back into a domain already on the path throws `ReentrantRequest`.
+- A domain reaches only the ports of domains in its `requires`, from `init` on. Requests are possible
+  only from a handler or `init`.
+- Never keep a raw `col()` or `data` array across calls: with the audit off, a write through one is
+  not detected.
 
 ### 7.3 The citizen location hand-over (two-phase)
 

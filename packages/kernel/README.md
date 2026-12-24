@@ -62,6 +62,20 @@ and §9 D7/D8. This section is the contract that domain code relies on.
   `'always'`, `{ sampleEvery: N }` (calls 1, N+1, 2N+1 … audited; deterministic), `'off'`
   (release). Misses: unsampled calls, writes undone before return, 2^-32 collisions; a handler
   that throws is not audited.
+- **Request scopes (ADR-032):** `audit.request(owner, fn)` nests inside `run`. In it, `owner` may
+  write its own stores only; `OwnershipViolation.scope` gives the request path. When the frame closes,
+  the frames around it skip the stores of the domains it entered, so a foreign write to a domain that
+  the same call also enters is missed. Entering a domain already on the chain throws
+  `ReentrantRequest`, in every mode. A request outside `run` throws `KernelError('state')`.
+- **Read-only context (ADR-032):** `audit.readOnly(fn)`. While it runs, `Table.alloc`/`free`/`col`
+  and `Arena.push`/`release`/`set`/`data` throw `ReadOnlyViolation`, in every mode, whoever owns the
+  store. Read through `view()`. An audited frame also hashes every store and reports any change.
+- Request and read-only frames are checked whether `fn` returns or throws. A detected change wins and
+  carries the callback's error as `cause`; otherwise that error propagates unchanged.
+  A handler cannot swallow a detected change: if it catches the violation and returns, `run` throws it.
+- **Rule: never keep a `col()` or `data` array across calls.** The write guards sit on the methods, so
+  a write through an array kept from before a read-only context is seen only by an audited call, never
+  with the audit `'off'`.
 
 ### Hashing
 

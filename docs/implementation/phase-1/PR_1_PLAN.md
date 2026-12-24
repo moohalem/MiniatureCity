@@ -1,7 +1,7 @@
 # PR 1 implementation plan: ports and request scopes under the ownership audit (M1)
 
-**Status:** plan for Technical Director review. No code has been written. Implementation starts
-only after this plan is approved and the owner gives the go.
+**Status:** approved. The Technical Director's review closed on 2026-12-24 (#22) and the owner gave the
+go the same day. Implemented; the record, with deviations, is in PHASE_1_PLAN §6.2.
 
 **Base:** `v3-development` at `6e2da9b` (after the Phase 1 docs sync, #21).
 

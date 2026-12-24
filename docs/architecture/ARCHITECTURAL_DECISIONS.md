@@ -36,6 +36,10 @@ a new ADR that references it.
 | 027 | One simulation thread; parallelism only for pure queries | Proposed |
 | 028 | Shared plans as owned commitments | Proposed |
 | 029 | Economy as a double-entry domain with no outgoing domain dependencies | Proposed |
+| 032 | Cross-domain ports and request scopes under the ownership audit | Accepted (2026-12-24) |
+
+ADR-030, 031 and 033–037 are recorded in `../implementation/phase-1/PHASE_1_DECISIONS.md`; each accepted
+one is appended here by the PR that first depends on it.
 
 ---
 
@@ -401,3 +405,34 @@ conservation, no audit trail); economy calling mobility/facilities directly (dep
 **Consequences.** Conservation is checkable daily; the economy can be tested alone; Phase 7 extends
 without changing callers.
 
+## ADR-032 Cross-domain ports and request scopes under the ownership audit
+
+**Status.** Accepted by the owner on 2026-12-24 (#18); port contract refined by Phase 1 decision D12
+(#20). Implemented in Phase 1 PR 1. Builds on ADR-011.
+
+**Context.** Requests are synchronous calls into the owner (`ARCHITECTURE.md` §7.2), but the Phase 0
+ownership audit reports every change to a store the dispatching domain does not own, so a legitimate
+request looked like a violation. The host also had no port mechanism.
+
+**Decision.** Host-mediated request scopes.
+- A domain publishes `exposePorts({ read, request })` once, in `register()`. Another domain gets the
+  same two groups from `portsOf(domain)`, only for domains in its `requires`.
+- Request ports run in `audit.request(owner, …)`. Scopes nest; each frame may change only its owner's
+  stores. Domains entered by a call are skipped by the frames around them. Calling a domain that is
+  already on the chain throws `ReentrantRequest`, in every audit mode.
+- Read ports (and, later, client queries) run in a read-only context. Request ports, the stores' write
+  entry points, message sends and scheduler changes throw `ReadOnlyViolation` there, in every audit
+  mode. An audited frame also hashes every store, the owner's included.
+- Request and read-only frames are checked on return and on throw; a detected change wins and carries
+  the original error as `cause`, and fails the dispatch even if domain code catches it.
+- Each `init` is audited like a handler and gains no extra authority.
+
+**Alternatives.** Turning the audit off for cross-domain calls (loses the only run-time check of
+single-owner state); all cross-domain changes as messages (multi-instant hand-overs, contradicts
+§7.2 and §7.3); proxies around ports or arrays (hot-path cost, harder to type).
+
+**Consequences.** Phase 0 domains are unaffected. The release build pays for the chain and the
+read-only depth, not for hashing. Not added: transactions, rollback, new messaging, plug-ins.
+Accepted limitations: with the audit `'off'`, a write through a raw array kept from before a read-only
+context is not detected, so `col()` and `data` must never be kept across calls; and a foreign write
+to a domain that the same call also enters is not detected by the outer frame.

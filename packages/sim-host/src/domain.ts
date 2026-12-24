@@ -74,6 +74,26 @@ export interface StoreViews {
   arena(name: string): ReadonlyArena;
 }
 
+/**
+ * A group of ports: plain functions (called without `this`). Declare port types with `type`, not
+ * `interface`, so that they are assignable here.
+ */
+export type PortGroup = Readonly<Record<string, (...args: never[]) => unknown>>;
+
+/**
+ * What a domain offers the domains that require it (ARCHITECTURE §6, §7.2; ADR-032).
+ *
+ * - `read` ports answer questions. They run in a read-only context: they may not call request ports,
+ *   write any store (their own included), send messages or touch the scheduler. Read through `view()`.
+ * - `request` ports change the owner's state, synchronously and on the owner's behalf. They may be
+ *   called only from a handler or `init`, and not back into a domain that is already on the call
+ *   chain.
+ */
+export interface DomainPorts<R extends PortGroup = PortGroup, Q extends PortGroup = PortGroup> {
+  readonly read: R;
+  readonly request: Q;
+}
+
 export interface RegisterContext<D extends string = string> {
   readonly domain: D;
   readonly order: number;
@@ -97,6 +117,10 @@ export interface RegisterContext<D extends string = string> {
   subscribe<M extends PayloadMap, K extends keyof M & string>(kind: K, handler: (m: Message<M, K>) => void): void;
   /** Registers the command kinds the domain handles. Handlers run at step 0 of the `applyAt` instant. */
   commands<C extends Command>(set: CommandKindSet<D, C['k']>, handler: (cmd: C, t: SimTime) => void): void;
+  /** Publishes the domain's ports. At most once, in `register()`. */
+  exposePorts<R extends PortGroup, Q extends PortGroup>(ports: DomainPorts<R, Q>): void;
+  /** The ports of a domain named in this module's `requires`. Take them in `register()`; call them from `init()` on. */
+  portsOf<P extends DomainPorts>(domain: string): P;
   /** Registers a micro participant (run in registration order, SIMULATION §3.3 rule 8, D3). */
   micro(p: MicroParticipant): void;
 }
@@ -115,10 +139,13 @@ export interface DomainModule {
   readonly name: string;
   /** Same-time order class, 0..999 (SIMULATION §3.3). */
   readonly order: number;
-  /** Domains that must be constructed before this one (they must appear earlier in the list). */
+  /** Domains whose ports this one may use; they are constructed first (must appear earlier in the list). */
   readonly requires?: readonly string[];
   register(ctx: RegisterContext): void;
-  /** Builds the initial state of a fresh run (not called when restoring a snapshot). */
+  /**
+   * Builds the initial state of a fresh run (not called when restoring a snapshot). Audited like a
+   * handler: it writes only its own stores, and may call the ports it requires.
+   */
   init(ctx: InitContext): void;
   extraChunks?(): readonly ExtraChunk[];
   checkInvariants(ctx: InvariantContext): InvariantReport;
