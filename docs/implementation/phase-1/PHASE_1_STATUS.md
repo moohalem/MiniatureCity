@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `938f0ff`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `5be6f3f`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -13,7 +13,7 @@ is pending submission and review of its implementation plan.
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `938f0ff` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14) and PR 0 (#15) |
+| `v3-development` (default branch) | `5be6f3f` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17) and the ADR-032 acceptance (#18) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -51,7 +51,7 @@ requests.
 | PR | Milestone | Scope | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 0 | M0 Kernel hardening | Canonical NaN; reject `-0` in commands | none | Merged (#15) |
-| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032) | 0 | Awaiting implementation plan review |
+| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032) | 0 | Plan in review ([PR_1_PLAN.md](PR_1_PLAN.md)); no code until approved |
 | 2 | M2 World | `world` types, CSR graphs, indexes, validation, hash, serialization | none | Planned, not implemented |
 | 3 | M2 World | `worldgen` district builder, `packs/core` v0, world lifecycle, `inspect --world` | 1, 2 | Planned, not implemented |
 | 4 | M3 Inspection and scenarios | Domain query registry, headless `scenario` runner | 3 | Planned, not implemented |
@@ -71,10 +71,10 @@ requests.
 
 ## 4. Next step
 
-1. **Owner:** ADR-032 accepted on 2026-12-24 (recorded in this PR). ADR-030…031, ADR-033…037
+1. **Owner:** ADR-032 accepted on 2026-12-24 (#18). ADR-030…031, ADR-033…037
    and the base ADR-001…029 remain Proposed; this acceptance does not approve them.
-2. **Claude:** submit the PR 1 implementation plan as a pull request for review, then wait for
-   approval before writing code.
+2. **Claude:** the PR 1 implementation plan is submitted for review as
+   [PR_1_PLAN.md](PR_1_PLAN.md). No code is written before approval.
 3. **Technical Director:** review the plan.
 
 ## 5. Discrepancies between docs, code and CI
@@ -100,7 +100,7 @@ written; the owner created `v3.0.0-alpha.0` afterwards.
 
 | # | Question | Decides | Blocks |
 | --- | --- | --- | --- |
-| Q1 | ADR-032 accepted? Broader ADR acceptance? | Owner | Settled: ADR-032 accepted; broader acceptance remains open and does not block PR 1 |
+| Q1 | ADR-032 accepted? Broader ADR acceptance? | Owner (ADR-032 settled 2026-12-24) | Broader acceptance: nothing (it does not block PR 1) |
 | Q2 | Review cadence: one PR at a time, or parallel reviews for PR 2, PR 5 to 7 and PR 14 to 15? | Owner | Sequencing only |
 | Q3 | Investigate the RNG battery failure (D9) as a separate small PR, or accept it as a known nightly risk? | Technical Director | Nothing in Phase 1 directly |
 | Q4 | Commit the first CI-runner benchmark baseline (D8, O6), and mark ungated nights (O5)? | Owner | Nightly regression detection |

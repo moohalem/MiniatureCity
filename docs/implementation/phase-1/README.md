@@ -14,6 +14,7 @@ and ADR-030…037.
 | F Risk register | [PHASE_1_RISKS.md](PHASE_1_RISKS.md) |
 | G Completion definition and final recommendation | [PHASE_1_COMPLETION.md](PHASE_1_COMPLETION.md) |
 | Current implementation status (updated by PR) | [PHASE_1_STATUS.md](PHASE_1_STATUS.md) |
+| PR 1 implementation plan (ports and request scopes) | [PR_1_PLAN.md](PR_1_PLAN.md) |
 
 ## In one paragraph
 
