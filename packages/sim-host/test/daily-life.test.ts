@@ -2,7 +2,7 @@
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import { clock, createDistrict, editedCore, loadCore, restoreDistrict, type City } from './city-support.js';
-import { activityOf, cell, dutyOf, follow, goalOf, homeOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
+import { activityOf, cell, dutyOf, follow, goalOf, homeOf, legOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
@@ -51,8 +51,8 @@ describe('a week', () => {
       // At most one member of a household gets groceries.
       const shoppers = PEOPLE.filter((c) => activityOf(city, c) === 'shop' || (activityOf(city, c) === 'walk' && goalOf(city, c) === 'shop')).map((c) => cell(city, c, 'household'));
       if (new Set(shoppers).size < shoppers.length) throw new Error(`two members of a household shop at minute ${minute}`);
-      // The run checks the invariants every minute, so each stored wake-up is pending. Walks and buses have events too.
-      const walking = PEOPLE.filter((c) => activityOf(city, c) === 'walk').length;
+      // The run checks the invariants every minute, so each stored wake-up is pending. Walks and buses have events too, but nobody who waits or rides.
+      const walking = PEOPLE.filter((c) => legOf(city, c) === 1).length;
       const expected = events + walking + busesAt(minute);
       if (city.sim.pendingEvents !== expected) expect([minute, city.sim.pendingEvents]).toEqual([minute, expected]);
     });

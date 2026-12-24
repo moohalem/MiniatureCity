@@ -1,7 +1,8 @@
 # @cityscape/mobility
 
 L2 domain for getting around (PHASE_1_ARCHITECTURE.md §5.2, §7.1, §7.2; ADR-035): it takes people from one
-building to another, on foot or by the district's one bus route. The citizens still walk everywhere until PR 11.
+building to another, on foot or by the district's one bus route. `citizens`
+decides which.
 
 ```ts
 const mobility = ctx.portsOf<MobilityPorts>('mobility');   // with requires: ['mobility']

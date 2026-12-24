@@ -78,6 +78,14 @@ export interface Posting {
   readonly reason: string;
 }
 
+export interface Denied {
+  readonly time: number;
+  readonly traveller: number;
+  /** When they last set off, and whether it is to a bus again. */
+  readonly start: number;
+  readonly byBus: boolean;
+}
+
 export interface City {
   readonly sim: Simulation;
   readonly facilities: FacilitiesPorts;
@@ -85,6 +93,8 @@ export interface City {
   readonly mobility: MobilityPorts;
   /** Every `facilityClosed` message: `[time, facility]`. */
   readonly closed: [number, number][];
+  /** Everybody left behind by a full bus, and how they went on in the same instant. */
+  readonly denied: Denied[];
   readonly minutes: number[];
   readonly stores: StoreViews;
   /** The whole ledger so far. */
@@ -112,6 +122,7 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
   let mobility!: MobilityPorts;
   let stores!: StoreViews;
   const closed: [number, number][] = [];
+  const denied: Denied[] = [];
   const minutes: number[] = [];
   const script = createScript(['facilities', 'economy', 'mobility'], (ctx) => {
     facilities = ctx.portsOf<FacilitiesPorts>('facilities');
@@ -122,7 +133,11 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     const { steps, onClosed, onArrived, onDenied }: Play = Array.isArray(plan) ? { steps: plan } : plan;
     script.steps = steps;
     ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload }) => onArrived?.(payload.traveller, payload.facility));
-    ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload }) => onDenied?.(payload.traveller, payload.facility));
+    ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => {
+      onDenied?.(traveller, facility);
+      const journey = (column: string): number => ctx.stores.table('journey').col(column as never).get(traveller);
+      denied.push({ time: ctx.clock.now, traveller, start: journey('start'), byBus: journey('alight') > 0 });
+    });
     ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
       closed.push([ctx.clock.now, facility]);
       const occupants = ctx.stores.table('occupant');
@@ -151,7 +166,7 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     const t = stores.table('account');
     return Array.from({ length: t.count }, (_, i) => t.col('balance' as never).get(i));
   };
-  return { sim, facilities, economy, mobility, closed, minutes, stores, postings, balances };
+  return { sim, facilities, economy, mobility, closed, denied, minutes, stores, postings, balances };
 }
 
 /** The domains that a script can act on. There are no citizens, because the script plays them. */
