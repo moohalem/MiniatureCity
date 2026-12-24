@@ -569,10 +569,27 @@ Each ADR is listed with:
     - calling a domain already on the scope stack throws `ReentrantRequest`;
     - calling from a read-only context throws `ReadOnlyViolation` (`KernelError`, `state`).
   - **Read ports:**
-    - each call runs in a read-only context, a depth counter that is checked in every audit mode,
-      `'off'` included;
-    - a read port opens no request scope, so a write made by a read port is charged to the
-      caller's frame and reported as an `OwnershipViolation` when the call is audited.
+    - Each call runs in a read-only context. This is a depth counter kept in the kernel
+      `StoreRegistry` and checked in every audit mode, `'off'` included.
+    - A read port opens no request scope.
+  - **Read-only means no writes at all, including to the caller's or the port owner's own
+    stores** (Technical Director, #20). Three layers enforce it:
+    1. **Every audit mode: guards on the kernel write path.** While the counter is above zero,
+       the owner capabilities throw `ReadOnlyViolation`. The guarded calls are:
+       - `Table.alloc`, `free` and `col`, where `col` hands out the raw writable array;
+       - `Arena.push`, `release`, `set` and `data`.
+
+       Reads go through `view()` (`ReadonlyTable.col`, `ReadonlyArena.get`/`read`), which stay
+       allowed. The cost is one integer compare per guarded call.
+    2. **Audit on: hashing every store.** A read-only frame hashes every store, the owner's
+       included, and reports any change as `ReadOnlyViolation`. This catches writes the guards
+       cannot see.
+    3. **Residual limit with audit `'off'`.** A raw column or arena array obtained *before* the
+       read-only context was entered, and kept in a variable, can still be written through
+       without detection. Plain typed-array writes cannot be intercepted without proxies or
+       copies, which ADR-010 and D7 rule out on cost. The arrays are already replaced when a
+       store grows, so keeping them is unsafe practice anyway. The kernel README states the rule
+       ("never keep `col()` or `data` across calls"), and layer 2 catches any breach in tests.
   - **Queries:** from PR 12, client queries run in the same read-only context, and under
     `audit.run` with a dispatcher that owns no store. They therefore cannot invoke request ports,
     and any write they make is reported.

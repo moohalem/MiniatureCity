@@ -95,8 +95,15 @@ Details: §6.1.
       - they nest;
       - re-entry throws `ReentrantRequest`;
       - a call from a read-only context throws `ReadOnlyViolation`.
-    - **Read ports** run in a read-only context: a depth counter, checked in every audit mode.
-      They open no request scope, so any write they make is charged to the caller's frame.
+    - **Read ports** run in a read-only context: a depth counter in the kernel `StoreRegistry`,
+      checked in every audit mode. They open no request scope.
+    - **Read-only rejects all writes,** including writes to the domain's own stores:
+      - **Every mode:** in a read-only context, the owner write entry points throw
+        `ReadOnlyViolation`. They are `Table.alloc`, `free` and `col`, and `Arena.push`,
+        `release`, `set` and `data`. Reads go through `view()`.
+      - **Audit on:** a read-only frame hashes every store and reports any change.
+      - **Audit `'off'`:** writes through a raw array kept from before the context are not
+        detected. This is documented (ADR-032 review notes).
     - **Initialization.** Each `init` builds its own domain's state inside `audit.run(domain)`.
       It may write only its own stores. From `init` on, it may call read ports and request ports
       like a handler, with no extra authority.
@@ -108,7 +115,8 @@ Details: §6.1.
   - Transactions, rollback, messaging changes and plug-in mechanisms.
   - Committed benchmark code. A one-off measurement goes in the PR description.
 - **Files.**
-  - `packages/kernel/src/store/{audit,ownership,index}.ts`;
+  - `packages/kernel/src/store/{audit,ownership,index,registry,table,arena}.ts` (the read-only
+    guards);
   - `packages/sim-host/src/{domain,simulation}.ts`;
   - `packages/testkit/src/request-fixture.ts`;
   - tests;
@@ -122,7 +130,13 @@ Details: §6.1.
   - Re-entry throws, unsampled calls included.
   - A request port called from inside a read port throws `ReadOnlyViolation`, in every audit
     mode.
-  - A read port that writes its owner's store is reported against the caller under `'always'`.
+  - A read port that writes its own domain's store is rejected with `ReadOnlyViolation`, both
+    with the audit `'always'` and with it `'off'`. This is tested for `alloc`, `free`, `col`,
+    and the arena mutators.
+  - A write through an array kept from before the context is reported as `ReadOnlyViolation`
+    under `'always'`.
+  - Legitimate read-port calls are unaffected: reads through `view()` succeed in every mode, and
+    the fixture's day runs unchanged.
   - A read port opens no request scope: the scope path is unchanged.
   - A foreign write in `init` is caught.
   - `init` may call request and read ports.
@@ -407,6 +421,7 @@ Details: §6.1.
   - **Queries:** `RegisterContext.query(name, fn)` with `citizen`, `facility` and `bus`, answered
     by the worker between instants. Each query:
     - runs in PR 1's read-only context, so it cannot call request ports;
+    - is subject to the same write-path guards as read ports, in every audit mode;
     - is audited under a dispatcher that owns no store, so any write it makes is reported.
   - **Version:** the worker channel version increases.
 - **PR 13, presentation and web.**
@@ -426,7 +441,9 @@ Details: §6.1.
 - **Tests.**
   - Frame encode and decode round trip, and a fuzzed reader.
   - A query that calls a request port throws `ReadOnlyViolation`.
-  - A query that writes a store is reported under `'always'`.
+  - A query that writes a store, its own domain's included, is rejected with
+    `ReadOnlyViolation`, with the audit `'always'` and with it `'off'`.
+  - Legitimate queries succeed.
   - Frames on or off leave the hash unchanged.
   - The geometry copy matches the world.
   - The worker's world hash is unchanged afterwards.
