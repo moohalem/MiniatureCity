@@ -73,7 +73,8 @@ An index out of range throws `KernelError('range')`.
   back to the first, which is not repeated. Either direction around is accepted.
 - A facility has at least 1 entrance, and no entrance is listed twice.
 - Capacities are whole numbers ≥ 0, with at least one above 0.
-- The route path has at least 2 points, and no two consecutive points are the same.
+- The route path has at least 2 points. The distance along it stays finite and grows at every point, so
+  no two consecutive points are the same.
 - The route has at least 2 stops. Their path indexes are in range and strictly increasing.
 - A stop's path point and its pedestrian node have exactly the same coordinates, so passengers can
   walk to it.

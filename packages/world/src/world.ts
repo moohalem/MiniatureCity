@@ -285,9 +285,13 @@ function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[]
 
   const pathOk = checkPoints(route.path, 'route.path');
   check(route.path.length >= 2, 'route.path', 'needs at least 2 points');
+  let along = 0;
   route.path.forEach((p, i) => {
     const before = route.path[i - 1];
-    if (pathOk && before !== undefined) check(!samePlace(before, p), `route.path[${i}]`, 'is the same place as the point before it');
+    if (!pathOk || before === undefined) return;
+    // Refuses a repeated point, and a distance too large for a number.
+    const next = along + distance(before, p);
+    if (check(next > along && Number.isFinite(next), `route.path[${i}]`, 'must be a finite distance further along the route')) along = next;
   });
   check(route.stops.length >= 2, 'route.stops', 'needs at least 2 stops');
   route.stops.forEach(({ at: index, node }, i) => {

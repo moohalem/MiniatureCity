@@ -120,6 +120,8 @@ describe('createWorld', () => {
     ['a route has 2 points', 'route.path', (p) => (p.route.path.length = 1)],
     ['route coordinates are finite', 'route.path[3]', (p) => (p.route.path[3]!.x = NaN)],
     ['route points in a row differ', 'route.path[5]', (p) => p.route.path.push({ x: 30, y: 0 })],
+    ['a route segment has a finite length', 'route.path[5]', (p) => p.route.path.push({ x: 1e200, y: 0 })],
+    ['every segment adds to the route distance', 'route.path[6]', (p) => p.route.path.push({ x: 1e100, y: 0 }, { x: 1e100, y: 1 })],
     ['a route has 2 stops', 'route.stops', (p) => p.route.stops.pop()],
     ['stops are on the route', 'route.stops[1].at', (p) => (p.route.stops[1]!.at = 5)],
     ['stops are in route order', 'route.stops[1].at', (p) => (p.route.stops[1] = { at: 0, node: 1 })],
