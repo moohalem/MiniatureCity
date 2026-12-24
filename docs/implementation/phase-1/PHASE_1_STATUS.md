@@ -43,7 +43,8 @@ listed here; GitHub is the source for them.
 **Evidence:**
 
 - `pnpm test` at `938f0ff`: 519/519 passed, run in the cloud environment on 2026-12-24.
-- PR 1 branch: `pnpm test:coverage` 567/567 passed (48 new), plus lint, dependency rules, 49 guard-rail
+- PR 1 branch: `pnpm test:coverage` 566/567 passed (48 new; the failure is an
+  existing randomised snapshot test that fails on `eee546d` with the same seed), plus lint, dependency rules, 49 guard-rail
   fixtures, 7 browser tests and `verify --determinism --hours 2`, in the cloud environment on 2026-12-24.
 - Post-merge CI on `938f0ff`: passed (run #49).
 - PR 0 on the M1 Pro (owner, 2026-12-24, 5 invocations per commit, base `65b97cf` against `402329f`):
