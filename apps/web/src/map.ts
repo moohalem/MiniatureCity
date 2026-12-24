@@ -1,0 +1,152 @@
+/**
+ * The map on a canvas (ADR-036): how the district fits on it, how it is drawn, and what is at a
+ * point of it. Nothing is kept between drawings. North, the larger `y` in the world, is at the top.
+ */
+import type { CityCitizen, CityMap, CityNow, MapPoint } from '@cityscape/sim-host';
+
+export type Selection =
+  | { readonly kind: 'person'; readonly citizen: number }
+  | { readonly kind: 'building'; readonly facility: number }
+  | { readonly kind: 'bus'; readonly trip: number };
+
+/** Where the district is on a canvas, in CSS pixels. */
+export interface MapView {
+  /** Pixels per metre. */
+  readonly scale: number;
+  /** The world's coordinates at the top left corner. */
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const MARGIN = 16;
+/** How close to a person or a bus a click must be. */
+const REACH = 10;
+
+/** The view in which the whole district is just as wide as the canvas. */
+export function fitMap({ footways, facilities, route }: CityMap, width: number): MapView {
+  const points = [...footways.flat(), ...facilities.flatMap((f) => f.footprint), ...route];
+  const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+  const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = Math.max(1, width - 2 * MARGIN) / (right - left);
+  return { scale, left: left - MARGIN / scale, top: top + MARGIN / scale, width, height: (top - bottom) * scale + 2 * MARGIN };
+}
+
+export const toCanvas = ({ scale, left, top }: MapView, { x, y }: MapPoint): MapPoint => ({ x: (x - left) * scale, y: (top - y) * scale });
+
+/** People on foot or at a stop. Riders are shown by their bus. */
+function walkers({ travellers, buses }: CityNow): CityNow['travellers'] {
+  const riders = buses.flatMap((b) => b.riders);
+  return travellers.filter((t) => !riders.includes(t.citizen));
+}
+
+/** What is at a point of the canvas: the nearest person or bus close to it, otherwise the building around it. */
+export function pick(view: MapView, map: CityMap, now: CityNow, at: MapPoint): Selection | undefined {
+  const near: { distance: number; what: Selection }[] = [
+    ...walkers(now).map((t) => ({ point: t, what: { kind: 'person', citizen: t.citizen } as const })),
+    ...now.buses.map((b) => ({ point: b, what: { kind: 'bus', trip: b.trip } as const })),
+  ].map(({ point, what }) => {
+    const p = toCanvas(view, point);
+    return { distance: Math.hypot(p.x - at.x, p.y - at.y), what };
+  });
+  const nearest = near.filter(({ distance }) => distance <= REACH).sort((a, b) => a.distance - b.distance)[0];
+  if (nearest !== undefined) return nearest.what;
+  const facility = map.facilities.findIndex(({ footprint }) => contains(footprint.map((p) => toCanvas(view, p)), at));
+  return facility < 0 ? undefined : { kind: 'building', facility };
+}
+
+/** Is `p` inside the polygon? A line from it to the right then crosses an odd number of sides. */
+function contains(polygon: readonly MapPoint[], p: MapPoint): boolean {
+  return (
+    polygon.filter((a, i) => {
+      const b = polygon[(i + 1) % polygon.length]!;
+      return a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x);
+    }).length %
+      2 ===
+    1
+  );
+}
+
+const COLOURS: Readonly<Record<string, string>> = {
+  apartments: '#9db7d9',
+  house: '#c3b1e1',
+  school: '#f0c75e',
+  office: '#b4bcc6',
+  grocery: '#8ccb9b',
+  'general-store': '#74c2bd',
+  cafe: '#eda57c',
+};
+const [FOOTWAY, ROUTE, PERSON, BUS, TEXT, MARK] = ['#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#1d2430', '#d6006c'];
+
+/** Draws everything. `person` is the answer about the selected person, if there is one. */
+export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap, now: CityNow, selection?: Selection, person?: CityCitizen): void {
+  const line = (points: readonly MapPoint[], colour: string, width: number): void => {
+    trace(points);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  const trace = (points: readonly MapPoint[]): void => {
+    ctx.beginPath();
+    for (const point of points) {
+      const { x, y } = toCanvas(view, point);
+      ctx.lineTo(x, y);
+    }
+  };
+  const dot = (point: MapPoint, radius: number, colour: string): void => {
+    const { x, y } = toCanvas(view, point);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  };
+  const text = (value: number, { x, y }: MapPoint, colour: string): void => {
+    ctx.fillStyle = colour;
+    ctx.fillText(String(value), x, y);
+  };
+  const isSelected = (citizen: number): boolean => selection?.kind === 'person' && selection.citizen === citizen;
+
+  ctx.clearRect(0, 0, view.width, view.height);
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+
+  line(map.route, ROUTE, 9);
+  for (const ends of map.footways) line(ends, FOOTWAY, 3);
+  for (const stop of map.stops) {
+    dot(stop, 6, BUS);
+    dot(stop, 4, '#fff');
+  }
+
+  map.facilities.forEach(({ type, footprint }, f) => {
+    const { open, inside } = now.facilities[f]!;
+    trace(footprint);
+    ctx.closePath();
+    ctx.globalAlpha = open ? 1 : 0.35;
+    ctx.fillStyle = COLOURS[type] ?? '#ddd';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if ((selection?.kind === 'building' && selection.facility === f) || person?.place === f) {
+      ctx.strokeStyle = MARK;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    const corners = footprint.map((p) => toCanvas(view, p));
+    const middle = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
+    text(inside, { x: middle(corners.map((p) => p.x)), y: middle(corners.map((p) => p.y)) }, TEXT);
+  });
+
+  for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, 3.5, PERSON);
+  // On top, because people at a stop share one point.
+  for (const t of walkers(now)) if (isSelected(t.citizen)) dot(t, 6, MARK);
+
+  for (const bus of now.buses) {
+    const { x, y } = toCanvas(view, bus);
+    const marked = (selection?.kind === 'bus' && selection.trip === bus.trip) || bus.riders.some(isSelected);
+    ctx.fillStyle = marked ? MARK : BUS;
+    ctx.fillRect(x - 11, y - 8, 22, 16);
+    text(bus.riders.length, { x, y }, '#fff');
+  }
+}

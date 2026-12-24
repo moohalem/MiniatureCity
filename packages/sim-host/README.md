@@ -10,7 +10,7 @@ city's domains (the toy domain lives in `@cityscape/testkit`).
 
 | File | Contents |
 | --- | --- |
-| `city.ts` | `createCityModules()`: the city's domains in construction order, new for each simulation |
+| `city.ts` | `createCityModules()`: the city's domains in construction order, new for each simulation. `loadCity(packText, seed)`: all that a run of the city needs, for `startWorker` or `createSimulation` |
 | `city-queries.ts` | `cityQueries(pack)`: what a page can ask about the city |
 | `config.ts` | `SimConfig` (format 1; the type is in `contracts`): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
 | `world.ts` | `corePackSchema` and the builder of the run's world from the `core` pack |

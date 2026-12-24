@@ -1,8 +1,9 @@
 /**
- * The simulation worker of the browser shell (ADR-003, T8.1). Everything below runs off the UI
- * thread; the page talks to it only through the protocol's worker channel.
+ * The simulation worker (ADR-003): it runs the city of the `core` pack, off the UI thread. The page
+ * talks to it only through the protocol's worker channel.
  */
-import { defaultSimConfig, startWorker } from '@cityscape/sim-host';
-import { createShellDomain } from './shell-domain.js';
+import { loadCity, startWorker } from '@cityscape/sim-host';
+import packText from '../../../packs/core/pack.json?raw';
 
-startWorker({ config: defaultSimConfig(1), modules: () => [createShellDomain()] });
+// The run starts at midnight, and nobody gets up for hours.
+startWorker({ ...loadCity(packText, 1), speed: 600 });

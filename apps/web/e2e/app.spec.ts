@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * A0-5 (PHASE_0_PLAN §6.2 "Browser"): the built browser shell (apps/web/dist/app, from `pnpm build`)
- * boots its simulation worker; the clock advances at 1×, 5× and 600× with achieved-speed telemetry
+ * The built page (apps/web/dist/app, from `pnpm build`). A0-5 (PHASE_0_PLAN §6.2 "Browser"): it
+ * boots its simulation worker with the city; the clock advances at 1×, 5× and 600× with achieved-speed telemetry
  * within ±10% of the requested speed; pause stops game time; resume continues; no console errors.
  * The page is served by request interception, so no server is needed.
  */
@@ -61,7 +61,7 @@ test('the simulation runs in the worker, not on the page thread', () => {
 test('A0-5: clock, speeds 1×/5×/600× with achieved speed within ±10%, pause and resume', async ({ page }) => {
   test.setTimeout(60_000);
   const problems = await open(page);
-  await expect(page.locator('#requested')).toHaveText('5×');
+  await expect(page.locator('#requested')).toHaveText('600×');
 
   for (const speed of [1, 5, 600] as const) {
     await page.locator(`#speed-${speed}`).click();
@@ -90,5 +90,36 @@ test('A0-5: clock, speeds 1×/5×/600× with achieved speed within ±10%, pause 
   expect(rate).toBeGreaterThan(5 * 0.7);
   expect(rate).toBeLessThan(5 * 1.3);
   await expect(page.locator('#clock')).toHaveText(/^Day 1 · \d\d:\d\d:\d\d$/);
+  expect(problems).toEqual([]);
+});
+
+test('the map shows the district, and the inspector a person and a building', async ({ page }) => {
+  const problems = await open(page);
+  await page.locator('#pause').click();
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
+  const map = page.locator('#map');
+  const inspector = page.locator('#inspector');
+  const picture = (): Promise<string> => map.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  await expect(inspector).toHaveText('Click on a person, a building or a bus.');
+  const colours = await map.evaluate((c) => {
+    const { width, height } = c as HTMLCanvasElement;
+    return new Set(new Uint32Array((c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height).data.buffer)).size;
+  });
+  expect(colours).toBeGreaterThan(10);
+
+  const before = await picture();
+  await page.locator('#person').fill('3');
+  // It is still night: at 600×, 03:00 is 18 seconds after the start.
+  await expect(inspector).toContainText('Person 3: student\nNow: sleeping at home');
+  await expect.poll(picture).not.toBe(before);
+
+  // The school is at x 355 to 445 and y 135 to 185 of a district that is 1800 metres wide.
+  const spot = await map.evaluate((c) => {
+    const scale = (c.clientWidth - 32) / 1800;
+    return { x: 16 + 400 * scale, y: c.clientHeight - 16 - (160 - 24) * scale };
+  });
+  await map.click({ position: spot });
+  await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0$/);
+  await expect(page.locator('#person')).toHaveValue('');
   expect(problems).toEqual([]);
 });

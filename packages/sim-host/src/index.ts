@@ -7,7 +7,7 @@ export { defaultSimConfig, packRefs, SIM_CONFIG_FORMAT, simConfigIdentity, simCo
 export type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InitContext, InvariantContext, InvariantReport, MessageSender, PortGroup, RegisterContext, StoreViews } from '@cityscape/contracts';
 export { CORE_PACK_ID, type MicroParticipant } from '@cityscape/contracts';
 export { corePackSchema } from './world.js';
-export { createCityModules } from './city.js';
+export { createCityModules, loadCity } from './city.js';
 export { cityQueries, type CityCitizen, type CityMap, type CityNow, type MapPoint } from './city-queries.js';
 export {
   createSimulation,
