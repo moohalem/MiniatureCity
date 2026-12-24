@@ -72,10 +72,10 @@ is 0 without a bus, because nobody gets off at the first stop. There are two new
 1. Riders with this `alight` get off and walk on, in the order of their index.
 2. People who wait here get on while there is room. Who came first goes first, and at the same time the lower index.
 3. Everybody left behind gets the message `boardingDenied`. They keep their place in the queue, or answer with a new
-   `start`.
+   `start`, which gives it up.
 
-Somebody who comes to the stop in the same millisecond as the bus, or during the dwell, takes the next one. So the
-order of events within an instant never matters.
+Somebody who comes to the stop in the same millisecond as the bus, or during the dwell, takes the next one. Steps 2
+and 3 skip them, so the order of events within an instant never matters.
 
 `positionOf` gives the stop while waiting, and while riding the point on the route that belongs to the trip and the
 time.
@@ -87,8 +87,8 @@ read: {
   /** The ways to `to` from where the traveller is now, in ms. */
   options(traveller: number, to: number): {
     readonly walk: Duration;
-    /** The best ride: how long it takes in all, waiting included, and how much of that is walking. */
-    readonly bus?: { readonly total: Duration; readonly walk: Duration };
+    /** The best ride: how long it takes from now to the entrance, walking and waiting included. */
+    readonly bus?: Duration;
   };
   // walkTime and positionOf stay
 },
@@ -104,6 +104,11 @@ messages: { boardingDenied: { readonly traveller: number; readonly facility: num
 **The best ride** compares every pair of stops in the direction of the route. For each, it takes the walk to the first
 stop, the next trip that reaches it later than that, the ride, and the walk from the second stop. The earliest arrival
 wins, then the shorter walk, then the lower stop numbers. `start` with `'bus'` calculates the same ride again.
+
+**Every walk takes at least one second,** as in PR 7, also to and from a stop at the entrance itself.
+
+**The same destination again.** PR 7 refuses a `start` to the place where the traveller already is. This now applies
+only inside it and at its entrance. Whoever waits at a stop can start anew to the place they wanted to reach.
 
 There is a ride only if a trip still comes today. A ride can be slower than walking: the choice belongs to the
 citizens. `citizens` passes `'walk'` until PR 11.
@@ -135,15 +140,16 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
 ## 5. Corrections to the approved docs
 
-Made in the same PR as this plan. The first three rows change ADR-035, so they need the owner's word before the merge.
+Made in the same PR as this plan. ADR-035 is updated for the first four rows. The owner accepted the first two on
+2026-12-24. The next two clarify how a ride is found and what the message is called.
 
 | Was | Now | Why |
 | --- | --- | --- |
 | A fixed fleet, with trips given to buses in order | Trips only | Every bus is on time, so nothing would ever read which bus drives a trip |
 | An arrival and a departure event at each stop | One event, on arrival | Getting off and on takes no time of its own. The dwell is part of the timetable |
 | The bus option starts at the nearest stop | It compares all pairs of stops | The route is a one-way loop. The stop next to the homes in the south-west is the last one, from which no trip goes on |
-| Tables `vehicle`, `stopQueue` and `rider` | Three columns in `journey` | With about 100 people, the queue and the riders are found by looking through the journeys |
 | `JourneyDisrupted`, answered with `chooseWait` or `walkInstead` | `boardingDenied`, answered with nothing or with `start` | There is one cause only, and `start` can already do the rest |
+| Tables `vehicle`, `stopQueue` and `rider` | Three columns in `journey` | With about 100 people, the queue and the riders are found by looking through the journeys |
 | The estimate uses half the headway | The real next departure | The timetable is known |
 | Vehicle positions for frames | In PR 12 | Frames come there. The function that places riders on the route gives them too |
 

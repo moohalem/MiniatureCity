@@ -20,7 +20,7 @@ Phase 1 is complete only when:
 | F4 | Citizens choose activities, places and modes (walk, or walk+bus+walk) with the utility and keyed randomness | E2E E5 |
 | F5 | Every trip is a mobility journey with legs. The hand-over with facilities is two-phase, and nobody teleports | Conservation property test; E2E E11 |
 | F6 | Facilities enforce capacity and opening hours, and refuse with reasons. Citizens react to refusals | Facilities tests; closed-shop test |
-| F7 | One bus route runs a headway timetable with a fixed fleet and dwell, FIFO boarding, alighting, capacity and denied boarding. Citizens react to denials | Bus tests; small-capacity test |
+| F7 | One bus route runs a headway timetable with a fixed dwell, FIFO boarding, alighting, capacity and denied boarding. Citizens react to denials | Bus tests; small-capacity test |
 | F8 | Money moves only through double-entry postings: wages, purchases and starting balances. Budgets change choices | Ledger property test; budget test |
 | F9 | Weekdays and weekends produce different days | 7-day test |
 | F10 | The browser shows the district on a debug map with moving travellers and buses, a clock, speed controls, an inspector and follow | Playwright smoke |

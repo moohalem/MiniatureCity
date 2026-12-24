@@ -442,7 +442,7 @@ flowchart TB
   C --> D["sim-host: construct modules in requires order\nfacilities → economy → mobility → citizens"]
   D --> E["register(): stores, kinds, ports, queries, frame sections; seal registries"]
   E --> F{"fresh or restore?"}
-  F -->|fresh| G["init() per domain inside audit.run(domain):\npositions (economy), facility state,\nhouseholds and hiring (citizens), fleet (mobility)"]
+  F -->|fresh| G["init() per domain inside audit.run(domain):\npositions (economy), facility state,\nhouseholds and hiring (citizens), first bus trip (mobility)"]
   F -->|restore| H["rebuild world, verify worldHash = header,\nrestore stores all-or-nothing"]
   G --> R["run"]
   H --> R
@@ -464,7 +464,7 @@ flowchart TB
 ## 10. Size and cost at district scale [E]
 
 - **Events.** About 25–40 per citizen per day (wake-ups, walk legs, bus waits and rides,
-  messages), about 4,000 per game day at 100 citizens. The bus adds about 2 events per stop per
+  messages), about 4,000 per game day at 100 citizens. The bus adds 1 event per stop per
   trip.
 - **Decisions.** At ~15 per citizen-day and ≤ 40 µs each [E], decisions cost ≤ 60 ms per game day
   at 100 citizens.
