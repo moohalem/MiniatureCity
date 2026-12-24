@@ -1,5 +1,10 @@
 # Phase 1 completion definition and final recommendation (Deliverable G)
 
+> **Scope review pending (2026-12-24).** [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) proposes
+> reducing the Phase 1 scope, and [PHASE_1_PLAN.md](PHASE_1_PLAN.md) has been revised to match. Where
+> this document differs, the review's proposals apply once the owner decides (review §7). This
+> document will be updated after those decisions; until then it describes the original proposal.
+
 **Status:** Proposed. Phase 1 is complete only when every item in §§1–5 is true on a merged commit
 of `v3-development`, with evidence recorded in `docs/implementation/PHASE_1_REPORT.md` (PR 17),
 and a post-merge audit like Phase 0's confirms it.

@@ -1,5 +1,10 @@
 # Phase 1 risk register (Deliverable F)
 
+> **Scope review pending (2026-12-24).** [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) proposes
+> reducing the Phase 1 scope, and [PHASE_1_PLAN.md](PHASE_1_PLAN.md) has been revised to match. Where
+> this document differs, the review's proposals apply once the owner decides (review §7). This
+> document will be updated after those decisions; until then it describes the original proposal.
+
 **Status:** Proposed. Scales: likelihood and severity each Low / Medium / High; rank = severity
 first, then likelihood. Risks from `ARCHITECTURE.md` §12 that Phase 1 does not touch (R1 routing at
 50k, R2 micro/meso transitions, R5 junction geometry, R7 worker bandwidth, R10 Safari) are not
