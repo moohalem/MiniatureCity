@@ -8,5 +8,5 @@
   "include": [
     "src/**/*.ts"
   ],
-  "references": [{ "path": "../contracts" }, { "path": "../economy" }, { "path": "../facilities" }, { "path": "../kernel" }, { "path": "../world" }]
+  "references": [{ "path": "../contracts" }, { "path": "../economy" }, { "path": "../facilities" }, { "path": "../kernel" }, { "path": "../mobility" }, { "path": "../world" }]
 }

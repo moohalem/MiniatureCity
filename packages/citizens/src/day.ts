@@ -1,0 +1,60 @@
+/** The data of a citizen's day, in the `core` data pack (ADR-025): needs, activities and templates; and the plan made from it. */
+import { DAY, HOUR, MINUTE } from '@cityscape/kernel';
+import { z } from 'zod';
+import type { LifeStage } from './households.js';
+
+const percentage = z.int().min(0).max(100);
+export const needsSchema = z.strictObject({ hunger: z.strictObject({ start: percentage, urgent: percentage }) });
+
+/** What people do at home, in the order of their stored numbers. */
+export const ACTIVITIES = Object.freeze(['sleep', 'relax', 'eat'] as const);
+export type Activity = (typeof ACTIVITIES)[number];
+const minutes = z.int().min(0);
+/** `hunger` is the rate, in billionths per ms. */
+const activity = z.strictObject({ hunger: z.int() });
+export const activitiesSchema = z.strictObject({ sleep: activity, relax: activity, eat: activity.extend({ minutes: minutes.min(1) }) });
+
+const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'must be a time from "00:00" to "23:59"');
+const byStage = z.strictObject({ adult: time, student: time, retiree: time });
+/** Times compare as text. */
+const window = z.tuple([time, time]).refine(([starts, ends]) => starts < ends, 'must end after it starts');
+export const dayTemplatesSchema = z.strictObject({
+  /** On a day without work or school. */
+  getUp: byStage,
+  bedtime: byStage,
+  /** Working hours by facility type, from Monday to Friday. */
+  work: z.record(z.string(), window),
+  /** School hours, from Monday to Friday. */
+  study: window,
+  /** Minutes from getting up to leaving. */
+  morning: minutes,
+  /** People arrive 0 to this many minutes before work or school starts. */
+  early: minutes,
+  /** `getUp` and `bedtime` are 0 to this many minutes later. */
+  spread: minutes,
+});
+export type DayTemplates = z.output<typeof dayTemplatesSchema>;
+
+const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR + Number(hhmm.slice(3)) * MINUTE;
+
+/** Which random number of the day `random` returns. The numbers are part of the random key: never reuse one. */
+export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2 });
+
+/** Times in ms since the start of the run. */
+export interface DayPlan {
+  readonly getUp: number;
+  /** When to leave for work or school; 0 on a day without either. */
+  readonly leave: number;
+  readonly bedtime: number;
+}
+
+/** `duty` is today's work or school, if any: when it starts, and the walk to it in ms. `random(slot)` is in [0, 1). */
+export function planDay(t: DayTemplates, day: number, stage: LifeStage, duty: { readonly starts: string; readonly walk: number } | undefined, random: (slot: number) => number): DayPlan {
+  /** A random 0 to `n` minutes, in whole seconds; both ends can occur. */
+  const upTo = (n: number, slot: number): number => Math.floor(random(slot) * (60 * n + 1)) * 1000;
+  const at = (hhmm: string): number => day * DAY + msOfDay(hhmm);
+  const bedtime = at(t.bedtime[stage]) + upTo(t.spread, DRAWS.bedtime);
+  if (duty === undefined) return { getUp: at(t.getUp[stage]) + upTo(t.spread, DRAWS.getUp), leave: 0, bedtime };
+  const leave = at(duty.starts) - duty.walk - upTo(t.early, DRAWS.early);
+  return { getUp: leave - t.morning * MINUTE, leave, bedtime };
+}

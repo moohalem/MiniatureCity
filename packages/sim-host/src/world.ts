@@ -2,7 +2,7 @@
  * The world of a run (ADR-031). The host builds it from the `core` data pack before any domain
  * registers, for fresh runs and restores alike; nothing else can supply one.
  */
-import { householdsSchema } from '@cityscape/citizens';
+import { activitiesSchema, dayTemplatesSchema, householdsSchema, needsSchema } from '@cityscape/citizens';
 import { CORE_PACK_ID } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { economySchema } from '@cityscape/economy';
@@ -15,10 +15,21 @@ import { buildDistrict, districtSchema } from '@cityscape/worldgen';
  * Load the `core` pack with this schema. Each section's schema belongs to the package that uses it.
  * The type is written out because the inferred one names zod, which this package does not depend on.
  */
-export const corePackSchema: PackSchema<{ readonly facilityTypes: typeof facilityTypesSchema; readonly economy: typeof economySchema; readonly households: typeof householdsSchema; readonly district: typeof districtSchema }> = definePackSchema({
+export const corePackSchema: PackSchema<{
+  readonly facilityTypes: typeof facilityTypesSchema;
+  readonly economy: typeof economySchema;
+  readonly households: typeof householdsSchema;
+  readonly needs: typeof needsSchema;
+  readonly activities: typeof activitiesSchema;
+  readonly dayTemplates: typeof dayTemplatesSchema;
+  readonly district: typeof districtSchema;
+}> = definePackSchema({
   facilityTypes: facilityTypesSchema,
   economy: economySchema,
   households: householdsSchema,
+  needs: needsSchema,
+  activities: activitiesSchema,
+  dayTemplates: dayTemplatesSchema,
   district: districtSchema,
 });
 

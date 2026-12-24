@@ -779,3 +779,13 @@ still `59587ac4`.
 | # | Topic | Plan said | Done | Why |
 | --- | --- | --- | --- | --- |
 | P7-1 | Where the tests of times, positions in the domain, and all pairs in the district live | Partly in `packages/mobility/test` | In `packages/sim-host/test`. `packages/mobility/test` checks routes, and points along them, on hand-made graphs | They need a running simulation or the district, and a domain may import neither |
+
+### 6.9 PR 8: a daily plan and hunger (M6)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_8_PLAN.md](PR_8_PLAN.md) (#37): the citizens plan their day at 03:00, get up, eat,
+relax and go to bed at home. `needs`, `activities` and `dayTemplates` are in `packs/core` 0.5.0. The golden district
+hash is still `59587ac4`.
+
+**Clarifications.** None.
