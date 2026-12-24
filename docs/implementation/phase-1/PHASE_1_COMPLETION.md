@@ -115,7 +115,7 @@ Product questions U1–U7 are not needed for Phase 1.
 3. **First PR.** PR 1 (ports and request scopes), after its plan is approved.
 4. **Biggest technical risk.** Implausible emergent behaviour (R1): synchronized departures,
    everyone at one shop, refusal loops. It is mitigated by:
-   - staggered planning;
+   - departures that vary with the walk and by chance;
    - softmax variety;
    - the inspector's last-decision view;
    - E2E plausibility assertions;

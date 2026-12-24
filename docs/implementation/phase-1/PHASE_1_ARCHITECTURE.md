@@ -109,7 +109,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | **World** | An immutable world built from the authored `district` template: <ul><li>a pedestrian graph (CSR, node positions, edge lengths);</li><li>facilities with type, footprint, entrances and capacity per role;</li><li>one bus route as a polyline with stops.</li></ul>Also validation and a hash. No replicas, generation RNG or spatial indexes. |
 | **Facilities** | <ul><li>Data-defined types: activities offered, capacity per role, opening hours by day kind.</li><li>Occupancy by role and admission with refusal reasons.</li><li>Scheduled opening and closing.</li><li>`setFacilityOpen`.</li></ul> |
 | **Economy core** | <ul><li>Accounts: household, business and one external account.</li><li>Double-entry postings in integer cents, and starting balances.</li><li>Positions from staff capacity, weekly payroll.</li><li>Fixed prices, and purchases that refuse only for insufficient funds.</li></ul> |
-| **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Fixed-point needs (energy, hunger, leisure, household supplies) and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li><li>The last decision kept for the followed citizen.</li></ul> |
+| **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Fixed-point needs (energy, hunger, leisure), household supplies, and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li><li>The last decision kept for the followed citizen.</li></ul> |
 | **Mobility** | Meso only: <ul><li>walk legs routed by Dijkstra;</li><li>one bus route with a headway timetable, fixed fleet, fixed dwell, FIFO stop queues, capacity, boarding and alighting;</li><li>wait and ride legs, and a walk or walk+bus option per trip;</li><li>positions for frames.</li></ul> |
 | **Host and protocol** | <ul><li>Read and request ports, request scopes and the read-only context.</li><li>The world lifecycle.</li><li>Three inspector queries.</li><li>Frame entity sections.</li><li>A one-time map-geometry copy.</li></ul> |
 | **Presentation** | `packages/presentation` with a frame buffer, interpolation and a Canvas 2D debug map. `apps/web` shows the map, clock, inspector and follow. |
@@ -187,7 +187,7 @@ flowchart LR
 | District geometry, pedestrian graph, facility definitions, bus route | `world` (immutable) | private typed arrays behind `WorldView` (not kernel stores) | none |
 | Facility runtime: open state, occupancy by role | `facilities` | `facilityState`, `occupant` | request ports `requestEntry`, `leave` |
 | Accounts, postings, positions | `economy` | `account`, `posting`, `position` | request ports `openHousehold`, `purchase`, `hire` |
-| Citizens, households, needs, agenda, HFSM state, location while not travelling | `citizens` | `citizen`, `household`, `agendaItem` | none |
+| Citizens, households, needs, agenda, HFSM state | `citizens` | `citizen`, `household` | none |
 | Journeys with their current leg, buses, stop queues, riders | `mobility` | `journey`, `vehicle`, `stopQueue`, `rider` | request ports `start`, `enter`, `chooseWait`, `walkInstead` |
 | Clock, scheduler, command log, world hash | `sim-host`/`kernel` | kernel objects | none |
 
@@ -324,8 +324,8 @@ Phase 1 builds only what this behaviour uses.
 
 | # | Layer | Phase 1 form |
 | --- | --- | --- |
-| 1 | Needs | Fixed-point i32 (scale 10⁶) for energy, hunger, leisure and household supplies, with an integer rate per second set by the current activity (data). `n(t) = clamp(n0 + rate·(t − t0))`; the time to reach a threshold is computed exactly by integer ceil division. |
-| 2 | Agenda | Planned once a day, at `03:00 + keyed offset`. It holds the sleep window and the obligation (work shift or school hours), taken from the day template for the citizen's life stage and day kind. Departure = obligation start − travel estimate. Meals and free time are not pre-planned. |
+| 1 | Needs | Fixed-point i32 (0 to 10⁹) for energy, hunger and leisure, with an integer rate per millisecond set by the current activity (data). Household supplies are whole portions, not a need. `n(t) = clamp(n0 + rate·(t − t0))`; the time to reach a threshold is computed exactly by integer ceil division. |
+| 2 | Agenda | Planned once a day, at 03:00. It holds the sleep window and the obligation (work shift or school hours), taken from the day template for the citizen's life stage and day kind. Departure = obligation start − travel estimate. Meals and free time are not pre-planned. |
 | 3 | Decision | A utility function in `citizens`. Candidates (activity, place) are scored by weighted response curves from data, with zero vetoes; softmax uses `dmath.exp`; the sample is keyed by `(citizen handle, day·64 + slot)`; ties fall back to a total order (score, then facility index). |
 | 4 | Decision points | The next activity when an item ends or a need turns urgent; the place for an activity; the mode for a trip; a refusal; denied boarding. |
 | 5 | Execution | An HFSM (u8 state): `AtPlace{Performing, Deciding}`, `Travelling{OnJourney, AwaitingEntry}`, driven by a transition table. |
@@ -351,7 +351,7 @@ channel that never affects the state hash.
 | Entry refused | return value of `mobility.enter` |
 | Denied boarding | `JourneyDisrupted` message |
 | Facility closed while inside | `FacilityClosed` message |
-| New day | the citizen's own planning wake-up (staggered, not a burst at 00:00) |
+| New day | the citizen's own planning wake-up at 03:00 |
 
 ---
 
@@ -417,9 +417,10 @@ sequenceDiagram
 
 - **Game time.** One honest game time (ADR-005), in integer ms. Speed changes only pacing.
 - **Whole seconds.** Durations computed from floats are rounded with one rule,
-  `ceilSeconds(x)`, so behavioural times are whole seconds.
+  `ceilSeconds(x)`, so walking times and planned times are whole seconds. The moment a need reaches a
+  limit is exact to the millisecond.
 - **Daily structure:**
-  - planning at 03:00–03:30, staggered;
+  - planning at 03:00;
   - facilities open and close by their hours;
   - payroll weekly;
   - no daily compaction.
@@ -586,6 +587,7 @@ isolation and queries. A Canvas 2D map does that with no new dependency.
 | C12 | ARCHITECTURE §8: the world is "frozen" | Typed arrays cannot be frozen | Immutability by encapsulation plus re-hash checks (ADR-031) |
 | C13 | ARCHITECTURE §9: the world is "transferred" to the main thread | Transfer detaches the sender's buffers | Phase 1 sends a geometry copy; full world transfer is deferred (ADR-036) |
 | C14 | ADR-017: capability modules with a common interface | All Phase 1 facilities behave alike | Data-defined types with one admission function (scope review D7) |
+| C15 | ARCHITECTURE §6.7: economy owns shifts, `shift(position, day)` | Only citizens use the hours | Working hours per facility type in `dayTemplates`, owned by `citizens` ([PR_8_PLAN.md](PR_8_PLAN.md) §2) |
 
 No Phase 1 decision depends on the open product questions U1–U7. Accepting ADR-001…029 remains a
 separate owner decision (O4).

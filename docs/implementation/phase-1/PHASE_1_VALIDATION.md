@@ -56,7 +56,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | P2 Capacity | random admit/leave sequences | occupancy ≤ capacity per role, never negative |
 | P3 Ledger conservation (A7-1) | random postings, including refusals | the sum of all balances is constant; per-account totals equal the postings |
 | P4 Bus riders | random boarding demand and capacities | riders conserved across stops; boarded ≤ capacity; FIFO respected |
-| P5 Needs | random rates and thresholds | the computed crossing time is the first whole second at or past the threshold |
+| P5 Needs | random rates and thresholds | the computed crossing time is the first millisecond at or past the threshold |
 | P6 Wake-up discipline | random event sequences in the citizens tests | every non-travelling citizen has exactly one pending wake-up; travelling citizens have none |
 | P7 Snapshot | save at random instants of random runs | restore + continue = an uninterrupted run (minute hashes) |
 
