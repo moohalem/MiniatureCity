@@ -412,13 +412,11 @@ Details: §6.1.
   - `city.map`: footways, footprints and types, stops and the route;
   - `city.now`: every facility with open and occupancy, travellers, and buses with their riders;
   - `city.citizen`: how one citizen is doing.
-- **PR 13, presentation and web.**
-  - `packages/presentation`: the Canvas 2D debug map. It asks `city.now` for each drawing.
-  - `apps/web`:
-    - runs the city modules;
-    - adds an inspector panel and follow: a client-side highlight, and the followed citizen's last decision
-      (candidates and scores) in a side channel that does not change the hash.
-  - One Playwright smoke test.
+- **PR 13, the map in the browser** ([PR_13_PLAN.md](PR_13_PLAN.md)), all in `apps/web`:
+  - it runs the city modules;
+  - a Canvas 2D map, which asks `city.now` for each drawing;
+  - an inspector panel. A selected person stays marked on the map, which is how to follow them;
+  - one Playwright smoke test.
 - **Dependencies.**
   - PR 12 after PR 10: people and buses have positions.
   - PR 13 after PR 12.
@@ -434,8 +432,7 @@ Details: §6.1.
     - the map draws;
     - the inspector shows a citizen;
     - follow highlights;
-    - there are no console errors;
-    - recreating the renderer mid-run leaves the hash unchanged (RA-4).
+    - there are no console errors.
 - **Acceptance.** The browser runs the district at 600× with achieved speed ≥ 95% of requested.
   Long tasks are reported.
 
@@ -487,7 +484,7 @@ Tests are proportional:
 | 10 | `mobility`: one bus route with capacity, boarding and alighting | M | mobility | 9 | Rider conservation and capacity property tests; save/load with riders aboard |
 | 11 | `citizens`: mode choice and denied-boarding reaction; E2E district day | S | citizens | 10 | E2E district day green on 3 seeds |
 | 12 | Questions for the map and the inspector | S | sim-host, mobility, citizens | 10 | Answers agree with the world; asking leaves the hash unchanged |
-| 13 | `presentation` debug map; web app with inspector and follow | M | presentation, apps/web | 12 | Playwright smoke; RA-4 renderer restart |
+| 13 | The city in the browser: map, inspector and follow | M | apps/web | 12 | Playwright smoke; 600× with ≥ 95% speed |
 | 14 | District determinism CI, `g1s` benchmarks, Phase 1 report | M | headless, tools, workflows, docs | 11, 13 | PR and nightly tiers green; report with M1 Pro numbers |
 
 **14 implementation PRs (PR 1–14)**, down from 17. PR 0 is already merged. How the old PRs map:
@@ -817,7 +814,7 @@ golden district hash is still `59587ac4`.
 
 ### 6.13 PR 12: what the browser can ask (M8)
 
-**Status:** in review.
+**Status:** merged. PR #48 was merged into `v3-development` on 2026-12-24 (`812fa64`).
 
 **Scope delivered.** As in [PR_12_PLAN.md](PR_12_PLAN.md) (#46): the questions `city.map`, `city.now` and
 `city.citizen`, answered from the read ports of the domains. The channel, the frame and their versions are unchanged.
