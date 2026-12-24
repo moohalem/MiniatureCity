@@ -706,6 +706,13 @@ export class Simulation {
     return Object.freeze(ctx);
   }
 
+  /** The read ports of a domain, for questions from outside. They change nothing. Call them between instants. */
+  readPorts<P extends PortGroup>(domain: string): P {
+    const ports = this.#ports.get(domain);
+    if (ports === undefined) throw new KernelError('state', `'${domain}' exposes no ports`);
+    return ports.read as P;
+  }
+
   /** Wraps a domain's ports once: read ports run read-only, request ports in the owner's scope (ADR-032). */
   #wrapPorts(domain: string, ports: DomainPorts): DomainPorts {
     const wrap = (group: 'read' | 'request', call: (name: string, fn: () => unknown) => unknown): PortGroup => {

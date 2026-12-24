@@ -811,3 +811,19 @@ golden district hash is still `59587ac4`.
 | # | Topic | Plan said | Done | Why |
 | --- | --- | --- | --- | --- |
 | P11-1 | Time of saving in the determinism test | 08:17:23.456, when people are on their way by bus | 08:10:23.456 | At 08:17:23 people wait for a bus, but nobody is aboard. At 08:10:23 there are both |
+
+### 6.13 PR 12: what the browser can ask (M8)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_12_PLAN.md](PR_12_PLAN.md) (#46): the questions `city.map`, `city.now` and
+`city.citizen`, answered from the read ports of the domains. The channel, the frame and their versions are unchanged.
+The golden district hash is still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P12-1 | `route` in `city.map` | The points of the bus route | The last point is the first one again | The world stores the way back, which the pack leaves out. Buses end their trip at the last stop |
+| P12-2 | `hunger` in `city.citizen` | In percent | 100 is full and 0 is starving. It is not rounded | It is the level that the domain stores. The page rounds it for display |
+| P12-3 | Audit test | A second, short run | 13 people, who are asked about from 21:10 to 21:25 | It is when one of them rides a bus. The audit is too slow for 100 people |

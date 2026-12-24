@@ -8,6 +8,7 @@ export type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InitContex
 export { CORE_PACK_ID, type MicroParticipant } from '@cityscape/contracts';
 export { corePackSchema } from './world.js';
 export { createCityModules } from './city.js';
+export { cityQueries, type CityCitizen, type CityMap, type CityNow, type MapPoint } from './city-queries.js';
 export {
   createSimulation,
   EXTRA_CHUNK_BASE,
@@ -52,7 +53,7 @@ export {
 // Kernel values an application needs to drive a run (apps import only sim-host, ARCHITECTURE §5.1).
 export { CommandLog, commandLogFromNdjson, DAY, HOUR, MINUTE, simTime, type SimTime } from '@cityscape/kernel';
 // Browser hosting (T8.1): the worker side and the main-thread client of the worker channel.
-export { SYSTEM_TIMERS, WORKER_QUERY_KINDS, WorkerHost, type HostTimers, type WorkerHostOptions, type WorkerHostState, type WorkerScope } from './worker-host.js';
+export { SYSTEM_TIMERS, WORKER_QUERY_KINDS, WorkerHost, type HostQuery, type HostTimers, type WorkerHostOptions, type WorkerHostState, type WorkerScope } from './worker-host.js';
 export { startWorker } from './worker-entry.js';
 export { WorkerClient, type CommandReply, type WorkerClientError, type WorkerClientHandlers, type WorkerClientState, type WorkerLike, type WorkerReady } from './worker-client.js';
 export { FRAME_HEADER_BYTES, SPEED_PRESETS, type FrameHeader, type QueryResponse, type SpeedPreset } from '@cityscape/protocol';

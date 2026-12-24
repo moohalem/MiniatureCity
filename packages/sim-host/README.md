@@ -11,6 +11,7 @@ city's domains (the toy domain lives in `@cityscape/testkit`).
 | File | Contents |
 | --- | --- |
 | `city.ts` | `createCityModules()`: the city's domains in construction order, new for each simulation |
+| `city-queries.ts` | `cityQueries(pack)`: what a page can ask about the city |
 | `config.ts` | `SimConfig` (format 1; the type is in `contracts`): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
 | `world.ts` | `corePackSchema` and the builder of the run's world from the `core` pack |
 | `simulation.ts` | `Simulation` (`createSimulation` / `restoreSimulation`): composition, `advanceTo`, housekeeping, state hash, `submit`, `save`, telemetry, invariant sampling |
@@ -131,6 +132,9 @@ await client.query('host.minuteHashes', { from: 0 }); // QueryResponse
 - Queries (read-only, work while paused and after a failure): `host.config`, `host.telemetry`,
   `host.stateHash`, `host.hashDetail {level: domains|stores|columns}`, `host.minuteHashes {from}`
   (the last `minuteHistory` minute checkpoints, default 1440; a load clears them).
+- `WorkerHostOptions.queries` adds questions, by kind. `cityQueries(pack)` has those about the city (ADR-036):
+  `city.map` (footways, buildings, bus route and stops), `city.now` (open places, people inside, travellers and
+  buses) and `city.citizen {citizen}`. They use the domains' read ports, which `Simulation.readPorts(domain)` gives.
 - A throw while building or advancing stops the worker: `error {fatal: true}`; later commands get
   `stopped`; queries still answer. The client rejects pending commands and reports `onError`.
 - `shutdown` → `closed` (last message); the client then terminates the worker.

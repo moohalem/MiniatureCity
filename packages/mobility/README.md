@@ -32,6 +32,7 @@ Things to know:
   Who comes in the same moment or later takes the next bus.
 - **A full bus** sends `boardingDenied` to everybody left behind. They keep their place in the queue, or `start`
   anew from the stop. After the last bus they must do so: nobody may wait for a bus that does not come.
+- **`buses`** has every bus on the road, with its position and riders.
 - **`options` is exact** unless a bus is full. It never counts on a bus of the next day.
 
 The tests with the real host are in `packages/sim-host/test/{mobility,bus}*.test.ts`, because a domain may not import

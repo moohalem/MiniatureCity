@@ -1,0 +1,106 @@
+/**
+ * What a page can ask about a city: the map, where everybody is now, and how one citizen is doing
+ * (ADR-036). The answers come from the read ports of the domains, so a question changes nothing.
+ * Coordinates are in metres. Facilities are world indexes, and citizens row indexes.
+ */
+import type { CitizensPorts, CitizenState } from '@cityscape/citizens';
+import type { EconomyPorts } from '@cityscape/economy';
+import type { FacilitiesPorts } from '@cityscape/facilities';
+import { KernelError } from '@cityscape/kernel';
+import type { MobilityPorts } from '@cityscape/mobility';
+import type { QueryArgs } from '@cityscape/protocol';
+import { CAPACITY_ROLES } from '@cityscape/world';
+import type { Simulation } from './simulation.js';
+import { unknownArguments } from './worker-host.js';
+
+export type MapPoint = { readonly x: number; readonly y: number };
+
+/** The answer to `city.map`. It never changes during a run. */
+export type CityMap = {
+  /** The two ends of each. */
+  readonly footways: readonly (readonly [MapPoint, MapPoint])[];
+  /** `type` is the id of the facility type in the `core` pack. */
+  readonly facilities: readonly { readonly type: string; readonly footprint: readonly MapPoint[] }[];
+  readonly route: readonly MapPoint[];
+  readonly stops: readonly MapPoint[];
+};
+
+/** The answer to `city.now`. */
+export type CityNow = {
+  /** Game time in ms. */
+  readonly now: number;
+  /** `inside` is the number of people. */
+  readonly facilities: readonly { readonly open: boolean; readonly inside: number }[];
+  /** Everybody on a journey, riders included. */
+  readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number }[];
+  /** Every bus on the road. `riders` are citizens. */
+  readonly buses: readonly { readonly trip: number; readonly x: number; readonly y: number; readonly riders: readonly number[] }[];
+};
+
+/** The answer to `city.citizen {citizen}`. */
+export type CityCitizen = Omit<CitizenState, 'household'> & {
+  /** The facility they are in. Missing during a journey. */
+  readonly place?: number;
+  /** What the household has, in cents. */
+  readonly money: number;
+};
+
+/** The answer to a question, or a text that says what is wrong with its arguments. */
+type Answer<T> = (sim: Simulation, args: QueryArgs) => T | string;
+
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+/** The questions for `WorkerHostOptions.queries`. `pack` is the `core` pack of the run. */
+export function cityQueries(pack: { readonly sections: { readonly facilityTypes: readonly { readonly id: string }[] } }): {
+  readonly 'city.map': Answer<CityMap>;
+  readonly 'city.now': Answer<CityNow>;
+  readonly 'city.citizen': Answer<CityCitizen>;
+} {
+  const map = ({ world }: Simulation): CityMap => {
+    if (world === undefined) throw new KernelError('state', 'this run has no world');
+    const node = (n: number): MapPoint => ({ x: world.nodeX(n), y: world.nodeY(n) });
+    const footways: [MapPoint, MapPoint][] = [];
+    for (const a of upTo(world.nodeCount)) world.forEachNeighbour(a, (b) => a < b && footways.push([node(a), node(b)]));
+    return {
+      footways,
+      facilities: upTo(world.facilityCount).map((f) => ({
+        type: pack.sections.facilityTypes[world.facilityType(f)]!.id,
+        footprint: upTo(world.footprintPointCount(f)).map((i) => ({ x: world.footprintX(f, i), y: world.footprintY(f, i) })),
+      })),
+      route: upTo(world.routePointCount).map((i) => ({ x: world.routeX(i), y: world.routeY(i) })),
+      stops: upTo(world.stopCount).map((stop) => node(world.stopNode(stop))),
+    };
+  };
+
+  const now = (sim: Simulation): CityNow => {
+    const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
+    const mobility = sim.readPorts<MobilityPorts['read']>('mobility');
+    const people = sim.readPorts<CitizensPorts['read']>('citizens').count();
+    return {
+      now: sim.now,
+      facilities: upTo(sim.world?.facilityCount ?? 0).map((f) => ({
+        open: facilities.isOpen(f),
+        inside: CAPACITY_ROLES.reduce((sum, role) => sum + facilities.occupancy(f, role), 0),
+      })),
+      travellers: upTo(people).flatMap((citizen) => {
+        const position = mobility.positionOf(citizen);
+        return position === undefined ? [] : [{ citizen, ...position }];
+      }),
+      buses: mobility.buses(),
+    };
+  };
+
+  const citizen = (sim: Simulation, { citizen: c }: QueryArgs): CityCitizen | string => {
+    const citizens = sim.readPorts<CitizensPorts['read']>('citizens');
+    if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
+    const { household, ...state } = citizens.describe(c);
+    const place = sim.readPorts<FacilitiesPorts['read']>('facilities').placeOf(c);
+    return { ...state, ...(place === undefined ? {} : { place }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household) };
+  };
+
+  return {
+    'city.map': (sim, args) => unknownArguments(args, []) ?? map(sim),
+    'city.now': (sim, args) => unknownArguments(args, []) ?? now(sim),
+    'city.citizen': (sim, args) => unknownArguments(args, ['citizen']) ?? citizen(sim, args),
+  };
+}

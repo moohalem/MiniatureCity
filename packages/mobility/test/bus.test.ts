@@ -68,6 +68,12 @@ describe('the timetable', () => {
     expect([clock(0, 0), at - 1, at, clock(0, 6, 20) + 109_999, clock(0, 6, 20) + 110_000].map((after) => t.nextTrip(0, 1, after))).toEqual([0, 1, 2, 2, undefined]);
   });
 
+  it('knows which buses are on the road, from the first stop until the last', () => {
+    const t = timetable({ headway: 2 });
+    // A trip takes 4 minutes. Trips start at 06:00, 06:02 and so on until 06:24.
+    expect([clock(0, 6) - 1, clock(0, 6), clock(0, 6, 4) - 1, clock(0, 6, 4), clock(0, 6, 28) - 1, clock(0, 6, 28)].map(t.onRoad)).toEqual([[], [0], [0, 1], [1, 2], [12], []]);
+  });
+
   it('must end before midnight', () => {
     expect(['23:55', '23:56'].map((last) => timetable({ weekend: ['23:55', last], headway: 1 }).endsBeforeMidnight)).toEqual([true, false]);
     expect(timetable({ weekday: ['23:56', '23:56'] }).endsBeforeMidnight).toBe(false);
