@@ -4,7 +4,7 @@
 
 **Spec:** PHASE_1_PLAN M6 and PR table row 8; PHASE_1_ARCHITECTURE §6 and §8; ADR-034 (D5).
 
-**Written against** `46403c1` and the approved PR 7 plan. It is checked against the PR 7 code before it is merged.
+**Written against** `v3-development` at `b664c2b`, with PR 7 merged.
 
 ## 1. Goal
 
@@ -114,7 +114,8 @@ It used the same hours and hunger rates, and an `early` of 5 to 15 minutes.
    largest random number.
 4. **The core pack is consistent:** every facility type with staff has working hours, and these and the school
    hours, minus `early`, lie within the opening hours on weekdays.
-5. **The real district for 7 days** (`packages/sim-host/test`, real host, full audit):
+5. **The real district for 7 days** (`packages/sim-host/test`, real host). It runs without the ownership audit, which
+   is too slow for days of 100 people in CI. Test 7 keeps the audit on:
    - everybody is asleep at 05:00 on Monday, and nobody leaves home;
    - everybody eats at least twice a day and sleeps 6 to 10 hours, both included. The first night does not count,
      because it starts at midnight, and neither does the one still running at the end;
@@ -123,7 +124,8 @@ It used the same hours and hunger rates, and an `early` of 5 to 15 minutes.
      `sim.pendingEvents` is the same as after the start, so there is no second one. The number of events of the
      other domains does not change while nobody walks.
 6. **Seeds:** the same seed gives the same hashes, another seed gives other days but the same people.
-7. **Save, load and continue** in the middle of a meal gives the same minute hashes as an uninterrupted run.
+7. **Save, load and continue** in the middle of a meal on the first morning gives the same minute hashes as an
+   uninterrupted run. This runs until 09:00, with the full audit.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`.
 

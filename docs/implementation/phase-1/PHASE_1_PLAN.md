@@ -771,7 +771,7 @@ households, and `households` in `packs/core` 0.4.0. The golden district hash is 
 
 ### 6.8 PR 7: walking (M5)
 
-**Status:** in review.
+**Status:** merged. PR #38 was merged into `v3-development` on 2026-12-24 (`b664c2b`).
 
 **Scope delivered.** As in [PR_7_PLAN.md](PR_7_PLAN.md) (#35): the `mobility` domain with journeys on foot, and
 the read port `placeOf` in `facilities`. The ports are exactly those of the plan. The golden district hash is
