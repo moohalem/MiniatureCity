@@ -231,13 +231,12 @@ Details: §6.1.
   - **Postings:** double entry in integer cents, kept in a postings table.
   - **Starting balances** come from the external account.
   - **Positions** are created at `init` from staff capacities, each with a wage from data.
-  - **Payroll:** weekly. Businesses pay wages, and offices and the school are funded from the
-    external account.
+  - **Payroll:** weekly. Businesses pay wages. The external account covers what a business cannot pay,
+    which for offices and the school is everything.
   - **Prices:** a fixed list by activity.
-  - **Ports:** `purchase` (refused only for insufficient funds), `balance`,
-    `discretionaryBudget`, `positionOf`, `hire`.
-  - **Message:** `WagesPaid`.
-  - **Invariant:** the sum of balances is constant.
+  - **Ports:** `openHousehold`, `hire`, `purchase` (refused only for insufficient funds), `price`,
+    `balance`, `discretionaryBudget`, `positionOf`.
+  - **Invariant:** the balances equal the postings, so their sum is always 0.
 - **Dependencies.** Both need PR 3. They are independent of each other.
 - **Out of scope.**
   - Capability modules and staffed opening.
@@ -275,7 +274,8 @@ Details: §6.1.
     - students get the nearest school seat with capacity;
     - workers are hired into the nearest open position through `economy.hire`, inside a request
       scope during `init`;
-    - starting savings come from the template.
+    - starting savings come from the template, through `economy.openHousehold`; each template has a worker
+      or enough savings to live on.
   - The `citizen` query is not added yet; it comes in PR 12.
 - **Dependencies.** PR 4 and PR 5.
 - **Out of scope.**
@@ -566,7 +566,7 @@ will be resubmitted with the simplified answers from the review (§3, ADR-032).
 | --- | --- |
 | `district` | worldgen |
 | `facilityTypes` | facilities |
-| `prices`, `wages` | economy |
+| `economy` (prices, wages, reserve) | economy |
 | `households`, `activities`, `needs`, `dayTemplates`, `decisions` | citizens |
 | `transit` | mobility |
 
@@ -724,7 +724,7 @@ the same in Node and in Chromium.
 
 ### 6.5 PR 4: facilities (M3)
 
-**Status:** implemented, in review.
+**Status:** merged. PR #30 was merged into `v3-development` by the owner on 2026-12-24 (`4b60f14`).
 
 **Scope delivered.** As in [PR_4_PLAN.md](PR_4_PLAN.md) (#29): the `facilities` domain, hours and activities in
 `packs/core` 0.2.0, `createCityModules()`, and the domain contract types in `contracts`. The golden district
