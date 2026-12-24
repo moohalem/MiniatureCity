@@ -52,7 +52,7 @@ that is fixed. `work`, `study` and `shop` follow in PR 9, when somebody does the
   the weekend without staff, because staffed opening is deferred (D7).
 - **Every start is at least 15 minutes after opening,** so nobody who comes early stands at a closed door.
 - **Refused by the schema:** a missing need or activity, a rate that is not a whole number from −10⁹ to 10⁹, a
-  percentage outside 0 to 100, a window that does not end after it starts, a bedtime before `getUp`, `early` in
+  percentage that is not a whole number from 0 to 100, a window that does not end after it starts, a bedtime before `getUp`, `early` in
   the wrong order, and a meal too small to bring hunger from 0 to above `urgent`.
 - **Refused at the start of a run:** a citizen whose workplace has no working hours.
 
@@ -138,9 +138,12 @@ break that PR 9 has to produce.
    hours, minus `early`, lie within the opening hours on weekdays.
 5. **The real district for 7 days** (`packages/sim-host/test`, real host, full audit):
    - everybody is asleep at 05:00 on Monday, and nobody leaves home;
-   - everybody sleeps 6 to 10 hours and eats at least twice a day;
+   - everybody sleeps 6 to 10 hours, both included, and eats at least twice a day. The first night does not
+     count for sleep, because it starts at midnight, and neither does the one still running at the end;
    - on a workday, everybody with work or school gets up `morning`, the walk and 5 to 15 minutes before it starts;
-   - invariants hold every minute, so every citizen always has exactly one wake-up.
+   - exactly one wake-up per citizen: every minute, the invariants hold, so each stored wake-up is pending, and
+     `sim.pendingEvents` is the same as after the start, so there is no second one. The number of events of the
+     other domains does not change while nobody walks.
 6. **Seeds:** the same seed gives the same hashes, another seed gives other days but the same people.
 7. **Save, load and continue,** during the planning at 03:10 and in the middle of a meal, gives the same minute
    hashes as an uninterrupted run.
@@ -149,14 +152,14 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
 ## 5. Corrections to the approved docs
 
-Made in the same PR as this plan. ADR-034 gets a clarification for the first two rows, which the owner accepts by
-merging this PR.
+Made in the same PR as this plan. ADR-034 gets a clarification for the first two rows. The owner decides on it
+in their own words before this PR is merged.
 
 | Was | Now | Why |
 | --- | --- | --- |
 | Needs from 0 to 10⁶, with rates per second | From 0 to 10⁹, with rates per millisecond | The rates are the same numbers. Closing a shop by command can happen at any millisecond, and the arithmetic stays exact there too |
 | Household supplies are a need with a rate, in PR 8 | Portions, counted in whole numbers, in PR 9 | A meal uses one portion, so nothing falls over time. Before anybody can shop, they would only run out |
-| Working hours not defined | In `dayTemplates`, by facility type | Economy knows who works where, and facilities when a place is open. When people work is part of their day |
+| Working hours not defined; ARCHITECTURE §6.7 gives them to economy, as `shift(position, day)` | In `dayTemplates`, by facility type | Economy knows who works where, and facilities when a place is open. Only citizens use the hours, as part of their day. Listed as C15 in PHASE_1_ARCHITECTURE §14 |
 | Table `agendaItem` | Table `agenda`, one row per citizen | A day has one night and at most one fixed duty |
 | Citizens store where they are | They ask `facilities.placeOf` | It is known there already |
 

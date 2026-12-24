@@ -417,7 +417,8 @@ sequenceDiagram
 
 - **Game time.** One honest game time (ADR-005), in integer ms. Speed changes only pacing.
 - **Whole seconds.** Durations computed from floats are rounded with one rule,
-  `ceilSeconds(x)`, so behavioural times are whole seconds.
+  `ceilSeconds(x)`, so walking times and planned times are whole seconds. The moment a need reaches a
+  limit is exact to the millisecond.
 - **Daily structure:**
   - planning at 03:00–03:30, staggered;
   - facilities open and close by their hours;
@@ -586,6 +587,7 @@ isolation and queries. A Canvas 2D map does that with no new dependency.
 | C12 | ARCHITECTURE §8: the world is "frozen" | Typed arrays cannot be frozen | Immutability by encapsulation plus re-hash checks (ADR-031) |
 | C13 | ARCHITECTURE §9: the world is "transferred" to the main thread | Transfer detaches the sender's buffers | Phase 1 sends a geometry copy; full world transfer is deferred (ADR-036) |
 | C14 | ADR-017: capability modules with a common interface | All Phase 1 facilities behave alike | Data-defined types with one admission function (scope review D7) |
+| C15 | ARCHITECTURE §6.7: economy owns shifts, `shift(position, day)` | Only citizens use the hours | Working hours per facility type in `dayTemplates`, owned by `citizens` ([PR_8_PLAN.md](PR_8_PLAN.md) §2) |
 
 No Phase 1 decision depends on the open product questions U1–U7. Accepting ADR-001…029 remains a
 separate owner decision (O4).
