@@ -56,8 +56,8 @@ With 20 places, a ride saves 3 to 4 minutes on average, and nobody is late.
 3. **The last bus:** with a capacity of 1 and a last departure in the afternoon, those left behind by it walk.
 4. **District week:** the checks of PR 9 stay. `sim.pendingEvents` counts one event for everybody on foot. People who
    wait or ride have none.
-5. **Determinism (E13):** two runs of the day give the same minute hashes. Saved at 08:17:23.456 and at a moment when
-   somebody rides, the run continues with the same hashes.
+5. **Determinism (E13):** two runs of the day give the same minute hashes. Saved at 08:17:23.456, when people
+   are on their way by bus, the run continues with the same hashes.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
