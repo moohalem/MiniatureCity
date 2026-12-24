@@ -1,36 +1,18 @@
 /**
- * `SimConfig`: the deterministic identity of a run (ARCHITECTURE.md §11, SIMULATION_DESIGN.md §6).
+ * `SimConfig` validation, canonical text and identity (ARCHITECTURE.md §11, SIMULATION_DESIGN.md §6).
+ * The type itself is in `contracts`, because the domain contract mentions it.
+ *
  * Same config + same snapshot or seed + same command log ⇒ the same run. It is written into every
  * snapshot header (and the log-file header, PR H); changing any field changes the identity.
  *
  * Host options that cannot change results (pacing, slice budgets, the ownership audit, the
  * far-queue bucket width, telemetry) are deliberately *not* part of it.
  */
-import { canonicalJson, err, KernelError, ok, xxhash32, utf8Encode, type DataPackRef, type DayOfWeek, type JsonValue, type Result } from '@cityscape/kernel';
+import { SIM_CONFIG_FORMAT, type PackPin, type SimConfig } from '@cityscape/contracts';
+import { canonicalJson, err, KernelError, ok, xxhash32, utf8Encode, type DataPackRef, type JsonValue, type Result } from '@cityscape/kernel';
 import { PACK_ID_PATTERN, PACK_VERSION_PATTERN } from '@cityscape/data';
 
-export const SIM_CONFIG_FORMAT = 1;
-
-/** A data pack the run is pinned to: id, version and pack hash (ADR-025, plan §9.4 G6). */
-export type PackPin = { readonly id: string; readonly version: string; readonly hash: number };
-
-export type SimConfig = {
-  readonly format: typeof SIM_CONFIG_FORMAT;
-  /** u32 run seed (keyed RNG, ADR-008). */
-  readonly seed: number;
-  /** City size preset name (Phase 1 worldgen); Phase 0 uses it as a label only. */
-  readonly sizePreset: string;
-  /** `canonical` ignores attention (CI, benchmarks); `attention` follows the camera (SIMULATION §6). */
-  readonly fidelity: 'canonical' | 'attention';
-  /** Day of week of day 0 (0 = Monday). */
-  readonly startDayOfWeek: DayOfWeek;
-  /** Data packs, sorted by id, ids unique. */
-  readonly dataPacks: readonly PackPin[];
-  /** Feature flags. */
-  readonly features: { readonly [flag: string]: boolean };
-  /** Per-domain settings, by domain name (each domain validates its own). */
-  readonly domains: { readonly [domain: string]: JsonValue };
-};
+export { SIM_CONFIG_FORMAT, type PackPin, type SimConfig };
 
 const KEYS = ['dataPacks', 'domains', 'features', 'fidelity', 'format', 'seed', 'sizePreset', 'startDayOfWeek'];
 const NAME = /^[a-z][A-Za-z0-9_]*$/;

@@ -5,6 +5,9 @@
  * touch comes through its contexts, scoped to that domain: its own stores (write), other stores
  * (read-only views), its own event, stream, message and command kinds, and the scheduler with its
  * own order class.
+ *
+ * The types live here, and not in `sim-host` that implements them, because every domain needs them
+ * and `sim-host` imports the domains.
  */
 import type {
   ArenaOptions,
@@ -29,10 +32,10 @@ import type {
   TableOptions,
   TableSchema,
 } from '@cityscape/kernel';
-import type { CommandKindSet, EventKindSet, MessageKindSet, StreamIdSet } from '@cityscape/contracts';
 import type { LoadedPack, SectionSchemas } from '@cityscape/data';
 import type { WorldView } from '@cityscape/world';
 import type { SimConfig } from './config.js';
+import type { CommandKindSet, EventKindSet, MessageKindSet, StreamIdSet } from './kinds.js';
 import type { MicroParticipant } from './micro.js';
 
 /** Problems found by `checkInvariants`; empty when the domain is consistent. */

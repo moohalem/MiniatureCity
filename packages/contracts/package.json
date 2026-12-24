@@ -2,7 +2,7 @@
   "name": "@cityscape/contracts",
   "private": true,
   "type": "module",
-  "description": "L0 contracts: domain names, same-time order classes, and the closed registries of event, stream, message and command kinds (ARCHITECTURE.md §5).",
+  "description": "Contracts: domain names, same-time order classes, the closed registries of event, stream, message and command kinds, and the domain contract (ARCHITECTURE.md §5).",
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -12,6 +12,8 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "@cityscape/kernel": "workspace:*"
+    "@cityscape/data": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*"
   }
 }

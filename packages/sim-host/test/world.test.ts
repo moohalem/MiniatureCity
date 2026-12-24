@@ -1,18 +1,15 @@
-import { readFileSync } from 'node:fs';
 import { definePackSchema, loadPack, type LoadedPack, type SectionSchemas } from '@cityscape/data';
 import { createSnapshotWriter, KernelError, MINUTE, readSnapshot, unwrap } from '@cityscape/kernel';
 import { CAPACITY_ROLES, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
-import { corePackSchema, createSimulation, restoreSimulation, validateSimConfig, type DomainModule, type SimConfig } from '../src/index.js';
+import { corePackSchema, createSimulation, restoreSimulation, type DomainModule } from '../src/index.js';
+import { CORE_TEXT as TEXT, loadCore, pinned } from './city-support.js';
 import { at, config, createProbe } from './support.js';
 
 /** The hash of the district in `packs/core/pack.json`. It changes only when the district does. */
 const DISTRICT_HASH = '59587ac4';
 
-const TEXT = readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8');
-const core = unwrap(loadPack(TEXT, corePackSchema));
-
-const pinned = (pack: LoadedPack<SectionSchemas>): SimConfig => unwrap(validateSimConfig({ ...config(), dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
+const core = loadCore();
 
 /** A busy domain, and one that reads the world in `register`. */
 function modules(): { list: DomainModule[]; world: () => WorldView | undefined } {

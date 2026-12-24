@@ -237,9 +237,15 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@cityscape/data':
+        specifier: workspace:*
+        version: link:../data
       '@cityscape/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@cityscape/world':
+        specifier: workspace:*
+        version: link:../world
 
   packages/data:
     dependencies:
@@ -252,6 +258,15 @@ importers:
 
   packages/facilities:
     dependencies:
+      '@cityscape/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@cityscape/world':
+        specifier: workspace:*
+        version: link:../world
       zod:
         specifier: 4.6.7
         version: 4.6.7

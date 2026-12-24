@@ -721,3 +721,19 @@ the same in Node and in Chromium.
 | P3-1 | A `core` pack loaded with another schema | Not specified | The host checks the pack against `corePackSchema` again and throws | `packs` does not carry the schema a pack was loaded with |
 | P3-2 | Copies of the register context (`{ ...ctx }`, as `--inject` makes) | Not specified | A copy keeps the world. Without a world, copying works and only reading `ctx.world` throws | Copying read the getter and threw in every run without a world |
 | P3-3 | Problems at the point that closes the route | Issues carry their path in the pack | They name `$.sections.district.route` | That point is not in the pack |
+
+### 6.5 PR 4: facilities (M3)
+
+**Status:** implemented, in review.
+
+**Scope delivered.** As in [PR_4_PLAN.md](PR_4_PLAN.md) (#29): the `facilities` domain, hours and activities in
+`packs/core` 0.2.0, `createCityModules()`, and the domain contract types in `contracts`. The golden district
+hash is still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P4-1 | Name of the message | `FacilityClosed` | `facilityClosed` | Kind names start with a lower-case letter (`NAME_PATTERN`) |
+| P4-2 | Event ids | Not specified | City domains number their events and streams from 100 × their order class + 1 (`facilities`: 3001) | All domains of a run share one id space |
+| P4-3 | Start of a run in the middle of a night | Not specified | The night before day 0 counts: a place open on Sunday until 02:00 is open on Monday at 00:00 | The hours hold for every day, also the one before the run |
