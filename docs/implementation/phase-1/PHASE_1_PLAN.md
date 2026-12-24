@@ -765,3 +765,17 @@ households, and `households` in `packs/core` 0.4.0. The golden district hash is 
 | # | Topic | Plan said | Done | Why |
 | --- | --- | --- | --- | --- |
 | P6-1 | How a domain imports another domain's ports | Not specified | `facilities` and `economy` also export `/ports`, and `citizens` imports only that | `citizens` is the first domain that uses others, and the dependency rules allow it only their `ports.ts` |
+
+### 6.8 PR 7: walking (M5)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_7_PLAN.md](PR_7_PLAN.md) (#35): the `mobility` domain with journeys on foot, and
+the read port `placeOf` in `facilities`. The ports are exactly those of the plan. The golden district hash is
+still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P7-1 | Where the tests of times, positions in the domain, and all pairs in the district live | Partly in `packages/mobility/test` | In `packages/sim-host/test`. `packages/mobility/test` checks routes, and points along them, on hand-made graphs | They need a running simulation or the district, and a domain may import neither |

@@ -20,7 +20,7 @@ Implementation proceeds PR by PR, each after its plan is reviewed. PR 0 to PR 6 
 | PR 4 implementation plan (approved) | [PR_4_PLAN.md](PR_4_PLAN.md) |
 | PR 5 implementation plan (approved) | [PR_5_PLAN.md](PR_5_PLAN.md) |
 | PR 6 implementation plan (approved) | [PR_6_PLAN.md](PR_6_PLAN.md) |
-| PR 7 implementation plan (in review) | [PR_7_PLAN.md](PR_7_PLAN.md) |
+| PR 7 implementation plan (approved) | [PR_7_PLAN.md](PR_7_PLAN.md) |
 
 ## In one paragraph
 

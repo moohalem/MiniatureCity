@@ -4,6 +4,7 @@ import { loadPack, type LoadedPack, type SectionSchemas } from '@cityscape/data'
 import type { DomainModule } from '@cityscape/contracts';
 import { createEconomy, POSTING_REASONS, type EconomyPorts } from '@cityscape/economy';
 import { createFacilities, type FacilitiesMessages, type FacilitiesPorts, type FacilityType } from '@cityscape/facilities';
+import { createMobility, type MobilityMessages, type MobilityPorts } from '@cityscape/mobility';
 import { DAY, HOUR, KernelError, MINUTE, unwrap } from '@cityscape/kernel';
 import { corePackSchema, createCityModules, createSimulation, restoreSimulation, validateSimConfig, type MinuteRecord, type SimConfig, type Simulation, type SimulationOptions, type StoreViews } from '../src/index.js';
 import { config, createScript } from './support.js';
@@ -27,6 +28,17 @@ export function placeIn(pack: CorePack, id: string): number {
   const i = pack.sections.district.facilities.findIndex((f) => f.id === id);
   if (i < 0) throw new Error(`no facility '${id}'`);
   return i;
+}
+
+/** Walking times in ms between all facilities with one entrance each, calculated without the domain's code (Floyd and Warshall). */
+export function walkTimes(pack: CorePack): number[][] {
+  const { nodes, edges, facilities } = pack.sections.district;
+  const index = (id: string): number => nodes.findIndex((n) => n.id === id);
+  const d = nodes.map((_, i) => nodes.map((_, j) => (i === j ? 0 : Infinity)));
+  for (const [a, b] of edges.map((e) => e.map(index) as [number, number])) d[a]![b] = d[b]![a] = Math.hypot(nodes[a]!.x - nodes[b]!.x, nodes[a]!.y - nodes[b]!.y);
+  nodes.forEach((_, via) => d.forEach((row) => row.forEach((_, j) => (row[j] = Math.min(row[j]!, row[via]! + d[via]![j]!)))));
+  const door = facilities.map((f) => index(f.entrances[0]!));
+  return door.map((a, f) => door.map((b, g) => (f === g ? 0 : Math.max(1, Math.ceil(d[a]![b]! / 1.35)) * 1000)));
 }
 
 /** The code of the `KernelError` that `fn` throws, or 'no error'. */
@@ -70,6 +82,7 @@ export interface City {
   readonly sim: Simulation;
   readonly facilities: FacilitiesPorts;
   readonly economy: EconomyPorts;
+  readonly mobility: MobilityPorts;
   /** Every `facilityClosed` message: `[time, facility]`. */
   readonly closed: [number, number][];
   readonly minutes: number[];
@@ -80,20 +93,34 @@ export interface City {
   balances(): number[];
 }
 
+/** What the script does at given times, and how the people answer the domains. */
+interface Play {
+  readonly steps: [number, () => void][];
+  /** For each person inside a place that closes. Without it, they leave. */
+  readonly onClosed?: (traveller: number, facility: number) => void;
+  readonly onArrived?: (traveller: number, facility: number) => void;
+}
+
 /**
- * A run of the city. When a place closes, the script sends everybody inside away, as `citizens` will.
- * `steps` gets the ports of `facilities` and `economy`; each step runs at its time, inside a handler.
+ * A run of the city. The script plays the people, as `citizens` will.
+ * `play` gets the ports of the domains; each step runs at its time, inside a handler.
  */
-function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [number, () => void][], domains: DomainModule[], start: (modules: DomainModule[], opts: SimulationOptions) => Simulation | Promise<Simulation>) {
+function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: MobilityPorts) => Play | Play['steps'], domains: DomainModule[], start: (modules: DomainModule[], opts: SimulationOptions) => Simulation | Promise<Simulation>) {
   let facilities!: FacilitiesPorts;
   let economy!: EconomyPorts;
+  let mobility!: MobilityPorts;
   let stores!: StoreViews;
   const closed: [number, number][] = [];
   const minutes: number[] = [];
-  const script = createScript(['facilities', 'economy'], (ctx) => {
+  const script = createScript(['facilities', 'economy', 'mobility'], (ctx) => {
     facilities = ctx.portsOf<FacilitiesPorts>('facilities');
     stores = ctx.stores;
     economy = ctx.portsOf<EconomyPorts>('economy');
+    mobility = ctx.portsOf<MobilityPorts>('mobility');
+    const plan = play(facilities, economy, mobility);
+    const { steps, onClosed, onArrived }: Play = Array.isArray(plan) ? { steps: plan } : plan;
+    script.steps = steps;
+    ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload }) => onArrived?.(payload.traveller, payload.facility));
     ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
       closed.push([ctx.clock.now, facility]);
       const occupants = ctx.stores.table('occupant');
@@ -101,9 +128,8 @@ function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [
       occupants.forEachLive((i) => {
         if (occupants.col('place').get(i) === facility + 1) inside.push(i);
       });
-      inside.forEach((traveller) => facilities.request.leave(traveller));
+      inside.forEach((traveller) => (onClosed ? onClosed(traveller, facility) : facilities.request.leave(traveller)));
     });
-    script.steps = steps(facilities, economy);
   });
   const opts: SimulationOptions = {
     packs: [pack],
@@ -123,19 +149,19 @@ function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [
     const t = stores.table('account');
     return Array.from({ length: t.count }, (_, i) => t.col('balance' as never).get(i));
   };
-  return { sim, facilities, economy, closed, minutes, stores, postings, balances };
+  return { sim, facilities, economy, mobility, closed, minutes, stores, postings, balances };
 }
 
 /** The domains that a script can act on. There are no citizens, because the script plays them. */
-const scripted = (): DomainModule[] => [createFacilities(), createEconomy()];
+const scripted = (): DomainModule[] => [createFacilities(), createEconomy(), createMobility()];
 
-export function createCity(pack: CorePack, steps: Parameters<typeof build>[1] = () => [], more: SimulationOptions = {}, startDayOfWeek = 0): City {
-  const city = build(pack, steps, scripted(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek), modules, { ...opts, ...more }));
+export function createCity(pack: CorePack, play: Parameters<typeof build>[1] = () => [], more: SimulationOptions = {}, startDayOfWeek = 0): City {
+  const city = build(pack, play, scripted(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
 
-export async function restoreCity(bytes: Uint8Array, pack: CorePack, steps: Parameters<typeof build>[1], domains = scripted()): Promise<City> {
-  const city = build(pack, steps, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, opts)));
+export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted()): Promise<City> {
+  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, opts)));
   return { ...city, sim: await city.sim };
 }
 
