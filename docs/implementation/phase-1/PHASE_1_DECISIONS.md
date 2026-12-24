@@ -346,8 +346,8 @@ Phase 1 travel times are deterministic functions of the world and the timetable.
 **Status.** Accepted by the owner on 2026-12-24 in the revised form (scope review D8). On the
 same day the owner accepted that the page asks for what it draws, and that the binary format waits
 for the 3D view (#46). The other differences follow from that and are listed in
-[PR_12_PLAN.md](PR_12_PLAN.md) §6. The map in `apps/web`, and an inspector without the last decision
-(which ADR-034 had too), were proposed with the PR 13 plan and wait for the owner's answer.
+[PR_12_PLAN.md](PR_12_PLAN.md) §6. Also on that day, the owner accepted that the map is in
+`apps/web`, and that the inspector does not show the last decision, which ADR-034 had too (#47).
 
 **Problem.** Phase 1 must be visible and inspectable without rendering shaping the simulation.
 Frames carry only a header (G5), and queries are host-only (G4).

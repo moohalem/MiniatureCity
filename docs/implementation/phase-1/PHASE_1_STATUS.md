@@ -96,7 +96,7 @@ listed here; GitHub is the source for them.
 ## 4. Next step
 
 1. **Technical Director:** review the PR 13 plan (#47).
-2. **Owner:** answer on leaving out the last-decision view and the `presentation` package. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
+2. **Owner:** nothing is waiting. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
    after its plan is reviewed and merged. Changes of design or scope still go to the owner.
 
 ## 5. Discrepancies between docs, code and CI
