@@ -91,14 +91,22 @@ export type FacilitiesPorts = {
 - **A traveller is a citizen's row index.** Citizens are never freed in Phase 1 (ADR-033), so it is stable.
 - **Whose home it is** is not checked here. Citizens own that fact and ask only for their own.
 
-**Closing.** `FacilityClosed{facility}` is sent whenever an open place closes. Facilities never move
-anybody: the occupants' owner reacts to the message and calls `leave`, so nobody is ever without a location
-(ARCHITECTURE §7.3). Until then the place is closed and still occupied, within the same instant.
-
 **Command.** `setFacilityOpen{facility, open}` changes the state now, and it lasts until the next scheduled
 opening or closing. An unknown facility and a place that is always open are ignored: closing somebody's home
 would leave them nowhere to go. Invalid commands are ignored rather than thrown, like the toy's `poke`,
 because they come from a client and must not stop the run.
+
+**Closing.** Scheduled changes and commands go through one function, so the cause makes no difference:
+
+| Change | Message |
+| --- | --- |
+| Open to closed, by schedule or by command | `FacilityClosed{facility}`, exactly once, also when nobody is inside |
+| Closed to closed, such as the scheduled closing after a manual one | None |
+| Any opening | None |
+
+Facilities never move anybody. The domain that owns the occupants subscribes to the message and calls `leave`
+for each of them, in the same instant, so nobody is ever without a location (ARCHITECTURE §7.3). Between the
+closing and that call, the place is closed and still occupied, and new entries get `closed`.
 
 **Invariant.** For every facility and role, the count equals the matching `occupant` rows and is at most the
 capacity. This also catches a count below zero.
@@ -133,29 +141,35 @@ A separate package for these types would work too, but it adds a package for two
    - each refusal of §2;
    - is it open, and when is the next change: weekday, weekend, closed days, overnight, Friday night into
      Saturday, Sunday night into Monday, and a run that starts on another day of the week.
-2. **A scripted test domain** in `testkit`: it runs given functions at given times inside its own handler, so
-   a test can call request ports as a real domain does. PR 5 and PR 7 can use it too.
-3. **Admission** (`packages/testkit/test`, real host, full audit):
+2. **A scripted test domain** in `packages/sim-host/test/support.ts`: it runs given functions at given times
+   inside its own handler, so a test can call request ports as a real domain does. PR 5 and PR 7 can use it
+   too.
+3. **Admission** (real host, full audit):
    - every result, per role; the order of the checks; entry exactly at opening and at closing time;
-   - each caller mistake throws;
-   - `FacilityClosed` empties a facility when the visitors react to it, in the same instant.
-4. **Property test:** random entries, exits, openings and closings against a simple model. After every step
+   - each caller mistake throws.
+4. **Closing with people inside,** once by schedule and once by command: one `FacilityClosed` arrives, the
+   scripted domain that owns the occupants calls `leave`, and the place is empty at the end of the same
+   instant. An entry in between gets `closed`. The scheduled closing after a manual one sends nothing.
+5. **Property test:** random entries, exits, openings and closings against a simple model. After every step
    the results and the counts match, and no count exceeds its capacity.
-5. **Command:** closing at 15:00 lasts until the next opening; ignored for a home and for an unknown
+6. **Command:** closing at 15:00 lasts until the next opening; ignored for a home and for an unknown
    facility; replaying the command log gives the same minute hashes.
-6. **The real district for 7 days:** every facility is open exactly as its hours say, checked each minute
+7. **The real district for 7 days:** every facility is open exactly as its hours say, checked each minute
    against the pack, with invariants on.
-7. **Save, load and continue** while places are occupied gives the same minute hashes as an uninterrupted run.
-8. **Data only** (AR6): a test pack with an added `bakery` type works without a code change.
-9. **Dependency fixtures:** `contracts → world` and `contracts → data` pass; `facilities → sim-host` and
-   `contracts → facilities` fail.
+8. **Save, load and continue** while places are occupied gives the same minute hashes as an uninterrupted run.
+9. **Data only** (AR6): a test pack with an added `bakery` type works without a code change.
+10. **Dependency fixtures:** `contracts → world` and `contracts → data` pass; `facilities → sim-host` and
+    `contracts → facilities` fail.
 
-`testkit` may import the domains, for the types in their `ports.ts`. Plus the usual full checks. Existing
-golden values must not change.
+**Where they live.** Tests 2 to 9 go in `packages/sim-host/test`. They need both the host and the domain, and
+`sim-host` is the package that puts the two together. Tests in `packages/facilities` cannot do it, because a
+domain may not import `sim-host`. `testkit` and its dependency rules stay as they are.
+
+Plus the usual full checks. Existing golden values must not change.
 
 ## 7. Corrections to the approved docs
 
-Made in the same PR as this plan, in PHASE_1_PLAN and PHASE_1_ARCHITECTURE:
+Made in the same PR as this plan:
 
 | Was | Now | Why |
 | --- | --- | --- |
@@ -163,9 +177,10 @@ Made in the same PR as this plan, in PHASE_1_PLAN and PHASE_1_ARCHITECTURE:
 | `findCandidates(activity, near, k)`, by walking distance | `placesFor(activity)`, in index order | Walking distances belong to mobility (PR 7), which facilities may not import. Citizens ask mobility for travel times anyway, and the district has at most three places per activity |
 | `minStaff`, "not used yet" | Not added | Data that nothing reads cannot be checked. Staffed opening adds it when it is built |
 | `createCityModules(config, packs)` | `createCityModules()` | See §5 |
+| Scenario tests of real domains in `packages/testkit` | In `packages/sim-host/test` | `testkit` may not import domains, and the host already may (§6). Also corrected in PHASE_1_VALIDATION |
 
-The PR 4 code changes `ARCHITECTURE.md` §5 (the arrows from `contracts`, and rule 4) together with the
-dependency rules.
+`ARCHITECTURE.md` §5 is updated here too: the arrows from `contracts` to `data` and `world`, and rule 4. The
+PR 4 code adds the matching dependency rules and fixtures.
 
 ## 8. Not included
 

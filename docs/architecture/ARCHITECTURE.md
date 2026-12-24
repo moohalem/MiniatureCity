@@ -141,8 +141,9 @@ packages/
   kernel/         infrastructure: ids, SimTime, DES scheduler, tick pipeline, keyed RNG, dmath,
                   SoA stores, message bus, command queue, serialization, invariants, logging
   data/           data-pack loader + JSON schemas (building types, activities, vehicles, events…)
-  contracts/      types only: handles, message kinds and payloads, imposition kinds, shared enums
-                  (lets domains exchange messages without importing each other)
+  contracts/      shared vocabulary: domain names, kind registries, message and imposition types, and
+                  the domain contract (DomainModule); lets domains exchange messages without
+                  importing each other
   world/          WorldDefinition (immutable) + WorldState overlays; geometry, spatial indexes
   worldgen/       generation pipeline stages + validators (produces WorldDefinition)
   environment/    calendar, weather, daylight, surface conditions
@@ -210,6 +211,7 @@ flowchart TB
   L2 --> CT
   P --> K
   CT --> K
+  CT --> D & W
 ```
 
 **Rules (checked by `dependency-cruiser` in CI):**
@@ -225,7 +227,9 @@ flowchart TB
    subscriber never imports the emitter.
 3. `presentation` and `ui` may import `world` (immutable definition types and static geometry
    data, for building meshes) and `protocol`. They may not import any L2 package.
-4. `kernel` imports nothing from the project. `protocol` and `contracts` import only `kernel` types.
+4. `kernel` imports nothing from the project. `protocol` imports only `kernel`. `contracts` imports
+   `kernel`, and from `data` and `world` only types, because the domain contract mentions packs and the
+   world (Phase 1 PR 4). `data` and `world` never import `contracts`.
 5. Lint bans in L0–L2: `Math.random`, `Date`, `performance`, `setTimeout`, DOM globals,
    `three`, transcendental `Math.*` functions (use `kernel/dmath`, ADR-009), iteration over
    `Map`/`Set` whose insertion order is not deterministic by construction (allowed only via

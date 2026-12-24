@@ -258,7 +258,7 @@ Details: §6.1.
     - refusal for insufficient funds.
   - Both: snapshot round trip and determinism. Facilities hours are tested with a scripted test
     domain as the visitor.
-- **Acceptance.** These are TypeScript scenario tests in `packages/testkit`:
+- **Acceptance.** These are TypeScript scenario tests in `packages/sim-host/test`:
   - every facility opens and closes per its hours over 7 days;
   - payroll is paid weekly;
   - the ledger balances every day.
@@ -489,7 +489,7 @@ Details: §6.1.
 Tests are proportional:
 
 - property tests only for real invariants: conservation, capacity, ledger, riders and snapshots;
-- scenarios are TypeScript tests in `packages/testkit`;
+- scenarios are TypeScript tests in `packages/sim-host/test`;
 - fake ports only where a domain is tested before its real dependency exists.
 
 | PR | Title | Size | Packages | Depends on | Completion criteria |

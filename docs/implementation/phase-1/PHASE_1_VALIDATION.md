@@ -24,9 +24,9 @@ No new test dependency is needed.
 | --- | --- | --- | --- |
 | Unit | Functions that carry rules: needs math, agenda, response curves, utility, Dijkstra, timetable expansion, admission, postings, opening hours | `packages/<domain>/test/*.test.ts` | every PR |
 | Property | The invariants of §3 | `packages/<domain>/test/*.property.test.ts` | every PR (short); nightly at `FC_NUM_RUNS=100000` |
-| Integration and scenario | Real domains composed through `createCityModules` with the audit `'always'`; scenario tests read state through queries and views, never internals | `packages/testkit/test/` | every PR (short); nightly (7 days) |
+| Integration and scenario | Real domains composed through `createCityModules` with the audit `'always'`; scenario tests read state through queries and views, never internals | `packages/sim-host/test/` | every PR (short); nightly (7 days) |
 | Determinism | §4 | `cityscape verify`, `tools/chrome-determinism`, Playwright | PR (district, 1 day); nightly (district, 7 days) |
-| Snapshot | Round trips, golden schema manifest per store, restore refusals | per domain, plus `packages/testkit/test/` | every PR |
+| Snapshot | Round trips, golden schema manifest per store, restore refusals | per domain, plus `packages/sim-host/test/` | every PR |
 | Performance | `g1s` suite (district) | `tools/bench` | smoke per PR; reference on the M1 Pro in PR 14 |
 | Browser | Debug map smoke, inspector, renderer restart | `apps/web/e2e/` | every PR (smoke) |
 
@@ -86,7 +86,7 @@ district workload.
 
 ---
 
-## 5. Scenario tests (TypeScript, `packages/testkit`)
+## 5. Scenario tests (TypeScript, `packages/sim-host/test`)
 
 ### 5.1 E2E: "a working weekday in the district"
 
