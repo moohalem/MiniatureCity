@@ -62,7 +62,11 @@ export class OwnershipAudit {
   readonly #readBefore: number[][][] = [];
   #readDepth = 0;
   readonly #after: number[] = [];
-  /** The last violation raised by a frame check, so outer frames can recognise and pass it on. */
+  /**
+   * The violation now unwinding from the frame check that raised it, so enclosing frames pass it on.
+   * Cleared as soon as it is known to have been caught (a frame opens, returns, or throws something
+   * else), so rethrowing the same error later does not skip a check.
+   */
   #raised: Error | undefined;
 
   constructor(registry: StoreRegistry, mode: AuditMode) {
@@ -134,6 +138,7 @@ export class OwnershipAudit {
    */
   readOnly<R>(fn: () => R): R {
     const sampled = this.#depth === 0 ? this.#every === 1 : this.#sampled;
+    this.#raised = undefined;
     this.#registry.enterReadOnly();
     this.#readDepth += 1;
     try {
@@ -156,9 +161,12 @@ export class OwnershipAudit {
     try {
       result = fn();
     } catch (e) {
-      if (this.#raised === undefined || e !== this.#raised) check({ cause: e });
+      if (this.#raised !== undefined && e === this.#raised) throw e;
+      this.#raised = undefined;
+      check({ cause: e });
       throw e;
     }
+    this.#raised = undefined;
     check();
     return result;
   }
@@ -169,6 +177,7 @@ export class OwnershipAudit {
   }
 
   #push(owner: string): Frame {
+    this.#raised = undefined;
     const frame = (this.#frames[this.#depth] ??= { owner, entered: [], before: [] });
     frame.owner = owner;
     frame.entered.length = 0;

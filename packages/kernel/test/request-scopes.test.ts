@@ -152,6 +152,48 @@ describe('request scopes', () => {
     expect(legal).toBe(boom);
   });
 
+  it.each(['directly', 'after a clean request', 'from a read'])('checks a later frame that rethrows a violation caught earlier in the call (%s)', (how) => {
+    const f = fixture();
+    const kept = f.c.col('v');
+    let first: unknown;
+    const e = thrown(() =>
+      f.audit.run('a', () => {
+        f.audit.request('c', () => f.set(f.c, 1)); // from here on the outer frame skips c
+        first = thrown(() => f.audit.request('b', () => f.set(f.idle, 1)));
+        if (how === 'after a clean request') f.audit.request('b', () => f.set(f.b, 1));
+        const breach = (): never => {
+          kept[0] = 9;
+          throw first as Error;
+        };
+        if (how === 'from a read') f.audit.readOnly(breach);
+        else f.audit.request('b', breach);
+      }),
+    );
+    expect(owner(first)).toEqual(['b', 'idle', 'rowIdle', 'v', ['a', 'b']]);
+    if (how === 'from a read') expect(e).toMatchObject({ name: 'ReadOnlyViolation', target: 'c.rowC.v' });
+    else expect(owner(e)).toEqual(['b', 'c', 'rowC', 'v', ['a', 'b']]);
+    expect((e as Error).cause).toBe(first);
+  });
+
+  it('checks an enclosing request that rethrows a violation after a nested request returned normally', () => {
+    const f = fixture();
+    let first: unknown;
+    const e = thrown(() =>
+      f.audit.run('a', () =>
+        f.audit.request('b', () => {
+          f.audit.request('c', () => {
+            first = thrown(() => f.audit.request('idle', () => f.set(f.c, 1)));
+          });
+          f.set(f.a, 2);
+          throw first as Error;
+        }),
+      ),
+    );
+    expect(owner(first)).toEqual(['idle', 'c', 'rowC', 'v', ['a', 'b', 'c', 'idle']]);
+    expect(owner(e)).toEqual(['b', 'a', 'rowA', 'v', ['a', 'b']]);
+    expect((e as Error).cause).toBe(first);
+  });
+
   it('refuses a request outside run', () => {
     const f = fixture();
     expect(thrown(() => f.audit.request('b', () => 1))).toMatchObject({ name: 'KernelError', code: 'state' });
