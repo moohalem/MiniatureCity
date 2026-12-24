@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { parseRunRecord, type Checkpoint } from '@cityscape/sim-host';
-import { browserRecordText, cliRunArgs, detailDifferences, districtHash, paramsFromEnv, type HarnessParams } from '../src/index.js';
+import { browserRecordText, cliRunArgs, detailDifferences, districtHashes, paramsFromEnv, type DistrictHashes, type HarnessParams } from '../src/index.js';
 
 /**
  * T8.2 / SD-2 / P0-9: the toy simulation run in a headless Chromium Web Worker (through the same
@@ -123,9 +123,9 @@ test('self-test: a deliberate browser-only divergence is reported with time, dom
   expect(c.errors).toEqual([]);
 });
 
-test('Chromium and Node build the same world from the core pack', async ({ page }) => {
+test('Chromium and Node build the same city from the core pack', async ({ page }) => {
   const text = readFileSync(join(root, 'packs/core/pack.json'), 'utf8');
   await openHarness(page);
-  const hash = await page.evaluate((t) => (window as unknown as { cityscapeDistrictHash(t: string): number }).cityscapeDistrictHash(t), text);
-  expect(hash).toBe(districtHash(text));
+  const hashes = await page.evaluate((t) => (window as unknown as { cityscapeDistrictHashes(t: string): DistrictHashes }).cityscapeDistrictHashes(t), text);
+  expect(hashes).toEqual(districtHashes(text));
 });
