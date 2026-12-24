@@ -45,7 +45,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Money coupled to behaviour (ADR-029) | wages, purchases and household budgets that change choices |
 | Immutable world + mutable domain state (ARCHITECTURE §8) | the world is hashed, regenerated and verified on load |
 | Determinism, snapshots, replay (ADR-008/009/023) | real domain state saved mid-journey and mid-ride |
-| Simulation/presentation separation | questions answered from read-only ports; a renderer that can be restarted without changing the hash |
+| Simulation/presentation separation | the map only asks questions, answered from read-only ports; asking leaves the hash unchanged |
 
 **Not in Phase 1.** Each item is left out deliberately (§3.2):
 
@@ -109,10 +109,10 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | **World** | An immutable world built from the authored `district` template: <ul><li>a pedestrian graph (CSR, node positions, edge lengths);</li><li>facilities with type, footprint, entrances and capacity per role;</li><li>one bus route as a polyline with stops.</li></ul>Also validation and a hash. No replicas, generation RNG or spatial indexes. |
 | **Facilities** | <ul><li>Data-defined types: activities offered, capacity per role, opening hours by day kind.</li><li>Occupancy by role and admission with refusal reasons.</li><li>Scheduled opening and closing.</li><li>`setFacilityOpen`.</li></ul> |
 | **Economy core** | <ul><li>Accounts: household, business and one external account.</li><li>Double-entry postings in integer cents, and starting balances.</li><li>Positions from staff capacity, weekly payroll.</li><li>Fixed prices, and purchases that refuse only for insufficient funds.</li></ul> |
-| **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Hunger as a fixed-point need, household supplies, and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li><li>The last decision kept for the followed citizen.</li></ul> |
+| **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Hunger as a fixed-point need, household supplies, and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li></ul> |
 | **Mobility** | Meso only: <ul><li>walk legs routed by Dijkstra;</li><li>one bus route with a headway timetable, fixed dwell, FIFO stop queues, capacity, boarding and alighting;</li><li>wait and ride legs, and a walk or walk+bus option per trip;</li><li>positions for the map.</li></ul> |
 | **Host and protocol** | <ul><li>Read and request ports, request scopes and the read-only context.</li><li>The world lifecycle.</li><li>Three questions for the map and the inspector.</li></ul> |
-| **Presentation** | `packages/presentation` with a Canvas 2D debug map. `apps/web` shows the map, clock, inspector and follow. |
+| **Presentation** | `apps/web` shows a Canvas 2D debug map, the clock, an inspector and follow. |
 | **Tooling** | <ul><li>TypeScript scenario tests.</li><li>`run`/`verify` and Chrome equivalence on the district.</li><li>The `g1s` suite at district size.</li></ul> |
 
 ### 3.2 Deferred, and where each item goes
@@ -140,10 +140,8 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 ```mermaid
 flowchart LR
   subgraph Main["Browser main thread"]
-    WEB["apps/web\n(clock, controls, inspector)"]
-    PRES["presentation\ndebug map (Canvas 2D)"]
+    WEB["apps/web\n(debug map in Canvas 2D, clock,\ncontrols, inspector)"]
     CLIENT["WorkerClient"]
-    WEB --> PRES
     WEB --> CLIENT
   end
   subgraph Worker["Simulation worker (one thread)"]
@@ -173,8 +171,8 @@ flowchart LR
   - builds the world;
   - constructs the domains in dependency order and wires their ports;
   - is the only code that calls the advance loop.
-- **Presentation imports.** `presentation` imports only `protocol`. It never imports a domain or
-  `world`; it receives map geometry as plain data.
+- **The page** imports only `sim-host`. It never imports a domain or `world`; it receives the map as
+  plain data. The `presentation` package comes with the 3D view.
 
 ---
 
@@ -297,7 +295,6 @@ flowchart TB
   WG --> D["data"]
   W --> K["kernel"]
   HOST["sim-host"] --> CIT & MOB & FAC & ECO & WG
-  PRES["presentation"] --> P["protocol"]
 ```
 
 Every arrow already exists in `.dependency-cruiser.cjs` except `worldgen → data` (G7, ADR-031; added in
@@ -336,9 +333,6 @@ Phase 1 builds only what this behaviour uses.
 - flexible windows filled by projected needs;
 - feasibility rescheduling;
 - a reusable trace component.
-
-The inspector shows the followed citizen's last decision (candidates and scores) from a side
-channel that never affects the state hash.
 
 ### 6.2 Decision triggers
 
@@ -514,18 +508,14 @@ its thousands of people. Details: [PR_12_PLAN.md](PR_12_PLAN.md).
 
 ### 12.2 What the renderer shows
 
-`packages/presentation` holds:
+`apps/web` shows ([PR_13_PLAN.md](PR_13_PLAN.md)):
 
 - a Canvas 2D map with pedestrian edges, the route, stops, facility footprints coloured by type
   with the number of people inside, buses with their number of riders, and travellers as dots;
-- the followed citizen highlighted.
-
-`apps/web` adds:
-
+- the followed citizen highlighted;
 - the clock and speed controls (existing);
-- an inspector panel, with plain-text query results;
-- follow: a client-side highlight, plus the host setting that keeps the followed citizen's last
-  decision. It is not a domain command and not part of the state hash.
+- an inspector panel, with plain-text query results. Following is a selection on the page that the
+  simulation does not know about.
 
 ### 12.3 Why not Three.js now
 
@@ -534,8 +524,7 @@ questions. A Canvas 2D map does that with no new dependency.
 
 ### 12.4 Commands from the client
 
-- **Host-level** (not logged, hash-neutral): `setSpeed`, `pause`, `resume`, `save`, `load`,
-  `follow`.
+- **Host-level** (not logged, hash-neutral): `setSpeed`, `pause`, `resume`, `save`, `load`.
 - **Domain command** (logged): `setFacilityOpen{facility, open}`.
 
 ---
@@ -551,7 +540,7 @@ questions. A Canvas 2D map does that with no new dependency.
 | Bus | Integer-second headway timetable; FIFO queues; fixed dwell |
 | Snapshots | CSSNAP; world rebuilt and hash-verified |
 | Commands | Command log; `-0` refused (PR 0) |
-| Questions, rendering, follow side channel | Not deterministic by design; tests assert that they leave the state hash unchanged |
+| Questions and rendering | Not deterministic by design; tests assert that they leave the state hash unchanged |
 | Identifiers | Handles; long-lived rows never freed (invariant) |
 
 ---

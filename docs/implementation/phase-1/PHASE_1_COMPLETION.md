@@ -30,7 +30,7 @@ Phase 1 is complete only when:
 
 | # | Requirement | Evidence |
 | --- | --- | --- |
-| AR1 | Packages `world`, `worldgen`, `facilities`, `economy`, `citizens`, `mobility` and `presentation` exist with the dependency edges of PHASE_1_ARCHITECTURE §5.3. Depcruise is clean, and `worldgen → data` is the only new edge | `pnpm deps`; fixtures |
+| AR1 | Packages `world`, `worldgen`, `facilities`, `economy`, `citizens` and `mobility` exist with the dependency edges of PHASE_1_ARCHITECTURE §5.3. Depcruise is clean, and `worldgen → data` is the only new edge | `pnpm deps`; fixtures |
 | AR2 | Cross-domain changes happen only through request ports in request scopes, messages or commands. Read ports and queries are read-only. The audit (`'always'`) reports zero violations across the E2E test | Integration tests |
 | AR3 | Every domain store is serialized, hashed and invariant-checked. Restore rebuilds and verifies the world hash | Snapshot tests |
 | AR4 | No per-step citizen updates: zero micro steps, and every non-travelling citizen has exactly one pending wake-up | Telemetry; wake-up test |
@@ -48,7 +48,7 @@ Phase 1 is complete only when:
 | T2 | Determinism tests of PHASE_1_VALIDATION §4 green: the PR tier on every PR, the nightly tier on the final commit |
 | T3 | The E2E "district day" test (PHASE_1_VALIDATION §5.1) green on 3 seeds; the 7-day test nightly |
 | T4 | Snapshot tests of PHASE_1_VALIDATION §7 green, including saves with riders aboard |
-| T5 | Browser smoke and the renderer-restart test green |
+| T5 | Browser smoke green |
 | T6 | All Phase 0 tests, checks and benchmarks still green (the toy domain remains the kernel fixture) |
 
 ## 4. Required performance (M1 Pro reference, gate G1s)
@@ -117,7 +117,7 @@ Product questions U1–U7 are not needed for Phase 1.
    everyone at one shop, refusal loops. It is mitigated by:
    - departures that vary with the walk and by chance;
    - softmax variety;
-   - the inspector's last-decision view;
+   - the inspector;
    - E2E plausibility assertions;
    - tuning only in data.
 5. **What would make the architecture hard to extend:**

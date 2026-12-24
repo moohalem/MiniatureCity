@@ -50,7 +50,7 @@ longest: citizens ↔ facilities ↔ mobility ↔ economy under single-owner sta
 
 - **One district**, about 100 citizens.
 - **Domains:** `world`, `worldgen` (district builder only), `facilities`, `economy`, `citizens` and
-  `mobility`, plus `presentation` (debug map).
+  `mobility`, plus the debug map in `apps/web`.
 - **Day kinds** come from `ClockView.dayKind` (weekday or weekend).
 - **No `environment` domain** in Phase 1: no holidays, `DayStarted` or daylight.
 - **No 1k/10k presets, gates or nightly scale runs.** They move to the world-generation phase
@@ -268,7 +268,6 @@ fixed: scheduling, the needs representation, and how much agenda machinery to bu
   time, so they are not stored, and there is no transition table. (This and the straight lines:
   [PR_9_PLAN.md](PR_9_PLAN.md) §5, accepted by the owner on 2026-12-24; before: response curves, and a
   table of `AtPlace{Performing, Deciding}` and `Travelling{OnJourney, AwaitingEntry}`.)
-- **Debugging.** The last decision of the followed citizen is kept in a hash-neutral side channel.
 
 **Deferred.**
 
@@ -281,8 +280,8 @@ fixed: scheduling, the needs representation, and how much agenda machinery to bu
 **Reversibility.** Medium. The wake-up discipline and needs are internal to citizens, but they shape
 snapshots and tests.
 
-**Risks.** Behavioural tuning (R1). As mitigation: the inspector's last-decision view, the
-scenario metrics, and tuning through data.
+**Risks.** Behavioural tuning (R1). As mitigation: the inspector, the scenario metrics, and
+tuning through data.
 
 ---
 
@@ -347,7 +346,8 @@ Phase 1 travel times are deterministic functions of the world and the timetable.
 **Status.** Accepted by the owner on 2026-12-24 in the revised form (scope review D8). On the
 same day the owner accepted that the page asks for what it draws, and that the binary format waits
 for the 3D view (#46). The other differences follow from that and are listed in
-[PR_12_PLAN.md](PR_12_PLAN.md) §6.
+[PR_12_PLAN.md](PR_12_PLAN.md) §6. The map in `apps/web`, and an inspector without the last decision
+(which ADR-034 had too), were proposed with the PR 13 plan and wait for the owner's answer.
 
 **Problem.** Phase 1 must be visible and inspectable without rendering shaping the simulation.
 Frames carry only a header (G5), and queries are host-only (G4).
@@ -363,12 +363,13 @@ Frames carry only a header (G5), and queries are host-only (G4).
 
   The main thread builds no `WorldView`.
 - **Frames** keep the header only (time and speed).
-- **Renderer.** A Canvas 2D debug map in `packages/presentation`. `apps/web` adds an inspector and follow.
+- **Renderer.** A Canvas 2D debug map in `apps/web`, with an inspector and follow. The `presentation`
+  package comes with the 3D view.
 - **Browser tests.** One Playwright smoke test:
   - the map draws;
   - the inspector answers;
   - there are no console errors;
-  - a renderer restart and questions asked or not leave the hash unchanged.
+  - questions asked or not leave the hash unchanged (tested in Node, PR 12).
 
 **Deferred.**
 

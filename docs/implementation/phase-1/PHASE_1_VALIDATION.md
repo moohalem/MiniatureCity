@@ -28,7 +28,7 @@ No new test dependency is needed.
 | Determinism | §4 | `cityscape verify`, `tools/chrome-determinism`, Playwright | PR (district, 1 day); nightly (district, 7 days) |
 | Snapshot | Round trips, golden schema manifest per store, restore refusals | per domain, plus `packages/sim-host/test/` | every PR |
 | Performance | `g1s` suite (district) | `tools/bench` | smoke per PR; reference on the M1 Pro in PR 14 |
-| Browser | Debug map smoke, inspector, renderer restart | `apps/web/e2e/` | every PR (smoke) |
+| Browser | Debug map smoke, inspector | `apps/web/e2e/` | every PR (smoke) |
 
 Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 
@@ -71,7 +71,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | D3 Save/load mid-run | district, saved at 08:10:23.456 (riders aboard) and at random instants | PR | minute hashes after load equal an uninterrupted run |
 | D4 Command-log replay | district with `setFacilityOpen` | PR | replay equals the live run |
 | D5 Paced vs headless | district at 5×, 600× and headless | PR | identical hashes |
-| D6 Side channels | follow on/off, questions asked or not, renderer restarted | PR | identical hashes |
+| D6 Side channels | questions asked or not | PR | identical hashes |
 | D9 Node vs Chromium | district, 1 game day in a worker | nightly (PR: 2 game hours) | identical minute hashes |
 | D10 Long run | district, 7 game days | nightly | identical across 2 processes; save/load at day 3 12:00 |
 | D11 Cross-CPU | x86-64 CI vs macOS arm64 CI (existing nightly matrix) | nightly | identical world hash and day-1 final hash |
@@ -172,6 +172,6 @@ gate.
 
 - **State equivalence.** D9 (Node vs Chromium worker) compares every minute hash.
 - **Host equivalence.** Paced `WorkerHost` vs headless `NodeHost` (D5).
-- **Presentation isolation.** Questions, follow and renderer on/off or restart (D6).
+- **Presentation isolation.** The page only asks questions, and asking changes nothing (D6).
 - **Browser responsiveness.** At 600× on the district, achieved speed ≥ 95% of requested
   (mandatory). Main-thread long tasks are reported.
