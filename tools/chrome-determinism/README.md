@@ -7,7 +7,7 @@ CLI.
 How the check works (`e2e/determinism.spec.ts`, Playwright project `chrome-determinism`):
 
 1. `node apps/headless/dist/src/main.js run --seed S --agents N --minutes M --record node.ndjson`.
-2. The harness page (`index.html`, `src/page.ts`) starts `src/toy-worker.ts` with the same
+2. The harness page (`index.html`, `src/page.ts`) starts `src/worker.ts` with the same
    parameters (worker `name` = JSON), which simulates unpaced to `M` minutes (`runUntil`) and
    keeps every minute checkpoint. The page returns the worker's config, checkpoints and final
    column-level hash detail.
@@ -20,7 +20,7 @@ How the check works (`e2e/determinism.spec.ts`, Playwright project `chrome-deter
 A self-test makes the browser run diverge on purpose (one toy `poke` command) and checks that the
 report names the minute, domain, store and column.
 
-A third test builds the world of `packs/core/pack.json` in the page and in Node and compares the world
+Another test compares a Monday of the city (`--city`, seed 1) in the same way. The last one builds the world of `packs/core/pack.json` in the page and in Node and compares the world
 hashes. The golden value is in `packages/sim-host/test/world.test.ts`.
 
 | Variable | Default | |

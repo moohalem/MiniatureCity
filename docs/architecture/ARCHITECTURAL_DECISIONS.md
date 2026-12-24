@@ -36,10 +36,17 @@ a new ADR that references it.
 | 027 | One simulation thread; parallelism only for pure queries | Proposed |
 | 028 | Shared plans as owned commitments | Proposed |
 | 029 | Economy as a double-entry domain with no outgoing domain dependencies | Proposed |
+| [030](../implementation/phase-1/PHASE_1_DECISIONS.md) | Phase 1 is a living-district vertical slice | Accepted (2026-12-24) |
+| [031](../implementation/phase-1/PHASE_1_DECISIONS.md) | World source: one authored district, deterministic builder, regenerate-and-verify | Accepted (2026-12-24) |
 | 032 | Cross-domain ports and request scopes under the ownership audit | Accepted (2026-12-24) |
+| [033](../implementation/phase-1/PHASE_1_DECISIONS.md) | Persistent external identifiers separate from handles | Withdrawn for Phase 1 (2026-12-24) |
+| [034](../implementation/phase-1/PHASE_1_DECISIONS.md) | Citizen behaviour: agenda and utility, one wake-up, fixed-point needs | Accepted (2026-12-24) |
+| [035](../implementation/phase-1/PHASE_1_DECISIONS.md) | Phase 1 mobility: meso walking and one functional bus route | Accepted (2026-12-24) |
+| [036](../implementation/phase-1/PHASE_1_DECISIONS.md) | Simulation-to-client contract for Phase 1 | Accepted (2026-12-24) |
+| [037](../implementation/phase-1/PHASE_1_DECISIONS.md) | Economy core is part of Phase 1 | Accepted (2026-12-24) |
 
-ADR-030, 031 and 033–037 are recorded in `../implementation/phase-1/PHASE_1_DECISIONS.md`; each accepted
-one is appended here by the PR that first depends on it.
+The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
+[PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
 
 ---
 

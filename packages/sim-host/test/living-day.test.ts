@@ -6,8 +6,9 @@
 import type { Activity } from '@cityscape/citizens';
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, editedCore, loadCore, placeIn, restoreDistrict, walkTimes, type City } from './city-support.js';
-import { activityOf, cell, dutyOf, follow, homeOf, legOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
+import { createSimulation, loadCity } from '../src/index.js';
+import { clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, restoreDistrict, walkTimes, type City } from './city-support.js';
+import { activityOf, cell, dutyOf, follow, homeOf, legOf, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes a day several times slower. */
 const SLOW = 60_000;
@@ -152,7 +153,7 @@ describe('a place closed by command', () => {
   const goingTo = (city: City, facility: number): number[] => PEOPLE.filter((c) => activityOf(city, c) === 'walk' && city.stores.table('journey').col('facility' as never).get(c) === facility);
   const insideOf = (city: City, facility: number): number[] => PEOPLE.filter((c) => city.facilities.read.placeOf(c) === facility);
 
-  it('the café at lunch: all leave or are refused, and still eat', () => {
+  it('the café at lunch: all leave or are refused, and still eat, also in a replay of the commands', () => {
     const city = createDistrict(core, FAST);
     let minute = minutesOf(12);
     const guests = (): number[] => insideOf(city, cafe).filter((c) => dutyOf(core, city, c)?.place !== cafe);
@@ -164,6 +165,9 @@ describe('a place closed by command', () => {
     expect(insideOf(city, cafe)).toEqual([]);
     const done = follow(city, minute + 120, () => expect(insideOf(city, cafe)).toEqual([]));
     for (const c of [...comers, ...eaters]) expect(done[c]!.some(({ activity }) => activity === 'eat')).toBe(true);
+    const replay = createDistrict(core, { ...FAST, replay: city.sim.commandLog });
+    replay.sim.advanceTo(city.sim.now);
+    expect(replay.minutes).toEqual(city.minutes);
   }, SLOW);
 
   it('grocery A in the afternoon: whoever is refused there goes straight to another shop', () => {
@@ -250,13 +254,14 @@ it('is the same day again, also when it is saved and loaded with people on the b
   expect(rest.minutes).toEqual(whole.minutes.slice(minutesOf(8, 10), minutesOf(9)));
 }, SLOW);
 
-it('keeps to the ownership rules, in a small district until after lunch', () => {
-  const pack = editedCore(({ households }) => {
-    for (const h of households) h['count'] = 1;
-  });
-  const city = createDistrict(pack);
-  city.sim.advanceTo(simTime(clock(0, 14)));
-  expect(city.stores.table('citizen').count).toBe(13);
-  expect(city.minutes).toHaveLength(14 * 60);
-  expect(msOfDay('14:00')).toBe(city.sim.now);
+it('keeps to the ownership rules for a whole Monday, and ends it in the state that every machine must reach', () => {
+  const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
+  const sim = createSimulation(config, modules(), { ...simulation, audit: 'always' });
+  const world = sim.world!.hash;
+  sim.advanceTo(simTime(DAY));
+  expect(sim.telemetry()).toMatchObject({ microSteps: 0, minutes: 24 * 60 });
+  expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
+  expect(sim.world!.hash).toBe(world);
+  // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('00ebf7ca');
 }, SLOW);

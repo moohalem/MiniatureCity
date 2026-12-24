@@ -13,7 +13,7 @@ import { buildRun, parseSpec, SPEC_HELP, SPEC_OPTIONS, specArgs } from './spec.j
 
 export const PROBE_HELP = `cityscape probe [run options] --at <t1,t2,…> [--detail <level>]
 
-Reruns the toy simulation and prints its hashes at the given game times (ms, increasing) as an
+Reruns the toy or the city and prints its hashes at the given game times (ms, increasing) as an
 NDJSON run record. A checkpoint at t is the state after the whole instant t (as advanceTo(t)).
 
 ${SPEC_HELP}

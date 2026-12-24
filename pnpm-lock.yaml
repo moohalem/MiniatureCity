@@ -432,9 +432,6 @@ importers:
 
   tools/chrome-determinism:
     dependencies:
-      '@cityscape/data':
-        specifier: workspace:*
-        version: link:../../packages/data
       '@cityscape/sim-host':
         specifier: workspace:*
         version: link:../../packages/sim-host

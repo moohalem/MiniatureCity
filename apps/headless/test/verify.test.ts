@@ -79,6 +79,13 @@ describe('verify --determinism', () => {
     expect(text.text).toContain('[pass] cross-process: 2 separate Node processes vs run A (12 minute hashes compared)');
   }, SLOW);
 
+  it('passes for the city, over a morning and over a fault before the save', async () => {
+    const report = await verifyDeterminism(small({ spec: parseSpec({ city: true, seed: '1', inject: '25200000:citizen.hunger@7' }, dir), until: 9 * HOUR, saveAt: 8 * HOUR + 12_345 }));
+    expect(report.checks.map((c) => [c.name, c.pass, c.compared])).toEqual([['same-process', true, 540], ['cross-process', true, 1080], ['save-load', true, 540]]);
+    expect(report).not.toHaveProperty('agents');
+    expect(formatReport(report)).toContain('seed 1, the city, config');
+  }, SLOW);
+
   it('detects an injected divergence in the same process, at the first divergent minute', async () => {
     const r = await verifyDeterminism(small({ sameProcessVariant: parseSpec({ agents: '1000', inject: FAULT }, dir) }));
     expect(r.pass).toBe(false);

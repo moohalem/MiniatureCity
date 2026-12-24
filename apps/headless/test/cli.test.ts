@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MINUTE, parseRunRecord, simTime } from '@cityscape/sim-host';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildRun, BENCH_SUITES, clock, compareTrails, hex, injectFault, main, median, parseFault, parseSpec, parseTimes, specArgs, specModules, UsageError, type Io } from '../src/index.js';
+import { buildRun, BENCH_SUITES, clock, compareTrails, hex, injectFault, main, median, parseFault, parseSpec, parseTimes, specArgs, specRun, UsageError, type Io } from '../src/index.js';
 
 const SLOW = 300_000;
 let dir: string;
@@ -93,10 +93,20 @@ describe('cityscape run', () => {
     expect(() => parseFault('x')).toThrow(UsageError);
     expect(() => parseFault('1:a.b@99999999999999999999')).toThrow('out of range');
     const spec = parseSpec({ agents: '10', inject: '0:toyAgent.energy@50' }, dir);
-    const bad = injectFault(specModules(spec), parseFault('0:toyAgent.energy@50'));
+    const bad = injectFault(specRun(spec).modules(), parseFault('0:toyAgent.energy@50'));
     expect(bad.fault.spec.row).toBe(50);
     expect(specArgs(spec)).toEqual(['--seed', '42', '--agents', '10', '--inject', '0:toyAgent.energy@50']);
   });
+
+  it('runs the city (--city), where a fault changes the result', async () => {
+    const day = json((await cli('run', '--city', '--seed', '1', '--hours', '24')).text);
+    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '00ebf7ca', telemetry: { microSteps: 0, minutes: 1440 } });
+    expect(day).not.toHaveProperty('agents');
+    // One more meal in a household's kitchen.
+    const hurt = json((await cli('run', '--city', '--seed', '1', '--hours', '24', '--invariants', '60', '--inject', '36000000:household.portions@2')).text);
+    expect(hurt['fault']).toMatchObject({ domain: 'citizens' });
+    expect(hurt['stateHash']).not.toBe(day['stateHash']);
+  }, SLOW);
 
   it('reports simulation errors with exit code 1 (invariants broken by an injected fault)', async () => {
     const r = await cli('run', ...SMALL, '--inject', '60000:toyAgent.pings@1', '--invariants', '1');
@@ -120,6 +130,10 @@ describe('cityscape run', () => {
       [['run', '--speed', '7'], '--speed must be one of'],
       [['run', '--bogus'], "Unknown option '--bogus'"],
       [['run', 'extra'], "unexpected argument 'extra'"],
+      [['run', '--city', '--agents', '5'], '--agents is for the toy, not for --city'],
+      [['verify', '--determinism', '--city', '--no-micro'], '--no-micro is for the toy'],
+      [['probe', '--city', '--at', '1', '--synthetic-rows', '5'], '--synthetic-rows is for the toy'],
+      [['run', '--city', '--log', 'x.ndjson'], '--log is for the toy'],
       [['run', '--log', 'missing.ndjson'], 'cannot read --log'],
       [['run', '--log', 'bad.ndjson'], 'line 1'],
       [['run', '--inject', 'soon:x'], '--inject must look like'],

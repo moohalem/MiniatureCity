@@ -2,16 +2,18 @@
  * Run specifications: the options that define a reproducible headless run, how they are parsed
  * from and written back to command-line arguments, and how a run is built from them.
  *
- * A spec fixes everything that decides the run's state: seed, toy settings, synthetic stores, the
- * replayed command log and an optional injected fault. Duration and output options are not part of
+ * A spec fixes everything that decides the run's state: seed, the city or the toy with its settings,
+ * synthetic stores, the replayed command log and an optional injected fault. Duration and output options are not part of
  * it. `specArgs(spec)` gives the arguments that rebuild the same spec (`reproduce` in run records).
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   commandLogFromNdjson,
   createSimulation,
   HOUR,
+  loadCity,
   MINUTE,
   simConfigIdentity,
   type CommandLog,
@@ -19,6 +21,7 @@ import {
   type MinuteRecord,
   type SimConfig,
   type Simulation,
+  type SimulationOptions,
 } from '@cityscape/sim-host';
 import { DEFAULT_TOY_SETTINGS, TOY_COMMANDS, toyConfig, toyModules, type ToyRunOptions } from '@cityscape/testkit';
 import { UsageError } from './errors.js';
@@ -28,6 +31,8 @@ export { UsageError };
 
 export interface RunSpec {
   readonly seed: number;
+  /** The city of `packs/core` instead of the toy. The toy's settings then have no effect. */
+  readonly city: boolean;
   readonly agents: number;
   /** Toy micro windows on (default) or off (an all-meso run). */
   readonly micro: boolean;
@@ -42,6 +47,7 @@ export interface RunSpec {
 
 /** Options shared by every command that builds a run (`node:util` parseArgs format). */
 export const SPEC_OPTIONS = {
+  city: { type: 'boolean' },
   seed: { type: 'string' },
   agents: { type: 'string' },
   'no-micro': { type: 'boolean' },
@@ -55,6 +61,8 @@ export const DEFAULT_SEED = 42;
 
 export const SPEC_HELP = `Run options:
   --seed <u32>            seed (default ${DEFAULT_SEED})
+  --city                  run the city (packs/core/pack.json) instead of the toy; not together with
+                          --agents, --no-micro, --synthetic-rows or --log
   --agents <n>            toy agents, 1..1000000 (default ${DEFAULT_TOY_SETTINGS.agents})
   --no-micro              no toy micro windows (all-meso run)
   --synthetic-rows <n>    add the synthetic store domain with n rows (default 0: none)
@@ -75,9 +83,14 @@ export function intOption(raw: string | undefined, name: string, dflt: number, m
 
 type SpecValues = { [K in keyof typeof SPEC_OPTIONS]?: (typeof SPEC_OPTIONS)[K]['type'] extends 'boolean' ? boolean : string };
 
+const TOY_ONLY = ['agents', 'no-micro', 'synthetic-rows', 'log'] as const;
+
 export function parseSpec(v: SpecValues, cwd: string): RunSpec {
+  const toyOnly = v.city === true ? TOY_ONLY.find((name) => v[name] !== undefined) : undefined;
+  if (toyOnly !== undefined) throw new UsageError(`--${toyOnly} is for the toy, not for --city`);
   const fault = v.inject === undefined ? undefined : parseFault(v.inject);
   return {
+    city: v.city === true,
     seed: intOption(v.seed, 'seed', DEFAULT_SEED, 0, 0xffff_ffff),
     agents: intOption(v.agents, 'agents', DEFAULT_TOY_SETTINGS.agents, 1, 1_000_000),
     micro: v['no-micro'] !== true,
@@ -90,7 +103,7 @@ export function parseSpec(v: SpecValues, cwd: string): RunSpec {
 
 /** Arguments that rebuild `spec` (always explicit, in a fixed order). */
 export function specArgs(spec: RunSpec): string[] {
-  const a = ['--seed', String(spec.seed), '--agents', String(spec.agents)];
+  const a = spec.city ? ['--city', '--seed', String(spec.seed)] : ['--seed', String(spec.seed), '--agents', String(spec.agents)];
   if (!spec.micro) a.push('--no-micro');
   if (spec.syntheticRows > 0) a.push('--synthetic-rows', String(spec.syntheticRows));
   if (spec.logFile !== undefined) a.push('--log', spec.logFile);
@@ -114,8 +127,18 @@ const toyOptions = (spec: RunSpec): ToyRunOptions => ({
   synthetic: spec.syntheticRows > 0 ? { rows: spec.syntheticRows } : false,
 });
 
-export const specConfig = (spec: RunSpec): SimConfig => toyConfig(toyOptions(spec));
-export const specModules = (spec: RunSpec): DomainModule[] => toyModules(toyOptions(spec));
+/** `packs/core/pack.json`, seen from this module's source or from its build in `dist/src`. */
+function corePackText(): string {
+  const path = ['../../../', '../../../../'].map((up) => fileURLToPath(new URL(`${up}packs/core/pack.json`, import.meta.url))).find((p) => existsSync(p));
+  if (path === undefined) throw new UsageError('--city: cannot find packs/core/pack.json');
+  return readFileSync(path, 'utf8');
+}
+
+/** What a run of `spec` is built from. */
+export function specRun(spec: RunSpec): { readonly config: SimConfig; readonly modules: () => DomainModule[]; readonly simulation: SimulationOptions } {
+  if (spec.city) return loadCity(corePackText(), spec.seed);
+  return { config: toyConfig(toyOptions(spec)), modules: () => toyModules(toyOptions(spec)), simulation: {} };
+}
 
 /** Reads and parses the spec's command log (or undefined). Throws `UsageError` for a bad file. */
 export function readCommandLog(spec: RunSpec): CommandLog | undefined {
@@ -138,20 +161,20 @@ export interface BuiltRun {
   readonly fault: Fault | undefined;
 }
 
-/** Fresh modules for `spec`, with its fault wrapper (already fired at `firedAt` when restoring). */
-export function specModulesWithFault(spec: RunSpec, firedAt?: number): { modules: DomainModule[]; fault: Fault | undefined } {
-  const modules = specModules(spec);
+/** `modules` with the fault wrapper of `spec` (already fired at `firedAt` when restoring). */
+export function withFault(modules: DomainModule[], spec: RunSpec, firedAt?: number): { modules: DomainModule[]; fault: Fault | undefined } {
   if (spec.fault === undefined) return { modules, fault: undefined };
   return injectFault(modules, spec.fault, { firedAt });
 }
 
 /** Builds a fresh run for `spec`. */
 export function buildRun(spec: RunSpec, onMinute?: (r: MinuteRecord, sim: Simulation) => void): BuiltRun {
-  const config = specConfig(spec);
-  const { modules, fault } = specModulesWithFault(spec);
+  const { config, modules: fresh, simulation } = specRun(spec);
+  const { modules, fault } = withFault(fresh(), spec);
   const replay = readCommandLog(spec);
   const holder: { sim?: Simulation } = {};
   const sim = createSimulation(config, modules, {
+    ...simulation,
     ...(replay === undefined ? {} : { replay }),
     ...(spec.invariantsEvery > 0 ? { invariants: { everyMinutes: spec.invariantsEvery, onViolation: 'throw' as const } } : {}),
     ...(onMinute === undefined ? {} : { onMinute: (r: MinuteRecord) => onMinute(r, holder.sim as Simulation) }),

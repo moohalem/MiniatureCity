@@ -115,7 +115,7 @@ export async function runSuite(io: Io, s: SuiteName, machineId: string, method: 
     machine,
     method: { ...method, gcBeforeSample: (io.gcExposed ?? gcExposed)() },
     benches,
-    // Gates apply to G0 sizes only; the smoke suite runs smaller inputs.
+    // Gates apply to the full sizes only; the smoke suite runs smaller inputs.
     gates: s === 'g0' ? evaluateGates(benches, decisive) : [],
   };
 }
@@ -131,8 +131,8 @@ export function summary(f: BenchFile): string {
     const dv = Object.entries(b.derived).map(([k, x]) => `${k} ${fmt(x.value)} ${x.unit}`);
     lines.push(`  ${name.padEnd(25)} ${[...t, ...dv].join(' · ')} · GC ${b.gc.countMedian}`);
   }
-  if (f.gates.length === 0) lines.push('G0 gates: not evaluated (smoke sizes)');
-  else lines.push('G0 gates [T]' + (f.gates.some((g) => g.decisive) ? ' (decisive: reference machine)' : ' (informational: not the reference machine)') + ':');
+  if (f.gates.length === 0) lines.push('gates: not evaluated (smoke sizes)');
+  else lines.push('gates [T]' + (f.gates.some((g) => g.decisive) ? ' (decisive: reference machine)' : ' (informational: not the reference machine)') + ':');
   for (const g of f.gates) lines.push(`  ${g.pass === null ? 'n/a ' : g.pass ? 'PASS' : 'FAIL'} ${g.id.padEnd(11)} ${g.bench} ${g.metric} = ${g.value === null ? '—' : fmt(g.value)} ${g.unit} (limit ${g.limit} ${g.unit})`);
   return `${lines.join('\n')}\n`;
 }
@@ -205,7 +205,7 @@ export function referencePreflight(m: MachineInfo, c: CommitInfo, gc: boolean): 
   if (m.platform !== 'darwin' || m.arch !== 'arm64') why.push(`the reference run is for the Apple M1 Pro (macOS arm64); this is ${m.platform} ${m.arch}`);
   if (m.power !== 'ac') why.push(m.power === 'battery' ? 'running on battery: connect mains power' : 'could not confirm mains power (pmset -g batt)');
   if (c.sha === 'unknown') why.push('not a git checkout');
-  else if (c.dirty) why.push('the working tree has uncommitted changes: use a fresh clone at the PR J head commit');
+  else if (c.dirty) why.push('the working tree has uncommitted changes: use a fresh clone at the commit to measure');
   if (!gc) why.push('node was started without --expose-gc (use pnpm bench:reference)');
   return why;
 }
@@ -230,7 +230,7 @@ async function cmdReference(args: string[], io: Io): Promise<number> {
   const file = join(root, 'bench-results', REFERENCE_MACHINE_ID, resultFileName(f));
   write(file, f);
   io.out(summary(f));
-  io.out(`\nWrote ${file}\nHand back that one file (attach it to a comment on the PR J pull request, or commit it on the PR J branch).\n`);
+  io.out(`\nWrote ${file}\nHand back that one file: attach it to the pull request that asks for it.\n`);
   return 0;
 }
 

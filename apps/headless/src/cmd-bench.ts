@@ -23,7 +23,7 @@ export interface BenchSuite {
   readonly minutes: number;
 }
 
-const toy = (agents: number, micro: boolean): RunSpec => ({ seed: DEFAULT_SEED, agents, micro, syntheticRows: 0, invariantsEvery: 0 });
+const toy = (agents: number, micro: boolean): RunSpec => ({ city: false, seed: DEFAULT_SEED, agents, micro, syntheticRows: 0, invariantsEvery: 0 });
 
 /** Toy suites by name. The G0 suite (PHASE_0_PLAN §7.1) is `cityscape-bench run --suite g0`. */
 export const BENCH_SUITES: Readonly<Record<string, BenchSuite>> = {
