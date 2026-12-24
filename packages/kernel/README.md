@@ -72,6 +72,7 @@ and §9 D7/D8. This section is the contract that domain code relies on.
   store. Read through `view()`. An audited frame also hashes every store and reports any change.
 - Request and read-only frames are checked whether `fn` returns or throws. A detected change wins and
   carries the callback's error as `cause`; otherwise that error propagates unchanged.
+  A handler cannot swallow a detected change: if it catches the violation and returns, `run` throws it.
 - **Rule: never keep a `col()` or `data` array across calls.** The write guards sit on the methods, so
   a write through an array kept from before a read-only context is seen only by an audited call, never
   with the audit `'off'`.

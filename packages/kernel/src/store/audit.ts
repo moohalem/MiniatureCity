@@ -19,7 +19,8 @@
  * Request and read-only frames are checked whether `fn` returns or throws: a detected change wins
  * and carries the callback's error as `cause`; otherwise that error propagates unchanged. A
  * violation already raised by an inner frame passes through outer frames untouched, so the report
- * names the scope that made the change.
+ * names the scope that made the change. Domain code cannot swallow a detected change: if a handler
+ * catches the violation and returns normally, `run` throws the first one it raised.
  *
  * Sampling is deterministic and decided once per `run`: with `{ sampleEvery: N }` the 1st, (N+1)th,
  * (2N+1)th ... calls are audited, nested frames included; `'always'` audits every call (the
@@ -68,6 +69,8 @@ export class OwnershipAudit {
    * else), so rethrowing the same error later does not skip a check.
    */
   #raised: Error | undefined;
+  /** The first violation a nested frame raised in the current `run`: it fails the call even if caught. */
+  #breach: Error | undefined;
 
   constructor(registry: StoreRegistry, mode: AuditMode) {
     this.#registry = registry;
@@ -93,6 +96,8 @@ export class OwnershipAudit {
     const sampled = this.#every !== 0 && this.#calls % this.#every === 0;
     this.#calls += 1;
     const outer = this.#sampled;
+    const outerBreach = this.#breach;
+    this.#breach = undefined;
     const frame = this.#push(dispatcher);
     this.#sampled = sampled;
     try {
@@ -100,11 +105,13 @@ export class OwnershipAudit {
       this.#audited += 1;
       this.#capture(frame.before, dispatcher);
       const result = fn();
+      this.#throwBreach();
       this.#checkOwned(frame);
       return result;
     } finally {
       this.#depth -= 1;
       this.#sampled = outer;
+      this.#breach = outerBreach;
     }
   }
 
@@ -171,8 +178,13 @@ export class OwnershipAudit {
     return result;
   }
 
+  #throwBreach(): void {
+    if (this.#breach !== undefined) throw this.#breach;
+  }
+
   #raise(e: Error): Error {
     this.#raised = e;
+    this.#breach ??= e;
     return e;
   }
 

@@ -657,7 +657,7 @@ benchmark. No later PR has started.
 - *Host.* `exposePorts`, `portsOf`; read-only guards on the domain sender and scheduler; every `init`
   audited.
 - *Testkit.* `createRequestFixture`.
-- *Tests.* `request-scopes.test.ts` (kernel), `ports.test.ts` (host), `requests.test.ts` (testkit): 48
+- *Tests.* `request-scopes.test.ts` (kernel), `ports.test.ts` (host), `requests.test.ts` (testkit): 50
   new tests. The 519 existing tests pass unchanged.
 
 **Clarifications and deviations.**
@@ -670,6 +670,7 @@ benchmark. No later PR has started.
 | P1-4 | Violations crossing frames | Exit checks on throw, "a detected breach always wins" | A violation raised by an inner frame's check passes through outer frames unchanged | Otherwise the outer frame sees the same change and blames its own owner. This holds only while the violation unwinds: once caught, rethrowing it later skips no check (review on #23) |
 | P1-5 | Fixture variant `outer` | "a `visitor` handler writes `venue` directly" | It does so in a dispatch that does not enter `venue` | The accepted limitation below; a kernel test pins the undetected case |
 | P1-6 | New kernel tests | In `ownership-audit.test.ts` and `store.test.ts` | In a new file, `request-scopes.test.ts` | The Phase 0 test files stay untouched, which shows they pass unchanged |
+| P1-7 | Violation caught by domain code | Not specified | `run` throws the first violation a nested frame raised, even if the handler caught it and returned | A detected ownership breach is a programming error; swallowing it could hide a second one (review on #23) |
 
 **Remaining limitations.**
 

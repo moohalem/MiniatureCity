@@ -424,7 +424,7 @@ request looked like a violation. The host also had no port mechanism.
   entry points, message sends and scheduler changes throw `ReadOnlyViolation` there, in every audit
   mode. An audited frame also hashes every store, the owner's included.
 - Request and read-only frames are checked on return and on throw; a detected change wins and carries
-  the original error as `cause`.
+  the original error as `cause`, and fails the dispatch even if domain code catches it.
 - Each `init` is audited like a handler and gains no extra authority.
 
 **Alternatives.** Turning the audit off for cross-domain calls (loses the only run-time check of

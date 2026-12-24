@@ -194,6 +194,44 @@ describe('request scopes', () => {
     expect((e as Error).cause).toBe(first);
   });
 
+  it('a caught violation still fails the call, also when it hid a second write from its frame', () => {
+    const f = fixture();
+    let first: unknown;
+    const e = thrown(() =>
+      f.audit.run('a', () => {
+        f.audit.request('c', () => f.set(f.c, 1)); // from here on the outer frame skips c
+        try {
+          f.audit.request('b', () => {
+            first = thrown(() => f.audit.request('idle', () => f.set(f.c, 2)));
+            f.set(f.c, 3);
+            throw first as Error;
+          });
+        } catch {
+          return 'handled';
+        }
+        return 'unreachable';
+      }),
+    );
+    expect(owner(first)).toEqual(['idle', 'c', 'rowC', 'v', ['a', 'b', 'idle']]);
+    expect(e).toBe(first);
+    expect(f.audit.run('a', () => 'clean')).toBe('clean'); // the next call starts afresh
+  });
+
+  it('a caught read-only violation fails the call; a write that was refused and handled does not', () => {
+    const f = fixture();
+    const kept = f.b.col('v');
+    const swallow = (fn: () => unknown) => () => {
+      try {
+        fn();
+      } catch {
+        return 'handled';
+      }
+      return 'no error';
+    };
+    expect(thrown(() => f.audit.run('b', swallow(() => f.audit.readOnly(() => (kept[0] = 9)))))).toBeInstanceOf(ReadOnlyViolation);
+    expect(f.audit.run('b', swallow(() => f.audit.readOnly(() => f.b.alloc())))).toBe('handled');
+  });
+
   it('refuses a request outside run', () => {
     const f = fixture();
     expect(thrown(() => f.audit.request('b', () => 1))).toMatchObject({ name: 'KernelError', code: 'state' });
