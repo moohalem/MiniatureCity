@@ -829,7 +829,7 @@ The golden district hash is still `59587ac4`.
 
 ### 6.14 PR 13: the map in the browser (M8)
 
-**Status:** in review.
+**Status:** merged. PR #50 was merged into `v3-development` on 2026-12-24 (`5e23949`).
 
 **Scope delivered.** As in [PR_13_PLAN.md](PR_13_PLAN.md) (#47): the page runs the city, draws it on a canvas, and shows
 how a selected person, building or bus is doing. The golden district hash is still `59587ac4`.

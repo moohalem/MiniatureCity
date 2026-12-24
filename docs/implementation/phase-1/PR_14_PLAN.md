@@ -4,7 +4,7 @@
 
 **Spec:** PHASE_1_PLAN M9, §5 and PR table row 14; PHASE_1_VALIDATION §4 and §7; PHASE_1_COMPLETION.
 
-**Written against** `v3-development` at `7961bf1`, before PR 13 is merged. It is checked against PR 13 before it merges.
+**Written against** `v3-development` at `5e23949`, with PR 13 merged.
 
 ## 1. Goal
 
@@ -27,9 +27,8 @@ So the checks that were planned for the night can run on every PR, and no nightl
 
 ## 3. The code
 
-**One way to load the city.** `sim-host` exports `loadCity(packText, seed)`, which loads the `core` pack and returns
-the config, the modules and the pack for a run. The page, the command line, the Chromium check and the benchmark use
-it. If PR 13 already has it, nothing is left to do here.
+**One way to load the city.** `loadCity(packText, seed)` of `sim-host` exists since PR 13. The page uses it, and now the
+command line, the Chromium check and the benchmark do too.
 
 **The command line.** `run`, `verify` and `probe` get the option `--city`. It reads
 `packs/core/pack.json` and runs the city instead of the toy, with the same `--seed`, duration, `--invariants` and
