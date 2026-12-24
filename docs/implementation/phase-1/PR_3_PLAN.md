@@ -124,14 +124,16 @@ The snapshot format does not change: the header already has `worldHash`.
 
 Plus the usual full checks. Existing golden values must not change.
 
-## 6. Differences from the approved docs
+## 6. Corrections to the approved docs
 
-PR 3 updates these lines when it lands, together with the `worldgen → data` arrow in `ARCHITECTURE.md` §5.1:
+Made in the same PR as this plan:
 
-1. **`facilities` owns `facilityTypes`.** The table in PHASE_1_PLAN §4 gives it to `worldgen`, which
-   contradicts ADR-025. The table is corrected.
+1. **`facilities` owns `facilityTypes`.** The table in PHASE_1_PLAN §4 gave it to `worldgen`, which
+   contradicted ADR-025.
 2. **`createCityModules` moves to PR 4.** In PR 3 it would return an empty list, and the host needs at
    least one module.
+
+The PR 3 code adds the `worldgen → data` arrow to `ARCHITECTURE.md` §5.1, together with the rule itself.
 
 ## 7. Not included
 
