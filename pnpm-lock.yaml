@@ -288,6 +288,12 @@ importers:
         specifier: workspace:*
         version: link:../sim-host
 
+  packages/world:
+    dependencies:
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+
   tools/bench:
     dependencies:
       '@cityscape/contracts':

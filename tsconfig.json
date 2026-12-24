@@ -14,6 +14,12 @@
       "path": "packages/contracts/test"
     },
     {
+      "path": "packages/world"
+    },
+    {
+      "path": "packages/world/test"
+    },
+    {
       "path": "packages/data"
     },
     {
