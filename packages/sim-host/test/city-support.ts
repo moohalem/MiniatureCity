@@ -17,7 +17,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, see
   unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, unknown> }; portions: { start: number }; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, unknown> }; portions: { start: number }; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -99,6 +99,7 @@ interface Play {
   /** For each person inside a place that closes. Without it, they leave. */
   readonly onClosed?: (traveller: number, facility: number) => void;
   readonly onArrived?: (traveller: number, facility: number) => void;
+  readonly onDenied?: (traveller: number, facility: number) => void;
 }
 
 /**
@@ -118,9 +119,10 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     economy = ctx.portsOf<EconomyPorts>('economy');
     mobility = ctx.portsOf<MobilityPorts>('mobility');
     const plan = play(facilities, economy, mobility);
-    const { steps, onClosed, onArrived }: Play = Array.isArray(plan) ? { steps: plan } : plan;
+    const { steps, onClosed, onArrived, onDenied }: Play = Array.isArray(plan) ? { steps: plan } : plan;
     script.steps = steps;
     ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload }) => onArrived?.(payload.traveller, payload.facility));
+    ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload }) => onDenied?.(payload.traveller, payload.facility));
     ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
       closed.push([ctx.clock.now, facility]);
       const occupants = ctx.stores.table('occupant');

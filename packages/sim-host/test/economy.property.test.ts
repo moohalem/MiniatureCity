@@ -87,6 +87,9 @@ describe('the ledger', () => {
               }
             },
           ]),
+          // Every minute, and with the ownership audit, weeks are too slow for CI. The invariants are also checked
+          // below after each step, and the shorter tests of the economy keep the audit on.
+          { audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } },
         );
         let payday = clock(4, 12);
         for (const { time } of ops) {

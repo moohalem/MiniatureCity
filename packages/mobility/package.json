@@ -2,7 +2,7 @@
   "name": "@cityscape/mobility",
   "private": true,
   "type": "module",
-  "description": "L2 mobility domain: journeys on foot from one facility to another, routes and walking times (ADR-035).",
+  "description": "L2 mobility domain: journeys on foot and by bus from one facility to another, routes, walking times and the timetable (ADR-035).",
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -20,6 +20,7 @@
     "@cityscape/contracts": "workspace:*",
     "@cityscape/facilities": "workspace:*",
     "@cityscape/kernel": "workspace:*",
-    "@cityscape/world": "workspace:*"
+    "@cityscape/world": "workspace:*",
+    "zod": "4.6.7"
   }
 }

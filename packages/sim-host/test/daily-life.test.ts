@@ -34,6 +34,12 @@ describe('a week', () => {
 
   it('has everybody asleep at 05:00 on Monday, and always with exactly one wake-up', () => {
     const events = city.sim.pendingEvents;
+    /** Trips on their way: one starts every 10 minutes and takes 10:53. Each has one event, besides the one for the next trip. */
+    const busesAt = (minute: number): number => {
+      const [first, last] = (minute < 5 * 24 * 60 ? core.sections.bus.weekday : core.sections.bus.weekend).map((t) => msOfDay(t) / MINUTE) as [number, number];
+      const now = minute % (24 * 60);
+      return Array.from({ length: (last - first) / 10 + 1 }, (_, trip) => first + trip * 10).filter((start) => start <= now && now < start + 10 + 53 / 60).length;
+    };
     const members = Array.from({ length: 40 }, (_, h) => PEOPLE.filter((c) => cell(city, c, 'household') === h).length);
     done = follow(city, 7 * 24 * 60, (minute) => {
       if (minute === 5 * 60) expect(PEOPLE.filter((c) => activityOf(city, c) !== 'sleep' || city.facilities.read.placeOf(c) !== homeOf(city, c))).toEqual([]);
@@ -45,9 +51,10 @@ describe('a week', () => {
       // At most one member of a household gets groceries.
       const shoppers = PEOPLE.filter((c) => activityOf(city, c) === 'shop' || (activityOf(city, c) === 'walk' && goalOf(city, c) === 'shop')).map((c) => cell(city, c, 'household'));
       if (new Set(shoppers).size < shoppers.length) throw new Error(`two members of a household shop at minute ${minute}`);
-      // The run checks the invariants every minute, so each stored wake-up is pending. Walks have an event too.
+      // The run checks the invariants every minute, so each stored wake-up is pending. Walks and buses have events too.
       const walking = PEOPLE.filter((c) => activityOf(city, c) === 'walk').length;
-      if (city.sim.pendingEvents !== events + walking) expect([minute, city.sim.pendingEvents]).toEqual([minute, events + walking]);
+      const expected = events + walking + busesAt(minute);
+      if (city.sim.pendingEvents !== expected) expect([minute, city.sim.pendingEvents]).toEqual([minute, expected]);
     });
   }, SLOW);
 

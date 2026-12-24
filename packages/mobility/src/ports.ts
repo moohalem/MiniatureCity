@@ -1,4 +1,4 @@
-/** What other domains may use of `mobility`: its ports and its message (ARCHITECTURE.md §5 rule 2). */
+/** What other domains may use of `mobility`: its ports and its messages (ARCHITECTURE.md §5 rule 2). */
 import type { EntryResult } from '@cityscape/facilities/ports';
 import type { Duration } from '@cityscape/kernel';
 
@@ -7,12 +7,21 @@ export type MobilityPorts = {
   read: {
     /** How long the walk between two facilities takes, in ms. 0 from a place to itself. */
     walkTime(from: number, to: number): Duration;
+    /**
+     * The ways to `to` from where the traveller is now, in ms. `bus` is the best ride, from now to the
+     * entrance, with walking and waiting; it is missing if no bus comes any more today. It can be slower
+     * than walking, and a full bus makes it longer. Throws where `start` would.
+     */
+    options(traveller: number, to: number): { readonly walk: Duration; readonly bus?: Duration };
     /** Where a traveller on a journey is now, in metres; `undefined` if they are on none. */
     positionOf(traveller: number): { readonly x: number; readonly y: number } | undefined;
   };
   request: {
-    /** Sets off from where the traveller is: the facility they are in, or the entrance they stand at. */
-    start(traveller: number, to: number): void;
+    /**
+     * Sets off from where the traveller is: the facility they are in, the entrance they stand at, or the
+     * stop where they wait. Throws for `'bus'` if there is no ride.
+     */
+    start(traveller: number, to: number, by: 'walk' | 'bus'): void;
     /** Goes in where the traveller has arrived. Unless admitted, they stay at the entrance. */
     enter(traveller: number, activity: string): EntryResult;
   };
@@ -21,4 +30,9 @@ export type MobilityPorts = {
 export type MobilityMessages = {
   /** The traveller stands at an entrance of the facility. They go in with `enter`, or set off again. */
   journeyArrived: { readonly traveller: number; readonly facility: number };
+  /**
+   * The bus was full, and the traveller on the way to `facility` still waits at the stop. They keep their
+   * place in the queue, or set off again with `start`. After the last bus of the day, they must set off.
+   */
+  boardingDenied: { readonly traveller: number; readonly facility: number };
 };

@@ -191,7 +191,7 @@ export function createCitizens(): DomainModule {
           else begin(c, goal);
           return;
         }
-        mobility.request.start(c, place);
+        mobility.request.start(c, place, 'walk');
         citizens.col('goal')[c] = ACTIVITIES.indexOf(goal);
         begin(c, 'walk');
       };

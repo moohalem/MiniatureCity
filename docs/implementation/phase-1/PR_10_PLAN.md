@@ -1,6 +1,6 @@
 # PR 10 implementation plan: one bus route (M7)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** approved. The plan was merged in #41, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M7 and PR table row 10; PHASE_1_ARCHITECTURE §5.2 and §7.2; ADR-035 (D6).
 
