@@ -27,7 +27,8 @@ A new section `economy` in `packs/core` (version `0.3.0`). Amounts are whole cen
   anybody.
 - **These are first values**, from a rough estimate of 80.00 spent per citizen and week. PR 9 tunes them once
   citizens really spend.
-- **Refused by the schema:** a price or wage that is not a whole number above 0, and a negative reserve.
+- **Refused by the schema:** a price or wage that is not a safe integer above 0, and a reserve that is not a
+  safe integer of at least 0. Beyond `Number.MAX_SAFE_INTEGER`, adding cents would silently round.
 - **Refused at the start of a run:** a facility with staff places whose type has no wage.
 
 The world numbers its facility types by their position in `facilityTypes`. To find the wage, the economy
@@ -51,6 +52,12 @@ places; in this district, every facility that is not a home.
 at 0, so all balances always add up to exactly 0. The external account goes below 0, and that is how much money
 the city has received.
 
+**Exact cents.** That function first checks that the amount is a safe integer above 0 and that both new
+balances are safe integers. Only then does it write anything, so a refused posting leaves the ledger as it was.
+Payday checks each business's total wages the same way before its first posting. A failed check is a `KernelError`
+and stops the run, like every broken rule in a handler. The columns for money are `f64`, which holds every safe
+integer exactly.
+
 **Ports** (`src/ports.ts`):
 
 ```ts
@@ -64,7 +71,7 @@ export type EconomyPorts = {
     positionOf(citizen: number): { readonly facility: number; readonly wage: number } | undefined;
   };
   request: {
-    /** Opens the account of the next household (0, 1, 2, …) with its savings. */
+    /** Opens the account of the next household (0, 1, 2, …). Savings: a safe integer, at least 0. */
     openHousehold(household: number, savings: number): void;
     hire(citizen: number, household: number, facility: number): 'hired' | 'noVacancy';
     purchase(household: number, facility: number, activity: string): 'paid' | 'insufficientFunds';
@@ -78,7 +85,7 @@ export type EconomyPorts = {
 - **`hire`** takes the first free position of the facility. When it returns `noVacancy`, the caller tries its
   next choice.
 - **Caller mistakes throw** `KernelError`, as in `facilities`: an unknown household or facility, a household
-  opened out of order, an activity without a price, a purchase at a home, or hiring somebody who already has a
+  opened out of order or with invalid savings, an activity without a price, a purchase at a home, or hiring somebody who already has a
   job.
 - **Who may enter** is not checked here. Facilities have already admitted the customer.
 
@@ -107,10 +114,13 @@ section. The domain has no commands, no messages and no randomness.
    of the week.
 4. **Property test:** random households, hires, purchases and paydays against a simple model. After every step
    the results and balances match, and all balances add up to 0.
-5. **The real district for 7 days** with scripted households and purchases: one payday, on Friday, and
+5. **Exact cents,** at and just above `Number.MAX_SAFE_INTEGER`: prices, wages and the reserve in the schema;
+   savings; a posting that would push either balance past the limit; total wages past it. Each refusal leaves
+   accounts and postings unchanged.
+6. **The real district for 7 days** with scripted households and purchases: one payday, on Friday, and
    invariants checked every minute.
-6. **Save, load and continue** across a payday gives the same minute hashes as an uninterrupted run.
-7. **The core pack is complete:** every activity for visitors has a price. The `bakery` test of PR 4 adds a
+7. **Save, load and continue** across a payday gives the same minute hashes as an uninterrupted run.
+8. **The core pack is complete:** every activity for visitors has a price. The `bakery` test of PR 4 adds a
    wage, and still needs no code change.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`, because the world contains no money.
