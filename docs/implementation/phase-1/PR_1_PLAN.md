@@ -165,8 +165,11 @@ type PortGroup = Readonly<Record<string, (...args: never[]) => unknown>>;
 
 - **Wrappers** are built once, at registration, into frozen objects:
   - **Request port:** if the registry is read-only, it throws `ReadOnlyViolation`. Otherwise it
-    runs `audit.request(owner, () => fn(...args))` when the audit is on, or calls `fn` directly
-    when it is `'off'`.
+    **always** runs `audit.request(owner, () => fn(...args))`, in every audit mode.
+    - `request` always maintains and checks the owner stack.
+    - It skips hashing when the audit is `'off'` or the outermost call is unsampled.
+    - The host already wraps every handler in `audit.run` in every mode, so the dispatcher is always
+      on the stack.
   - **Read port:** it runs `audit.readOnly(() => fn(...args))`.
 - **Checks**, each a `KernelError('state')` with a clear message:
   - `exposePorts` only in `register()`, at most once per domain;
@@ -198,7 +201,7 @@ type PortGroup = Readonly<Record<string, (...args: never[]) => unknown>>;
 | Domain | Order | Requires | Owns | Read ports | Request ports |
 | --- | --- | --- | --- | --- | --- |
 | `venue` | 10 | — | occupancy | `count` | `enter`, `leave` |
-| `courier` | 20 | `venue` | trips | — | `depart`, which calls `venue.leave` |
+| `courier` | 20 | `venue` | trips | `active` | `depart(id, onLeft?)`, which calls `venue.leave`, then `onLeft` |
 | `visitor` | 30 | both | visitors | — | — |
 
 `visitor`'s events call `venue.count`, then `courier.depart`, then `venue.enter`. That gives
@@ -210,10 +213,16 @@ nested requests two deep.
   - `'inner'`: `depart` writes a `visitor` store;
   - `'outer'`: a `visitor` handler writes `venue` directly;
   - `'readOwn'`: `count` writes `venue`'s own store;
-  - `'readRequest'`: `count` calls `venue.enter`;
+  - `'readRequest'`: `courier.active` calls `venue.enter` through `portsOf('venue')`;
   - `'retained'`: `count` writes through a column kept from `register`;
   - `'retainedThrow'`: the same write, followed by a throw.
-- `reenter`: `venue.leave` calls back into `courier`.
+- `reenter`: `visitor` passes `courier.depart` an `onLeft` callback that calls `courier.depart`
+  again, while `courier` is still on the stack.
+
+**How re-entry can happen at all.** `requires` is acyclic and `portsOf` reaches only required
+domains, so a domain cannot obtain its caller's ports. Re-entry through the host is possible only
+through a callback argument, as above, or a port reference passed between domains. The guard covers
+both.
 
 `createRequestFixture(opts)` returns modules and config, with fixed seeds.
 
@@ -277,13 +286,16 @@ nested requests two deep.
    audit `'always'` and `'off'`.
 7. **A read port calling a request port** is rejected with `ReadOnlyViolation`, with the audit
    `'always'` and `'off'`.
-8. **A read port sending a message or scheduling an event** is rejected with `ReadOnlyViolation`.
-9. **Legitimate read-port calls** return their values in every mode.
-10. **`init`:**
+8. **Re-entry through host ports** is rejected with `ReentrantRequest`, with the audit `'always'`
+   and `'off'`. The test uses real `exposePorts`/`portsOf` wiring and a callback argument (§4.5),
+   not a direct kernel call.
+9. **A read port sending a message or scheduling an event** is rejected with `ReadOnlyViolation`.
+10. **Legitimate read-port calls** return their values in every mode.
+11. **`init`:**
     - a foreign write is caught under `'always'`;
     - a request from `init` runs in the target's scope;
     - a read port from `init` is read-only.
-11. **Messages** sent inside a request are delivered at the flush, not synchronously.
+12. **Messages** sent inside a request are delivered at the flush, not synchronously.
 
 **Fixture (acceptance):**
 
@@ -333,9 +345,10 @@ nested requests two deep.
   - **Read-only and request frames run their exit check on throw too**, with the precedence rule of
     §4.2.
 - **T4. The outermost `run` is unchanged.** Its Phase 0 behaviour is kept: a throwing handler skips
-  its after-check. The host does not catch handler errors, so they propagate out of the step. Changing `run` was
-  not asked for. If
-  you want the same rule there, it is a few lines and one more test.
+  its after-check. The host does not catch handler errors, so they propagate out of the step. The
+  Technical Director accepted this as documented Phase 0 behaviour on #22.
+- **T5. Request-port wrappers always go through `audit.request`** (§4.3), so the re-entrancy guard
+  holds through the host in every mode. Follow-up review on #22.
 - **No other deviations** from ADR-032 as accepted with D12.
 
 ## 9. Risks
