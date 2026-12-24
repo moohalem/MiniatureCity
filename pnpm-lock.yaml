@@ -235,6 +235,27 @@ importers:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.5)
 
+  packages/citizens:
+    dependencies:
+      '@cityscape/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@cityscape/economy':
+        specifier: workspace:*
+        version: link:../economy
+      '@cityscape/facilities':
+        specifier: workspace:*
+        version: link:../facilities
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@cityscape/world':
+        specifier: workspace:*
+        version: link:../world
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/contracts:
     dependencies:
       '@cityscape/data':
@@ -296,6 +317,9 @@ importers:
 
   packages/sim-host:
     dependencies:
+      '@cityscape/citizens':
+        specifier: workspace:*
+        version: link:../citizens
       '@cityscape/contracts':
         specifier: workspace:*
         version: link:../contracts

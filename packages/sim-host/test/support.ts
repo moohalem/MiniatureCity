@@ -108,7 +108,8 @@ export function createScript(requires: readonly string[], register: (ctx: Regist
   let start!: () => void;
   const s: Script = {
     name: 'script',
-    order: 50,
+    /** After every domain of the city. */
+    order: 70,
     requires,
     steps: [],
     register(ctx) {

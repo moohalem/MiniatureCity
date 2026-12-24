@@ -1,8 +1,9 @@
-/** The city's domains on the real `core` pack, or on an edited copy, with a script that plays the people. */
+/** The city's domains on the real `core` pack, or on an edited copy, with or without a script that plays the people. */
 import { readFileSync } from 'node:fs';
 import { loadPack, type LoadedPack, type SectionSchemas } from '@cityscape/data';
-import { POSTING_REASONS, type EconomyPorts } from '@cityscape/economy';
-import type { FacilitiesMessages, FacilitiesPorts, FacilityType } from '@cityscape/facilities';
+import type { DomainModule } from '@cityscape/contracts';
+import { createEconomy, POSTING_REASONS, type EconomyPorts } from '@cityscape/economy';
+import { createFacilities, type FacilitiesMessages, type FacilitiesPorts, type FacilityType } from '@cityscape/facilities';
 import { DAY, HOUR, KernelError, MINUTE, unwrap } from '@cityscape/kernel';
 import { corePackSchema, createCityModules, createSimulation, restoreSimulation, validateSimConfig, type MinuteRecord, type SimConfig, type Simulation, type SimulationOptions, type StoreViews } from '../src/index.js';
 import { config, createScript } from './support.js';
@@ -15,7 +16,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0): Si
   unwrap(validateSimConfig({ ...config(), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -72,6 +73,7 @@ export interface City {
   /** Every `facilityClosed` message: `[time, facility]`. */
   readonly closed: [number, number][];
   readonly minutes: number[];
+  readonly stores: StoreViews;
   /** The whole ledger so far. */
   postings(): Posting[];
   /** All balances, by account number. */
@@ -82,7 +84,7 @@ export interface City {
  * A run of the city. When a place closes, the script sends everybody inside away, as `citizens` will.
  * `steps` gets the ports of `facilities` and `economy`; each step runs at its time, inside a handler.
  */
-function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [number, () => void][], start: (modules: ReturnType<typeof createCityModules>, opts: SimulationOptions) => Simulation | Promise<Simulation>) {
+function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [number, () => void][], domains: DomainModule[], start: (modules: DomainModule[], opts: SimulationOptions) => Simulation | Promise<Simulation>) {
   let facilities!: FacilitiesPorts;
   let economy!: EconomyPorts;
   let stores!: StoreViews;
@@ -109,7 +111,7 @@ function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [
     invariants: { everyMinutes: 1, onViolation: 'throw' },
     onMinute: (m: MinuteRecord) => minutes.push(m.hash),
   };
-  const sim = start([...createCityModules(), script], opts);
+  const sim = start([...domains, script], opts);
   const postings = (): Posting[] => {
     const t = stores.table('posting');
     const at = (column: string, i: number): number => t.col(column as never).get(i);
@@ -121,15 +123,25 @@ function build(pack: CorePack, steps: (f: FacilitiesPorts, e: EconomyPorts) => [
     const t = stores.table('account');
     return Array.from({ length: t.count }, (_, i) => t.col('balance' as never).get(i));
   };
-  return { sim, facilities, economy, closed, minutes, postings, balances };
+  return { sim, facilities, economy, closed, minutes, stores, postings, balances };
 }
 
+/** The domains that a script can act on. There are no citizens, because the script plays them. */
+const scripted = (): DomainModule[] => [createFacilities(), createEconomy()];
+
 export function createCity(pack: CorePack, steps: Parameters<typeof build>[1] = () => [], more: SimulationOptions = {}, startDayOfWeek = 0): City {
-  const city = build(pack, steps, (modules, opts) => createSimulation(pinned(pack, startDayOfWeek), modules, { ...opts, ...more }));
+  const city = build(pack, steps, scripted(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
 
-export async function restoreCity(bytes: Uint8Array, pack: CorePack, steps: Parameters<typeof build>[1]): Promise<City> {
-  const city = build(pack, steps, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, opts)));
+export async function restoreCity(bytes: Uint8Array, pack: CorePack, steps: Parameters<typeof build>[1], domains = scripted()): Promise<City> {
+  const city = build(pack, steps, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, opts)));
   return { ...city, sim: await city.sim };
 }
+
+/** The city with its real citizens. */
+export function createDistrict(pack: CorePack): City {
+  const city = build(pack, () => [], createCityModules(), (modules, opts) => createSimulation(pinned(pack), modules, opts));
+  return { ...city, sim: city.sim as Simulation };
+}
+export const restoreDistrict = (bytes: Uint8Array, pack: CorePack): Promise<City> => restoreCity(bytes, pack, () => [], createCityModules());

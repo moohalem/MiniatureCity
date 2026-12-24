@@ -751,3 +751,16 @@ reserve in `packs/core` 0.3.0. The golden district hash is still `59587ac4`.
 | --- | --- | --- | --- | --- |
 | P5-1 | Test of a posting that pushes either balance past the limit | Both sides | Only the paying side is tested; both are checked | All balances add up to 0, so the external account always reaches the limit first |
 | P5-2 | Failing property test | Not specified | It reports the failing sequence without shrinking it | Shrinking replays whole weeks and ran for more than 8 minutes |
+
+### 6.7 PR 6: citizens (M4)
+
+**Status:** implemented, in review.
+
+**Scope delivered.** As in [PR_6_PLAN.md](PR_6_PLAN.md) (#34): the `citizens` domain with 100 people in 40
+households, and `households` in `packs/core` 0.4.0. The golden district hash is still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P6-1 | How a domain imports another domain's ports | Not specified | `facilities` and `economy` also export `/ports`, and `citizens` imports only that | `citizens` is the first domain that uses others, and the dependency rules allow it only their `ports.ts` |

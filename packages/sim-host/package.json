@@ -12,6 +12,7 @@
   },
   "sideEffects": false,
   "dependencies": {
+    "@cityscape/citizens": "workspace:*",
     "@cityscape/contracts": "workspace:*",
     "@cityscape/data": "workspace:*",
     "@cityscape/economy": "workspace:*",

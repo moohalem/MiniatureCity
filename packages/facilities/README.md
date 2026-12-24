@@ -11,7 +11,7 @@ facilities.request.leave(traveller);
 
 | File | Contents |
 | --- | --- |
-| `ports.ts` | The ports and the `facilityClosed` message: all that other domains may import |
+| `ports.ts` | The ports and the `facilityClosed` message: all that other domains may import, from `@cityscape/facilities/ports` |
 | `facility-types.ts`, `hours.ts` | The schema of `facilityTypes` (the host uses it to load the pack), and opening hours |
 | `facilities.ts` | The domain: state, opening and closing, entry, leaving, the `setFacilityOpen` command |
 

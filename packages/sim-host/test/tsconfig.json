@@ -32,6 +32,9 @@
       "path": "../../world"
     },
     {
+      "path": "../../citizens"
+    },
+    {
       "path": "../../economy"
     },
     {

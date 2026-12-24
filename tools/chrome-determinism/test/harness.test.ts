@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, minuteCheckpoint, parseRunRecord, simConfigIdentity, simTime, type Checkpoint, type MinuteRecord, type RunRecordHeader } from '@cityscape/sim-host';
-import { browserRecordText, checkParams, cliRunArgs, DEFAULT_PARAMS, detailDifferences, districtHash, harnessConfig, harnessModules, paramsFromEnv } from '../src/index.js';
+import { browserRecordText, checkParams, cliRunArgs, DEFAULT_PARAMS, detailDifferences, districtHashes, harnessConfig, harnessModules, paramsFromEnv } from '../src/index.js';
 
 describe('harness parameters', () => {
   it('validates parameters', () => {
@@ -72,10 +72,10 @@ describe('browser run records', () => {
   });
 });
 
-describe('districtHash', () => {
+describe('districtHashes', () => {
   it('returns the world hash of the core pack, and refuses a pack that does not load', () => {
     const text = readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8');
-    expect(districtHash(text).toString(16)).toBe('59587ac4');
-    expect(() => districtHash('{}')).toThrow('core pack');
+    expect(districtHashes(text).world.toString(16)).toBe('59587ac4');
+    expect(() => districtHashes('{}')).toThrow('core pack');
   });
 });

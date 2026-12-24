@@ -12,7 +12,7 @@ economy.request.purchase(0, facility, 'eat');           // 'paid' | 'insufficien
 
 | File | Contents |
 | --- | --- |
-| `ports.ts` | The ports: all that other domains may import |
+| `ports.ts` | The ports: all that other domains may import, from `@cityscape/economy/ports` |
 | `money.ts` | The schema of the `economy` section (the host uses it to load the pack) |
 | `economy.ts` | The domain: accounts, postings, positions, payday |
 

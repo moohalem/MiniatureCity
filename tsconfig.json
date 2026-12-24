@@ -44,6 +44,12 @@
       "path": "packages/economy/test"
     },
     {
+      "path": "packages/citizens"
+    },
+    {
+      "path": "packages/citizens/test"
+    },
+    {
       "path": "packages/protocol"
     },
     {
