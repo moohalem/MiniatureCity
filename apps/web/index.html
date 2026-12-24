@@ -3,26 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Cityscape 3 · Phase 0 shell</title>
+    <title>Cityscape 3</title>
     <style>
-      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; color: #1d2430; }
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 1rem; color: #1d2430; }
       #clock { font: 600 2.5rem/1.2 ui-monospace, monospace; margin: 0.5rem 0 1rem; }
       dl { display: grid; grid-template-columns: max-content auto; gap: 0.25rem 1rem; }
       dt { color: #5b6472; }
       dd { margin: 0; font-family: ui-monospace, monospace; }
+      #map { display: block; width: 100%; margin: 1rem 0; }
+      #person { font: inherit; width: 5rem; }
+      #inspector { white-space: pre-line; min-height: 9em; }
       button { font: inherit; padding: 0.3rem 0.9rem; margin-right: 0.4rem; }
       button[aria-pressed='true'] { background: #1d2430; color: #fff; }
     </style>
   </head>
   <body>
-    <h1>Cityscape 3 · Phase 0</h1>
+    <h1>Cityscape 3</h1>
     <div id="clock" data-now="0">Day 1 · 00:00:00</div>
     <div role="group" aria-label="Simulation speed">
       <button id="pause" type="button" disabled>Pause</button>
       <button id="speed-1" type="button" disabled>1×</button>
       <button id="speed-5" type="button" disabled>5×</button>
+      <button id="speed-30" type="button" disabled>30×</button>
+      <button id="speed-120" type="button" disabled>120×</button>
       <button id="speed-600" type="button" disabled>600×</button>
     </div>
+    <canvas id="map" role="img" aria-label="Map of the district"></canvas>
+    <label>Person number <input id="person" type="number" min="0" /></label>
+    <p id="inspector"></p>
     <dl>
       <dt>Requested speed</dt>
       <dd id="requested">–</dd>

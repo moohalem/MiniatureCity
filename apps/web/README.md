@@ -1,26 +1,30 @@
 # @cityscape/web
 
-The Phase 0 browser shell (PHASE_0_PLAN T8.1, A0-5, D6, D-24). It boots the simulation in a module
-Web Worker and shows, as DOM text only:
+The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs the district in a module Web Worker, and shows:
 
-- the game clock (`Day 1 · 00:00:00`; `#clock[data-now]` holds game ms),
-- speed buttons: pause, 1×, 5×, 600× (`aria-pressed` marks the current one),
-- requested speed (`#requested`) and achieved speed from the frames (`#achieved[data-speed]`),
-- run state (`#status[data-state]`: starting, running, paused, notice, failed).
+- the game clock (`#clock[data-now]` holds game ms), and buttons for pause, 1×, 5×, 30×, 120× and 600×. It starts at
+  600×, because the run starts at midnight;
+- a map: footways, the bus route and its stops, buildings with the number of people inside (paler when closed),
+  people on foot or at a stop as dots, and buses with their number of riders;
+- an inspector: a click selects a person, a building or a bus, and the text says how they are doing. People inside a
+  building are selected by their number. The map marks what is selected until something else is;
+- requested and achieved speed (`#requested`, `#achieved[data-speed]`), and the run state (`#status[data-state]`:
+  starting, running, paused, notice, failed).
 
-No renderer, canvas, Three.js, `presentation` or `ui` package (Phase 5). The worker runs a shell
-domain that owns nothing (plan §9.7 J3): the clock, housekeeping and minute hashes run; real domains
-come in Phase 1.
+For each drawing, the page asks the worker `city.now`, and `city.citizen` if a person is selected. It asks again only
+when the answers are drawn, so questions never pile up. Nothing on the page can change the simulation except the
+speed buttons.
 
 | File | Contents |
 | --- | --- |
 | `index.html` | The page |
-| `src/main.ts` | Page entry: starts the worker, a `WorkerClient`, binds the view |
-| `src/worker.ts` | Worker entry: `startWorker` with the shell domain |
-| `src/clock-view.ts` | Formatting and the DOM text view over small element interfaces (unit-tested in Node) |
-| `src/shell-domain.ts` | The empty Phase 0 domain module |
-| `e2e/` | Playwright: A0-5 (`app.spec.ts`), dmath and snapshots in Chromium, the harness skeleton |
+| `src/main.ts` | Page entry: starts the worker and a `WorkerClient`, asks and draws |
+| `src/worker.ts` | Worker entry: the city of `packs/core`, which Vite bundles as text |
+| `src/map.ts` | How the district fits on the canvas, how it is drawn, and what is at a point |
+| `src/inspector.ts` | The text about the selection |
+| `src/clock-view.ts` | The clock, the speeds and the buttons, over small element interfaces |
+| `e2e/` | Playwright: speeds and the map (`app.spec.ts`), dmath and snapshots in Chromium, the harness skeleton |
 
-Imports only `@cityscape/sim-host` (dependency-cruiser `layer-app-web`). Build with `pnpm build`
-(type check by `tsc -b` into `dist/tsc`, bundle by Vite into `dist/app`). To look at it locally:
-`pnpm --filter @cityscape/web exec vite` or open a static server on `apps/web/dist/app`.
+Imports only `@cityscape/sim-host` (dependency-cruiser `layer-app-web`). Build with `pnpm build` (type check by
+`tsc -b` into `dist/tsc`, bundle by Vite into `dist/app`). To look at it: `pnpm --filter @cityscape/web exec vite`, or
+a static server on `apps/web/dist/app`.

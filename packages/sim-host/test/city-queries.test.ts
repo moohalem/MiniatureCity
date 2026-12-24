@@ -2,8 +2,8 @@
 import { MINUTE, simTime } from '@cityscape/kernel';
 import { PROTOCOL_VERSION } from '@cityscape/protocol';
 import { describe, expect, it } from 'vitest';
-import { cityQueries, createCityModules, startWorker, WORKER_QUERY_KINDS, type CityCitizen, type CityMap, type CityNow } from '../src/index.js';
-import { clock, createDistrict, editedCore, loadCore, pinned, placeIn, type City } from './city-support.js';
+import { cityQueries, loadCity, startWorker, WORKER_QUERY_KINDS, type CityCitizen, type CityMap, type CityNow } from '../src/index.js';
+import { clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, type City } from './city-support.js';
 import { cell, dutyOf, homeOf, legOf, PEOPLE, stageOf } from './people-support.js';
 import { ManualTimers, ManualWall, RecordingScope } from './worker.js';
 
@@ -104,7 +104,7 @@ it('`city.citizen` tells how somebody is doing: asleep, on the way and at work',
 describe('in the worker', () => {
   const v = PROTOCOL_VERSION;
   const scope = new RecordingScope();
-  startWorker({ config: pinned(core), modules: createCityModules, simulation: { packs: [core] }, queries: ask, paused: true, wall: new ManualWall(), timers: new ManualTimers() }, scope);
+  startWorker({ ...loadCity(CORE_TEXT, 1), paused: true, wall: new ManualWall(), timers: new ManualTimers() }, scope);
   let id = 0;
   const query = (kind: string, args: Record<string, unknown> = {}): unknown => {
     scope.send({ v, t: 'query', request: { v, id: ++id, kind, args } });
@@ -132,4 +132,8 @@ describe('in the worker', () => {
 
 it('`readPorts` refuses a domain without ports', () => {
   expect(() => createDistrict(core).sim.readPorts('nobody')).toThrow('exposes no ports');
+});
+
+it('`loadCity` refuses a broken pack', () => {
+  expect(() => loadCity('{}', 1)).toThrow('core pack');
 });

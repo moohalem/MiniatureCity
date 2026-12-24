@@ -1,4 +1,4 @@
-// Vite build of the Phase 0 browser shell (D-24). Workspace packages resolve to their TypeScript
+// Vite build of the page (D-24). Workspace packages resolve to their TypeScript
 // sources ("source" export condition), as in Vitest. Output: dist/app (tsc writes dist/tsc).
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig } from 'vite';

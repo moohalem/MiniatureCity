@@ -2,7 +2,7 @@
   "name": "@cityscape/web",
   "private": true,
   "type": "module",
-  "description": "Phase 0 browser shell (PHASE_0_PLAN.md T8.1, A0-5, D6): boots the simulation worker and shows the game clock, speed buttons and achieved speed as DOM text. No renderer.",
+  "description": "The page: runs the district in a simulation worker and shows the clock, the map and an inspector (ADR-036).",
   "scripts": {
     "bundle": "vite build"
   },

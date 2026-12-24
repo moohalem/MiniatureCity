@@ -1,0 +1,139 @@
+import { readFileSync } from 'node:fs';
+import { createSimulation, HOUR, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
+import { describe, expect, it } from 'vitest';
+import { describeSelection } from '../src/inspector.js';
+import { drawMap, fitMap, pick, toCanvas, type Selection } from '../src/map.js';
+
+/** A district of 100 × 50 m: a school on the left, a house on the right, and a street below them. */
+const box = (x: number, y: number, size: number) => [{ x, y }, { x: x + size, y }, { x: x + size, y: y + size }, { x, y: y + size }];
+const map: CityMap = {
+  footways: [[{ x: 0, y: 0 }, { x: 100, y: 0 }]],
+  facilities: [{ type: 'school', footprint: box(0, 20, 30) }, { type: 'house', footprint: box(80, 20, 10) }],
+  route: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }],
+  stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+};
+/** Person 1 walks, and 2 and 3 ride. */
+const now: CityNow = {
+  now: 0,
+  facilities: [{ open: false, inside: 0 }, { open: true, inside: 5 }],
+  travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }],
+  buses: [{ trip: 7, x: 60, y: 0, riders: [2, 3] }, { trip: 8, x: 100, y: 0, riders: [] }],
+};
+/** 10 pixels per metre, with the margin of 16 pixels. */
+const view = fitMap(map, 1032);
+
+describe('fitMap', () => {
+  it('has the whole width of the canvas, a margin, and north at the top', () => {
+    expect(view).toMatchObject({ scale: 10, width: 1032, height: 532 });
+    const rounded = (x: number, y: number): number[] => Object.values(toCanvas(view, { x, y })).map(Math.round);
+    expect(rounded(0, 50)).toEqual([16, 16]);
+    expect(rounded(100, 0)).toEqual([1016, 516]);
+  });
+
+  it('shows every point of the real district, on a small and a large canvas', () => {
+    const { config, modules, simulation, queries } = loadCity(readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8'), 1);
+    const sim = createSimulation(config, modules(), simulation);
+    const district = queries['city.map'](sim, {}) as CityMap;
+    const points = [...district.footways.flat(), ...district.facilities.flatMap((f) => f.footprint), ...district.route, ...district.stops];
+    for (const width of [320, 2560]) {
+      const v = fitMap(district, width);
+      const outside = points.map((p) => toCanvas(v, p)).filter(({ x, y }) => x < 0 || y < 0 || x > v.width || y > v.height);
+      expect(outside).toEqual([]);
+    }
+    // Everybody who is on the way in the morning can be clicked.
+    sim.advanceTo(simTime(8 * HOUR));
+    const morning = queries['city.now'](sim, {}) as CityNow;
+    expect(morning.travellers.length).toBeGreaterThan(5);
+    const v = fitMap(district, 1280);
+    for (const t of morning.travellers) expect(pick(v, district, morning, toCanvas(v, t))?.kind).toMatch(/person|bus/);
+  });
+});
+
+describe('pick', () => {
+  const at = (x: number, y: number): Selection | undefined => pick(view, map, now, toCanvas(view, { x, y }));
+
+  it('finds the nearest person or bus close to the point; riders are found by their bus', () => {
+    expect(at(40.9, 0)).toEqual({ kind: 'person', citizen: 1 });
+    expect(at(60, 0.5)).toEqual({ kind: 'bus', trip: 7 });
+    expect(at(41.1, 0)).toBeUndefined();
+    const crowd: CityNow = { ...now, travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 4, x: 41, y: 0 }] };
+    expect(pick(view, map, crowd, toCanvas(view, { x: 40.6, y: 0 }))).toEqual({ kind: 'person', citizen: 4 });
+  });
+
+  it('finds the building around the point, but first a person in front of it', () => {
+    expect(at(1, 49)).toEqual({ kind: 'building', facility: 0 });
+    expect(at(85, 25)).toEqual({ kind: 'building', facility: 1 });
+    expect(at(31, 25)).toBeUndefined();
+    expect(at(15, 19)).toBeUndefined();
+    const inFront: CityNow = { ...now, travellers: [{ citizen: 9, x: 85, y: 25 }] };
+    expect(pick(view, map, inFront, toCanvas(view, { x: 85, y: 25 }))).toEqual({ kind: 'person', citizen: 9 });
+  });
+});
+
+describe('drawMap', () => {
+  /** What was drawn: the numbers, and the colour of each filled shape, dot, box and outline. */
+  function draw(selection?: Selection, person?: CityCitizen) {
+    const drawn: string[] = [];
+    const ctx: Record<string, unknown> = { globalAlpha: 1 };
+    for (const name of ['clearRect', 'beginPath', 'closePath', 'lineTo', 'arc']) ctx[name] = () => undefined;
+    ctx['fill'] = () => drawn.push(`fill ${ctx['fillStyle']} ${ctx['globalAlpha']}`);
+    ctx['fillRect'] = () => drawn.push(`box ${ctx['fillStyle']}`);
+    ctx['stroke'] = () => drawn.push(`line ${ctx['strokeStyle']}`);
+    ctx['fillText'] = (text: string) => drawn.push(`text ${text}`);
+    drawMap(ctx as unknown as CanvasRenderingContext2D, view, map, now, selection, person);
+    return drawn;
+  }
+  const mark = '#d6006c';
+  const marks = (...args: Parameters<typeof draw>): string[] => draw(...args).filter((d) => d.includes(mark));
+
+  it('shows the people inside each building and the riders of each bus, and closed places paler', () => {
+    const drawn = draw();
+    expect(drawn.filter((d) => d.startsWith('text'))).toEqual(['text 0', 'text 5', 'text 2', 'text 0']);
+    expect(drawn.filter((d) => d.endsWith('0.35'))).toHaveLength(1);
+    // One dot: riders have none.
+    expect(drawn.filter((d) => d === 'fill #1f4e9e 1')).toHaveLength(1);
+    expect(marks()).toEqual([]);
+  });
+
+  it('marks what is selected: a dot, a building, a bus, and the bus or the building of a person', () => {
+    expect(marks({ kind: 'person', citizen: 1 })).toEqual([`fill ${mark} 1`]);
+    expect(marks({ kind: 'person', citizen: 3 })).toEqual([`box ${mark}`]);
+    expect(marks({ kind: 'person', citizen: 5 }, { place: 1 } as CityCitizen)).toEqual([`line ${mark}`]);
+    expect(marks({ kind: 'building', facility: 0 })).toEqual([`line ${mark}`]);
+    expect(marks({ kind: 'bus', trip: 8 })).toEqual([`box ${mark}`]);
+  });
+});
+
+describe('describeSelection', () => {
+  const text = (selection: Selection | undefined, person?: CityCitizen): string[] => describeSelection(selection, map, now, person).split('\n');
+  const student: CityCitizen = { stage: 'student', activity: 'walk', goal: 'study', hunger: 63.6, home: 1, duty: 0, portions: 7, money: 12345 };
+
+  it('describes a person on foot, in a bus and inside', () => {
+    expect(text({ kind: 'person', citizen: 1 }, student)).toEqual([
+      'Person 1: student',
+      'Now: on the way to study',
+      'Full: 64% (100% means not hungry)',
+      'Home: building 1 (house)',
+      'School: building 0 (school)',
+      'Household: 7 meals and 123.45 in money',
+    ]);
+    expect(text({ kind: 'person', citizen: 3 }, student)[1]).toBe('Now: on the way to study, in a bus');
+    const { goal: _, ...inside } = student;
+    expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'study', place: 0 })[1]).toBe('Now: studying in building 0 (school)');
+    expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'sleep', place: 1 })[1]).toBe('Now: sleeping at home');
+  });
+
+  it('describes somebody without work, and nobody', () => {
+    expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0 })[4]).toBe('Work: none');
+    expect(text({ kind: 'person', citizen: 100 })).toEqual(['There is no person 100.']);
+    expect(text(undefined)).toEqual(['Click on a person, a building or a bus.']);
+  });
+
+  it('describes a building and a bus', () => {
+    expect(text({ kind: 'building', facility: 0 })).toEqual(['Building 0: school', 'Closed', 'People inside: 0']);
+    expect(text({ kind: 'building', facility: 1 })).toEqual(['Building 1: house', 'Open', 'People inside: 5']);
+    expect(text({ kind: 'bus', trip: 7 })).toEqual(['Bus, trip 7', 'Riders: person 2, person 3']);
+    expect(text({ kind: 'bus', trip: 8 })).toEqual(['Bus, trip 8', 'Riders: none']);
+    expect(text({ kind: 'bus', trip: 9 })).toEqual(['Bus, trip 9', 'Not on the road']);
+  });
+});
