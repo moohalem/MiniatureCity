@@ -4,7 +4,7 @@
 
 **Spec:** PHASE_1_PLAN M5 and PR table row 7; PHASE_1_ARCHITECTURE §5.2 and §7.1; ADR-035 (D6).
 
-**Written against** `4429128`, before the PR 6 code. It is checked against that code before it is merged.
+**Written against** `v3-development` at `bc2a85f`, with PR 6 merged.
 
 ## 1. Goal
 
@@ -116,8 +116,8 @@ map uses it in PR 12.
 7. **Save, load and continue,** with people walking and standing at entrances, gives the same minute hashes as
    an uninterrupted run.
 
-Tests 3 to 7 run with `facilities`, `mobility` and the script only. They would otherwise break in PR 9, when
-citizens start to act.
+Tests 3 to 7 use `createCity`, where the script plays the people, and which now runs `mobility` as well. With
+the real citizens, they would break in PR 9, when those start to act.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`.
 

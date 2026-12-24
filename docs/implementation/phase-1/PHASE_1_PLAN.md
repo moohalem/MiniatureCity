@@ -755,7 +755,7 @@ reserve in `packs/core` 0.3.0. The golden district hash is still `59587ac4`.
 
 ### 6.7 PR 6: citizens (M4)
 
-**Status:** implemented, in review.
+**Status:** merged. PR #36 was merged into `v3-development` on 2026-12-24 (`bc2a85f`).
 
 **Scope delivered.** As in [PR_6_PLAN.md](PR_6_PLAN.md) (#34): the `citizens` domain with 100 people in 40
 households, and `households` in `packs/core` 0.4.0. The golden district hash is still `59587ac4`.
