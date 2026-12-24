@@ -647,7 +647,7 @@ benchmark. No later PR has started.
 
 ### 6.2 PR 1: ports and request scopes (M1, ADR-032)
 
-**Status:** implemented and tested; in review.
+**Status:** merged. PR #23 was merged into `v3-development` by the owner on 2026-12-24 (`7d9ee38`).
 
 **Scope delivered.** As in [PR_1_PLAN.md](PR_1_PLAN.md) (#22):
 
