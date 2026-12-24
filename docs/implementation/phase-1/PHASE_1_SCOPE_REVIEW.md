@@ -541,24 +541,48 @@ Each ADR is listed with:
   - Option C, host-mediated request scopes.
   - **Accepted by the owner on 2026-12-24. Not reopened.**
 - **Phase 1.** Yes. Every cross-domain request needs it.
-- **Excessive?** Mostly no. The closed PR 1 plan (#19) raised four questions. Each is answered
-  here with the simplest variant:
-  - **T1, read vs request ports.** Every exposed port function runs in the owner's request scope.
-    There is no read/request marking and no query guard. A port that only reads changes nothing,
-    so it passes the audit either way.
-  - **T2, `init`.** Each `init` runs inside `audit.run(domain, …)`, so requests made during
-    `init` nest like any other.
-  - **T3, micro-benchmark.** A one-off measurement in the PR description. No committed benchmark
-    code.
+- **Excessive?** No. The contract is kept whole, including the boundary between read-only ports
+  and mutating request ports. The closed PR 1 plan (#19) raised four questions, answered here
+  (revised after the Technical Director's review on #20):
+  - **T1, read ports and request ports stay distinct.** The distinction is made once, at
+    registration. Two rules follow from it:
+    - Only request ports enter the owner's request scope.
+    - Read ports and queries are read-only, and cannot invoke request ports.
+
+    The details are under "Minimum" below.
+  - **T2, initialization is separate from cross-domain requests.**
+    - `init` builds the domain's own initial state, inside `audit.run(domain, …)`. It may write
+      only its own stores, exactly like an event handler.
+    - `init` gains no extra authority: from `init` it may call another domain's read ports
+      (read-only) and request ports (in that owner's scope), as a handler may.
+    - Auditing `init` only adds the check that it writes nothing it does not own.
+  - **T3, micro-benchmark.** A one-off measurement goes in the PR description. No benchmark code
+    is committed.
   - **T4.** The documented limitation is accepted.
 - **Minimum.**
-  - `exposePorts(impl)` and `portsOf(domain)`, restricted to `requires`.
-  - The audit scope stack, with the scope path in `OwnershipViolation`.
-  - `ReentrantRequest`.
-  - A three-domain test fixture.
+  - **Registration:** `exposePorts({ read, request })` takes two groups of functions, and
+    `portsOf(domain)` returns the same two groups. `portsOf` only reaches domains in
+    `requires`.
+  - **Request ports:**
+    - each call runs in `audit.request(owner, …)`;
+    - calls nest;
+    - calling a domain already on the scope stack throws `ReentrantRequest`;
+    - calling from a read-only context throws `ReadOnlyViolation` (`KernelError`, `state`).
+  - **Read ports:**
+    - each call runs in a read-only context, a depth counter that is checked in every audit mode,
+      `'off'` included;
+    - a read port opens no request scope, so a write made by a read port is charged to the
+      caller's frame and reported as an `OwnershipViolation` when the call is audited.
+  - **Queries:** from PR 12, client queries run in the same read-only context, and under
+    `audit.run` with a dispatcher that owns no store. They therefore cannot invoke request ports,
+    and any write they make is reported.
+  - **Audit:** the scope stack, with the scope path in `OwnershipViolation`.
+  - **Fixture:** a three-domain test fixture.
+  - **Not added:** no transaction, rollback, messaging or plug-in framework.
 - **Defer.** Nothing.
-- **Why.** Wrapping every port function the same way is one rule instead of two. The extra audit
-  hashing applies only in tests, under `'always'`, on small fixtures.
+- **Why.**
+  - The read/request boundary is part of the accepted contract, and it stops a query path from
+    mutating another domain. It costs two wrapper shapes and one counter.
 
 ### ADR-033 Persistent external identifiers separate from handles
 
@@ -713,7 +737,10 @@ Each ADR is listed with:
 
     The main thread never builds a `WorldView`.
   - **Queries:** `RegisterContext.query(name, fn)` for the few queries the inspector uses:
-    `citizen`, `facility`, `bus`. Results are plain JSON, answered between instants.
+    `citizen`, `facility`, `bus`.
+    - Results are plain JSON, answered between instants.
+    - Queries are read-only: they run in the ADR-032 read-only context and cannot call request
+      ports.
   - **Presentation:**
     - `packages/presentation` with a frame buffer, interpolation and the Canvas 2D map;
     - `apps/web` with an inspector panel and follow.
@@ -820,7 +847,7 @@ Each ADR is listed with:
 | Agenda | Skeleton + templates + flexible windows by projected needs + feasibility pushing | Fixed obligations and sleep; meals and free time decided when they come up |
 | Facilities | Capability modules | Data-defined types and one admission function |
 | Queries | General registry (`ctx.queries`), worker kinds, headless | `ctx.query` for the inspector's three queries |
-| Ports (PR 1) | Read/request split, query guard | One rule: every port runs in a request scope |
+| Ports (PR 1) | Read/request ports, a query guard, plus open questions T1–T4 | Unchanged contract: `exposePorts({ read, request })`. Read ports and queries are read-only and cannot call request ports. `init` is audited like a handler. No committed microbenchmark |
 | Synthesis | Distance-weighted job assignment, trait distributions, names | Household templates placed in residences; greedy nearest job and school seat with capacity |
 | Tests | Fake-port harness per domain; 10 property families; 13 determinism tests | Property tests for real invariants only; determinism D1–D6, D9, D12–D13 on the district |
 | Gates | G1s at 100/1k/10k + memory + decision cost | `g1s-day-100`, `g1s-week-100` mandatory; decision cost reported |
@@ -881,7 +908,7 @@ Each decision is listed separately. Each can be taken alone, except where noted.
 | D9 | Accept the revised **ADR-037** (no ledger compaction, no attendance) | Accept |
 | D10 | Replace the JSON scenario runner (ADR-026) with TypeScript scenario tests | Accept |
 | D11 | Holidays and staffed opening leave Phase 1 (F6, F9) | Accept |
-| D12 | The simplified PR 1 answers (§3, ADR-032 T1–T4) | Accept; this is within the accepted ADR-032 |
+| D12 | The PR 1 answers (§3, ADR-032 T1–T4): read/request ports kept distinct, `init` audited like a handler, a one-off microbenchmark, the T4 limitation accepted | Accept. The Technical Director reviews them as part of the resubmitted PR 1 plan |
 
 The base ADRs 001–029 keep their status: Proposed. This review only says which parts Phase 1 builds.
 Accepting any of them, or all of them as written, is a separate owner decision (former O4). It is

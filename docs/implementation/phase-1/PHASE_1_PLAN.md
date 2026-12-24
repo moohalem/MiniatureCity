@@ -89,14 +89,23 @@ Details: §6.1.
   - **Host:**
     - `RegisterContext.exposePorts(impl)` and `portsOf(domain)`. `portsOf` only reaches
       domains listed in `requires`.
-    - Wrappers are built once, at registration. Every port function runs in the owner's request
-      scope; there is no read/request split.
-    - Ports can be called from `init` onward.
-    - Each `init` runs inside `audit.run`.
+    - `exposePorts({ read, request })`: the read/request distinction is made at registration.
+      Wrappers are built once.
+    - **Request ports** run in `audit.request(owner, …)`:
+      - they nest;
+      - re-entry throws `ReentrantRequest`;
+      - a call from a read-only context throws `ReadOnlyViolation`.
+    - **Read ports** run in a read-only context: a depth counter, checked in every audit mode.
+      They open no request scope, so any write they make is charged to the caller's frame.
+    - **Initialization.** Each `init` builds its own domain's state inside `audit.run(domain)`.
+      It may write only its own stores. From `init` on, it may call read ports and request ports
+      like a handler, with no extra authority.
+    - **Queries** do not exist until PR 12. The read-only context they will use is built and
+      tested here.
   - **Testkit:** a three-domain fixture that nests requests two deep, with violation and
     re-entrancy variants.
 - **Out of scope.**
-  - Read-port marking and a query guard.
+  - Transactions, rollback, messaging changes and plug-in mechanisms.
   - Committed benchmark code. A one-off measurement goes in the PR description.
 - **Files.**
   - `packages/kernel/src/store/{audit,ownership,index}.ts`;
@@ -111,14 +120,22 @@ Details: §6.1.
   - An illegal write inside a request names the inner owner and the scope path.
   - A write outside any request is still caught.
   - Re-entry throws, unsampled calls included.
-  - `'off'` adds no behaviour.
+  - A request port called from inside a read port throws `ReadOnlyViolation`, in every audit
+    mode.
+  - A read port that writes its owner's store is reported against the caller under `'always'`.
+  - A read port opens no request scope: the scope path is unchanged.
+  - A foreign write in `init` is caught.
+  - `init` may call request and read ports.
+  - `'off'` adds no behaviour beyond the read-only counter.
   - Phase 0 tests are unchanged.
   - The fixture's minute hashes are identical across:
     - audit `'always'` and `'off'`;
     - a run in-process and a run in a worker;
     - a straight run and a save and load.
-- **Acceptance.** The fixture runs one game day with zero violations under `'always'`. The
-  deliberate violation is caught.
+- **Acceptance.**
+  - The fixture runs one game day with zero violations under `'always'`.
+  - The deliberate violation is caught.
+  - A request port invoked from a read-only context is refused.
 - **Risks.** R2 (request-scope semantics). The fixture runs before any real domain depends on it.
 
 ### M2 World (PR 2, PR 3)
@@ -388,7 +405,9 @@ Details: §6.1.
   - **Map geometry:** sent once, as a structured-clone copy of pedestrian nodes and edges,
     footprints, stops and the route.
   - **Queries:** `RegisterContext.query(name, fn)` with `citizen`, `facility` and `bus`, answered
-    by the worker between instants.
+    by the worker between instants. Each query:
+    - runs in PR 1's read-only context, so it cannot call request ports;
+    - is audited under a dispatcher that owns no store, so any write it makes is reported.
   - **Version:** the worker channel version increases.
 - **PR 13, presentation and web.**
   - `packages/presentation`: a frame buffer, interpolation and the Canvas 2D debug map.
@@ -406,6 +425,8 @@ Details: §6.1.
   - A gated long-task trace.
 - **Tests.**
   - Frame encode and decode round trip, and a fuzzed reader.
+  - A query that calls a request port throws `ReadOnlyViolation`.
+  - A query that writes a store is reported under `'always'`.
   - Frames on or off leave the hash unchanged.
   - The geometry copy matches the world.
   - The worker's world hash is unchanged afterwards.
