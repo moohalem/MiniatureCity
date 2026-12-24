@@ -4,7 +4,7 @@
 
 **Spec:** PHASE_1_PLAN M8 and PR table row 12; PHASE_1_ARCHITECTURE §12; ADR-036.
 
-**Written against** `v3-development` at `87ec2d5`, with PR 10 merged. To be checked against PR 11 before merging.
+**Written against** `v3-development` at `a2914dc`, with PR 11 merged.
 
 ## 1. Goal
 

@@ -803,7 +803,7 @@ traveller can walk to a stop, wait, ride and walk on. A full bus leaves people b
 
 ### 6.12 PR 11: citizens take the bus (M7)
 
-**Status:** in review.
+**Status:** merged. PR #45 was merged into `v3-development` on 2026-12-24 (`a2914dc`).
 
 **Scope delivered.** As in [PR_11_PLAN.md](PR_11_PLAN.md) (#43): citizens take the bus when it is faster than walking,
 and decide again when a full bus leaves them behind. The living day now runs with the bus, with E5, E6 and E13. The

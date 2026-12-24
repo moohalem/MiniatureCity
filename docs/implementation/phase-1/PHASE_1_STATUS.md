@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `87ec2d5`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `a2914dc`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -17,13 +17,13 @@ the Technical Director.
   (`economy`) is merged (#33). PR 6 (`citizens`) is merged (#36).
   PR 7 (`mobility`, walking) is merged (#38). PR 8 (`citizens`: a daily plan and hunger) is merged (#40).
   PR 9 (the first living day on foot) is merged (#42). PR 10 (one bus route) is merged (#44).
-  The PR 11 plan (citizens take the bus) is merged (#43), and PR 11 is implemented and in review.
+  PR 11 (citizens take the bus) is merged (#45). The PR 12 plan (what the browser can ask) is in review (#46).
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `87ec2d5` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34), PR 6 (#36), the PR 7 plan (#35), PR 7 (#38), the PR 8 plan (#37), PR 8 (#40), the PR 9 plan (#39), PR 9 (#42), the PR 10 plan (#41), PR 10 (#44) and the PR 11 plan (#43) |
+| `v3-development` (default branch) | `a2914dc` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34), PR 6 (#36), the PR 7 plan (#35), PR 7 (#38), the PR 8 plan (#37), PR 8 (#40), the PR 9 plan (#39), PR 9 (#42), the PR 10 plan (#41), PR 10 (#44), the PR 11 plan (#43) and PR 11 (#45) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -51,7 +51,7 @@ listed here; GitHub is the source for them.
 | PR 8: hunger, one wake-up, daily plan | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#40) |
 | PR 9: going out, choices, purchases | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#42) |
 | PR 10: timetable, bus rides, full buses | `packages/mobility`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#44) |
-| PR 11: citizens take the bus | `packages/citizens`, `packages/sim-host` | Implemented and tested, in review |
+| PR 11: citizens take the bus | `packages/citizens`, `packages/sim-host` | Implemented, tested and merged (#45) |
 | Phase 1 domain: `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
@@ -85,15 +85,15 @@ listed here; GitHub is the source for them.
 | 8 | M6 First living day | `citizens`: hunger, one wake-up, daily plan | 6, 7 | Merged (#40) |
 | 9 | M6 First living day | `citizens`: choices, purchases; day on foot | 8 | Merged (#42) |
 | 10 | M7 Bus | `mobility`: one bus route | 9 | Merged (#44) |
-| 11 | M7 Bus | `citizens`: mode choice; E2E district day | 10 | Implemented, in review |
-| 12 | M8 Visibility | Frame schema 2, map geometry, inspector queries | 7 | Planned, not implemented |
+| 11 | M7 Bus | `citizens`: mode choice; E2E district day | 10 | Merged (#45) |
+| 12 | M8 Visibility | Questions for the map and the inspector | 10 | Plan in review ([PR_12_PLAN.md](PR_12_PLAN.md)) |
 | 13 | M8 Visibility | `presentation` debug map, inspector, follow | 12 | Planned, not implemented |
 | 14 | M9 Validation | District determinism CI, `g1s`, Phase 1 report | 11, 13 | Planned, not implemented |
 
 ## 4. Next step
 
-1. **Technical Director:** review the PR 11 code (citizens take the bus).
-2. **Owner:** nothing is waiting. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
+1. **Technical Director:** review the PR 12 plan (#46).
+2. **Owner:** answer on the change of ADR-036 (the map asks for positions; no binary frame sections). On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
    after its plan is reviewed and merged. Changes of design or scope still go to the owner.
 
 ## 5. Discrepancies between docs, code and CI
@@ -106,7 +106,7 @@ listed here; GitHub is the source for them.
 | D4 | ARCHITECTURE §6 gives domains ports; the implemented `DomainModule` has none, and the audit treats a synchronous cross-domain request as a violation | `packages/sim-host/src/domain.ts`; `packages/kernel/src/store/audit.ts` | Resolved by PR 1 (ADR-032, #23) |
 | D5 | No world lifecycle: snapshots save `worldHash: 0` and restore refuses any other value | `packages/sim-host/src/simulation.ts` | Resolved by PR 3 (ADR-031) |
 | D6 | Client queries are a fixed host list | `WORKER_QUERY_KINDS` in `packages/sim-host/src/worker-host.ts` | ADR-036, PR 12 |
-| D7 | A frame comment says entity sections arrive in Phase 3+; the plan brings them in PR 12 | `packages/protocol/src/frame.ts` | Updated in PR 12 |
+| D7 | A frame comment says entity sections arrive in Phase 3+; the plan brought them in PR 12 | `packages/protocol/src/frame.ts` | The PR 12 plan leaves them out of Phase 1, so the comment is right |
 | D8 | The nightly job titled "+10% relative gate" does not gate: no CI baseline is committed, so the comparison passes with a notice | `bench-results/ci-ubuntu-latest/` holds only `.gitkeep`; `.github/workflows/nightly.yml` | Owner follow-ups O6 and O5 |
 | D9 | The nightly RNG battery failed once on `65b97cf`: sfc32 chi-square p = 0.99979 against an upper limit of 0.999 | Nightly run of 2026-12-19, seed 3300110405 | Not investigated; may be the test's expected false-alarm rate. The seed reproduces it |
 | D10 | The nightly macOS property-test job was cancelled on 2026-12-22 and 2026-12-23 without running any step | Nightly runs of those dates | Appears runner-side; not investigated |
