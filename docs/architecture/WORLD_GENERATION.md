@@ -1,7 +1,8 @@
 # Cityscape 3.0: World Model and Procedural Generation
 
-**Status:** Proposed · **Packages:** `packages/world` (model, indexes), `packages/worldgen`
-(pipeline, validators) · **Depends on:** kernel, data.
+**Status:** Proposed; the Phase 2 scope in §1.1 is agreed (2026-12-24) · **Packages:**
+`packages/world` (model, indexes), `packages/worldgen` (pipeline, validators) · **Depends on:**
+kernel, data.
 
 The generator produces a **semantically meaningful, operational city**: terrain, networks,
 parcels, zoning, facilities with functions and capacities, transit infrastructure and
@@ -22,6 +23,45 @@ that semantic world by visual recipes; it never defines it.
 | W-6 | Transit infrastructure: bus routes/stops/depots, rail line(s)/stations/platforms/depot, timetables. |
 | W-7 | Every generated city passes validation (navigable, serviced, operational) or the generator repairs/regenerates. |
 | W-8 | Generation of the "medium" preset completes in ≤ 10 s on M1 Pro (in a worker, with progress). |
+
+### 1.1 What Phase 2 builds
+
+This document describes the full 3.0 generator. Phase 2 (`DEVELOPMENT_ROADMAP.md`) builds a small part
+of it. A stage or requirement not listed here waits for the phase that needs it.
+
+**Urban character comes first.** The user picks a named character and a seed, and the generator
+produces a city that fits it. A character is a data-pack entry with a few parameters:
+
+| Parameter | From step |
+| --- | --- |
+| Street pattern: grid, organic or curvilinear | 2.1 (curvilinear 2.2) |
+| Typical block size | 2.1 |
+| Street connectivity: how often streets carry on across a junction instead of ending there | 2.1 |
+| Building density, land-use mix | 2.4 |
+
+A parameter is added only together with the step that uses it.
+
+| Step | Takes from §4 | Leaves out |
+| --- | --- | --- |
+| 2.1, 2.2 Streets | W4: one pattern for the whole city. W5 and W10: footpaths along the streets | W1 terrain (the land is flat); W2 centres and several districts; W3 rail and bridges; W5 lanes, signals and junction geometry |
+| 2.3 Blocks and lots | W6 | |
+| 2.4 Land use and buildings | W7 and W8 for the facility types that exist. W11: one bus route | Visual recipes; W9 parks and plazas; W11 rail, several routes, depots and parking |
+| 2.5 Scale | W12 at 1k and 10k citizens | |
+
+Every step also adds the W13 checks for what it builds.
+
+**One package.** All of this lives in `worldgen`, as separate modules: the authored district, streets,
+blocks and lots, and land use with building placement. There is no `citygen` package. People stay in
+`citizens` (W12).
+
+**One world representation.** The authored district and the generator both end in
+`world.createWorld`, so both give a `WorldView`. Domains and rendering cannot tell how a city was made.
+The authored district stays as a test world.
+
+**The world model grows in Phase 2, not before.** The Phase 1 `world` package has footpaths, facilities
+and exactly one bus route. Phase 2 adds streets, blocks and lots beside them, and makes the bus route
+optional, because steps 2.1–2.3 have none. Existing facility, building and transport concepts stay
+compatible wherever possible. The Phase 2 plan sets the exact types.
 
 ---
 
@@ -137,13 +177,26 @@ water or edge, port/logistics) from density and adjacency rules in the data pack
 - **Bridges** where arterials cross water (max 3).
 
 ### W4 Secondary network
-Per district, a street pattern from the data pack's district style:
-- **Grid patch** (orientation aligned to the nearest arterial, block size by density: 60–140 m),
-  clipped to the district and terrain;
-- **Organic** (later; e.g. tensor-field streamlines) — designed, not in 3.0 scope;
-- Snap/merge to arterials; remove dangling ends shorter than 30 m; ensure 2-connectivity for
-  emergency access (add connectors).
-Constraint (risk R5): junctions with 3–4 legs, angles 60°–120°; near-collinear nodes merged.
+Each district gets a street pattern from its urban character. There is one generator: a pattern is a
+rule for where streets go, and the steps after it are shared.
+
+| Pattern | When |
+| --- | --- |
+| **Grid:** straight streets, aligned to the nearest arterial if there is one | Step 2.1 |
+| **Organic:** irregular, like a historic centre | Step 2.1 |
+| **Curvilinear:** long curved streets, like a planned suburb | Step 2.2 |
+| **Radial and concentric**, **cul-de-sac and dendritic** | Later, when justified |
+| **Hybrid:** districts with different patterns in one city | Later, when justified |
+
+The Phase 2 plan chooses the algorithms.
+
+Shared steps: clip to the district and terrain; snap and merge to arterials; remove dangling ends
+shorter than 30 m; ensure 2-connectivity for emergency access (add connectors). Block size follows
+the character and density, 60–140 m for a grid.
+
+Constraint (ADR-019, risk R5): junctions with 3–4 legs, angles 60°–120°; near-collinear nodes merged.
+Grid, organic and curvilinear streets keep to it. Radial centres (more legs) and cul-de-sacs (dead
+ends) may not, so this constraint and the 2-connectivity rule are reviewed before those are added.
 
 ### W5 Network finishing
 - Lane configuration per road class (arterial 2+2 with turn pockets; collector 1+1 with
@@ -218,11 +271,15 @@ world always comes with a consistent initial population.
 
 ## 5. Determinism and versioning of generation
 
+- **A generated world is reproducible from three things:** the city configuration (character, size,
+  data packs), the seed and the generator version. The same three always give the same world.
 - Each stage uses `Rng.fork('w<N>/<label>')`. Stages iterate inputs in id order.
 - `generatorVersion` (semver) is part of the world hash input; any intentional change to outputs
   bumps it and updates golden hashes. Golden worlds: 3 seeds × 3 presets, hashed in CI.
-- Snapshots record generation inputs and the world hash; loading regenerates and verifies
-  (`SIMULATION_DESIGN.md` §8).
+- Snapshots record the generation inputs, `generatorVersion` and the world hash; loading regenerates
+  and verifies (`SIMULATION_DESIGN.md` §8). A build with another generator version refuses the save and
+  names both versions. Recording the version explains the refusal; it does not bring the old generator
+  back. Keeping old saves loadable needs the world stored in the save (`--embed-world`, same section).
 
 ---
 
@@ -270,7 +327,8 @@ route workers once; it is immutable thereafter.
 | Extension | How |
 | --- | --- |
 | New facility type | Data pack: type (capabilities, densities), programme rule, visual recipe id. |
-| New district style | Data pack: street pattern params + zoning mix; optional new street-pattern module (registry). |
+| New urban character | Data pack: an entry with the parameters of §1.1. |
+| New street pattern | One more rule in the `worldgen` street module (W4). No plug-in registry. |
 | New transit mode (tram) | Network layer generator stage + mobility layer + leg executor. |
 | Player edits (post-3.0) | Edits produce a new `WorldDefinition` version via the same validators; snapshots then embed the world. |
 | Growth (post-3.0) | Redevelopment re-runs W7–W10 locally on selected parcels, guarded by validators. |
@@ -278,6 +336,8 @@ route workers once; it is immutable thereafter.
 ---
 
 ## 9. Acceptance criteria
+
+These are for the full 3.0 generator. Phase 2 has its own, smaller list in `DEVELOPMENT_ROADMAP.md`.
 
 | ID | Criterion |
 | --- | --- |
