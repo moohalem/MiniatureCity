@@ -86,7 +86,7 @@ export interface SnapshotHeader {
   /** The run's `SimConfig` (defined by sim-host, PR G), as a JSON value. */
   readonly config: JsonValue;
   readonly dataPacks: readonly DataPackRef[];
-  /** u32; 0 in Phase 0 (no world yet). */
+  /** u32; 0 for a run without a world. */
   readonly worldHash: number;
   /** The last processed instant (snapshots are taken between instants). */
   readonly now: number;

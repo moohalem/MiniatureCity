@@ -2,9 +2,11 @@
  * The harness page (T8.2). `window.cityscapeRun(params)` starts the toy worker, waits until it has
  * simulated to the end (paused at exactly `minutes × 60 000` ms), then returns what the Node side
  * needs to compare: the worker's SimConfig and id, every minute checkpoint and the final hash
- * detail (columns), plus wall-clock timing for the log.
+ * detail (columns), plus wall-clock timing for the log. `window.cityscapeDistrictHash(packText)`
+ * returns the world hash of a run with that `core` pack.
  */
 import { MINUTE, WorkerClient, type QueryResponse } from '@cityscape/sim-host';
+import { districtHash } from './district.js';
 import type { HarnessParams } from './params.js';
 
 export interface BrowserRun {
@@ -66,4 +68,4 @@ async function run(params: HarnessParams, opts: { readonly poke?: boolean } = {}
   }
 }
 
-(window as unknown as { cityscapeRun: typeof run }).cityscapeRun = run;
+Object.assign(window, { cityscapeRun: run, cityscapeDistrictHash: districtHash });

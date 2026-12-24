@@ -702,3 +702,21 @@ package changed.
 
 **Remaining limitation.** A footprint whose points are almost, but not exactly, on one line is accepted:
 the area test is exact, with no tolerance.
+
+### 6.4 PR 3: the district and the host's world (M2, ADR-031)
+
+**Status:** implemented, in review.
+
+**Scope delivered.** As in [PR_3_PLAN.md](PR_3_PLAN.md) (#27): `packs/core`, `buildDistrict` in
+`packages/worldgen`, `facilityTypesSchema` in `packages/facilities`, and the world lifecycle in
+`packages/sim-host` (built before `register`, `ctx.world`, `worldHash` saved and checked). The district
+has 19 buildings with room for 126 residents, 62 staff and 40 students. Its golden hash is `59587ac4`,
+the same in Node and in Chromium.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P3-1 | A `core` pack loaded with another schema | Not specified | The host checks the pack against `corePackSchema` again and throws | `packs` does not carry the schema a pack was loaded with |
+| P3-2 | Copies of the register context (`{ ...ctx }`, as `--inject` makes) | Not specified | A copy keeps the world. Without a world, copying works and only reading `ctx.world` throws | Copying read the getter and threw in every run without a world |
+| P3-3 | Problems at the point that closes the route | Issues carry their path in the pack | They name `$.sections.district.route` | That point is not in the pack |

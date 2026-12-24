@@ -26,6 +26,18 @@
       "path": "packages/data/test"
     },
     {
+      "path": "packages/worldgen"
+    },
+    {
+      "path": "packages/worldgen/test"
+    },
+    {
+      "path": "packages/facilities"
+    },
+    {
+      "path": "packages/facilities/test"
+    },
+    {
       "path": "packages/protocol"
     },
     {

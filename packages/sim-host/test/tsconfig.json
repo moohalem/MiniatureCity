@@ -24,6 +24,12 @@
     },
     {
       "path": "../../protocol"
+    },
+    {
+      "path": "../../data"
+    },
+    {
+      "path": "../../world"
     }
   ]
 }

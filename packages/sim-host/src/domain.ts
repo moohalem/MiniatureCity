@@ -31,6 +31,7 @@ import type {
 } from '@cityscape/kernel';
 import type { CommandKindSet, EventKindSet, MessageKindSet, StreamIdSet } from '@cityscape/contracts';
 import type { LoadedPack, SectionSchemas } from '@cityscape/data';
+import type { WorldView } from '@cityscape/world';
 import type { SimConfig } from './config.js';
 import type { MicroParticipant } from './micro.js';
 
@@ -103,6 +104,8 @@ export interface RegisterContext<D extends string = string> {
   readonly settings: JsonValue | undefined;
   /** Loaded data packs by id (they match `config.dataPacks`). */
   readonly packs: ReadonlyDetMap<string, LoadedPack<SectionSchemas>>;
+  /** The run's immutable world. Throws `KernelError('state')` if the run has none. */
+  readonly world: WorldView;
   readonly scheduler: DomainScheduler;
   readonly stores: StoreViews;
   createTable<const S extends TableSchema>(schema: S, opts?: TableOptions): Table<S, D>;

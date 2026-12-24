@@ -6,6 +6,7 @@
 export { defaultSimConfig, packRefs, SIM_CONFIG_FORMAT, simConfigIdentity, simConfigText, validateSimConfig, type PackPin, type SimConfig } from './config.js';
 export type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InitContext, InvariantContext, InvariantReport, MessageSender, PortGroup, RegisterContext, StoreViews } from './domain.js';
 export type { MicroParticipant } from './micro.js';
+export { CORE_PACK_ID, corePackSchema } from './world.js';
 export {
   createSimulation,
   EXTRA_CHUNK_BASE,

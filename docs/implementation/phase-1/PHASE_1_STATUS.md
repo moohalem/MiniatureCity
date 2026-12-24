@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `205cd65`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `60cc260`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -11,14 +11,14 @@ the Technical Director.
 - The owner accepted ADR-032 (#18) and the Phase 1 scope reduction D1–D12 (#20) on 2026-12-24.
   The plan is now PR 1–14.
 - ADR statuses are in `PHASE_1_DECISIONS.md`. ADR-001…029 remain Proposed.
-- No Phase 1 domain code exists. PR 1 (ports and request scopes) is merged (#23). PR 2
-  (`world`) is merged (#26). The PR 3 plan is in review.
+- No Phase 1 domain exists yet. PR 1 (ports and request scopes) is merged (#23). PR 2
+  (`world`) is merged (#26). PR 3 (district and host world) is in review.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `205cd65` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25) and PR 2 (#26) |
+| `v3-development` (default branch) | `60cc260` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26) and the PR 3 plan (#27) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -38,7 +38,8 @@ listed here; GitHub is the source for them.
 | Headless CLI and browser shell | `apps/headless`, `apps/web` | Implemented and tested |
 | Benchmarks, determinism tools, guard-rail fixtures, lint and dependency rules | `tools/*` | Implemented and tested |
 | PR 2: immutable world, validation, hash | `packages/world` | Implemented, tested and merged (#26) |
-| Phase 1 domains: `worldgen`, `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
+| PR 3: district builder, facility type schema, `core` pack, world lifecycle | `packages/worldgen`, `packages/facilities`, `packs/core`, `packages/sim-host` | Implemented and tested; in review |
+| Phase 1 domains: `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
 **Evidence:**
@@ -63,7 +64,7 @@ listed here; GitHub is the source for them.
 | 0 | M0 Kernel hardening | Canonical NaN; reject `-0` in commands | none | Merged (#15) |
 | 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032, D12 contract) | 0 | Merged (#23) |
 | 2 | M2 World | `world` types, pedestrian CSR graph, validation, hash | none | Merged (#26) |
-| 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Plan in review (`PR_3_PLAN.md`) |
+| 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Implemented, in review |
 | 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Planned, not implemented |
 | 5 | M3 Places and money | `economy` core | 3 | Planned, not implemented |
 | 6 | M4 People | `citizens`: stores, household synthesis, hiring | 4, 5 | Planned, not implemented |
@@ -78,8 +79,8 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review the PR 3 plan (`PR_3_PLAN.md`).
-2. **Owner:** give the go for the PR 3 code.
+1. **Technical Director:** review PR 3.
+2. **Owner:** merge PR 3. The PR 4 plan (`facilities`) follows.
 
 ## 5. Discrepancies between docs, code and CI
 
@@ -87,9 +88,9 @@ listed here; GitHub is the source for them.
 | --- | --- | --- | --- |
 | D1 | ADR-001…029 are still Proposed, although Phase 1 builds on parts of them | `ARCHITECTURAL_DECISIONS.md` | Owner decision O4; not blocking |
 | D2 | The roadmap's Phase 1 is world generation; ADR-030 re-sequences it | `DEVELOPMENT_ROADMAP.md`; ADR-030 | ADR-030 accepted 2026-12-24; the roadmap update is still to be written (AR9) |
-| D3 | `WORLD_GENERATION.md` says worldgen depends on `data`; the dependency rules forbid it | `.dependency-cruiser.cjs` (`worldgen: ['world', 'kernel']`) | ADR-031, PR 3 |
+| D3 | `WORLD_GENERATION.md` says worldgen depends on `data`; the dependency rules forbid it | `.dependency-cruiser.cjs` | Resolved by PR 3 (ADR-031) |
 | D4 | ARCHITECTURE §6 gives domains ports; the implemented `DomainModule` has none, and the audit treats a synchronous cross-domain request as a violation | `packages/sim-host/src/domain.ts`; `packages/kernel/src/store/audit.ts` | Resolved by PR 1 (ADR-032, #23) |
-| D5 | No world lifecycle: snapshots save `worldHash: 0` and restore refuses any other value | `packages/sim-host/src/simulation.ts` | ADR-031, PR 3 |
+| D5 | No world lifecycle: snapshots save `worldHash: 0` and restore refuses any other value | `packages/sim-host/src/simulation.ts` | Resolved by PR 3 (ADR-031) |
 | D6 | Client queries are a fixed host list | `WORKER_QUERY_KINDS` in `packages/sim-host/src/worker-host.ts` | ADR-036, PR 12 |
 | D7 | A frame comment says entity sections arrive in Phase 3+; the plan brings them in PR 12 | `packages/protocol/src/frame.ts` | Updated in PR 12 |
 | D8 | The nightly job titled "+10% relative gate" does not gate: no CI baseline is committed, so the comparison passes with a notice | `bench-results/ci-ubuntu-latest/` holds only `.gitkeep`; `.github/workflows/nightly.yml` | Owner follow-ups O6 and O5 |

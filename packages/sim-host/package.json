@@ -14,7 +14,10 @@
   "dependencies": {
     "@cityscape/contracts": "workspace:*",
     "@cityscape/data": "workspace:*",
+    "@cityscape/facilities": "workspace:*",
     "@cityscape/kernel": "workspace:*",
-    "@cityscape/protocol": "workspace:*"
+    "@cityscape/protocol": "workspace:*",
+    "@cityscape/world": "workspace:*",
+    "@cityscape/worldgen": "workspace:*"
   }
 }

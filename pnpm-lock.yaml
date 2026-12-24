@@ -250,6 +250,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/facilities:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/kernel: {}
 
   packages/protocol:
@@ -266,12 +272,21 @@ importers:
       '@cityscape/data':
         specifier: workspace:*
         version: link:../data
+      '@cityscape/facilities':
+        specifier: workspace:*
+        version: link:../facilities
       '@cityscape/kernel':
         specifier: workspace:*
         version: link:../kernel
       '@cityscape/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@cityscape/world':
+        specifier: workspace:*
+        version: link:../world
+      '@cityscape/worldgen':
+        specifier: workspace:*
+        version: link:../worldgen
 
   packages/testkit:
     dependencies:
@@ -293,6 +308,21 @@ importers:
       '@cityscape/kernel':
         specifier: workspace:*
         version: link:../kernel
+
+  packages/worldgen:
+    dependencies:
+      '@cityscape/data':
+        specifier: workspace:*
+        version: link:../data
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@cityscape/world':
+        specifier: workspace:*
+        version: link:../world
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   tools/bench:
     dependencies:
@@ -321,6 +351,9 @@ importers:
 
   tools/chrome-determinism:
     dependencies:
+      '@cityscape/data':
+        specifier: workspace:*
+        version: link:../../packages/data
       '@cityscape/sim-host':
         specifier: workspace:*
         version: link:../../packages/sim-host

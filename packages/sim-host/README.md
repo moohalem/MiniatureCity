@@ -3,8 +3,9 @@
 L3 simulation host (ARCHITECTURE.md §6.10; SIMULATION_DESIGN.md §2.2, §3.3, §6, §8; PHASE_0_PLAN
 T6.1, T6.3, T6.4). It composes domain modules on top of the kernel, runs the advance loop, owns
 housekeeping, hashing, snapshots and the command log, and paces the run against a wall clock.
-Imports `kernel`, `contracts`, `data` and `protocol` only; it knows no concrete domain (the toy
-domain lives in `@cityscape/testkit`, real ones come in later phases).
+Imports `kernel`, `contracts`, `data` and `protocol`, plus `world`, `worldgen` and the `facilities` pack
+schema to build the world. It knows no concrete domain yet (the toy domain lives in
+`@cityscape/testkit`).
 
 ## Files
 
@@ -12,6 +13,7 @@ domain lives in `@cityscape/testkit`, real ones come in later phases).
 | --- | --- |
 | `config.ts` | `SimConfig` (format 1): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
 | `domain.ts` | `DomainModule` contract: `register(ctx)` (tables, arenas, event/stream/message/command kinds and handlers, subscriptions, micro participants, ports), `init(ctx)`, `extraChunks?()`, `checkInvariants(ctx)`; `requires` names earlier modules |
+| `world.ts` | `corePackSchema` and the builder of the run's world from the `core` pack |
 | `micro.ts` | `MicroParticipant { active, step, resolveBoundaries }` (D3). `active()` depends only on state; activation happens in events |
 | `simulation.ts` | `Simulation` (`createSimulation` / `restoreSimulation`): composition, `advanceTo`, housekeeping, state hash, `submit`, `save`, telemetry, invariant sampling |
 | `pacing.ts` | `Pacer`: owed/backlog model, speed presets, pause/resume, achieved speed, "speed limited" |
@@ -45,6 +47,22 @@ const venue = ctx.portsOf<VenuePorts>('venue');  // call from init() on
 - `exposePorts` works once per domain, in `register()`. `portsOf` reaches only domains in `requires`.
 - `init` is audited like a handler. State in extra chunks is outside the audit and the write guards.
 
+## The world (ADR-031)
+
+A run whose data packs include `core` has a world. Load the pack with `corePackSchema`, pin it in the
+config and pass it in `packs`, as with any pack:
+
+```ts
+const pack = loadPack(text, corePackSchema);     // packs/core/pack.json
+createSimulation(config, modules, { packs: [pack.value] });
+```
+
+- The host builds the world before any domain registers, for a new run and for a load alike. There is
+  no other way to supply one. An invalid district throws `KernelError('range')`.
+- Domains read it from `ctx.world` in `register()`. Without the `core` pack that throws
+  `KernelError('state')`, and `Simulation.world` is `undefined`.
+- A snapshot stores only the world's hash. A load builds the world again and refuses a different one.
+
 ## The advance loop (SIMULATION §3.3)
 
 `advanceTo(target, budget)` processes instants until `now = target` or the budget runs out. Each
@@ -69,10 +87,10 @@ snapshot may be taken at. Empty instants (pacing targets) move the clock and not
   `commands`, `clock` (`now` only) and one per extra chunk (xxHash32 of its bytes).
 - Extra chunks get ids `storeChunkId(domainIndex, 0xff00 + i)`; store ids from `0xff00` are reserved.
 - `save()` refuses during an instant; capture changes nothing. The header carries the canonical
-  config, pack refs, `worldHash` 0, seed, state hash, `now`, micro steps. `includeLog` adds the
+  config, pack refs, `worldHash` (0 without a world), seed, state hash, `now`, micro steps. `includeLog` adds the
   `cmdlog` chunk.
 - `restoreSimulation` builds the modules fresh (no `init`), restores kernel chunks and extra chunks
-  all-or-nothing, and refuses with `SnapshotError`: `incompatible` (other config text, packs, a world,
+  all-or-nothing, and refuses with `SnapshotError`: `incompatible` (other config text, packs or world,
   missing/other-version extra chunk), `malformed` (extra chunk rejects its bytes), `hash-mismatch`.
 - Host `save`/`load` never enter the command log. The log runs from the start of the run; a load
   continues the log stored in the snapshot. Replay = `createSimulation(config, modules, { replay: log })`.
