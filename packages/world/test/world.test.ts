@@ -112,6 +112,7 @@ describe('createWorld', () => {
     ['footprint coordinates are finite', 'facilities[0].footprint[1]', (p) => (p.facilities[0]!.footprint[1]!.y = Infinity)],
     ['footprint points differ', 'facilities[1].footprint[4]', (p) => p.facilities[1]!.footprint.push({ x: 32, y: 2 })],
     ['a footprint encloses an area', 'facilities[0].footprint', (p) => (p.facilities[0]!.footprint = [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }])],
+    ['a footprint area is finite', 'facilities[0].footprint', (p) => (p.facilities[0]!.footprint = [{ x: 1e200, y: 1e200 }, { x: 2e200, y: 2e200 }, { x: 3e200, y: 3e200 }])],
     ['a facility has an entrance', 'facilities[0].entrances', (p) => p.facilities[0]!.entrances.pop()],
     ['entrances exist', 'facilities[1].entrances[1]', (p) => (p.facilities[1]!.entrances[1] = 4)],
     ['entrances differ', 'facilities[1].entrances[1]', (p) => (p.facilities[1]!.entrances[1] = 1)],

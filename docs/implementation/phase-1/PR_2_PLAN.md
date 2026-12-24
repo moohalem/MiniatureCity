@@ -69,7 +69,7 @@ An index out of range throws `KernelError('range')`.
 - Numbers are finite; ids are whole numbers in range.
 - No edge joins a node to itself, has zero length or appears twice.
 - All pedestrian nodes are connected.
-- A footprint has at least 3 points, all different, and its area is not zero. The last point joins
+- A footprint has at least 3 points, all different, and its area is finite and not zero. The last point joins
   back to the first, which is not repeated. Either direction around is accepted.
 - A facility has at least 1 entrance, and no entrance is listed twice.
 - Capacities are whole numbers ≥ 0, with at least one above 0.

@@ -686,7 +686,7 @@ benchmark. No later PR has started.
 **Status:** implemented and tested; in review.
 
 **Scope delivered.** As in [PR_2_PLAN.md](PR_2_PLAN.md) (#25): `createWorld`, `WorldParts`, `WorldView` and
-`WorldIssue` in `packages/world`, with 36 tests and a golden hash for a hand-built world. No other
+`WorldIssue` in `packages/world`, with 37 tests and a golden hash for a hand-built world. No other
 package changed.
 
 **Clarifications.**
@@ -696,7 +696,7 @@ package changed.
 | P2-1 | Upper bound of capacities and type ids | Whole numbers ≥ 0 | At most 2³² − 1 | They are stored as u32; a larger value is refused instead of wrapping |
 | P2-2 | Copy and validate | ADR-031: copy, then validate the copy | Validate the parts, then copy | The call is synchronous and the parts are plain data, so nothing can change in between |
 | P2-3 | Order of checks | Not specified | Connectivity is checked only when nothing else is wrong | It needs valid nodes and edges |
-| P2-4 | Route distance | Consecutive points differ | The distance along the route must also stay finite and grow at every point | Finite coordinates can still overflow when squared (review on #26) |
+| P2-4 | Overflow | Consecutive route points differ; a footprint's area is not zero | The distance along the route must also stay finite and grow at every point, and the area must be finite | Finite coordinates can still overflow when multiplied (review on #26) |
 
 **Remaining limitation.** A footprint whose points are almost, but not exactly, on one line is accepted:
 the area test is exact, with no tolerance.

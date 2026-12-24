@@ -273,7 +273,8 @@ function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[]
     check(isCount(f.type), `${path}.type`, 'must be a whole number from 0');
     if (check(f.footprint.length >= 3, `${path}.footprint`, 'needs at least 3 points') && checkPoints(f.footprint, `${path}.footprint`)) {
       f.footprint.forEach((p, k) => check(f.footprint.findIndex((q) => samePlace(p, q)) === k, `${path}.footprint[${k}]`, 'repeats an earlier point'));
-      check(doubleArea(f.footprint) !== 0, `${path}.footprint`, 'encloses no area');
+      const area = doubleArea(f.footprint);
+      check(area !== 0 && Number.isFinite(area), `${path}.footprint`, 'must enclose a finite area above 0');
     }
     check(f.entrances.length > 0, `${path}.entrances`, 'needs at least 1 entrance');
     f.entrances.forEach((node, k) => {
