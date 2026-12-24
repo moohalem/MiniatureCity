@@ -13,6 +13,7 @@ and ADR-030…037.
 | E Testing and validation strategy, with the end-to-end district scenario | [PHASE_1_VALIDATION.md](PHASE_1_VALIDATION.md) |
 | F Risk register | [PHASE_1_RISKS.md](PHASE_1_RISKS.md) |
 | G Completion definition and final recommendation | [PHASE_1_COMPLETION.md](PHASE_1_COMPLETION.md) |
+| Current implementation status (updated by PR) | [PHASE_1_STATUS.md](PHASE_1_STATUS.md) |
 
 ## In one paragraph
 
