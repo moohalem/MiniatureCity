@@ -1,12 +1,13 @@
 /**
- * The first living day on foot (Phase 1 PR 9). E1 to E12 are the assertions of PHASE_1_VALIDATION §5.1.
- * E5 and E6 need the bus, and E8 is in the week of `daily-life.test.ts`.
+ * A living day, on foot and by bus (Phase 1 PR 9 and PR 11). E1 to E13 are the assertions of PHASE_1_VALIDATION §5.1.
+ * E8 is in the week of `daily-life.test.ts`. The invariants of `mobility` check E6 every minute: no bus has more
+ * riders than places, and nobody rides past their stop.
  */
 import type { Activity } from '@cityscape/citizens';
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, editedCore, loadCore, placeIn, restoreDistrict, type City } from './city-support.js';
-import { activityOf, cell, dutyOf, follow, homeOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
+import { clock, createDistrict, editedCore, loadCore, placeIn, restoreDistrict, walkTimes, type City } from './city-support.js';
+import { activityOf, cell, dutyOf, follow, homeOf, legOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes a day several times slower. */
 const SLOW = 60_000;
@@ -23,17 +24,30 @@ const share = (all: readonly number[], test: (c: number) => boolean): number => 
 const purchases = (city: City, ...types: string[]) => city.postings().filter((p) => p.reason === 'purchase' && types.includes(FACILITIES[p.to - 1]!.type));
 const SHOPS = ['grocery', 'general-store'];
 
-describe.each([1, 2, 3])('a working Monday on foot, seed %i', (seed) => {
+/** Journeys between two facilities. `rode` has the journeys on which somebody was seen aboard, as `citizen@since`. */
+const journeysOf = (done: Step[][], rode: Set<string>) =>
+  done.flatMap((life, c) =>
+    life.flatMap(({ activity, since }, i) => {
+      const [from, next] = [life[i - 1]?.place, life[i + 1]];
+      if (activity !== 'walk' || from === undefined || next?.place === undefined) return [];
+      return [{ c, since, to: next.place, time: next.since - since, onFoot: walkTimes(core)[from]![next.place]!, bus: rode.has(`${c}@${since}`) }];
+    }),
+  );
+
+describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
   const city = createDistrict(core, FAST, 0, seed);
   const inside = (c: number): number | undefined => city.facilities.read.placeOf(c);
   const workers = PEOPLE.filter((c) => stageOf(city, c) === 'adult');
   const students = PEOPLE.filter((c) => stageOf(city, c) === 'student');
   const duties = PEOPLE.map((c) => dutyOf(core, city, c));
   let done: Step[][] = [];
+  const rode = new Set<string>();
 
   it('goes as it should, minute by minute', () => {
     const door = FACILITIES.map(({ entrances }) => district.nodes.find((n) => n.id === entrances[0])!);
     const positions = PEOPLE.map((c) => door[homeOf(city, c)]! as { x: number; y: number });
+    const [WALK, BUS] = [1.35 * 60, (core.sections.bus['speed'] as number) / 3.6 * 60];
+    const aboard = PEOPLE.map(() => false);
     const onTime = workers.map(() => false);
     done = follow(city, minutesOf(27), (minute) => {
       const now = minute * MINUTE;
@@ -50,10 +64,13 @@ describe.each([1, 2, 3])('a working Monday on foot, seed %i', (seed) => {
       for (const c of PEOPLE) {
         const place = inside(c);
         if (place !== undefined && !city.facilities.read.isOpen(place)) throw new Error(`citizen ${c} is in facility ${place}, which is closed`); // E11
-        // E12: nobody moves faster than a walk.
+        // E12: only riders move faster than a walk. Every ride takes more than a minute, so all are seen.
+        const riding = legOf(city, c) === 4;
+        if (riding) rode.add(`${c}@${cell(city, c, 'since')}`);
         const next = place === undefined ? city.mobility.read.positionOf(c)! : door[place]!;
-        if (Math.hypot(next.x - positions[c]!.x, next.y - positions[c]!.y) > 1.35 * 60 + 1e-6) throw new Error(`citizen ${c} jumped at minute ${minute}`);
+        if (Math.hypot(next.x - positions[c]!.x, next.y - positions[c]!.y) > (riding || aboard[c]! ? BUS : WALK) + 1e-6) throw new Error(`citizen ${c} jumped at minute ${minute}`);
         positions[c] = next;
+        aboard[c] = riding;
       }
     });
     expect(onTime.filter(Boolean).length / onTime.length).toBeGreaterThanOrEqual(0.95); // E3
@@ -67,6 +84,17 @@ describe.each([1, 2, 3])('a working Monday on foot, seed %i', (seed) => {
       done[c]!.some((step, i) => step.activity === 'walk' && step.since >= clock(0, 5) && step.since < clock(0, 9) && done[c]![i - 1]?.place === homeOf(city, c) && done[c]![i + 1]?.place === duties[c]!.place);
     expect(share(workers, fromHome)).toBeGreaterThanOrEqual(0.9);
     for (const life of done) life.forEach(({ activity, since }, i) => activity === 'walk' && i + 1 < life.length && expect(life[i + 1]!.since - since).toBeLessThanOrEqual(HOUR));
+  });
+
+  it('has people who ride to work or school, and others who walk about as far (E5)', () => {
+    const journeys = journeysOf(done, rode);
+    const morning = journeys.filter(({ c, to, since }) => to === duties[c]?.place && since >= clock(0, 6, 30) && since < clock(0, 9, 30));
+    const riders = morning.filter(({ bus }) => bus);
+    expect(riders.length).toBeGreaterThan(10);
+    expect(morning.some((w) => !w.bus && riders.some((r) => Math.abs(r.onFoot - w.onFoot) <= 0.1 * r.onFoot))).toBe(true);
+    // With 20 places, no bus is ever full, so every ride is faster than the walk.
+    expect(city.denied).toEqual([]);
+    expect(journeys.filter(({ bus, time, onFoot }) => (bus ? time >= onFoot : time !== onFoot))).toEqual([]);
   });
 
   it('has lunch for most workers, and at least two meals for everybody (E7, E12)', () => {
@@ -86,6 +114,34 @@ describe.each([1, 2, 3])('a working Monday on foot, seed %i', (seed) => {
     expect(missed.filter(([time, , place]) => !city.closed.some(([t, f]) => f === place && t > time! && t - time! < MINUTE))).toEqual([]);
     expect(new Set(paid).size).toBe(paid.length);
   });
+});
+
+describe('full buses', () => {
+  /** Who is not at home. */
+  const awayFromHome = (city: City): number[] => PEOPLE.filter((c) => city.facilities.read.placeOf(c) !== homeOf(city, c));
+
+  it('of 8 places leave people behind, who decide again at once and still arrive', () => {
+    const city = createDistrict(editedCore(({ bus }) => (bus['capacity'] = 8)), FAST);
+    const done = follow(city, minutesOf(25));
+    expect(city.denied.length).toBeGreaterThan(0);
+    for (const { time, traveller, start } of city.denied) {
+      expect(start).toBe(time);
+      const next = done[traveller]!.find(({ since }) => since > time)!;
+      expect(next.since - time).toBeLessThan(HOUR);
+    }
+    expect(awayFromHome(city)).toEqual([]);
+  }, SLOW);
+
+  it('of 1 place: those left behind by the last one walk', () => {
+    const city = createDistrict(editedCore(({ bus }) => Object.assign(bus, { capacity: 1, weekday: ['06:00', '17:10'] })), FAST);
+    city.sim.advanceTo(simTime(clock(1, 1)));
+    // The bus before the last one has left its last stop but one by 17:10.
+    const byLast = city.denied.filter(({ time }) => time >= clock(0, 17, 10));
+    expect(byLast.length).toBeGreaterThan(0);
+    expect(byLast.filter(({ byBus }) => byBus)).toEqual([]);
+    expect(city.denied.some(({ byBus }) => byBus)).toBe(true);
+    expect(awayFromHome(city)).toEqual([]);
+  }, SLOW);
 });
 
 describe('a place closed by command', () => {
@@ -179,6 +235,19 @@ it('continues after a save and load exactly like an uninterrupted run, while peo
   whole.sim.advanceTo(until);
   expect(rest.minutes.length).toBeGreaterThan(85);
   expect(rest.minutes).toEqual(whole.minutes.slice(-rest.minutes.length));
+}, SLOW);
+
+it('is the same day again, also when it is saved and loaded with people on the bus (E13)', async () => {
+  const [first, whole] = [createDistrict(core, FAST), createDistrict(core, FAST)];
+  first.sim.advanceTo(simTime(clock(0, 8, 10) + 23_456));
+  const legs = PEOPLE.map((c) => legOf(first, c));
+  expect(legs).toContain(3);
+  expect(legs).toContain(4);
+  const rest = await restoreDistrict(await first.sim.save(), core);
+  rest.sim.advanceTo(simTime(clock(0, 9)));
+  for (const { sim } of [first, whole]) sim.advanceTo(simTime(clock(1, 3)));
+  expect(first.minutes).toEqual(whole.minutes);
+  expect(rest.minutes).toEqual(whole.minutes.slice(minutesOf(8, 10), minutesOf(9)));
 }, SLOW);
 
 it('keeps to the ownership rules, in a small district until after lunch', () => {

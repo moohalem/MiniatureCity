@@ -1,6 +1,6 @@
 # PR 11 implementation plan: citizens take the bus (M7)
 
-**Status:** in review. The code starts when this plan is reviewed and merged.
+**Status:** approved. The plan was merged in #43. Its code is covered by the owner's go of 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M7 and PR table row 11; PHASE_1_ARCHITECTURE §6 and §7; PHASE_1_VALIDATION §5.
 

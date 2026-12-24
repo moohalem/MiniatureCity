@@ -800,3 +800,17 @@ traveller can walk to a stop, wait, ride and walk on. A full bus leaves people b
 | P10-1 | `options` for somebody who cannot set off | Not said | Throws like `start`: on the way, nowhere, or already there | One rule for both ports, so whatever `options` answers can be started |
 | P10-2 | A walk to a stop that ends after midnight | "No trip comes any more today" | The first bus of the next day does not count, although the walk ends on that day | A ride never waits for the next day |
 | P10-3 | The economy's property test (PR 5) | Not said | Ownership audit off, invariants every hour and after each step | With buses in every city it reached its time limit of 60 s. The shorter economy tests keep the audit on |
+
+### 6.12 PR 11: citizens take the bus (M7)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_11_PLAN.md](PR_11_PLAN.md) (#43): citizens take the bus when it is faster than walking,
+and decide again when a full bus leaves them behind. The living day now runs with the bus, with E5, E6 and E13. The
+golden district hash is still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P11-1 | Time of saving in the determinism test | 08:17:23.456, when people are on their way by bus | 08:10:23.456 | At 08:17:23 people wait for a bus, but nobody is aboard. At 08:10:23 there are both |
