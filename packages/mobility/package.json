@@ -1,0 +1,25 @@
+{
+  "name": "@cityscape/mobility",
+  "private": true,
+  "type": "module",
+  "description": "L2 mobility domain: journeys on foot from one facility to another, routes and walking times (ADR-035).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./ports": {
+      "source": "./src/ports.ts",
+      "types": "./dist/src/ports.d.ts",
+      "default": "./dist/src/ports.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/facilities": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*"
+  }
+}

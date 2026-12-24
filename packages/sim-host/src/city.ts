@@ -3,7 +3,8 @@ import { createCitizens } from '@cityscape/citizens';
 import type { DomainModule } from '@cityscape/contracts';
 import { createEconomy } from '@cityscape/economy';
 import { createFacilities } from '@cityscape/facilities';
+import { createMobility } from '@cityscape/mobility';
 
 export function createCityModules(): DomainModule[] {
-  return [createFacilities(), createEconomy(), createCitizens()];
+  return [createFacilities(), createEconomy(), createMobility(), createCitizens()];
 }

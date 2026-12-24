@@ -18,6 +18,7 @@
     "@cityscape/economy": "workspace:*",
     "@cityscape/facilities": "workspace:*",
     "@cityscape/kernel": "workspace:*",
+    "@cityscape/mobility": "workspace:*",
     "@cityscape/protocol": "workspace:*",
     "@cityscape/world": "workspace:*",
     "@cityscape/worldgen": "workspace:*"

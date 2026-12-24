@@ -69,6 +69,10 @@ export function createFacilities(): DomainModule {
       typeOf(facility);
       return occupancy(facility, role);
     },
+    placeOf: (traveller) => {
+      const place = placeOf(traveller);
+      return place < 0 ? undefined : place;
+    },
     placesFor: (activity) => {
       const out: number[] = [];
       for (let f = 0; f < world.facilityCount; f++) if (roleIn(typeOf(f), activity) === 'visitor') out.push(f);

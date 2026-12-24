@@ -309,6 +309,21 @@ importers:
 
   packages/kernel: {}
 
+  packages/mobility:
+    dependencies:
+      '@cityscape/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@cityscape/facilities':
+        specifier: workspace:*
+        version: link:../facilities
+      '@cityscape/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@cityscape/world':
+        specifier: workspace:*
+        version: link:../world
+
   packages/protocol:
     dependencies:
       '@cityscape/kernel':
@@ -335,6 +350,9 @@ importers:
       '@cityscape/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@cityscape/mobility':
+        specifier: workspace:*
+        version: link:../mobility
       '@cityscape/protocol':
         specifier: workspace:*
         version: link:../protocol

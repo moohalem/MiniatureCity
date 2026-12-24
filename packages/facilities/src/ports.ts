@@ -13,6 +13,8 @@ export type FacilitiesPorts = {
   read: {
     isOpen(facility: number): boolean;
     occupancy(facility: number, role: CapacityRole): number;
+    /** The facility the traveller is in, or `undefined` if they are in none. */
+    placeOf(traveller: number): number | undefined;
     /** Facilities that offer `activity` to visitors, in index order, open or not. */
     placesFor(activity: string): readonly number[];
   };
