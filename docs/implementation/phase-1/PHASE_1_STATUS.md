@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `7778b78`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `205cd65`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -12,13 +12,13 @@ the Technical Director.
   The plan is now PR 1–14.
 - ADR statuses are in `PHASE_1_DECISIONS.md`. ADR-001…029 remain Proposed.
 - No Phase 1 domain code exists. PR 1 (ports and request scopes) is merged (#23). PR 2
-  (`world`) is implemented and tested, and is in review.
+  (`world`) is merged (#26). The PR 3 plan is in review.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `7778b78` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24) and the PR 2 plan (#25) |
+| `v3-development` (default branch) | `205cd65` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25) and PR 2 (#26) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -37,7 +37,7 @@ listed here; GitHub is the source for them.
 | Toy domain, synthetic stores, integration tests | `packages/testkit` | Implemented and tested (test-only) |
 | Headless CLI and browser shell | `apps/headless`, `apps/web` | Implemented and tested |
 | Benchmarks, determinism tools, guard-rail fixtures, lint and dependency rules | `tools/*` | Implemented and tested |
-| PR 2: immutable world, validation, hash | `packages/world` | Implemented and tested; in review |
+| PR 2: immutable world, validation, hash | `packages/world` | Implemented, tested and merged (#26) |
 | Phase 1 domains: `worldgen`, `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
@@ -62,8 +62,8 @@ listed here; GitHub is the source for them.
 | --- | --- | --- | --- | --- |
 | 0 | M0 Kernel hardening | Canonical NaN; reject `-0` in commands | none | Merged (#15) |
 | 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032, D12 contract) | 0 | Merged (#23) |
-| 2 | M2 World | `world` types, pedestrian CSR graph, validation, hash | none | Implemented and tested; in review |
-| 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Planned, not implemented |
+| 2 | M2 World | `world` types, pedestrian CSR graph, validation, hash | none | Merged (#26) |
+| 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Plan in review (`PR_3_PLAN.md`) |
 | 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Planned, not implemented |
 | 5 | M3 Places and money | `economy` core | 3 | Planned, not implemented |
 | 6 | M4 People | `citizens`: stores, household synthesis, hiring | 4, 5 | Planned, not implemented |
@@ -78,8 +78,8 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review PR 2.
-2. **Owner:** merge PR 2 after the review, then the PR 3 plan follows.
+1. **Technical Director:** review the PR 3 plan (`PR_3_PLAN.md`).
+2. **Owner:** give the go for the PR 3 code.
 
 ## 5. Discrepancies between docs, code and CI
 

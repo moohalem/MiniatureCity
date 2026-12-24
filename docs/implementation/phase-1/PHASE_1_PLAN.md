@@ -170,8 +170,9 @@ Details: §6.1.
     - stops lie on the route, at their pedestrian node.
   - The hash over the canonical arrays: `WorldView.hash` and `computeHash()`.
 - **PR 3, `packages/worldgen` and host.**
-  - `buildDistrict(template)` translates the `district` section of `packs/core` into
-    `WorldParts` and calls `createWorld`. Worldgen owns the section's Zod schema.
+  - `buildDistrict(district, types)` translates the `district` section of `packs/core` into
+    `WorldParts` and calls `createWorld`. Worldgen owns the `district` schema.
+  - `packages/facilities` starts with only the `facilityTypes` schema, which it owns (ADR-025).
   - The `worldgen → data` dependency edge, with a passing fixture and a still-failing
     `world → data` fixture.
   - `packs/core` v0 with the `district` and `facilityTypes` sections.
@@ -180,7 +181,6 @@ Details: §6.1.
     - exposes `RegisterContext.world`;
     - writes `worldHash` to the snapshot header;
     - on restore, rebuilds the world and refuses a different hash with `incompatible`.
-  - The `createCityModules(config, packs)` skeleton.
 - **Out of scope.**
   - The replicator and scale presets.
   - Generation RNG.
@@ -210,6 +210,7 @@ Details: §6.1.
 ### M3 Places and money (PR 4, PR 5)
 
 - **PR 4, `packages/facilities`.**
+  - `createCityModules(config, packs)` in the host, with `facilities` as its first module.
   - **Facility types come from data** (`facilityTypes`). Each has activities offered, capacity per
     role, opening hours by weekday or weekend, and a `minStaff` value that is not used yet.
   - **Opening and closing** are scheduled events per facility.
@@ -495,7 +496,7 @@ Tests are proportional:
 | 0 | Kernel: canonical NaN in f64 hashing/snapshots (O2), `-0` rejection (O3) — **merged in PR #15, 2026-12-24 (§6.1)** | S | kernel | — | NaN bit patterns hash and snapshot identically; golden unchanged; Phase 0 suite green |
 | 1 | Host: ports and request scopes under the ownership audit | M | kernel (audit), sim-host, testkit | 0 | ADR-032 tests; ARCHITECTURE §6/§7.2 describe the implemented contract |
 | 2 | `world`: types, pedestrian CSR graph, validation, hash | M | world | — | Validation and hash tests; no dependency but kernel |
-| 3 | `worldgen` district builder, `packs/core` v0, host world lifecycle | M | worldgen, sim-host, depcruise | 1, 2 | Golden district hash Node + Chromium; save/load verifies the world; `worldgen → data` allowed, `world → data` forbidden |
+| 3 | `worldgen` district builder, `packs/core` v0, host world lifecycle | M | worldgen, facilities (schema only), sim-host, depcruise | 1, 2 | Golden district hash Node + Chromium; save/load verifies the world; `worldgen → data` allowed, `world → data` forbidden |
 | 4 | `facilities`: data-defined types, hours, occupancy, admission | M | facilities | 3 | Capacity property test; 7-day hours test |
 | 5 | `economy` core: accounts, postings, positions, payroll, prices, purchases | M | economy | 3 | Ledger conservation property test; weekly payroll test |
 | 6 | `citizens`: stores and household synthesis, hiring | S | citizens | 4, 5 | Every citizen housed; seats and positions within capacity; deterministic |
@@ -562,7 +563,8 @@ will be resubmitted with the simplified answers from the review (§3, ADR-032).
 
 | Section | Owner |
 | --- | --- |
-| `district`, `facilityTypes` | worldgen |
+| `district` | worldgen |
+| `facilityTypes` | facilities |
 | `prices`, `wages` | economy |
 | `households`, `activities`, `needs`, `dayTemplates`, `decisions` | citizens |
 | `transit` | mobility |
@@ -683,7 +685,7 @@ benchmark. No later PR has started.
 
 ### 6.3 PR 2: the world package (M2, ADR-031)
 
-**Status:** implemented and tested; in review.
+**Status:** merged. PR #26 was merged into `v3-development` by the owner on 2026-12-24 (`205cd65`).
 
 **Scope delivered.** As in [PR_2_PLAN.md](PR_2_PLAN.md) (#25): `createWorld`, `WorldParts`, `WorldView` and
 `WorldIssue` in `packages/world`, with 37 tests and a golden hash for a hand-built world. No other

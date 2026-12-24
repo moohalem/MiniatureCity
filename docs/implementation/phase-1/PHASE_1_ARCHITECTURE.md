@@ -226,7 +226,7 @@ A debug invariant checks this, so their handles are stable identifiers (ADR-033 
 - **Validation and hash.** `createWorld` validates and returns every issue it finds. `WorldView.hash` is
   computed at creation, and `computeHash()` recomputes it for integrity checks.
 
-**`worldgen` (no state).** `buildDistrict(template) → Result<WorldView, WorldIssue[]>` translates
+**`worldgen` (no state).** `buildDistrict(district, types) → Result<WorldView, WorldIssue[]>` translates
 the authored JSON template (the `district` section, schema owned here) into `WorldParts`. It uses no
 replicas and no RNG.
 
@@ -481,7 +481,7 @@ flowchart TB
 | --- | --- |
 | `kernel` | PR 0 (merged): NaN canonicalization, `-0` rejected in commands. PR 1: `OwnershipAudit` request scopes; the read-only context and write-path guards on owner `Table`/`Arena`; `ReentrantRequest`, `ReadOnlyViolation` |
 | `contracts` | None; each domain declares its kinds |
-| `sim-host` | `exposePorts`/`portsOf` (PR 1); `RegisterContext.world` and the world lifecycle (PR 3); `query`, `frame` (PR 12); `createCityModules(config, packs)` |
+| `sim-host` | `exposePorts`/`portsOf` (PR 1); `RegisterContext.world` and the world lifecycle (PR 3); `query`, `frame` (PR 12); `createCityModules(config, packs)` (PR 4) |
 | `protocol` | Frame schema 2; the map-geometry message; query kinds |
 | `data` | None (section schemas live in consuming packages) |
 | `.dependency-cruiser.cjs` | Allow `worldgen → data` |
