@@ -249,6 +249,9 @@ importers:
       '@cityscape/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@cityscape/mobility':
+        specifier: workspace:*
+        version: link:../mobility
       '@cityscape/world':
         specifier: workspace:*
         version: link:../world

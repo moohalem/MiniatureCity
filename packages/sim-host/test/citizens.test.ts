@@ -117,10 +117,12 @@ describe('a run does not start', () => {
 });
 
 describe('a week', () => {
+  // Without the ownership audit, which is too slow for days of 100 people in CI. Shorter tests keep it on.
+  const start = (): City => createDistrict(core, { audit: 'off' });
   const PAYDAY = clock(4, 12);
 
   it('pays each household once for every adult in it', () => {
-    const city = createDistrict(core);
+    const city = start();
     city.sim.advanceTo(simTime(clock(7, 0)));
     const wages = city.postings().filter((p) => p.reason === 'wage');
     expect(wages.map((p) => p.time)).toEqual(Array<number>(60).fill(PAYDAY));
@@ -131,9 +133,9 @@ describe('a week', () => {
 
   it('continues after a save and load exactly like an uninterrupted run', async () => {
     const until = simTime(PAYDAY + 90 * 60_000);
-    const whole = createDistrict(core);
+    const whole = start();
     whole.sim.advanceTo(until);
-    const first = createDistrict(core);
+    const first = start();
     first.sim.advanceTo(simTime(PAYDAY - 1234));
     const rest = await restoreDistrict(await first.sim.save(), core);
     expect(people(rest)).toEqual(people(whole));
