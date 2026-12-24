@@ -299,9 +299,12 @@ scenario metrics, and tuning through data.
   - One DES event per walk leg.
   - Positions interpolated along the path.
 - **Journeys and legs.** `walk`, `wait` and `ride`, with one `switch` on leg kind inside
-  `mobility`.
-- **Hand-over.** `start` calls `facilities.leave` inside the request. On arrival,
-  `JourneyArrived` is followed by `requestEntry`.
+  `mobility`. A traveller has at most one journey, stored with its current leg.
+- **Hand-over.** `start` calls `facilities.leave` inside the request. On arrival, mobility sends
+  `journeyArrived{traveller, facility}`. The citizen answers with `mobility.enter`, which calls
+  `facilities.requestEntry` and ends the journey if admitted. (Clarified in
+  [PR_7_PLAN.md](PR_7_PLAN.md) §3: before, the citizen called `requestEntry`, and nothing told
+  mobility that the journey was over.)
 - **The bus.**
   - One route, timetabled by first departure, headway and last departure per day kind.
   - A fixed fleet loops the route, with trips assigned in order.

@@ -73,7 +73,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`. |
 | `dmath` | `exp` for softmax and response curves. |
 | SoA tables, arenas, generational handles | Every domain store. |
-| Message bus | `JourneyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
+| Message bus | `journeyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
 | Command queue and log | `setFacilityOpen`; replay. |
 | State hashing, minute hashes, `hashDetail` | Determinism checks on real domains. |
 | CSSNAP snapshots, all-or-nothing restore | Save and load of every domain store. |
@@ -268,7 +268,7 @@ replicas and no RNG.
 
 - Owns the population, needs, agenda, decisions and execution (§6).
 - Consumes the `facilities`, `economy` and `mobility` ports.
-- Subscribes to `JourneyArrived`, `JourneyDisrupted` and `FacilityClosed`.
+- Subscribes to `journeyArrived`, `JourneyDisrupted` and `FacilityClosed`.
 
 **`mobility` (order 60).**
 
@@ -347,7 +347,7 @@ channel that never affects the state hash.
 | Trigger | Mechanism |
 | --- | --- |
 | Activity end, obligation departure, need crossing a threshold | wake-up |
-| Journey arrived | `JourneyArrived` message |
+| Journey arrived | `journeyArrived` message |
 | Entry refused | return value of `mobility.enter` |
 | Denied boarding | `JourneyDisrupted` message |
 | Facility closed while inside | `FacilityClosed` message |

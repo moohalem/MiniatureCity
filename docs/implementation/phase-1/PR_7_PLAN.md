@@ -14,8 +14,14 @@ stay at home until PR 9, so the scripted test domain plays the travellers.
 
 ## 2. Routes and walking times
 
-- **Shortest path** by Dijkstra on the pedestrian graph, from the entrances of one building to the nearest
-  entrance of the other. Between equally long paths, the lower node index wins.
+- **Shortest path** by Dijkstra on the pedestrian graph.
+- **Entrances.** From inside a building, every entrance is a possible start. Somebody standing at an entrance
+  starts from that one. Every entrance of the destination is a possible end. The shortest route over all these
+  pairs wins.
+- **Ties.** The search visits nodes by distance, then by lower node index. The first destination entrance it
+  visits is the one taken. Where two equally long paths meet, the one that comes from the lower node index wins.
+- **One function** finds the route for both `walkTime` and `start`, so a walk from inside a building takes exactly
+  as long as `walkTime` said.
 - **One speed for everybody:** 1.35 m/s, the value in SIMULATION_DESIGN, as a constant in the code.
 - **Whole seconds,** rounded up, and at least 1 second. Time therefore passes on every journey, so somebody
   who is refused everywhere can never go round in circles within one instant.
@@ -41,7 +47,7 @@ The path is not stored. The world never changes, so the two nodes always give th
 has at most one journey, so a journey needs no number of its own. In PR 10, `wait` and `ride` become further
 values of `leg`.
 
-**Ports** (`src/ports.ts`):
+**Ports** (`src/ports.ts`, exported as `@cityscape/mobility/ports`, like those of the other domains since PR 6):
 
 ```ts
 export type MobilityPorts = {
@@ -93,8 +99,9 @@ map uses it in PR 12.
 
 ## 5. Tests
 
-1. **Routes** (`packages/mobility/test`): small hand-made graphs with a detour, equally long paths and a
-   building with two entrances. For every pair of buildings in the district, the length equals that of a second,
+1. **Routes** (`packages/mobility/test`): small hand-made graphs with a detour, equally long paths, and buildings
+   with two entrances: the best pair wins, a tie goes to the lower node index, and somebody refused at the worse
+   entrance starts from there. For every pair of buildings in the district, the length equals that of a second,
    independent calculation.
 2. **Time and position:** a walk of known length ends at the calculated second. The position is right at the
    start, at a corner, halfway and at the end, and never moves backwards.
@@ -116,7 +123,8 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
 ## 6. Corrections to the approved docs
 
-Made in the same PR as this plan. ADR-035 itself is not changed.
+Made in the same PR as this plan. ADR-035 gets a clarification with the new hand-over, which the owner accepts by
+merging this PR. Its decision, walking and one bus route, stays the same.
 
 | Was | Now | Why |
 | --- | --- | --- |
