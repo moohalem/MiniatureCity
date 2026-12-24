@@ -1,0 +1,22 @@
+{
+  "name": "@cityscape/citizens",
+  "private": true,
+  "type": "module",
+  "description": "L2 citizens domain: the people of the district, their households, homes, school seats and jobs, and the schema of the households data-pack section (ADR-025).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/economy": "workspace:*",
+    "@cityscape/facilities": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

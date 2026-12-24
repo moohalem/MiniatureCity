@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.3.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.4.0", "title": "Core district" },
   "sections": {
     "facilityTypes": [
       {"id": "apartments", "hours": "always",
@@ -29,6 +29,14 @@
       "prices": {"shop": 6000, "eat": 1400, "relax": 500},
       "wages": {"school": 18000, "office": 20000, "grocery": 14000, "general-store": 14000, "cafe": 13000}
     },
+    "households": [
+      {"id": "family-of-4", "count": 10, "members": ["adult", "adult", "student", "student"], "savings": 60000},
+      {"id": "family-of-3", "count": 10, "members": ["adult", "adult", "student"], "savings": 50000},
+      {"id": "couple", "count": 7, "members": ["adult", "adult"], "savings": 40000},
+      {"id": "retired-couple", "count": 3, "members": ["retiree", "retiree"], "savings": 800000},
+      {"id": "single", "count": 6, "members": ["adult"], "savings": 25000},
+      {"id": "retiree", "count": 4, "members": ["retiree"], "savings": 400000}
+    ],
     "district": {
       "nodes": [
         {"id": "main-1", "x": 0, "y": 200},

@@ -1,6 +1,6 @@
 # PR 6 implementation plan: the first citizens (M4)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** approved. The plan was merged in #34, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M4 and PR table row 6; PHASE_1_ARCHITECTURE §5.1 and §5.2; ADR-033 (Phase 1 rule).
 
