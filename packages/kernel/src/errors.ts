@@ -10,8 +10,9 @@ export type KernelErrorCode =
 
 export class KernelError extends Error {
   readonly code: KernelErrorCode;
-  constructor(code: KernelErrorCode, message: string) {
-    super(message);
+  /** `options.cause` keeps the original error when a check replaces it (store/audit.ts). */
+  constructor(code: KernelErrorCode, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'KernelError';
     this.code = code;
   }

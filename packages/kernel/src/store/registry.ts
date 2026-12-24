@@ -12,7 +12,7 @@
 import { DetMap } from '../collections/det-map.js';
 import { KernelError, requireRange } from '../errors.js';
 import { PooledArena, type Arena, type ArenaOptions, type ArenaType, type ReadonlyArena } from './arena.js';
-import { mintOwnerToken, type OwnerToken } from './ownership.js';
+import { mintOwnerToken, ReadOnlyScope, type OwnerToken } from './ownership.js';
 import type { StoreSegments } from './segments.js';
 import { SoaTable, type ReadonlyTable, type Table, type TableOptions, type TableSchema } from './table.js';
 import { NAME_PATTERN } from './column.js';
@@ -39,12 +39,28 @@ export class StoreRegistry {
   readonly #storeOwner = new DetMap<string, string>();
   readonly #tableViews = new DetMap<string, ReadonlyTable<TableSchema>>();
   readonly #arenaViews = new DetMap<string, ReadonlyArena>();
+  readonly #readOnly = new ReadOnlyScope();
   #sealed = false;
   #ordered: readonly RegisteredStore[] = [];
   #domainOrder: readonly string[] = [];
 
   get sealed(): boolean {
     return this.#sealed;
+  }
+
+  /** True while a read port or query runs: owner write entry points throw `ReadOnlyViolation`. */
+  get readOnly(): boolean {
+    return this.#readOnly.depth !== 0;
+  }
+
+  /** Enters the read-only context (nests). Pair with `exitReadOnly` in a `finally`. */
+  enterReadOnly(): void {
+    this.#readOnly.depth += 1;
+  }
+
+  exitReadOnly(): void {
+    if (this.#readOnly.depth === 0) throw new KernelError('state', 'exitReadOnly without enterReadOnly');
+    this.#readOnly.depth -= 1;
   }
 
   /** Registers a domain and returns its owner token. One token per domain, issued once. */
@@ -60,7 +76,7 @@ export class StoreRegistry {
 
   createTable<D extends string, const S extends TableSchema>(token: OwnerToken<D>, schema: S, opts?: TableOptions): Table<S, D> {
     const d = this.#entry(token);
-    const t = new SoaTable<S, D>(token.domain, schema, opts);
+    const t = new SoaTable<S, D>(token.domain, schema, opts, this.#readOnly);
     this.#add(d, t, 'table');
     this.#tableViews.set(t.name, t.view() as unknown as ReadonlyTable<TableSchema>);
     return t;
@@ -68,7 +84,7 @@ export class StoreRegistry {
 
   createArena<D extends string, T extends ArenaType>(token: OwnerToken<D>, name: string, type: T, opts?: ArenaOptions): Arena<T, D> {
     const d = this.#entry(token);
-    const a = new PooledArena<T, D>(token.domain, name, type, opts);
+    const a = new PooledArena<T, D>(token.domain, name, type, opts, this.#readOnly);
     this.#add(d, a, 'arena');
     this.#arenaViews.set(name, a.view() as unknown as ReadonlyArena);
     return a;

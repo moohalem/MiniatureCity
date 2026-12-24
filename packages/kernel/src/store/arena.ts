@@ -26,6 +26,10 @@
  * never allocated) throws `KernelError('state')`; out-of-range numbers throw `KernelError('range')`;
  * growing past `maxLength` throws `KernelError('overflow')`. Growth replaces the data array, so the
  * owner must re-read `data` after a `push`.
+ *
+ * Read-only context (ADR-032): while a read port or query runs, `push`, `release`, `set` and `data`
+ * throw `ReadOnlyViolation`. An array obtained earlier from `data` is not guarded: never keep one
+ * across calls.
  */
 import { KernelError, requireRange } from '../errors.js';
 import {
@@ -37,6 +41,7 @@ import {
   type ReadonlyColumnSlice,
 } from './column.js';
 import { canonicalF64Bytes, canonicalizeNaNs } from '../hash/nan.js';
+import type { ReadOnlyScope } from './ownership.js';
 import { copyBytes, type RawF64Segment, type StoreSegments } from './segments.js';
 
 export type ArenaType = 'u32' | 'i32' | 'f64';
@@ -103,8 +108,10 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
   readonly #freeLen: number[] = [];
   readonly #meta = new Uint32Array(2);
   readonly #view: ReadonlyArena<T, D>;
+  readonly #readOnly: ReadOnlyScope;
 
-  constructor(owner: D, name: string, type: T, opts: ArenaOptions = {}) {
+  constructor(owner: D, name: string, type: T, opts: ArenaOptions = {}, readOnly: ReadOnlyScope) {
+    this.#readOnly = readOnly;
     requireRange(NAME_PATTERN.test(name), `invalid arena name: '${name}'`);
     requireRange(type === 'u32' || type === 'i32' || type === 'f64', `invalid arena type: ${String(type)}`);
     const maxLength = opts.maxLength ?? MAX_ARENA_LENGTH;
@@ -138,6 +145,7 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
     return this.#live;
   }
   get data(): MutableColumn<T> {
+    this.#readOnly.check('data', this.name);
     return this.#data;
   }
   view(): ReadonlyArena<T, D> {
@@ -145,6 +153,7 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
   }
 
   push(data: ArrayLike<number>): ArenaBlock {
+    this.#readOnly.check('push', this.name);
     // Read `length` once and validate it before touching any state (review on PR #5).
     const n: unknown = data.length;
     requireRange(typeof n === 'number' && Number.isSafeInteger(n) && n >= 0, `arena push length must be a non-negative safe integer: ${String(n)}`);
@@ -189,6 +198,7 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
   }
 
   release(offset: number, length: number): void {
+    this.#readOnly.check('release', this.name);
     this.#requireBlock(offset, length);
     if (length === 0) return;
     this.#data.fill(0, offset, offset + length);
@@ -229,6 +239,7 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
   }
 
   set(offset: number, i: number, value: number): void {
+    this.#readOnly.check('set', this.name);
     this.#requireElement(offset, i);
     this.#data[offset + i] = value;
   }

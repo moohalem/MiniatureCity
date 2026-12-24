@@ -14,7 +14,7 @@ Read in this order:
 | 8 | [RENDERING_ARCHITECTURE.md](RENDERING_ARCHITECTURE.md) | Frames, interpolation, static scene, synthesis, animation, lighting, assets, budgets |
 | 9 | [PERFORMANCE_STRATEGY.md](PERFORMANCE_STRATEGY.md) | Fidelity tiers, governor, data structures, CPU/memory budgets, benchmarks, M1 Pro feasibility and targets |
 | 10 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases 0–9, dependencies, milestones, acceptance criteria, testing strategy |
-| 11 | [ARCHITECTURAL_DECISIONS.md](ARCHITECTURAL_DECISIONS.md) | ADR-001 to ADR-029 with alternatives and reasons |
+| 11 | [ARCHITECTURAL_DECISIONS.md](ARCHITECTURAL_DECISIONS.md) | ADR-001 to ADR-029 and ADR-032 with alternatives and reasons |
 | 12 | [ARCHITECTURE_VALIDATION.md](ARCHITECTURE_VALIDATION.md) | The seven validation scenarios walked through the architecture |
 
 Related: [../v2-audit/ASSET_AUDIT.md](../v2-audit/ASSET_AUDIT.md) (what Version 2 assets and

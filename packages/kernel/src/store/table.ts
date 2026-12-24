@@ -25,6 +25,10 @@
  * or an index never allocated, and `KernelError('stale-handle')` for a handle whose slot is free or
  * whose generation differs. `isLive` never throws. `alloc` throws `KernelError('overflow')` at
  * `maxRows` live rows.
+ *
+ * Read-only context (ADR-032): while a read port or query runs, `alloc`, `free` and `col` throw
+ * `ReadOnlyViolation`; the owner reads through `view()` there. An array obtained earlier from `col`
+ * is not guarded, so never keep one across calls.
  */
 import { DetMap } from '../collections/det-map.js';
 import { KernelError, requireRange } from '../errors.js';
@@ -41,6 +45,7 @@ import {
   type ReadonlyColumn,
 } from './column.js';
 import { canonicalF64Bytes, canonicalizeNaNs } from '../hash/nan.js';
+import type { ReadOnlyScope } from './ownership.js';
 import { copyBytes, type RawF64Segment, type StoreSegments } from './segments.js';
 
 export interface TableSchema {
@@ -150,8 +155,10 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
   #highWater = 0;
   readonly #meta = new Uint32Array(3);
   readonly #view: ReadonlyTable<S, D>;
+  readonly #readOnly: ReadOnlyScope;
 
-  constructor(owner: D, input: S, opts: TableOptions = {}) {
+  constructor(owner: D, input: S, opts: TableOptions = {}, readOnly: ReadOnlyScope) {
+    this.#readOnly = readOnly;
     // Own immutable snapshot: later changes to `input` cannot desync schema, columns or registry
     // metadata (review on PR #5).
     const schema = snapshotSchema(input);
@@ -188,6 +195,7 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
   }
 
   alloc(): Handle<S['name']> {
+    this.#readOnly.check('alloc', this.name);
     let i: number;
     if (this.#freeTop > 0) {
       this.#freeTop -= 1;
@@ -206,6 +214,7 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
   }
 
   free(h: Handle<S['name']>): void {
+    this.#readOnly.check('free', this.name);
     const i = this.index(h);
     for (const c of this.#cols) c[i] = 0;
     this.#live[i] = 0;
@@ -232,6 +241,7 @@ export class SoaTable<S extends TableSchema, D extends string> implements Table<
   }
 
   col<K extends ColumnName<S>>(name: K): MutableColumn<S['columns'][K]> {
+    this.#readOnly.check('col', this.name);
     return this.#cols[this.#column(name)] as MutableColumn<S['columns'][K]>;
   }
 

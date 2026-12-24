@@ -4,7 +4,7 @@
  * (SIMULATION §6, §8), pacing (§2.2) and the Node host. Wall time is read only in host adapters.
  */
 export { defaultSimConfig, packRefs, SIM_CONFIG_FORMAT, simConfigIdentity, simConfigText, validateSimConfig, type PackPin, type SimConfig } from './config.js';
-export type { DomainModule, DomainScheduler, ExtraChunk, InitContext, InvariantContext, InvariantReport, MessageSender, RegisterContext, StoreViews } from './domain.js';
+export type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InitContext, InvariantContext, InvariantReport, MessageSender, PortGroup, RegisterContext, StoreViews } from './domain.js';
 export type { MicroParticipant } from './micro.js';
 export {
   createSimulation,

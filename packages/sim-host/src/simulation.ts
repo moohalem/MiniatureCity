@@ -11,7 +11,11 @@
  * earlier). Each module's `register` runs, then the host seals the store registry and the kind
  * registry, applies message subscriptions in construction order (delivery order, ARCH §7.1), seals
  * the bus and builds the command queue from the registered command kinds. A fresh run then starts
- * the housekeeping series and calls every `init` in list order; a restore installs a snapshot.
+ * the housekeeping series and calls every `init` in list order, audited like a handler; a restore
+ * installs a snapshot.
+ *
+ * Ports (ADR-032): `exposePorts` wraps a domain's functions once. Read ports run read-only, request
+ * ports in the owner's scope; domains reach them only through `portsOf`.
  */
 import {
   canonicalJson,
@@ -30,6 +34,7 @@ import {
   MINUTE,
   nextGrid,
   OwnershipAudit,
+  ReadOnlyViolation,
   readSnapshot,
   requireRange,
   restoreKernelState,
@@ -68,7 +73,7 @@ import { defineDomains, HOUSEKEEPING_ORDER, KindRegistry, MAX_DOMAIN_ORDER, NAME
 import type { LoadedPack, SectionSchemas } from '@cityscape/data';
 import { HOST_COMMAND_KINDS } from '@cityscape/protocol';
 import { packRefs, simConfigText, validateSimConfig, type SimConfig } from './config.js';
-import type { DomainModule, DomainScheduler, ExtraChunk, InvariantReport, RegisterContext, StoreViews } from './domain.js';
+import type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InvariantReport, PortGroup, RegisterContext, StoreViews } from './domain.js';
 import type { MicroParticipant } from './micro.js';
 
 /** Same-time passes per loop iteration before the rest of the instant continues (SIMULATION §3.3). */
@@ -214,6 +219,7 @@ export class Simulation {
   readonly #eventHandlers = new DetMap<number, Handler<(e: ScheduledEvent) => void>>();
   readonly #commandHandlers = new DetMap<string, Handler<(cmd: Command, t: SimTime) => void>>();
   readonly #micro: Handler<MicroParticipant>[] = [];
+  readonly #ports = new DetMap<string, DomainPorts>();
   readonly #extras: Extra[] = [];
   readonly #contributors: HashContributor[];
   readonly #opts: SimulationOptions;
@@ -268,7 +274,7 @@ export class Simulation {
     if (!fresh) return;
     this.#scheduler.every(MINUTE as Duration, 0 as Duration, HOUSEKEEPING_EVENT, 0, HOUSEKEEPING_ORDER);
     for (const mod of this.#modules) {
-      mod.init({ seed: this.config.seed, settings: this.config.domains[mod.name] });
+      this.#audit.run(mod.name, () => mod.init({ seed: this.config.seed, settings: this.config.domains[mod.name] }));
     }
     if (opts.replay !== undefined) {
       for (const c of opts.replay.entries()) {
@@ -563,24 +569,38 @@ export class Simulation {
     const requireBuilt = (): void => {
       if (!this.#built) throw new KernelError('state', `${domain}: the scheduler can be used from init() on, not in register()`);
     };
+    const requireWritable = (operation: string, target: string): void => {
+      if (this.#registry.readOnly) throw new ReadOnlyViolation(operation, target);
+    };
     const s = this.#scheduler;
     const scheduler: DomainScheduler = Object.freeze({
       schedule: (time: SimTime, kind: EventKind, target: number, arg = 0, o = order) => {
         requireBuilt();
+        requireWritable('schedule', 'scheduler');
         checkKind(kind);
         checkOrder(o);
         return s.schedule(time, kind, target, arg, o);
       },
-      cancel: (h) => s.cancel(h),
-      reschedule: (h, time) => s.reschedule(h, time),
+      cancel: (h) => {
+        requireWritable('cancel', 'scheduler');
+        return s.cancel(h);
+      },
+      reschedule: (h, time) => {
+        requireWritable('reschedule', 'scheduler');
+        return s.reschedule(h, time);
+      },
       isPending: (h) => s.isPending(h),
       every: (period: Duration, phase: Duration, kind: EventKind, target: number, o = order) => {
         requireBuilt();
+        requireWritable('every', 'scheduler');
         checkKind(kind);
         checkOrder(o);
         return s.every(period, phase, kind, target, o);
       },
-      cancelRecurring: (h) => s.cancelRecurring(h),
+      cancelRecurring: (h) => {
+        requireWritable('cancelRecurring', 'scheduler');
+        return s.cancelRecurring(h);
+      },
     } satisfies DomainScheduler);
     const ctx: RegisterContext = {
       domain,
@@ -616,7 +636,12 @@ export class Simulation {
         this.kinds.add(set);
         for (const name of set.names) this.#bus.register(name, domain);
         const bus = this.#bus as unknown as MessageBus<M>;
-        return Object.freeze({ send: <K extends keyof M & string>(kind: K, payload: M[K]) => bus.send(kind, payload) });
+        return Object.freeze({
+          send: <K extends keyof M & string>(kind: K, payload: M[K]) => {
+            requireWritable('send', kind);
+            bus.send(kind, payload);
+          },
+        });
       },
       subscribe: (kind, handler) => {
         requireRegistering('subscribe');
@@ -628,6 +653,17 @@ export class Simulation {
         this.kinds.add(set);
         for (const n of set.names) this.#commandHandlers.set(n, { domain, fn: handler as unknown as (cmd: Command, t: SimTime) => void });
       },
+      exposePorts: (ports) => {
+        requireRegistering('exposePorts');
+        if (this.#ports.has(domain)) throw new KernelError('state', `${domain}: exposePorts may be called only once`);
+        this.#ports.set(domain, this.#wrapPorts(domain, ports));
+      },
+      portsOf: (target: string) => {
+        if (!(mod.requires ?? []).includes(target)) throw new KernelError('state', `${domain}: '${target}' is not in its requires, so its ports are not available`);
+        const ports = this.#ports.get(target);
+        if (ports === undefined) throw new KernelError('state', `${domain}: '${target}' exposes no ports`);
+        return ports;
+      },
       micro: (p) => {
         requireRegistering('micro');
         requireRange(typeof p === 'object' && p !== null && typeof p.active === 'function', `${domain}: not a micro participant`);
@@ -635,6 +671,30 @@ export class Simulation {
       },
     } as RegisterContext;
     return Object.freeze(ctx);
+  }
+
+  /** Wraps a domain's ports once: read ports run read-only, request ports in the owner's scope (ADR-032). */
+  #wrapPorts(domain: string, ports: DomainPorts): DomainPorts {
+    const wrap = (group: 'read' | 'request', call: (name: string, fn: () => unknown) => unknown): PortGroup => {
+      const fns: unknown = ports[group];
+      if (typeof fns !== 'object' || fns === null) throw new KernelError('state', `${domain}: exposePorts needs a '${group}' object`);
+      const out: Record<string, (...args: never[]) => unknown> = {};
+      for (const [name, fn] of Object.entries(fns as PortGroup)) {
+        if (typeof fn !== 'function') throw new KernelError('state', `${domain}: ${group} port '${name}' is not a function`);
+        out[name] = (...args) => {
+          if (!this.#built) throw new KernelError('state', `${domain}.${name}: ports can be called from init() on, not in register()`);
+          return call(name, () => fn(...args));
+        };
+      }
+      return Object.freeze(out);
+    };
+    return Object.freeze({
+      read: wrap('read', (_, fn) => this.#audit.readOnly(fn)),
+      request: wrap('request', (name, fn) => {
+        if (this.#registry.readOnly) throw new ReadOnlyViolation('request', `${domain}.${name}`);
+        return this.#audit.request(domain, fn);
+      }),
+    });
   }
 
   #collectExtras(): void {

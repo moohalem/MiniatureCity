@@ -11,7 +11,7 @@ domain lives in `@cityscape/testkit`, real ones come in later phases).
 | File | Contents |
 | --- | --- |
 | `config.ts` | `SimConfig` (format 1): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
-| `domain.ts` | `DomainModule` contract: `register(ctx)` (tables, arenas, event/stream/message/command kinds and handlers, subscriptions, micro participants), `init(ctx)`, `extraChunks?()`, `checkInvariants(ctx)`; `requires` names earlier modules |
+| `domain.ts` | `DomainModule` contract: `register(ctx)` (tables, arenas, event/stream/message/command kinds and handlers, subscriptions, micro participants, ports), `init(ctx)`, `extraChunks?()`, `checkInvariants(ctx)`; `requires` names earlier modules |
 | `micro.ts` | `MicroParticipant { active, step, resolveBoundaries }` (D3). `active()` depends only on state; activation happens in events |
 | `simulation.ts` | `Simulation` (`createSimulation` / `restoreSimulation`): composition, `advanceTo`, housekeeping, state hash, `submit`, `save`, telemetry, invariant sampling |
 | `pacing.ts` | `Pacer`: owed/backlog model, speed presets, pause/resume, achieved speed, "speed limited" |
@@ -21,6 +21,29 @@ domain lives in `@cityscape/testkit`, real ones come in later phases).
 | `worker-host.ts` | `WorkerHost` (PR I): a `PacedHost` in a Web Worker, talking only through the protocol's worker channel; frames, command results, inspection queries, fatal errors, `runUntil` harness mode |
 | `worker-entry.ts` | `startWorker(opts)`: starts a `WorkerHost` on the worker's global scope |
 | `worker-client.ts` | `WorkerClient` (PR I): the page-thread end of the channel; typed promises for commands and queries, `onFrame`, `onError` |
+
+## Ports between domains (ADR-032)
+
+```ts
+export type VenuePorts = {                       // `type`, not `interface`
+  read: { count(spot: number): number };
+  request: { enter(spot: number): void };
+};
+// venue.register(ctx)
+ctx.exposePorts<VenuePorts['read'], VenuePorts['request']>({ read: { count }, request: { enter } });
+// visitor.register(ctx), with requires: ['venue']
+const venue = ctx.portsOf<VenuePorts>('venue');  // call from init() on
+```
+
+- **Read ports** run read-only in every audit mode: no store writes (their own domain's included), no
+  request ports, no `send`, no scheduler changes (`ReadOnlyViolation`). They may be called anywhere
+  after construction.
+- **Request ports** run in the owner's scope of the ownership audit, synchronously, from a handler or
+  `init` only. Messages they send wait for the flush. Calling back into a domain on the active chain
+  throws `ReentrantRequest`; since `requires` is acyclic, that takes a callback argument or a port
+  passed between domains.
+- `exposePorts` works once per domain, in `register()`. `portsOf` reaches only domains in `requires`.
+- `init` is audited like a handler. State in extra chunks is outside the audit and the write guards.
 
 ## The advance loop (SIMULATION §3.3)
 
