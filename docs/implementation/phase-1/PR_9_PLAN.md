@@ -1,6 +1,6 @@
 # PR 9 implementation plan: the first living day on foot (M6)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** approved. The plan was merged in #39, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M6 and PR table row 9; PHASE_1_ARCHITECTURE §6 and §7; ADR-034; PHASE_1_VALIDATION §5.
 

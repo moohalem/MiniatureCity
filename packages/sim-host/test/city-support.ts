@@ -17,7 +17,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, see
   unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, unknown> }; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, unknown> }; portions: { start: number }; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -165,9 +165,17 @@ export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Param
   return { ...city, sim: await city.sim };
 }
 
+/** The real citizens leave a closing place before the script hears of it. */
+const nobodyLeft = (): ReturnType<Parameters<typeof build>[1]> => ({
+  steps: [],
+  onClosed: (traveller, facility) => {
+    throw new Error(`citizen ${traveller} is still inside facility ${facility}, which closed`);
+  },
+});
+
 /** The city with its real citizens. */
 export function createDistrict(pack: CorePack, more: SimulationOptions = {}, startDayOfWeek = 0, seed = 1): City {
-  const city = build(pack, () => [], createCityModules(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek, seed), modules, { ...opts, ...more }));
+  const city = build(pack, nobodyLeft, createCityModules(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek, seed), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
-export const restoreDistrict = (bytes: Uint8Array, pack: CorePack): Promise<City> => restoreCity(bytes, pack, () => [], createCityModules());
+export const restoreDistrict = (bytes: Uint8Array, pack: CorePack): Promise<City> => restoreCity(bytes, pack, nobodyLeft, createCityModules());

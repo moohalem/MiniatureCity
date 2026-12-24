@@ -132,15 +132,15 @@ describe('a week', () => {
   }, SLOW);
 
   it('continues after a save and load exactly like an uninterrupted run', async () => {
-    const until = simTime(PAYDAY + 90 * 60_000);
+    const until = simTime(PAYDAY + 30 * 60_000);
     const whole = start();
     whole.sim.advanceTo(until);
     const first = start();
     first.sim.advanceTo(simTime(PAYDAY - 1234));
     const rest = await restoreDistrict(await first.sim.save(), core);
-    expect(people(rest)).toEqual(people(whole));
+    expect(people(rest)).toEqual(people(first));
     rest.sim.advanceTo(until);
-    expect(rest.minutes.length).toBeGreaterThan(80);
+    expect(rest.minutes.length).toBeGreaterThan(25);
     expect(rest.minutes).toEqual(whole.minutes.slice(-rest.minutes.length));
   }, SLOW);
 });

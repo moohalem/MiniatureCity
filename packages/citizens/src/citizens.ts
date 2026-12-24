@@ -4,37 +4,39 @@
  * When a run starts, it creates the people: every household gets a home and its savings, every student
  * a school seat and every adult a job. Nothing here is random, so a pack always gives the same people.
  *
- * Then they live, for now at home. At 03:00 each of them plans the day. They get up, relax, eat when
- * they are hungry, and go to bed. Each citizen has one pending event, for the next thing that happens.
+ * Then they live. At 03:00 each of them plans the day. They go to work and school, eat when they are
+ * hungry, buy groceries, relax and sleep. `decide` says what comes next. Each citizen has one pending
+ * event, for the next time that something happens by itself.
  *
  * Jobs and money belong to `economy`, and who is inside a building to `facilities`.
  */
 import { CORE_PACK_ID, DOMAIN_ORDER, eventKinds, streamIds, type DomainModule, type DomainScheduler } from '@cityscape/contracts';
 import type { EconomyPorts } from '@cityscape/economy/ports';
-import type { FacilitiesPorts } from '@cityscape/facilities/ports';
-import type { MobilityPorts } from '@cityscape/mobility/ports';
+import type { FacilitiesMessages, FacilitiesPorts } from '@cityscape/facilities/ports';
+import type { MobilityMessages, MobilityPorts } from '@cityscape/mobility/ports';
 import { DAY, dailyCounter, defineSchema, HOUR, KernelError, MINUTE, rand, simTime, type EventHandle, type Table } from '@cityscape/kernel';
 import type { CapacityRole, WorldView } from '@cityscape/world';
 import { z } from 'zod';
-import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, needsSchema, planDay, type Activity, type DayPlan } from './day.js';
+import { choiceSchema, choose, portionsSchema, type Candidate } from './choice.js';
+import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, DRAWS, msOfDay, needsSchema, planDay, type Activity, type DayPlan } from './day.js';
 import { FULL, levelAfter, percent, timeUntil } from './hunger.js';
 import { householdsSchema, LIFE_STAGES } from './households.js';
 
 const NAME = 'citizens';
 
-/** `home` is a facility. Rows are never freed (ADR-033), so indexes are stable, here and in `citizen`. */
-const HOUSEHOLD = defineSchema({ name: 'household', version: 1, columns: { home: 'u32' } } as const);
+/** `home` is a facility, `portions` the meals in store. Rows are never freed (ADR-033), so indexes are stable, here and in `citizen`. */
+const HOUSEHOLD = defineSchema({ name: 'household', version: 2, columns: { home: 'u32', portions: 'u32' } } as const);
 /**
  * `stage` is an index into `LIFE_STAGES`. `school` is 0 without a seat, or the facility's index + 1.
  * They have done `activity`, an index into `ACTIVITIES`, since the time `since`, when their level was
- * `hunger`. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`). `wake` is their event.
+ * `hunger`. Who walks will do `goal` on arrival. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`). `wake` is their event.
  */
 const CITIZEN = defineSchema({
   name: 'citizen',
-  version: 2,
+  version: 3,
   columns: {
     household: 'u32', stage: 'u8', school: 'u32',
-    activity: 'u8', since: 'f64', hunger: 'u32',
+    activity: 'u8', since: 'f64', hunger: 'u32', goal: 'u8',
     getUp: 'f64', leave: 'f64', bedtime: 'f64', wake: 'handle',
   },
 } as const);
@@ -42,11 +44,16 @@ const CITIZEN = defineSchema({
 const EVENTS = eventKinds(NAME, { wake: 5001 });
 const STREAMS = streamIds(NAME, { day: 5001 });
 
-/** Why a citizen wakes up. The number is the event's `arg`; of two at the same time, the first one wins. */
-const REASONS = ['plan', 'activityEnd', 'getUp', 'bedtime', 'hungry'] as const;
-/** What they do then. After planning, they go on with what they were doing. */
-const NEXT: Readonly<Record<Exclude<(typeof REASONS)[number], 'plan'>, Activity>> = { activityEnd: 'relax', getUp: 'relax', bedtime: 'sleep', hungry: 'eat' };
+/**
+ * Why a citizen wakes up. The number is the event's `arg`; of two at the same time, the first one wins.
+ * After `plan` they go on with what they were doing, and after every other reason they decide.
+ */
+const REASONS = ['plan', 'activityEnd', 'getUp', 'leave', 'bedtime', 'hungry'] as const;
+type Reason = (typeof REASONS)[number];
 const PLAN_TIME = 3 * HOUR;
+/** Somebody who is hungry and finds nothing to eat tries again after this time. */
+const TRY_AGAIN = 30 * MINUTE;
+const HALF_HOUR = 30 * MINUTE;
 
 /** Of the sections of other packages, only what citizens need. */
 const facilityTypeIds = z.array(z.object({ id: z.string() }));
@@ -55,9 +62,11 @@ export function createCitizens(): DomainModule {
   let world!: WorldView;
   let households!: Table<typeof HOUSEHOLD, string>;
   let citizens!: Table<typeof CITIZEN, string>;
+  let facilities!: FacilitiesPorts;
   let createPeople!: () => void;
   let scheduler!: DomainScheduler;
 
+  const activityOf = (c: number): Activity => ACTIVITIES[citizens.view().col('activity').get(c)]!;
   /** The capacity for `role` of every facility. */
   const room = (role: CapacityRole): number[] => Array.from({ length: world.facilityCount }, (_, f) => world.capacity(f, role));
   /** Facilities with room for `role`, in world order. */
@@ -94,69 +103,178 @@ export function createCitizens(): DomainModule {
       const kinds = householdsSchema.parse(sections?.['households']);
       const types = facilityTypeIds.parse(sections?.['facilityTypes']);
       const { hunger } = needsSchema.parse(sections?.['needs']);
+      const URGENT = percent(hunger.urgent);
       const activities = activitiesSchema.parse(sections?.['activities']);
+      const portions = portionsSchema.parse(sections?.['portions']);
+      const weights = choiceSchema.parse(sections?.['choice']);
       const templates = dayTemplatesSchema.parse(sections?.['dayTemplates']);
       households = ctx.createTable(HOUSEHOLD);
       citizens = ctx.createTable(CITIZEN);
-      const facilities = ctx.portsOf<FacilitiesPorts>('facilities');
+      facilities = ctx.portsOf<FacilitiesPorts>('facilities');
       const economy = ctx.portsOf<EconomyPorts>('economy');
       const mobility = ctx.portsOf<MobilityPorts>('mobility');
 
-      /** When people start to work at the facility, if its type has working hours. */
-      const workStarts = (facility: number): string | undefined => {
+      /** The working hours at the facility, if its type has any. */
+      const workHours = (facility: number): readonly [string, string] | undefined => {
         const { id } = types[world.facilityType(facility)] as { id: string };
-        return Object.hasOwn(templates.work, id) ? templates.work[id]![0] : undefined;
+        return Object.hasOwn(templates.work, id) ? templates.work[id] : undefined;
       };
 
-      const get = (citizen: number, column: 'household' | 'stage' | 'school' | 'activity' | 'since' | 'hunger' | keyof DayPlan): number => citizens.view().col(column).get(citizen);
-      const hungerNow = (c: number): number => levelAfter(get(c, 'hunger'), activities[ACTIVITIES[get(c, 'activity')]!].hunger, ctx.clock.now - get(c, 'since'));
-      const begin = (c: number, activity: Activity): void => {
-        const level = hungerNow(c);
-        citizens.col('hunger')[c] = level;
-        citizens.col('activity')[c] = ACTIVITIES.indexOf(activity);
-        citizens.col('since')[c] = ctx.clock.now;
-      };
+      const get = (citizen: number, column: 'household' | 'stage' | 'school' | 'activity' | 'since' | 'hunger' | 'goal' | 'wake' | keyof DayPlan): number => citizens.view().col(column).get(citizen);
+      const goalOf = (c: number): Activity => ACTIVITIES[get(c, 'goal')]!;
+      const homeOf = (c: number): number => households.view().col('home').get(get(c, 'household'));
+      const portionsOf = (household: number): number => households.view().col('portions').get(household);
+      const hungerNow = (c: number): number => levelAfter(get(c, 'hunger'), activities[activityOf(c)].hunger, ctx.clock.now - get(c, 'since'));
+      const randomOf = (c: number, slot: number): number => rand(ctx.config.seed, STREAMS.ids.day, c, dailyCounter(ctx.clock.day, slot));
 
-      /** Where the citizen works or studies on a workday, and when that starts. */
-      const dutyOf = (c: number): { place: number; starts: string } | undefined => {
+      /** Where the citizen works or studies, and from when to when. */
+      const dutyOf = (c: number): { place: number; hours: readonly [string, string] } | undefined => {
         const school = get(c, 'school');
-        if (school > 0) return { place: school - 1, starts: templates.study[0] };
+        if (school > 0) return { place: school - 1, hours: templates.study };
         const job = economy.read.positionOf(c);
-        return job && { place: job.facility, starts: workStarts(job.facility)! };
+        return job && { place: job.facility, hours: workHours(job.facility)! };
+      };
+      /** When work or school ends on the day of `leave`. */
+      const dutyEnds = (c: number): number => Math.floor(get(c, 'leave') / DAY) * DAY + msOfDay(dutyOf(c)!.hours[1]);
+      /** The place of work or school during its hours, the walk there included. */
+      const dutyNow = (c: number): number | undefined => {
+        const leave = get(c, 'leave');
+        return leave > 0 && ctx.clock.now >= leave && ctx.clock.now < dutyEnds(c) ? dutyOf(c)!.place : undefined;
       };
       const plan = (c: number): void => {
         const { day, dayKind } = ctx.clock;
-        const home = households.view().col('home').get(get(c, 'household'));
         const duty = dayKind === 'weekday' ? dutyOf(c) : undefined;
-        const today = planDay(templates, day, LIFE_STAGES[get(c, 'stage')]!, duty && { starts: duty.starts, walk: mobility.read.walkTime(home, duty.place) }, (slot) =>
-          rand(ctx.config.seed, STREAMS.ids.day, c, dailyCounter(day, slot)),
-        );
+        const today = planDay(templates, day, LIFE_STAGES[get(c, 'stage')]!, duty && { starts: duty.hours[0], walk: mobility.read.walkTime(homeOf(c), duty.place) }, (slot) => randomOf(c, slot));
         for (const column of ['getUp', 'leave', 'bedtime'] as const) citizens.col(column)[c] = today[column];
       };
 
-      /** Sets the citizen's one event, to the first thing that happens next. A time that has passed counts as now. */
+      /** Sets the citizen's one event, to the first thing that happens next. A time that has passed counts as now. They must have no other event. */
       const setWake = (c: number): void => {
         const { now, day, timeOfDay } = ctx.clock;
-        const [activity, since] = [ACTIVITIES[get(c, 'activity')]!, get(c, 'since')];
-        const times: Record<(typeof REASONS)[number], number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, bedtime: Infinity, hungry: Infinity };
-        if (activity === 'eat') times.activityEnd = since + activities.eat.minutes * MINUTE;
+        const [activity, since] = [activityOf(c), get(c, 'since')];
+        const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, leave: Infinity, bedtime: Infinity, hungry: Infinity };
+        if (activity === 'eat' || activity === 'shop') times.activityEnd = since + activities[activity].minutes * MINUTE;
+        if (activity === 'work' || activity === 'study') times.activityEnd = dutyEnds(c);
         // An earlier `getUp` is from the plan of the day that is ending.
         if (activity === 'sleep' && get(c, 'getUp') > since) times.getUp = get(c, 'getUp');
         if (activity === 'relax') {
-          const [level, urgent] = [hungerNow(c), percent(hunger.urgent)];
+          if (get(c, 'leave') > since) times.leave = get(c, 'leave');
           times.bedtime = get(c, 'bedtime');
-          times.hungry = level <= urgent ? now : now + timeUntil(level, activities.relax.hunger, urgent);
+        }
+        if (activity === 'relax' || activity === 'work' || activity === 'study') {
+          const level = get(c, 'hunger');
+          times.hungry = since + (level <= URGENT ? TRY_AGAIN : timeUntil(level, activities[activity].hunger, URGENT));
         }
         const reason = REASONS.reduce((first, r) => (Math.max(times[r], now) < Math.max(times[first], now) ? r : first));
         citizens.col('wake')[c] = scheduler.schedule(simTime(Math.max(times[reason], now)), EVENTS.ids.wake, c, REASONS.indexOf(reason));
       };
 
+      const begin = (c: number, activity: Activity): void => {
+        const level = hungerNow(c);
+        citizens.col('hunger')[c] = level;
+        citizens.col('activity')[c] = ACTIVITIES.indexOf(activity);
+        citizens.col('since')[c] = ctx.clock.now;
+        // An arrival or a closing place comes while the last event is still pending.
+        const last = get(c, 'wake') as EventHandle;
+        if (scheduler.isPending(last)) scheduler.cancel(last);
+        setWake(c);
+      };
+      const eatPortion = (c: number): void => {
+        const household = get(c, 'household');
+        households.col('portions')[household] = portionsOf(household) - 1;
+        begin(c, 'eat');
+      };
+      /** Does it at `place`, or sets off to it. */
+      const go = (c: number, place: number, goal: Activity): void => {
+        if (facilities.read.placeOf(c) === place) {
+          if (goal === 'eat') eatPortion(c);
+          else begin(c, goal);
+          return;
+        }
+        mobility.request.start(c, place);
+        citizens.col('goal')[c] = ACTIVITIES.indexOf(goal);
+        begin(c, 'walk');
+      };
+
+      /** Goes to eat or shop at one of the places where that is possible, if there is any. `at` is the facility they are in or at. */
+      const goOut = (c: number, activity: 'eat' | 'shop', at: number): boolean => {
+        const household = get(c, 'household');
+        const base = dutyNow(c) ?? homeOf(c);
+        const price = economy.read.price(activity);
+        const budget = activity === 'eat' ? economy.read.discretionaryBudget(household) : economy.read.balance(household);
+        const { walkTime } = mobility.read;
+        const candidates: Candidate[] = [];
+        if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
+        if (budget >= price) {
+          for (const place of facilities.read.placesFor(activity)) {
+            // Somebody whose base is a café has their own food there.
+            if (place === base || place === facilities.read.placeOf(c)) continue;
+            if (!facilities.read.isOpen(place) || facilities.read.occupancy(place, 'visitor') >= world.capacity(place, 'visitor')) continue;
+            candidates.push({ place, walk: walkTime(at, place) + walkTime(place, base), cost: activity === 'eat' ? (100 * price) / budget : 0 });
+          }
+        }
+        const choice = choose(candidates, weights, randomOf(c, DRAWS.place + Math.floor(ctx.clock.timeOfDay / HALF_HOUR)));
+        if (choice !== undefined) go(c, choice.place, activity);
+        return choice !== undefined;
+      };
+
+      /** Is the household short of food, without anybody getting more? */
+      const needsGroceries = (household: number): boolean => {
+        let members = 0;
+        for (let c = 0; c < citizens.count; c++) {
+          if (get(c, 'household') !== household) continue;
+          members += 1;
+          if (activityOf(c) === 'shop' || (activityOf(c) === 'walk' && goalOf(c) === 'shop')) return false;
+        }
+        return portionsOf(household) < portions.low * members;
+      };
+
+      /** What to do next: the first of these that applies. `at` is the facility that the citizen is in, or at whose entrance they stand. */
+      const decide = (c: number, at: number, breakfast = false): void => {
+        const { now } = ctx.clock;
+        const bedtime = get(c, 'bedtime');
+        if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && goOut(c, 'eat', at)) return;
+        const duty = dutyNow(c);
+        const student = get(c, 'school') > 0;
+        if (duty !== undefined) go(c, duty, student ? 'study' : 'work');
+        else if (now >= bedtime) go(c, homeOf(c), 'sleep');
+        else if (student || !needsGroceries(get(c, 'household')) || !goOut(c, 'shop', at)) go(c, homeOf(c), 'relax');
+      };
+
+      /** Somebody stands at the entrance of `place`: they go in, and do what they came for. */
+      const arrive = (c: number, place: number): void => {
+        const [household, goal, home] = [get(c, 'household'), goalOf(c), homeOf(c)];
+        const visiting = place !== (dutyNow(c) ?? home) && facilities.read.placesFor(goal).includes(place);
+        const entry = visiting ? goal : place === home ? 'relax' : get(c, 'school') > 0 ? 'study' : 'work';
+        if (mobility.request.enter(c, entry) !== 'admitted') {
+          // Work or school is closed, so it is over for today.
+          if (!visiting) citizens.col('leave')[c] = 0;
+          decide(c, place);
+        } else if (visiting) {
+          if (economy.request.purchase(household, place, goal) !== 'paid') return decide(c, place);
+          if (goal === 'shop') households.col('portions')[household] = portionsOf(household) + portions.purchase;
+          begin(c, goal);
+        } else if (goal === 'eat' && portionsOf(household) > 0) eatPortion(c);
+        else if (goal === 'work' || goal === 'study') begin(c, goal);
+        else decide(c, place);
+      };
+
       ctx.streams(STREAMS);
       ctx.events(EVENTS, ({ target, arg }) => {
         const reason = REASONS[arg]!;
-        if (reason === 'plan') plan(target);
-        else begin(target, NEXT[reason]);
-        setWake(target);
+        if (reason === 'plan') {
+          plan(target);
+          setWake(target);
+        } else decide(target, facilities.read.placeOf(target)!, reason === 'getUp');
+      });
+      ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, facility } }) => arrive(traveller, facility));
+      ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
+        const inside: number[] = [];
+        for (let c = 0; c < citizens.count; c++) if (facilities.read.placeOf(c) === facility) inside.push(c);
+        for (const c of inside) {
+          if (dutyOf(c)?.place === facility) citizens.col('leave')[c] = 0;
+          decide(c, facility);
+        }
       });
 
       createPeople = () => {
@@ -176,6 +294,7 @@ export function createCitizens(): DomainModule {
             turn = homes.indexOf(home) + 1;
             households.alloc();
             households.col('home')[household] = home;
+            households.col('portions')[household] = portions.start * members.length;
             economy.request.openHousehold(household, savings);
 
             for (const stage of members) {
@@ -192,7 +311,7 @@ export function createCitizens(): DomainModule {
               citizens.col('hunger')[citizen] = percent(hunger.start);
               if (stage === 'adult' && !nearestFirst(home, businesses).some((f) => economy.request.hire(citizen, household, f) === 'hired')) fail('no business has a vacancy');
               const job = economy.read.positionOf(citizen);
-              if (job && workStarts(job.facility) === undefined) fail(`facility ${job.facility} has no working hours`);
+              if (job && workHours(job.facility) === undefined) fail(`facility ${job.facility} has no working hours`);
               const entry = facilities.request.requestEntry(citizen, home, 'sleep');
               if (entry !== 'admitted') fail(`citizen ${citizen} cannot sleep at home (${entry})`);
               setWake(citizen);
@@ -212,6 +331,8 @@ export function createCitizens(): DomainModule {
       }
       for (let c = 0; c < citizens.count; c++) {
         if (!scheduler.isPending(citizens.view().col('wake').get(c) as EventHandle)) problems.push(`citizen ${c} has no pending wake-up`);
+        const place = facilities.read.placeOf(c);
+        if ((activityOf(c) === 'walk') !== (place === undefined)) problems.push(`citizen ${c} does '${activityOf(c)}' ${place === undefined ? 'inside no facility' : `in facility ${place}`}`);
         const level = citizens.view().col('hunger').get(c);
         if (level > FULL) problems.push(`citizen ${c} has a hunger level of ${level}`);
       }
