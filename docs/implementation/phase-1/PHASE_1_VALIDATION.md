@@ -118,8 +118,8 @@ district workload.
 
 | Test | Purpose | Key assertions |
 | --- | --- | --- |
-| District walk day (PR 9) | E2E with the bus disabled | E1–E4, E7–E12 |
-| District week (nightly) | 7 days, including the weekend | No work or school on Sat/Sun; wages paid weekly; balances within bands |
+| District walk day (PR 9) | E2E with the bus disabled | E1–E4, E7, E9–E12 |
+| District week (nightly) | 7 days, including the weekend | E8 on every day; no work or school on Sat/Sun; wages paid weekly; balances within bands |
 | Bus capacity | Bus capacity 8 | ≥ 1 `boardingDenied`; the affected citizens re-decide in the same instant |
 | Shop closed | `setFacilityOpen{grocery A, false}` at 15:00 | Shoppers refused at A go to another shop or go home; nobody is inside A after 15:00 |
 | Budget coupling | Halve starting savings and wages | Café visits fall by ≥ 30% against the baseline seed; grocery purchases do not fall |

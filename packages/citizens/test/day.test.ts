@@ -4,7 +4,7 @@ import { DRAWS, planDay, type DayTemplates } from '../src/day.js';
 import { activitiesSchema, dayTemplatesSchema, needsSchema } from '../src/index.js';
 
 const needs = { hunger: { start: 50, urgent: 30 } };
-const activities = { sleep: { hunger: -15 }, relax: { hunger: -32 }, eat: { hunger: 400, minutes: 30 } };
+const activities = { sleep: { hunger: -15 }, relax: { hunger: -32 }, eat: { hunger: 500, minutes: 30 }, work: { hunger: -36 }, study: { hunger: -36 }, shop: { hunger: -36, minutes: 30 }, walk: { hunger: -36 } };
 const templates: DayTemplates = {
   getUp: { adult: '07:30', student: '07:30', retiree: '07:00' },
   bedtime: { adult: '22:30', student: '22:00', retiree: '22:00' },
@@ -29,7 +29,7 @@ describe('the schemas', () => {
   it('refuse a missing entry', () => {
     expect(problems(needsSchema, {})).toEqual(['hunger']);
     expect(problems(activitiesSchema, { ...activities, relax: undefined })).toEqual(['relax']);
-    expect(problems(activitiesSchema, { ...activities, eat: { hunger: 400 } })).toEqual(['eat.minutes']);
+    expect(problems(activitiesSchema, { ...activities, eat: { hunger: 500 } })).toEqual(['eat.minutes']);
     expect(problems(dayTemplatesSchema, { ...templates, bedtime: { adult: '22:30', student: '22:00' } })).toEqual(['bedtime.retiree']);
     expect(problems(dayTemplatesSchema, { ...templates, study: undefined })).toEqual(['study']);
   });
@@ -37,7 +37,7 @@ describe('the schemas', () => {
   it('refuse numbers that are not whole or out of range, and a meal without duration', () => {
     for (const start of [-1, 101, 0.5]) expect(problems(needsSchema, { hunger: { start, urgent: 30 } })).toEqual(['hunger.start']);
     expect(problems(activitiesSchema, { ...activities, sleep: { hunger: -1.5 } })).toEqual(['sleep.hunger']);
-    for (const minutes of [0, 1.5]) expect(problems(activitiesSchema, { ...activities, eat: { hunger: 400, minutes } })).toEqual(['eat.minutes']);
+    for (const minutes of [0, 1.5]) expect(problems(activitiesSchema, { ...activities, shop: { hunger: -36, minutes } })).toEqual(['shop.minutes']);
     for (const field of ['morning', 'early', 'spread']) expect(problems(dayTemplatesSchema, { ...templates, [field]: -1 })).toEqual([field]);
   });
 
@@ -67,6 +67,6 @@ describe('planDay', () => {
     const slots = (slot: number): number => [0.1, 0.2, 0.3][slot]!;
     expect(planDay(templates, 2, 'student', undefined, slots)).toEqual({ getUp: at(7, 30) + 360_000, leave: 0, bedtime: at(22, 0) + 540_000 });
     expect(planDay(templates, 2, 'student', duty, slots).leave).toBe(at(8, 20) - 90_000);
-    expect(DRAWS).toEqual({ early: 0, getUp: 1, bedtime: 2 });
+    expect(DRAWS).toEqual({ early: 0, getUp: 1, bedtime: 2, place: 16 });
   });
 });
