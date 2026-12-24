@@ -1,6 +1,6 @@
 # PR 5 implementation plan: accounts, wages and prices (M3)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** approved. The plan was merged in #31, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M3 and PR table row 5; PHASE_1_ARCHITECTURE §5.2 and §7.3; ADR-037 (D9).
 

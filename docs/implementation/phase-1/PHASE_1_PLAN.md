@@ -737,3 +737,17 @@ hash is still `59587ac4`.
 | P4-1 | Name of the message | `FacilityClosed` | `facilityClosed` | Kind names start with a lower-case letter (`NAME_PATTERN`) |
 | P4-2 | Event ids | Not specified | City domains number their events and streams from 100 × their order class + 1 (`facilities`: 3001) | All domains of a run share one id space |
 | P4-3 | Start of a run in the middle of a night | Not specified | The night before day 0 counts: a place open on Sunday until 02:00 is open on Monday at 00:00 | The hours hold for every day, also the one before the run |
+
+### 6.6 PR 5: economy (M3)
+
+**Status:** implemented, in review.
+
+**Scope delivered.** As in [PR_5_PLAN.md](PR_5_PLAN.md) (#31): the `economy` domain, and prices, wages and the
+reserve in `packs/core` 0.3.0. The golden district hash is still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P5-1 | Test of a posting that pushes either balance past the limit | Both sides | Only the paying side is tested; both are checked | All balances add up to 0, so the external account always reaches the limit first |
+| P5-2 | Failing property test | Not specified | It reports the failing sequence without shrinking it | Shrinking replays whole weeks and ran for more than 8 minutes |

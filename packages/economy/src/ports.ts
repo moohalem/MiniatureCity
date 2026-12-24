@@ -1,0 +1,28 @@
+/** What other domains may use of `economy`: its ports (ARCHITECTURE.md §5 rule 2). */
+
+export type HireResult = 'hired' | 'noVacancy';
+export type PurchaseResult = 'paid' | 'insufficientFunds';
+
+/**
+ * Money is in whole cents. Facilities are world indexes. Households and citizens are row indexes:
+ * neither is ever freed (ADR-033).
+ */
+export type EconomyPorts = {
+  read: {
+    /** What one visit for `activity` costs, wherever it is offered. */
+    price(activity: string): number;
+    balance(household: number): number;
+    /** What the household can spend freely: its balance above the reserve, never below 0. */
+    discretionaryBudget(household: number): number;
+    /** The citizen's job, if they have one. The wage is per week. */
+    positionOf(citizen: number): { readonly facility: number; readonly wage: number } | undefined;
+  };
+  request: {
+    /** Opens the account of the next household (0, 1, 2, …). Savings: a safe integer, at least 0. */
+    openHousehold(household: number, savings: number): void;
+    /** Gives the citizen a free position at the facility. Throws if they already have a job. */
+    hire(citizen: number, household: number, facility: number): HireResult;
+    /** Pays for one visit. It may use the whole balance, the reserve included. */
+    purchase(household: number, facility: number, activity: string): PurchaseResult;
+  };
+};

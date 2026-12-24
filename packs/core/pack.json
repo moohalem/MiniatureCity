@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.2.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.3.0", "title": "Core district" },
   "sections": {
     "facilityTypes": [
       {"id": "apartments", "hours": "always",
@@ -24,6 +24,11 @@
        "activities": {"eat": "visitor", "relax": "visitor", "work": "staff"},
        "capacity": {"staff": 5, "visitor": 20, "resident": 0, "student": 0}}
     ],
+    "economy": {
+      "reserve": 10000,
+      "prices": {"shop": 6000, "eat": 1400, "relax": 500},
+      "wages": {"school": 18000, "office": 20000, "grocery": 14000, "general-store": 14000, "cafe": 13000}
+    },
     "district": {
       "nodes": [
         {"id": "main-1", "x": 0, "y": 200},

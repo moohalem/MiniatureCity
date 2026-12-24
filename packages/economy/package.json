@@ -1,0 +1,20 @@
+{
+  "name": "@cityscape/economy",
+  "private": true,
+  "type": "module",
+  "description": "L2 economy domain: accounts, a double-entry ledger, jobs, weekly wages and purchases, and the schema of the economy data-pack section (ADR-025, ADR-037).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
