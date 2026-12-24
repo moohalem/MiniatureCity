@@ -236,12 +236,12 @@ replicas and no RNG.
   `resident`, `student`) and opening hours by day kind.
 - **Events:** opening and closing per facility.
 - **Read ports:**
-  - `findCandidates(activity, near, k)`, a linear scan by walk distance, then index;
+  - `placesFor(activity)`, the facilities that offer it to visitors, in index order;
   - `isOpen`;
   - `occupancy`.
 - **Request ports:**
-  - `requestEntry(citizen, facility, activity, role, t)`, which returns `Admitted` or
-    `Refused{Closed|Full|NotEligible}`;
+  - `requestEntry(citizen, facility, activity)`, which returns `admitted`, `closed`, `full` or
+    `notEligible`; the facility type gives the role for each activity;
   - `leave`.
 - **Message:** `FacilityClosed{facility}`, after which occupants leave.
 - **Command:** `setFacilityOpen{facility, open}`.
@@ -301,7 +301,9 @@ flowchart TB
   PRES["presentation"] --> P["protocol"]
 ```
 
-Every arrow already exists in `.dependency-cruiser.cjs` except `worldgen → data` (G7, ADR-031).
+Every arrow already exists in `.dependency-cruiser.cjs` except `worldgen → data` (G7, ADR-031; added in
+PR 3). PR 4 also lets `contracts` import types from `data` and `world`, because the domain contract
+mentions them ([PR_4_PLAN.md](PR_4_PLAN.md) §4).
 `mobility → economy` stays allowed but is unused, because fares are deferred. No rule changes for
 `environment`, which is simply not built.
 
@@ -371,7 +373,7 @@ sequenceDiagram
   M-->>C: journey
   Note over M: walk leg = one DES event at its end; position interpolated for frames
   M--)C: JourneyArrived{journey, office}
-  C->>F: requestEntry(citizen, office, work, staff) [request scope: facilities]
+  C->>F: requestEntry(citizen, office, work) [request scope: facilities]
   F-->>C: Admitted
 ```
 
@@ -480,8 +482,8 @@ flowchart TB
 | Package | Change |
 | --- | --- |
 | `kernel` | PR 0 (merged): NaN canonicalization, `-0` rejected in commands. PR 1: `OwnershipAudit` request scopes; the read-only context and write-path guards on owner `Table`/`Arena`; `ReentrantRequest`, `ReadOnlyViolation` |
-| `contracts` | None; each domain declares its kinds |
-| `sim-host` | `exposePorts`/`portsOf` (PR 1); `RegisterContext.world` and the world lifecycle (PR 3); `query`, `frame` (PR 12); `createCityModules(config, packs)` (PR 4) |
+| `contracts` | The domain contract types (`DomainModule`, `RegisterContext`), from PR 4. Each domain still declares its own kinds |
+| `sim-host` | `exposePorts`/`portsOf` (PR 1); `RegisterContext.world` and the world lifecycle (PR 3); `query`, `frame` (PR 12); `createCityModules()`, and the domain contract types move to `contracts` (PR 4) |
 | `protocol` | Frame schema 2; the map-geometry message; query kinds |
 | `data` | None (section schemas live in consuming packages) |
 | `.dependency-cruiser.cjs` | Allow `worldgen → data` |

@@ -210,16 +210,17 @@ Details: §6.1.
 ### M3 Places and money (PR 4, PR 5)
 
 - **PR 4, `packages/facilities`.**
-  - `createCityModules(config, packs)` in the host, with `facilities` as its first module.
+  - `createCityModules()` in the host, with `facilities` as its first module. The domain contract types
+    move from `sim-host` to `contracts`, so that domains can import them without a cycle.
   - **Facility types come from data** (`facilityTypes`). Each has activities offered, capacity per
-    role, opening hours by weekday or weekend, and a `minStaff` value that is not used yet.
+    role, and opening hours by weekday or weekend.
   - **Opening and closing** are scheduled events per facility.
   - **Occupancy** is tracked by role.
   - **Ports:**
-    - `requestEntry(traveller, facility, activity, role, t)`, which returns `Admitted` or
-      `Refused{Closed|Full|NotEligible}`;
+    - `requestEntry(traveller, facility, activity)`, which returns `admitted`, `closed`, `full` or
+      `notEligible`; the facility type gives the role for each activity;
     - `leave`;
-    - `findCandidates(activity, near, k)`, a linear scan ordered by walk distance, then index;
+    - `placesFor(activity)`, the facilities that offer it to visitors, in index order;
     - `isOpen`;
     - `occupancy`.
   - **Messages:** `FacilityClosed{facility}`, so occupants leave.
@@ -257,7 +258,7 @@ Details: §6.1.
     - refusal for insufficient funds.
   - Both: snapshot round trip and determinism. Facilities hours are tested with a scripted test
     domain as the visitor.
-- **Acceptance.** These are TypeScript scenario tests in `packages/testkit`:
+- **Acceptance.** These are TypeScript scenario tests in `packages/sim-host/test`:
   - every facility opens and closes per its hours over 7 days;
   - payroll is paid weekly;
   - the ledger balances every day.
@@ -335,7 +336,7 @@ Details: §6.1.
   - Planning is staggered: each citizen plans at `03:00 + keyed offset`.
 - **PR 9, decisions and execution.**
   - **Utility choice:** one function.
-    - Candidates (activity, place) come from `facilities.findCandidates`.
+    - Candidates (activity, place) come from `facilities.placesFor`.
     - Response curves and weights come from data, with zero vetoes.
     - Softmax uses `dmath.exp`, and the sample is keyed by (citizen handle, day, slot). Ties
       follow a total order.
@@ -488,7 +489,7 @@ Details: §6.1.
 Tests are proportional:
 
 - property tests only for real invariants: conservation, capacity, ledger, riders and snapshots;
-- scenarios are TypeScript tests in `packages/testkit`;
+- scenarios are TypeScript tests in `packages/sim-host/test`;
 - fake ports only where a domain is tested before its real dependency exists.
 
 | PR | Title | Size | Packages | Depends on | Completion criteria |
@@ -705,7 +706,7 @@ the area test is exact, with no tolerance.
 
 ### 6.4 PR 3: the district and the host's world (M2, ADR-031)
 
-**Status:** implemented, in review.
+**Status:** merged. PR #28 was merged into `v3-development` by the owner on 2026-12-24 (`6984751`).
 
 **Scope delivered.** As in [PR_3_PLAN.md](PR_3_PLAN.md) (#27): `packs/core`, `buildDistrict` in
 `packages/worldgen`, `facilityTypesSchema` in `packages/facilities`, and the world lifecycle in
