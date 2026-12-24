@@ -21,6 +21,7 @@ import { choiceSchema, choose, portionsSchema, type Candidate } from './choice.j
 import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, DRAWS, msOfDay, needsSchema, planDay, type Activity, type DayPlan } from './day.js';
 import { FULL, levelAfter, percent, timeUntil } from './hunger.js';
 import { householdsSchema, LIFE_STAGES } from './households.js';
+import type { CitizensPorts } from './ports.js';
 
 const NAME = 'citizens';
 
@@ -265,6 +266,21 @@ export function createCitizens(): DomainModule {
         else decide(c, place);
       };
 
+      const describe: CitizensPorts['read']['describe'] = (c) => {
+        const [activity, household, duty] = [activityOf(c), get(c, 'household'), dutyOf(c)];
+        return {
+          stage: LIFE_STAGES[get(c, 'stage')]!,
+          activity,
+          ...(activity === 'walk' ? { goal: goalOf(c) } : {}),
+          hunger: hungerNow(c) / percent(1),
+          home: homeOf(c),
+          ...(duty === undefined ? {} : { duty: duty.place }),
+          household,
+          portions: portionsOf(household),
+        };
+      };
+
+      ctx.exposePorts<CitizensPorts['read'], CitizensPorts['request']>({ read: { count: () => citizens.count, describe }, request: {} });
       ctx.streams(STREAMS);
       ctx.events(EVENTS, ({ target, arg }) => {
         const reason = REASONS[arg]!;

@@ -1,0 +1,135 @@
+/** What a page can ask about the city (Phase 1 PR 12), on the real district. */
+import { MINUTE, simTime } from '@cityscape/kernel';
+import { PROTOCOL_VERSION } from '@cityscape/protocol';
+import { describe, expect, it } from 'vitest';
+import { cityQueries, createCityModules, startWorker, WORKER_QUERY_KINDS, type CityCitizen, type CityMap, type CityNow } from '../src/index.js';
+import { clock, createDistrict, editedCore, loadCore, pinned, placeIn, type City } from './city-support.js';
+import { cell, dutyOf, homeOf, legOf, PEOPLE, stageOf } from './people-support.js';
+import { ManualTimers, ManualWall, RecordingScope } from './worker.js';
+
+const SLOW = 60_000;
+const core = loadCore();
+const { district } = core.sections;
+const ask = cityQueries(core);
+const map = ({ sim }: City): CityMap => ask['city.map'](sim, {}) as CityMap;
+const now = ({ sim }: City): CityNow => ask['city.now'](sim, {}) as CityNow;
+const citizen = ({ sim }: City, c: number): CityCitizen => ask['city.citizen'](sim, { citizen: c }) as CityCitizen;
+
+it('`city.now` shows everybody exactly once, all day, and changes nothing', () => {
+  const [city, unasked] = [createDistrict(core, { audit: 'off' }), createDistrict(core, { audit: 'off' })];
+  let riders = 0;
+  for (let minute = 0; minute <= 24 * 60; minute++) {
+    city.sim.advanceTo(simTime(minute * MINUTE));
+    const { now: time, facilities, travellers, buses } = now(city);
+    const away = PEOPLE.filter((c) => city.facilities.read.placeOf(c) === undefined);
+    const wrong = [
+      time !== minute * MINUTE,
+      travellers.map((t) => t.citizen).join() !== away.join(),
+      facilities.some(({ open, inside }, f) => inside !== PEOPLE.filter((c) => city.facilities.read.placeOf(c) === f).length || open !== city.facilities.read.isOpen(f)),
+      buses.flatMap((b) => b.riders).sort((a, b) => a - b).join() !== PEOPLE.filter((c) => legOf(city, c) === 4).join(),
+      buses.some((b) => b.riders.some((c) => !travellers.some((t) => t.citizen === c && t.x === b.x && t.y === b.y))),
+      // The first bus leaves at 06:00, and the last one, of 21:30, takes 10:53.
+      (minute < 6 * 60 || minute > 21 * 60 + 40) !== (buses.length === 0),
+    ];
+    if (wrong.includes(true)) expect([minute, wrong]).toEqual([minute, wrong.map(() => false)]);
+    riders += buses.reduce((n, b) => n + b.riders.length, 0);
+  }
+  expect(riders).toBeGreaterThan(100);
+  unasked.sim.advanceTo(city.sim.now);
+  expect(city.minutes).toEqual(unasked.minutes);
+}, SLOW);
+
+it('all questions pass the ownership audit, with people on the bus', () => {
+  // 13 people, one household of each kind. One of them rides a bus at 21:14.
+  const pack = editedCore(({ households }) => {
+    for (const h of households) h['count'] = 1;
+  });
+  const [city, unasked] = [createDistrict(pack), createDistrict(pack)];
+  let riders = 0;
+  for (let minute = 21 * 60 + 10; minute <= 21 * 60 + 25; minute++) {
+    city.sim.advanceTo(simTime(minute * MINUTE));
+    map(city);
+    riders += now(city).buses.reduce((n, b) => n + b.riders.length, 0);
+    for (let c = 0; c < 13; c++) citizen(city, c);
+  }
+  expect(riders).toBeGreaterThan(0);
+  unasked.sim.advanceTo(city.sim.now);
+  expect(city.minutes).toEqual(unasked.minutes);
+}, SLOW);
+
+it('`city.map` is the district of the pack', () => {
+  const { footways, facilities, route, stops } = map(createDistrict(core));
+  const node = (id: string): { x: number; y: number } => {
+    const { x, y } = district.nodes.find((n) => n.id === id)!;
+    return { x, y };
+  };
+  const line = (ends: readonly { x: number; y: number }[]): string => ends.map(({ x, y }) => `${x},${y}`).sort().join(' ');
+  expect(footways.map(line).sort()).toEqual(district.edges.map((e) => line(e.map(node))).sort());
+  expect(facilities).toEqual(district.facilities.map(({ type, footprint }) => ({ type, footprint: footprint.map(([x, y]) => ({ x, y })) })));
+  const path = district.route.map((p) => ('stop' in p ? node(p.stop) : { x: p[0], y: p[1] }));
+  // The way back to the first point is not in the pack.
+  expect(route).toEqual([...path, path[0]]);
+  expect(stops).toEqual(path.filter((_, i) => 'stop' in district.route[i]!));
+});
+
+it('`city.citizen` tells how somebody is doing: asleep, on the way and at work', () => {
+  const city = createDistrict(core, { audit: 'off' });
+  const worker = PEOPLE.find((c) => city.economy.read.positionOf(c)?.facility === placeIn(core, 'west-office'))!;
+  const [home, duty] = [homeOf(city, worker), dutyOf(core, city, worker)!.place];
+  const household = cell(city, worker, 'household');
+  const money = (): number => city.economy.read.balance(household);
+  const same = { stage: 'adult', home, duty };
+
+  const { hunger: atStart, portions, ...asleep } = citizen(city, worker);
+  expect(asleep).toEqual({ ...same, activity: 'sleep', place: home, money: money() });
+  expect(portions).toBe(core.sections.portions.start * PEOPLE.filter((c) => cell(city, c, 'household') === household).length);
+  expect(atStart).toBe(core.sections.needs.hunger.start);
+
+  const until = (activity: string): CityCitizen => {
+    while (citizen(city, worker).activity !== activity) city.sim.advanceTo(simTime(city.sim.now + MINUTE));
+    return citizen(city, worker);
+  };
+  const walking = until('walk');
+  expect(walking).toMatchObject({ ...same, goal: 'work', money: money() });
+  expect('place' in walking).toBe(false);
+  expect(city.sim.now).toBeLessThan(clock(0, 9));
+  const working = until('work');
+  expect(working).toMatchObject({ ...same, place: duty });
+  expect('goal' in working).toBe(false);
+  // An hour without food.
+  city.sim.advanceTo(simTime(city.sim.now + 60 * MINUTE));
+  expect(citizen(city, worker).hunger).toBeLessThan(working.hunger);
+}, SLOW);
+
+describe('in the worker', () => {
+  const v = PROTOCOL_VERSION;
+  const scope = new RecordingScope();
+  startWorker({ config: pinned(core), modules: createCityModules, simulation: { packs: [core] }, queries: ask, paused: true, wall: new ManualWall(), timers: new ManualTimers() }, scope);
+  let id = 0;
+  const query = (kind: string, args: Record<string, unknown> = {}): unknown => {
+    scope.send({ v, t: 'query', request: { v, id: ++id, kind, args } });
+    return scope.of('query-result').at(-1)!['response'];
+  };
+
+  it('are named in `ready`, and answered while paused', () => {
+    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.citizen'], paused: true });
+    const city = createDistrict(core);
+    const retiree = PEOPLE.find((c) => stageOf(city, c) === 'retiree')!;
+    const answer = query('city.citizen', { citizen: retiree });
+    expect(answer).toEqual({ v, id, ok: true, result: citizen(city, retiree) });
+    expect(answer).not.toHaveProperty('result.duty');
+    expect(query('city.now')).toEqual({ v, id, ok: true, result: now(city) });
+    expect(query('city.map')).toEqual({ v, id, ok: true, result: map(city) });
+    expect(query('host.config')).toMatchObject({ ok: true });
+  });
+
+  it('refuse an unknown citizen or argument', () => {
+    for (const wrong of [100, -1, 0.5, '1', null]) expect(query('city.citizen', { citizen: wrong })).toMatchObject({ ok: false, error: { code: 'bad-args' } });
+    for (const kind of ['city.citizen', 'city.now', 'city.map']) expect(query(kind, { bus: 1 })).toMatchObject({ ok: false, error: { code: 'bad-args', message: 'unknown argument(s): bus' } });
+    expect(query('city.citizen')).toMatchObject({ ok: false, error: { code: 'bad-args' } });
+  });
+});
+
+it('`readPorts` refuses a domain without ports', () => {
+  expect(() => createDistrict(core).sim.readPorts('nobody')).toThrow('exposes no ports');
+});

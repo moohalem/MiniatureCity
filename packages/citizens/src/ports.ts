@@ -1,0 +1,29 @@
+/** What others may ask `citizens` (ADR-032). Nobody can request anything from them. */
+import type { Activity } from './day.js';
+import type { LifeStage } from './households.js';
+
+/** How a citizen is doing now. Facilities are world indexes. */
+export type CitizenState = {
+  readonly stage: LifeStage;
+  /** `walk` during a whole journey, also while they wait for a bus or ride. */
+  readonly activity: Activity;
+  /** What they will do on arrival. Only during a journey. */
+  readonly goal?: Activity;
+  /** In percent. 100 is full, and 0 is starving. */
+  readonly hunger: number;
+  readonly home: number;
+  /** Where they work or study, if they do. */
+  readonly duty?: number;
+  readonly household: number;
+  /** Meals that the household has in store. */
+  readonly portions: number;
+};
+
+export type CitizensPorts = {
+  read: {
+    /** Citizens are the row indexes below this. */
+    count(): number;
+    describe(citizen: number): CitizenState;
+  };
+  request: Record<never, never>;
+};

@@ -104,6 +104,8 @@ export function createMobility(): DomainModule {
     });
   };
 
+  const positionOfBus = (trip: number) => busPosition(world, timetable, bus.dwell, now() - timetable.timeAt(today(), trip, 0));
+
   const read: MobilityPorts['read'] = {
     walkTime: (from, to) => {
       const [starts, ends] = [entrances(from), entrances(to)];
@@ -118,10 +120,14 @@ export function createMobility(): DomainModule {
     positionOf: (traveller) => {
       const leg = legOf(traveller);
       if (leg === NONE) return undefined;
-      if (leg === RIDE) return busPosition(world, timetable, bus.dwell, now() - timetable.timeAt(today(), get(traveller, 'trip'), 0));
+      if (leg === RIDE) return positionOfBus(get(traveller, 'trip'));
       const route = findRoute(world, [get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
       const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
       return pointAlong(world, route, route.length * Math.min(1, (now() - start) / (end - start)));
+    },
+    buses: () => {
+      const riders = withLeg(RIDE);
+      return timetable.onRoad(now()).map((trip) => ({ trip, ...positionOfBus(trip), riders: riders.filter((t) => get(t, 'trip') === trip) }));
     },
   };
   const request: MobilityPorts['request'] = {

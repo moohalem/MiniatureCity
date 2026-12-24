@@ -10,7 +10,8 @@
  *   ms through `PacedHost.tick`. After each slice whose time or speed changed it posts a frame
  *   (24-byte header only in Phase 0; `speed` = achieved game ms per wall ms, 0 while paused).
  * - `command` envelopes go to `PacedHost.command` and are answered by one `command-result`.
- * - `query` envelopes are answered by one `query-result` (kinds in `WORKER_QUERY_KINDS`).
+ * - `query` envelopes are answered by one `query-result` (kinds in `WORKER_QUERY_KINDS`
+ *   and `WorkerHostOptions.queries`).
  * - A throw while building or advancing the simulation is fatal: the worker posts
  *   `error {fatal: true}`, stops its loop, refuses later commands with `stopped` and still answers
  *   queries (the recorded minute hashes help diagnose the failure).
@@ -29,6 +30,7 @@ import {
   writeFrameHeader,
   type ChannelCommandError,
   type FromWorker,
+  type QueryArgs,
   type QueryErrorCode,
   type QueryRequest,
   type QueryResponse,
@@ -40,7 +42,7 @@ import type { DomainModule } from '@cityscape/contracts';
 import { PacedHost, type SaveSlots, type WallClock } from './host.js';
 import { SYSTEM_WALL_CLOCK } from './node-host.js';
 import { DETAIL_LEVELS, detailCheckpoint, minuteCheckpoint, type Checkpoint, type DetailLevel } from './run-record.js';
-import { createSimulation, type MinuteRecord, type SimulationOptions } from './simulation.js';
+import { createSimulation, type MinuteRecord, type Simulation, type SimulationOptions } from './simulation.js';
 
 declare function setTimeout(fn: () => void, ms: number): unknown;
 declare function clearTimeout(handle: unknown): void;
@@ -59,6 +61,15 @@ export interface HostTimers {
 }
 
 export const SYSTEM_TIMERS: HostTimers = Object.freeze({ set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (h: unknown) => clearTimeout(h) });
+
+/** Answers a question about the simulation without changing it. A string is a `bad-args` message. */
+export type HostQuery = (sim: Simulation, args: QueryArgs) => JsonValue | string;
+
+/** A `bad-args` message if `args` has others than the `allowed` ones. */
+export function unknownArguments(args: QueryArgs, allowed: readonly string[]): string | undefined {
+  const extra = Object.keys(args).filter((k) => !allowed.includes(k));
+  return extra.length > 0 ? `unknown argument(s): ${extra.sort().join(', ')}` : undefined;
+}
 
 export interface WorkerHostOptions {
   readonly config: SimConfig;
@@ -81,9 +92,11 @@ export interface WorkerHostOptions {
   /** Minute checkpoints kept for `host.minuteHashes` (default 1440, one game day). */
   readonly minuteHistory?: number;
   readonly slots?: SaveSlots;
+  /** Further questions that the worker answers, by kind. */
+  readonly queries?: Readonly<Record<string, HostQuery>>;
 }
 
-/** Queries the worker answers (sorted). */
+/** Queries that every worker answers (sorted). */
 export const WORKER_QUERY_KINDS: readonly string[] = Object.freeze(['host.config', 'host.hashDetail', 'host.minuteHashes', 'host.stateHash', 'host.telemetry']);
 
 export type WorkerHostState = 'idle' | 'running' | 'failed' | 'closed';
@@ -98,6 +111,8 @@ export class WorkerHost {
   readonly #sliceMs: number;
   readonly #historyCap: number;
   readonly #listener: Listener;
+  readonly #queries: Readonly<Record<string, HostQuery>>;
+  readonly #queryKinds: readonly string[];
   #host: PacedHost | undefined = undefined;
   #state: WorkerHostState = 'idle';
   #timer: unknown = undefined;
@@ -121,6 +136,8 @@ export class WorkerHost {
     const until = opts.runUntil;
     if (until !== undefined && !(Number.isSafeInteger(until) && until >= 0)) throw new RangeError('runUntil must be a non-negative safe integer');
     this.#runUntil = until;
+    this.#queries = opts.queries ?? {};
+    this.#queryKinds = [...WORKER_QUERY_KINDS, ...Object.keys(this.#queries)];
     this.#listener = (ev) => this.#receive(ev.data);
     scope.addEventListener('message', this.#listener);
   }
@@ -156,7 +173,7 @@ export class WorkerHost {
         t: 'ready',
         configId: simConfigIdentity(sim.config),
         commandKinds: [...HOST_COMMAND_KINDS, ...sim.commandKinds],
-        queryKinds: WORKER_QUERY_KINDS,
+        queryKinds: this.#queryKinds,
         speed: this.#host.pacer.speed,
         paused: this.#host.pacer.paused,
       });
@@ -324,7 +341,7 @@ export class WorkerHost {
   #query(raw: JsonValue): QueryResponse {
     const v = PROTOCOL_VERSION;
     const bad = (id: number, code: QueryErrorCode, message: string): QueryResponse => ({ v, id, ok: false, error: { code, message: channelText(message) } });
-    const q = validateQueryRequest(raw, WORKER_QUERY_KINDS);
+    const q = validateQueryRequest(raw, this.#queryKinds);
     if (!q.ok) {
       const rawId = isRecord(raw) ? raw['id'] : undefined;
       const id = isU32(rawId) ? rawId : 0;
@@ -344,11 +361,10 @@ export class WorkerHost {
   /** The result of a valid request, or a `bad-args` message. */
   #answer(q: QueryRequest, host: PacedHost): JsonValue | string {
     const args = q.args;
-    const only = (allowed: readonly string[]): string | undefined => {
-      const extra = Object.keys(args).filter((k) => !allowed.includes(k));
-      return extra.length > 0 ? `unknown argument(s): ${extra.sort().join(', ')}` : undefined;
-    };
+    const only = (allowed: readonly string[]): string | undefined => unknownArguments(args, allowed);
     const sim = host.sim;
+    const further = this.#queries[q.kind];
+    if (further !== undefined) return further(sim, args);
     switch (q.kind) {
       case 'host.config':
         return only([]) ?? { config: sim.config as unknown as JsonValue, configId: simConfigIdentity(sim.config) };

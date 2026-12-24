@@ -10,6 +10,7 @@ and school, eat when they are hungry, buy groceries, relax at home and sleep.
 | `day.ts` | The schemas of `needs`, `activities` and `dayTemplates`, and the plan of a day |
 | `hunger.ts` | The level of a need at some time, and when it reaches a limit |
 | `choice.ts` | The schemas of `portions` and `choice`, and the choice of a place for a meal or groceries |
+| `ports.ts` | What others may ask: how many citizens there are, and how one of them is doing |
 | `citizens.ts` | The domain: the tables, the creation of the people, and their life: `decide`, `arrive` and `setWake` |
 
 Things to know:
