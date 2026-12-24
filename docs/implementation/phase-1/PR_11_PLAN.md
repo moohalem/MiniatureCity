@@ -1,11 +1,10 @@
 # PR 11 implementation plan: citizens take the bus (M7)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** in review. The code starts when this plan is reviewed and merged.
 
 **Spec:** PHASE_1_PLAN M7 and PR table row 11; PHASE_1_ARCHITECTURE §6 and §7; PHASE_1_VALIDATION §5.
 
-**Written against** `v3-development` at `9fc345a` and the approved PR 10 plan. It is checked against the PR 10 code
-before it is merged.
+**Written against** `v3-development` at `55cf9e6`, with PR 10 merged.
 
 ## 1. Goal
 

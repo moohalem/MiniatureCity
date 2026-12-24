@@ -804,7 +804,7 @@ still `59587ac4`.
 
 ### 6.11 PR 10: one bus route (M7)
 
-**Status:** in review.
+**Status:** merged. PR #44 was merged into `v3-development` on 2026-12-24 (`55cf9e6`).
 
 **Scope delivered.** As in [PR_10_PLAN.md](PR_10_PLAN.md) (#41): a bus drives the route by a timetable, and a
 traveller can walk to a stop, wait, ride and walk on. A full bus leaves people behind. `bus` is new in `packs/core`
