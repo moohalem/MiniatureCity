@@ -5,8 +5,9 @@
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
 
-**Summary:** M0 (PR 0) is complete and merged. M1 to M10 (PR 1 to PR 17) are planned and not
-implemented. PR 1 is blocked until the owner records a decision on ADR-032 in the repository.
+**Summary:** M0 (PR 0) is complete and merged. ADR-032 was accepted by the owner on 2026-12-24;
+all other ADRs remain Proposed. M1 to M10 (PR 1 to PR 17) are planned and not implemented. PR 1
+is pending submission and review of its implementation plan.
 
 ## 1. Version and commit
 
@@ -31,7 +32,7 @@ requests.
 | Headless CLI and browser shell | `apps/headless`, `apps/web` | Implemented and tested |
 | Benchmarks, determinism tools, guard-rail fixtures, lint and dependency rules | `tools/*` | Implemented and tested |
 | Phase 1 domains: `world`, `worldgen`, `environment`, `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented |
-| ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | Proposed; none is recorded as Accepted |
+| ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; all others Proposed |
 
 **Evidence:**
 
@@ -50,7 +51,7 @@ requests.
 | PR | Milestone | Scope | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 0 | M0 Kernel hardening | Canonical NaN; reject `-0` in commands | none | Merged (#15) |
-| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032) | 0 | Blocked: owner decision on ADR-032, then a plan for review |
+| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032) | 0 | Awaiting implementation plan review |
 | 2 | M2 World | `world` types, CSR graphs, indexes, validation, hash, serialization | none | Planned, not implemented |
 | 3 | M2 World | `worldgen` district builder, `packs/core` v0, world lifecycle, `inspect --world` | 1, 2 | Planned, not implemented |
 | 4 | M3 Inspection and scenarios | Domain query registry, headless `scenario` runner | 3 | Planned, not implemented |
@@ -70,15 +71,8 @@ requests.
 
 ## 4. Next step
 
-1. **Owner:** record the decision on ADR-032 in the repository. The Technical Director's position
-   (#15) is that PR 1 may not start before this, because the ADRs still say Proposed. Possible
-   forms of the record:
-    - a docs PR that marks ADR-032 Accepted;
-    - a docs PR that marks ADR-030 to ADR-037 Accepted, together with the ADR-001 to ADR-029
-      set Phase 1 builds on (owner decision O4 in `PHASE_1_COMPLETION.md` §8).
-
-   I can prepare that docs PR once the owner states the decision. I will not mark any ADR as
-   Accepted without it.
+1. **Owner:** ADR-032 accepted on 2026-12-24 (recorded in this PR). ADR-030…031, ADR-033…037
+   and the base ADR-001…029 remain Proposed; this acceptance does not approve them.
 2. **Claude:** submit the PR 1 implementation plan as a pull request for review, then wait for
    approval before writing code.
 3. **Technical Director:** review the plan.
@@ -87,7 +81,7 @@ requests.
 
 | # | Discrepancy | Evidence | Resolution |
 | --- | --- | --- | --- |
-| D1 | No ADR is recorded as Accepted; the owner has called the Phase 1 architecture approved | `ARCHITECTURAL_DECISIONS.md`; `PHASE_1_DECISIONS.md`; `README.md` in this folder | Owner decision recorded by PR (§4) |
+| D1 | Only ADR-032 is recorded as Accepted; the remaining ADRs are still Proposed, although the owner has approved the Phase 1 architecture direction | `ARCHITECTURAL_DECISIONS.md`; `PHASE_1_DECISIONS.md`; `README.md` in this folder | Other ADRs require their own explicit owner decisions |
 | D2 | The roadmap's Phase 1 is world generation; ADR-030 re-sequences it | `DEVELOPMENT_ROADMAP.md`; ADR-030 | Roadmap update once ADR-030 is accepted |
 | D3 | `WORLD_GENERATION.md` says worldgen depends on `data`; the dependency rules forbid it | `.dependency-cruiser.cjs` (`worldgen: ['world', 'kernel']`) | ADR-031, PR 3 |
 | D4 | ARCHITECTURE §6 gives domains ports; the implemented `DomainModule` has none, and the audit treats a synchronous cross-domain request as a violation | `packages/sim-host/src/domain.ts`; `packages/kernel/src/store/audit.ts` | ADR-032, PR 1 |
@@ -106,7 +100,7 @@ written; the owner created `v3.0.0-alpha.0` afterwards.
 
 | # | Question | Decides | Blocks |
 | --- | --- | --- | --- |
-| Q1 | ADR-032 (and, if the owner wishes, ADR-030 to ADR-037 and the base ADRs): Accepted? | Owner | PR 1 onward |
+| Q1 | ADR-032 accepted? Broader ADR acceptance? | Owner | Settled: ADR-032 accepted; broader acceptance remains open and does not block PR 1 |
 | Q2 | Review cadence: one PR at a time, or parallel reviews for PR 2, PR 5 to 7 and PR 14 to 15? | Owner | Sequencing only |
 | Q3 | Investigate the RNG battery failure (D9) as a separate small PR, or accept it as a known nightly risk? | Technical Director | Nothing in Phase 1 directly |
 | Q4 | Commit the first CI-runner benchmark baseline (D8, O6), and mark ungated nights (O5)? | Owner | Nightly regression detection |

@@ -1,8 +1,9 @@
 # Phase 1 architecture decision records (Deliverable B)
 
-**Status:** all **Proposed**. They continue the numbering of
-`docs/architecture/ARCHITECTURAL_DECISIONS.md` (ADR-001…029, also still Proposed). Once approved,
-each is appended to that file in the first implementation PR, with any change the review asks for.
+**Status:** ADR-032 **Accepted** by the owner on 2026-12-24. ADR-030…031 and ADR-033…037
+remain **Proposed**. They continue the numbering of
+`docs/architecture/ARCHITECTURAL_DECISIONS.md` (ADR-001…029, still Proposed). Accepted decisions
+are appended to that file in the first implementation PR, with any change the review asks for.
 Superseding or amending an existing ADR is stated explicitly.
 
 Only decisions that must be settled **before** implementation are recorded. Implementation
@@ -119,6 +120,10 @@ canonical typed arrays produced in a fixed order (covered by Node vs Chrome worl
 ---
 
 ## ADR-032 Cross-domain ports and request scopes under the ownership audit
+
+**Status:** **Accepted** by the owner (Mohalem) on 2026-12-24. The owner accepts the recommended
+Option C, host-mediated request scopes, as the architectural direction. This records the
+architectural decision; PR 1 must still implement it and pass its stated tests and review.
 
 **Problem.** ARCHITECTURE §7.2 makes requests synchronous calls into the owner. The implemented
 host has no way for one domain to reach another's ports (G3), and the Phase 0 ownership audit
