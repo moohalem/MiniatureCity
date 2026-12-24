@@ -1,6 +1,6 @@
 # PR 13 implementation plan: the map in the browser (M8)
 
-**Status:** in review. The code starts when this plan is reviewed and merged.
+**Status:** approved. The plan was merged in #47. Its code is covered by the owner's go of 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M8 and PR table row 13; PHASE_1_ARCHITECTURE §12.2; ADR-036; F10 and PF2 of
 PHASE_1_COMPLETION.

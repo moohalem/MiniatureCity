@@ -1,13 +1,13 @@
 /**
- * DOM text view of the browser shell (T8.1, D6): game clock, requested and achieved speed, run
- * state, and the speed buttons (pause, 1×, 5×, 600×). It depends on small element interfaces, not
+ * The clock and speed of the page (T8.1, D6) as DOM text: game clock, requested and achieved speed, run
+ * state, and the speed buttons (pause, 1×, 5×, 30×, 120×, 600×). It depends on small element interfaces, not
  * on the DOM itself, so it is unit-tested in Node. Elements carry `data-*` attributes with the raw
  * values (`data-now`, `data-speed`) for tests and tools.
  */
 import type { CommandReply, FrameHeader, WorkerClientError } from '@cityscape/sim-host';
 
-/** Speeds offered by the shell's buttons (A0-5). */
-export const SHELL_SPEEDS = [1, 5, 600] as const;
+/** Speeds offered by the buttons (A0-5). */
+export const SHELL_SPEEDS = [1, 5, 30, 120, 600] as const;
 export type ShellSpeed = (typeof SHELL_SPEEDS)[number];
 
 export interface TextElement {

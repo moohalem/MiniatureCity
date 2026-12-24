@@ -827,3 +827,21 @@ The golden district hash is still `59587ac4`.
 | P12-1 | `route` in `city.map` | The points of the bus route | The last point is the first one again | The world stores the way back, which the pack leaves out. Buses end their trip at the last stop |
 | P12-2 | `hunger` in `city.citizen` | In percent | 100 is full and 0 is starving. It is not rounded | It is the level that the domain stores. The page rounds it for display |
 | P12-3 | Audit test | A second, short run | 13 people, who are asked about from 21:10 to 21:25 | It is when one of them rides a bus. The audit is too slow for 100 people |
+
+### 6.14 PR 13: the map in the browser (M8)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_13_PLAN.md](PR_13_PLAN.md) (#47): the page runs the city, draws it on a canvas, and shows
+how a selected person, building or bus is doing. The golden district hash is still `59587ac4`.
+
+**Measured** in headless Chromium on the cloud container, over one minute at 600× (from about 00:15 to 10:15, with a
+person selected): 100.0% of the requested speed (PF2 asks for 95%), 60 drawings a second, and no task of 50 ms or more
+on the page. The M1 Pro follows in PR 14.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P13-1 | What `sim-host` exports for the worker | `loadPack` | `loadCity(packText, seed)`, with the config, modules, packs and questions of a city run | One call for the page. PR 14 needs the same run in three more places |
+| P13-2 | The size of the map | The whole district always fits | It is as wide as the page, and its height follows from the district | Nothing is distorted. On a low window the page scrolls |

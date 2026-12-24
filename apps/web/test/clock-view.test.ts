@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simTime, type CommandReply } from '@cityscape/sim-host';
 import { ClockView, formatClock, formatSpeed, SHELL_SPEEDS, type ButtonElement, type ShellClient, type ShellSpeed, type TextElement } from '../src/clock-view.js';
-import { createShellDomain } from '../src/shell-domain.js';
 
 class Text implements TextElement {
   textContent: string | null = null;
@@ -30,7 +29,7 @@ function view() {
     achieved: new Text(),
     status: new Text(),
     pause: new Button(),
-    speeds: { 1: new Button(), 5: new Button(), 600: new Button() } as Record<ShellSpeed, Button>,
+    speeds: Object.fromEntries(SHELL_SPEEDS.map((s) => [s, new Button()])) as Record<ShellSpeed, Button>,
   };
   return { el, view: new ClockView(el) };
 }
@@ -74,7 +73,7 @@ describe('ClockView', () => {
     expect(el.pause.disabled).toBe(true);
     expect(el.status.textContent).toBe('starting…');
     v.ready(5, false);
-    expect(SHELL_SPEEDS.map((s) => el.speeds[s].disabled)).toEqual([false, false, false]);
+    expect(SHELL_SPEEDS.map((s) => el.speeds[s].disabled)).toEqual(SHELL_SPEEDS.map(() => false));
     expect(el.requested.textContent).toBe('5×');
     expect(el.speeds[5].attrs['aria-pressed']).toBe('true');
     expect(el.status.dataset['state']).toBe('running');
@@ -133,13 +132,5 @@ describe('ClockView', () => {
     expect(el.status.textContent).toBe('stopped: simulation stopped: boom');
     expect(el.status.dataset['state']).toBe('failed');
     expect(el.pause.disabled).toBe(true);
-  });
-
-  it('the shell domain owns nothing', () => {
-    const d = createShellDomain();
-    expect(d.name).toBe('shell');
-    d.register({} as never);
-    d.init({ seed: 1, settings: undefined });
-    expect(d.checkInvariants({} as never)).toEqual([]);
   });
 });

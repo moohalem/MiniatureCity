@@ -1,9 +1,11 @@
 /**
- * Browser shell entry (T8.1): starts the simulation worker and binds the DOM text view. The page
- * thread only renders text and sends commands; the simulation runs in the worker (ADR-003).
+ * The page's entry: starts the simulation worker (ADR-003), and shows the clock, the map and the
+ * inspector. The page only asks questions and sends commands; the simulation runs in the worker.
  */
-import { WorkerClient } from '@cityscape/sim-host';
+import { WorkerClient, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
+import { describeSelection } from './inspector.js';
+import { drawMap, fitMap, pick, type Selection } from './map.js';
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -30,3 +32,49 @@ client.ready.then(
   (r) => view.ready(r.speed, r.paused),
   () => undefined, // reported through onError
 );
+
+const canvas = byId<HTMLCanvasElement>('map');
+const field = byId<HTMLInputElement>('person');
+const inspector = byId<HTMLElement>('inspector');
+
+async function ask<T>(kind: string): Promise<T> {
+  const r = await client.query(kind);
+  if (!r.ok) throw new Error(`${kind}: ${r.error.message}`);
+  return r.result as unknown as T;
+}
+
+async function showMap(): Promise<void> {
+  await client.ready;
+  const map = await ask<CityMap>('city.map');
+  const ctx = canvas.getContext('2d')!;
+  let selection: Selection | undefined;
+  let now = await ask<CityNow>('city.now');
+
+  canvas.addEventListener('click', (e) => {
+    selection = pick(fitMap(map, canvas.clientWidth), map, now, { x: e.offsetX, y: e.offsetY });
+    field.value = selection?.kind === 'person' ? String(selection.citizen) : '';
+  });
+  field.addEventListener('input', () => {
+    selection = field.value === '' ? undefined : { kind: 'person', citizen: field.valueAsNumber };
+  });
+
+  for (;;) {
+    await new Promise(requestAnimationFrame);
+    const selected = selection;
+    const [latest, answer] = await Promise.all([ask<CityNow>('city.now'), selected?.kind === 'person' ? client.query('city.citizen', { citizen: selected.citizen }) : undefined]);
+    now = latest;
+    // Without an answer, there is nobody with that number.
+    const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
+
+    const view = fitMap(map, canvas.clientWidth);
+    const [width, height] = [view.width, view.height].map((n) => Math.round(n * devicePixelRatio)) as [number, number];
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    drawMap(ctx, view, map, now, selected, person);
+    inspector.textContent = describeSelection(selected, map, now, person);
+  }
+}
+void showMap();
