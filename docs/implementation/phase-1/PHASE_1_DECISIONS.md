@@ -251,7 +251,7 @@ fixed: scheduling, the needs representation, and how much agenda machinery to bu
 - **Needs.**
   - Fixed-point i32 (0 to 10⁹) with integer rates per millisecond: energy, hunger and leisure.
   - Household supplies are whole portions: a meal at home uses one. (Both clarified in
-    [PR_8_PLAN.md](PR_8_PLAN.md) §5; before: scale 10⁶, rates per second, and supplies as a fourth
+    [PR_8_PLAN.md](PR_8_PLAN.md) §5 and accepted by the owner on 2026-12-24; before: scale 10⁶, rates per second, and supplies as a fourth
     need.)
   - Threshold crossings are computed by integer ceil division.
   - Floats appear only in transient utility scoring.
