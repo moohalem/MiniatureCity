@@ -1,6 +1,6 @@
 # PR 7 implementation plan: walking from place to place (M5)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** approved. The plan was merged in #35, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M5 and PR table row 7; PHASE_1_ARCHITECTURE §5.2 and §7.1; ADR-035 (D6).
 
