@@ -249,7 +249,8 @@ fixed: scheduling, the needs representation, and how much agenda machinery to bu
   equals the population, a cancellation is a `reschedule`, and the next wake-up is a function of
   state.
 - **Needs.**
-  - Fixed-point i32 (0 to 10⁹) with integer rates per millisecond: energy, hunger and leisure.
+  - Hunger only: a fixed-point i32 (0 to 10⁹) with integer rates per millisecond. (Energy and leisure
+    left out in [PR_9_PLAN.md](PR_9_PLAN.md) §5, accepted by the owner on 2026-12-24.)
   - Household supplies are whole portions: a meal at home uses one. (Both clarified in
     [PR_8_PLAN.md](PR_8_PLAN.md) §5 and accepted by the owner on 2026-12-24; before: scale 10⁶, rates per second, and supplies as a fourth
     need.)
@@ -259,11 +260,14 @@ fixed: scheduling, the needs representation, and how much agenda machinery to bu
   templates by life stage and day kind. Departure = obligation start − travel estimate. Meals and
   free time are decided at decision points.
 - **Utility.**
-  - One function, with candidates scored by data-defined response curves and zero vetoes.
+  - One function. Candidates lose points in a straight line for the walk and the price, with weights
+    from data. Closed, full and unaffordable places are left out.
   - Softmax with `dmath.exp`.
   - A keyed sample by (citizen handle, day, slot), with a total-order tie-break.
-- **HFSM.** `AtPlace{Performing, Deciding}`, `Travelling{OnJourney, AwaitingEntry}`, driven by a
-  table.
+- **HFSM.** The states are the activities, with `walk` for the journey. Deciding and entering take no
+  time, so they are not stored, and there is no transition table. (This and the straight lines:
+  [PR_9_PLAN.md](PR_9_PLAN.md) §5, accepted by the owner on 2026-12-24; before: response curves, and a
+  table of `AtPlace{Performing, Deciding}` and `Travelling{OnJourney, AwaitingEntry}`.)
 - **Debugging.** The last decision of the followed citizen is kept in a hash-neutral side channel.
 
 **Deferred.**

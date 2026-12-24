@@ -71,7 +71,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Next-event advance loop | All Phase 1 activity is DES. No micro participant is registered, so no 100 ms step runs. |
 | DES scheduler (`(time, order, seq)`, reschedule, recurring series) | One pending wake-up per citizen; bus stop events; facility opening and closing; payroll. |
 | Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`. |
-| `dmath` | `exp` for softmax and response curves. |
+| `dmath` | `exp` for softmax. |
 | SoA tables, arenas, generational handles | Every domain store. |
 | Message bus | `journeyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
 | Command queue and log | `setFacilityOpen`; replay. |
@@ -109,7 +109,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | **World** | An immutable world built from the authored `district` template: <ul><li>a pedestrian graph (CSR, node positions, edge lengths);</li><li>facilities with type, footprint, entrances and capacity per role;</li><li>one bus route as a polyline with stops.</li></ul>Also validation and a hash. No replicas, generation RNG or spatial indexes. |
 | **Facilities** | <ul><li>Data-defined types: activities offered, capacity per role, opening hours by day kind.</li><li>Occupancy by role and admission with refusal reasons.</li><li>Scheduled opening and closing.</li><li>`setFacilityOpen`.</li></ul> |
 | **Economy core** | <ul><li>Accounts: household, business and one external account.</li><li>Double-entry postings in integer cents, and starting balances.</li><li>Positions from staff capacity, weekly payroll.</li><li>Fixed prices, and purchases that refuse only for insufficient funds.</li></ul> |
-| **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Fixed-point needs (energy, hunger, leisure), household supplies, and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li><li>The last decision kept for the followed citizen.</li></ul> |
+| **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Hunger as a fixed-point need, household supplies, and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li><li>The last decision kept for the followed citizen.</li></ul> |
 | **Mobility** | Meso only: <ul><li>walk legs routed by Dijkstra;</li><li>one bus route with a headway timetable, fixed fleet, fixed dwell, FIFO stop queues, capacity, boarding and alighting;</li><li>wait and ride legs, and a walk or walk+bus option per trip;</li><li>positions for frames.</li></ul> |
 | **Host and protocol** | <ul><li>Read and request ports, request scopes and the read-only context.</li><li>The world lifecycle.</li><li>Three inspector queries.</li><li>Frame entity sections.</li><li>A one-time map-geometry copy.</li></ul> |
 | **Presentation** | `packages/presentation` with a frame buffer, interpolation and a Canvas 2D debug map. `apps/web` shows the map, clock, inspector and follow. |
@@ -324,11 +324,11 @@ Phase 1 builds only what this behaviour uses.
 
 | # | Layer | Phase 1 form |
 | --- | --- | --- |
-| 1 | Needs | Fixed-point i32 (0 to 10⁹) for energy, hunger and leisure, with an integer rate per millisecond set by the current activity (data). Household supplies are whole portions, not a need. `n(t) = clamp(n0 + rate·(t − t0))`; the time to reach a threshold is computed exactly by integer ceil division. |
+| 1 | Needs | Hunger only: a fixed-point i32 (0 to 10⁹) with an integer rate per millisecond set by the current activity (data). Household supplies are whole portions, not a need. `n(t) = clamp(n0 + rate·(t − t0))`; the time to reach a threshold is computed exactly by integer ceil division. |
 | 2 | Agenda | Planned once a day, at 03:00. It holds the sleep window and the obligation (work shift or school hours), taken from the day template for the citizen's life stage and day kind. Departure = obligation start − travel estimate. Meals and free time are not pre-planned. |
-| 3 | Decision | A utility function in `citizens`. Candidates (activity, place) are scored by weighted response curves from data, with zero vetoes; softmax uses `dmath.exp`; the sample is keyed by `(citizen handle, day·64 + slot)`; ties fall back to a total order (score, then facility index). |
+| 3 | Decision | A utility function in `citizens`. Candidates (activity, place) lose points for the walk and the price, with weights from data; closed, full and unaffordable places are left out; softmax uses `dmath.exp`; the sample is keyed by `(citizen handle, day·64 + slot)`; the candidates have a fixed order (own food, then facility index). |
 | 4 | Decision points | The next activity when an item ends or a need turns urgent; the place for an activity; the mode for a trip; a refusal; denied boarding. |
-| 5 | Execution | An HFSM (u8 state): `AtPlace{Performing, Deciding}`, `Travelling{OnJourney, AwaitingEntry}`, driven by a transition table. |
+| 5 | Execution | The stored state is the activity, where `walk` is the journey. Deciding and entering take no time, so they are not stored. One function decides what comes next ([PR_9_PLAN.md](PR_9_PLAN.md) §3). |
 | 6 | Scheduling | **Exactly one pending wake-up per citizen**, holding a reason code. On every change it is rescheduled to `min(activity end, earliest need-threshold crossing, next obligation departure)`. |
 
 **What is not built:**
@@ -403,9 +403,9 @@ sequenceDiagram
 
 ### 7.3 Money
 
-- **Grocery shopping.** When a `shop.grocery` activity completes, the citizen calls
-  `economy.purchase`. The posting goes from the household to the business, and the household's
-  supplies are restored (the supplies are citizens state).
+- **Grocery shopping.** On entering a shop, the citizen calls `economy.purchase`. The posting goes
+  from the household to the business, and the household's supplies are restored (the supplies are
+  citizens state).
 - **Eating out** works the same way.
 - **Payroll.** Weekly payroll posts business → household.
 - **Budgets.** The utility reads `discretionaryBudget`, so short budgets change choices: eat at
