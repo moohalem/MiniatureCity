@@ -70,7 +70,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | --- | --- |
 | Next-event advance loop | All Phase 1 activity is DES. No micro participant is registered, so no 100 ms step runs. |
 | DES scheduler (`(time, order, seq)`, reschedule, recurring series) | One pending wake-up per citizen; bus stop events; facility opening and closing; payroll. |
-| Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`; household placement and job choice ties at synthesis. |
+| Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`. |
 | `dmath` | `exp` for softmax and response curves. |
 | SoA tables, arenas, generational handles | Every domain store. |
 | Message bus | `JourneyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
@@ -552,7 +552,7 @@ isolation and queries. A Canvas 2D map does that with no new dependency.
 
 | Part | How it stays deterministic |
 | --- | --- |
-| District building, household placement | No randomness in building; placement in index order with keyed tie-breaks; golden world hash |
+| District building, household placement | No randomness in either; ties go to the lower index; golden world hash |
 | Citizen decisions | Keyed RNG per citizen handle, day and slot; `dmath`; total-order candidates; weights hashed via the pack |
 | Needs, money | Fixed-point needs; integer cents |
 | Routing | Dijkstra with deterministic tie-breaks over an immutable world |

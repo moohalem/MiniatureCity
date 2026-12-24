@@ -269,8 +269,8 @@ Details: §6.1.
   - The `citizen` and `household` tables. Their rows are never freed (no-free invariant, ADR-033
     as revised).
   - **Synthesis at `init`:**
-    - household templates from data are placed in residences in index order;
-    - persons are aged 11 and over;
+    - households from data move into homes, which take turns in index order;
+    - students are aged 11 and over; a person's life stage is stored, not an age;
     - students get the nearest school seat with capacity;
     - workers are hired into the nearest open position through `economy.hire`, inside a request
       scope during `init`;
@@ -740,7 +740,7 @@ hash is still `59587ac4`.
 
 ### 6.6 PR 5: economy (M3)
 
-**Status:** implemented, in review.
+**Status:** merged. PR #33 was merged into `v3-development` on the owner's instruction on 2026-12-24 (`d39b6af`).
 
 **Scope delivered.** As in [PR_5_PLAN.md](PR_5_PLAN.md) (#31): the `economy` domain, and prices, wages and the
 reserve in `packs/core` 0.3.0. The golden district hash is still `59587ac4`.
