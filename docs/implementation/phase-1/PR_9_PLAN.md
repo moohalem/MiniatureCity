@@ -53,7 +53,8 @@ There is one function, `decide`. It takes the first line that applies:
 | 4 | an adult or retiree, the household has fewer than `low` portions per member, and no other member is shopping or on the way to a shop | choose a shop (§3.2). With no candidate, the next line applies |
 | 5 | otherwise | be at home: `relax` |
 
-Whoever is not at that place yet calls `mobility.start` and has the activity `walk`, with the `goal` stored.
+Whoever is not at that place yet calls `mobility.start` and has the activity `walk`, with the `goal` stored. The result
+of `decide` always starts anew, even if the activity stays the same: hunger is stored, and `since` is now.
 
 **When it is called.** PR 8's single wake-up stays, with these reasons. As before, the earliest counts, and at the same
 time the upper one wins. While somebody walks, only `plan` is pending.
@@ -106,8 +107,7 @@ base that is their work or school with `work` or `study`, also to eat there. The
 | The goal is `work` or `study` | It starts |
 | The goal is `relax` or `sleep` | `decide`, because it may be time for something else by now |
 | Refused at a café or shop | `decide`, from the entrance. A place that is closed or full is no candidate |
-| Refused at work with the own food, because the working hours ended on the way | `decide`. The base is home now |
-| Refused at work or school | `leave` = 0, so the day has no more work or school. Then `decide` |
+| Refused at work or school, whatever the goal | `leave` = 0, so the day has no more work or school. Then `decide` |
 
 **`facilityClosed`:** everybody inside calls `decide`, in the order of their index. For those whose workplace or school
 it is, `leave` = 0 first. What is paid stays paid.

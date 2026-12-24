@@ -71,7 +71,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Next-event advance loop | All Phase 1 activity is DES. No micro participant is registered, so no 100 ms step runs. |
 | DES scheduler (`(time, order, seq)`, reschedule, recurring series) | One pending wake-up per citizen; bus stop events; facility opening and closing; payroll. |
 | Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`. |
-| `dmath` | `exp` for softmax and response curves. |
+| `dmath` | `exp` for softmax. |
 | SoA tables, arenas, generational handles | Every domain store. |
 | Message bus | `journeyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
 | Command queue and log | `setFacilityOpen`; replay. |

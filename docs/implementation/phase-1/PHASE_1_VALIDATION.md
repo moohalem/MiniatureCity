@@ -22,7 +22,7 @@ No new test dependency is needed.
 
 | Level | What it covers | Where | Tier |
 | --- | --- | --- | --- |
-| Unit | Functions that carry rules: needs math, agenda, response curves, utility, Dijkstra, timetable expansion, admission, postings, opening hours | `packages/<domain>/test/*.test.ts` | every PR |
+| Unit | Functions that carry rules: needs math, agenda, choice of a place, Dijkstra, timetable expansion, admission, postings, opening hours | `packages/<domain>/test/*.test.ts` | every PR |
 | Property | The invariants of §3 | `packages/<domain>/test/*.property.test.ts` | every PR (short); nightly at `FC_NUM_RUNS=100000` |
 | Integration and scenario | Real domains composed through `createCityModules` with the audit `'always'`, except in runs too long for it; scenario tests read state through queries and views, never internals | `packages/sim-host/test/` | every PR (short); nightly (7 days) |
 | Determinism | §4 | `cityscape verify`, `tools/chrome-determinism`, Playwright | PR (district, 1 day); nightly (district, 7 days) |
@@ -43,7 +43,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | worldgen | Template errors with JSON paths; the same template gives the same arrays |
 | facilities | Opening hours by day kind, including overnight and closed days; admission per role; refusal reasons; `setFacilityOpen` |
 | economy | Posting arithmetic in integer cents; payroll amounts; insufficient-funds refusal |
-| citizens | Fixed-point needs (rebasing, clamping, exact threshold time); the agenda (ordered, non-overlapping, obligations present); response curves; veto; softmax with `dmath.exp`; HFSM table completeness; synthesis (homes, seats, positions) |
+| citizens | Fixed-point needs (rebasing, clamping, exact threshold time); the agenda (ordered, non-overlapping, obligations present); the choice of a place (candidates left out, scores, softmax with `dmath.exp`); synthesis (homes, seats, positions) |
 | mobility | Dijkstra on small hand-made graphs; `ceilSeconds`; leg states; timetable expansion; FIFO boarding and alighting; the bus option function |
 
 ---
