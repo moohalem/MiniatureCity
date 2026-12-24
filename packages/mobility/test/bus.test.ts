@@ -1,0 +1,110 @@
+import { DAY, HOUR, MINUTE, unwrap, type DayOfWeek } from '@cityscape/kernel';
+import { createWorld, type WorldView } from '@cityscape/world';
+import { describe, expect, it } from 'vitest';
+import { bestRide, busPosition, createTimetable, type BusData } from '../src/bus.js';
+import { busSchema } from '../src/index.js';
+
+const clock = (day: number, hour: number, minute = 0): number => day * DAY + hour * HOUR + minute * MINUTE;
+
+/** 10 metres per second, so 100 s for each kilometre, and 10 s at each stop. */
+const bus: BusData = { weekday: ['06:00', '06:25'], weekend: ['08:00', '08:00'], headway: 10, capacity: 2, speed: 36, dwell: 10 };
+
+/**
+ * The bus drives 0, 1, 2, 3 and never from 3 to 0. Node 4 is between them, and node 5 halfway between 0 and 1.
+ *
+ *     3 ───────────── 2
+ *     4               │      1000 × 100 m
+ *     0 ───── 5 ───── 1
+ */
+const NODES: [number, number][] = [[0, 0], [1000, 0], [1000, 100], [0, 100], [0, 60], [500, 0]];
+const world: WorldView = unwrap(
+  createWorld({
+    nodes: NODES.map(([x, y]) => ({ x, y })),
+    edges: [[0, 5], [5, 1], [1, 2], [2, 3], [3, 4], [4, 0]].map(([a, b]) => ({ a: a!, b: b! })),
+    facilities: [],
+    route: { path: [0, 1, 2, 3].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] })), stops: [0, 1, 2, 3].map((n) => ({ at: n, node: n })) },
+  }),
+);
+const timetable = (data: Partial<BusData> = {}, start: DayOfWeek = 0) => createTimetable({ ...bus, ...data }, world, start);
+
+describe('busSchema', () => {
+  /** Where the problems are. */
+  const problems = (change: Record<string, unknown>): string[] => {
+    const r = busSchema.safeParse({ ...bus, ...change });
+    return r.success ? [] : r.error.issues.map((i) => i.path.join('.'));
+  };
+
+  it('accepts the data and converts nothing', () => {
+    expect(busSchema.parse(bus)).toEqual(bus);
+    expect(problems({ dwell: 0 })).toEqual([]);
+  });
+
+  it('refuses a last departure before the first, and numbers that are not whole or too small', () => {
+    expect(problems({ weekend: ['08:00', '07:59'] })).toEqual(['weekend']);
+    for (const field of ['headway', 'capacity', 'speed']) for (const wrong of [0, 1.5]) expect(problems({ [field]: wrong })).toEqual([field]);
+    for (const wrong of [-1, 0.5]) expect(problems({ dwell: wrong })).toEqual(['dwell']);
+  });
+});
+
+describe('the timetable', () => {
+  it('reaches each stop after the dwell and the drive, in whole seconds rounded up', () => {
+    expect(timetable().offsets).toEqual([0, 110_000, 130_000, 240_000]);
+    expect(timetable({ speed: 35 }).offsets).toEqual([0, 113_000, 134_000, 247_000]);
+  });
+
+  it('has trips from the first to the last departure, and goes on the next day', () => {
+    const t = timetable();
+    expect(t.timeAt(0, 2, 1)).toBe(clock(0, 6, 20) + 110_000);
+    // 06:30 would be after the last departure at 06:25.
+    expect([t.following(0, 1), t.following(0, 2)]).toEqual([{ day: 0, trip: 2 }, { day: 1, trip: 0 }]);
+    expect([t.timeAt(4, 0, 0), t.timeAt(5, 0, 0), t.timeAt(7, 0, 0)]).toEqual([clock(4, 6), clock(5, 8), clock(7, 6)]);
+    expect(t.following(5, 0)).toEqual({ day: 6, trip: 0 });
+    expect(timetable({}, 5).timeAt(0, 0, 0)).toBe(clock(0, 8));
+  });
+
+  it('knows the first trip that comes later than some moment, on the same day', () => {
+    const t = timetable();
+    const at = clock(0, 6, 10) + 110_000;
+    expect([clock(0, 0), at - 1, at, clock(0, 6, 20) + 109_999, clock(0, 6, 20) + 110_000].map((after) => t.nextTrip(0, 1, after))).toEqual([0, 1, 2, 2, undefined]);
+  });
+
+  it('must end before midnight', () => {
+    expect(['23:55', '23:56'].map((last) => timetable({ weekend: ['23:55', last], headway: 1 }).endsBeforeMidnight)).toEqual([true, false]);
+    expect(timetable({ weekday: ['23:56', '23:56'] }).endsBeforeMidnight).toBe(false);
+  });
+
+  it('places the bus at a stop while it waits, and evenly in between', () => {
+    const at = (seconds: number) => busPosition(world, timetable(), bus.dwell, seconds * 1000);
+    expect([0, 10, 60, 110, 125, 240].map(at)).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 500, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 50 }, { x: 0, y: 100 }]);
+  });
+});
+
+describe('the best ride', () => {
+  const ride = (from: number, to: number, now: number) => bestRide(world, timetable(), [from], [to], now);
+
+  it('is not always from the nearest stop, and never against the direction', () => {
+    // Stop 3 is nearer, but it is the last one. 45 s of walking, 110 s on the bus, and 1 s at the end.
+    expect(ride(4, 1, clock(0, 6) - 100_000)).toEqual({ board: 0, alight: 1, time: 211_000 });
+    // From stop 1 back to stop 0: around by stop 3, and 100 m on foot.
+    expect(ride(1, 0, clock(0, 6))).toMatchObject({ board: 1, alight: 3 });
+  });
+
+  it('takes a bus that comes later than the traveller, not at the same time', () => {
+    const waits = (now: number): number => ride(0, 2, now)!.time;
+    expect(waits(clock(0, 6) - 1001)).toBe(1001 + 131_000);
+    expect(waits(clock(0, 6) - 1000)).toBe(1000 + 600_000 + 131_000);
+  });
+
+  it('does not exist after the last trip', () => {
+    expect(ride(0, 2, clock(0, 6, 20) - 1001)).toBeDefined();
+    expect(ride(0, 1, clock(0, 6, 20))).toBeUndefined();
+    // The walk to the stop ends after midnight. The first bus of the next day does not count.
+    expect(ride(5, 2, clock(1, 0) - 1000)).toBeUndefined();
+  });
+
+  it('prefers the shorter walk among equal arrivals, then the lower stops', () => {
+    expect(ride(1, 2, clock(0, 3))).toMatchObject({ board: 1 });
+    // Node 5 is 500 m from both stops, and there is time for either.
+    expect(ride(5, 2, clock(0, 3))).toMatchObject({ board: 0, alight: 2 });
+  });
+});

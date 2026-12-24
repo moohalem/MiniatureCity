@@ -8,6 +8,7 @@ import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas
 import { economySchema } from '@cityscape/economy';
 import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
+import { busSchema } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import { buildDistrict, districtSchema } from '@cityscape/worldgen';
 
@@ -24,6 +25,7 @@ export const corePackSchema: PackSchema<{
   readonly portions: typeof portionsSchema;
   readonly choice: typeof choiceSchema;
   readonly dayTemplates: typeof dayTemplatesSchema;
+  readonly bus: typeof busSchema;
   readonly district: typeof districtSchema;
 }> = definePackSchema({
   facilityTypes: facilityTypesSchema,
@@ -34,6 +36,7 @@ export const corePackSchema: PackSchema<{
   portions: portionsSchema,
   choice: choiceSchema,
   dayTemplates: dayTemplatesSchema,
+  bus: busSchema,
   district: districtSchema,
 });
 

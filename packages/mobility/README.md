@@ -1,20 +1,22 @@
 # @cityscape/mobility
 
-L2 domain for getting around (PHASE_1_ARCHITECTURE.md §5.2, §7.1; ADR-035): it takes people from one building
-to another. For now everybody walks; the bus follows in PR 10.
+L2 domain for getting around (PHASE_1_ARCHITECTURE.md §5.2, §7.1, §7.2; ADR-035): it takes people from one
+building to another, on foot or by the district's one bus route. The citizens still walk everywhere until PR 11.
 
 ```ts
 const mobility = ctx.portsOf<MobilityPorts>('mobility');   // with requires: ['mobility']
-mobility.request.start(traveller, facility);               // leaves the building they are in and sets off
+mobility.read.options(traveller, facility);                // { walk, bus? }: how long each way takes from now, in ms
+mobility.request.start(traveller, facility, 'bus');        // or 'walk': leaves the building they are in and sets off
 // ... later, on the message journeyArrived{traveller, facility}:
 mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'closed' | 'full' | 'notEligible'
 ```
 
 | File | Contents |
 | --- | --- |
-| `ports.ts` | The ports and the `journeyArrived` message: all that other domains may import, from `@cityscape/mobility/ports` |
+| `ports.ts` | The ports and the messages `journeyArrived` and `boardingDenied`: all that other domains may import, from `@cityscape/mobility/ports` |
 | `route.ts` | The shortest route on the pedestrian graph, and the point at some distance along it |
-| `mobility.ts` | The domain: the `journey` table, setting off, arriving and entering |
+| `bus.ts` | The `bus` data of the `core` pack, the timetable, and the best ride between two places |
+| `mobility.ts` | The domain: the `journey` table, setting off, waiting, riding, arriving and entering |
 
 Things to know:
 
@@ -24,6 +26,12 @@ Things to know:
 - **Walking times** are whole seconds at 1.35 m/s, rounded up, and at least one second.
 - **Equally long routes** always give the same choice: the lower node index wins.
 - **The path is not stored.** It is found again from the first and last node when somebody asks for a position.
+- **Buses are not stored.** They are always on time, so the timetable says where each one is.
+- **A bus stops at a stop in one moment:** people get off, then those who waited get on, first come, first served.
+  Who comes in the same moment or later takes the next bus.
+- **A full bus** sends `boardingDenied` to everybody left behind. They keep their place in the queue, or `start`
+  anew from the stop. After the last bus they must do so: nobody may wait for a bus that does not come.
+- **`options` is exact** unless a bus is full. It never counts on a bus of the next day.
 
-The tests with the real host are in `packages/sim-host/test/mobility*.test.ts`, because a domain may not import
+The tests with the real host are in `packages/sim-host/test/{mobility,bus}*.test.ts`, because a domain may not import
 `sim-host`.

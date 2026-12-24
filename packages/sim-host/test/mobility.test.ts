@@ -31,7 +31,7 @@ describe('a walk', () => {
   it('follows the paths at an even pace and ends at the door on time', () => {
     const arrivals: [number, number, number][] = [];
     const { sim, facilities, mobility } = createCity(core, (f, _, m) => ({
-      steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [NOON, () => m.request.start(0, cafe)]],
+      steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [NOON, () => m.request.start(0, cafe, 'walk')]],
       onArrived: (who, place) => arrivals.push([sim.now, who, place]),
     }));
     const at = (t: number) => (sim.advanceTo(simTime(t)), mobility.read.positionOf(0));
@@ -62,7 +62,7 @@ describe('a walk', () => {
 function visit(arrival: number, activity: string): { result: EntryResult | undefined; city: City } {
   let result: EntryResult | undefined;
   const city = createCity(core, (f, _, m) => ({
-    steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [arrival - HOME_TO_CAFE, () => m.request.start(0, cafe)]],
+    steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [arrival - HOME_TO_CAFE, () => m.request.start(0, cafe, 'walk')]],
     onArrived: (who) => (result = m.request.enter(who, activity)),
   }));
   city.sim.advanceTo(simTime(arrival));
@@ -89,8 +89,8 @@ describe('entering', () => {
     const { sim, facilities } = createCity(core, (f, _, m) => ({
       steps: [
         [NOON, () => [1, 2, 3].forEach((i) => f.request.requestEntry(i, shop, 'work'))],
-        [NOON, () => (f.request.requestEntry(0, cafe, 'eat'), m.request.start(0, shop))],
-        [NOON + 10 * MINUTE, () => m.request.start(2, cafe)],
+        [NOON, () => (f.request.requestEntry(0, cafe, 'eat'), m.request.start(0, shop, 'walk'))],
+        [NOON + 10 * MINUTE, () => m.request.start(2, cafe, 'walk')],
         [NOON + 10 * MINUTE, () => results.push(m.request.enter(0, 'work'))],
       ],
       onArrived: (who) => results.push(m.request.enter(who, who === 0 ? 'work' : 'eat')),
@@ -107,10 +107,10 @@ describe('setting off', () => {
     const pack = editedCore(({ district }) => (district.facilities[cafe]!['entrances'] = ['main-6', 'main-9']));
     const arrivals: [number, number][] = [];
     const { sim, facilities, mobility } = createCity(pack, (f, _, m) => ({
-      steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [NOON, () => m.request.start(0, cafe)]],
+      steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [NOON, () => m.request.start(0, cafe, 'walk')]],
       onArrived: (who, place) => {
         arrivals.push([sim.now - NOON, place]);
-        if (m.request.enter(who, 'work') === 'notEligible' || place === cafe) m.request.start(who, office);
+        if (m.request.enter(who, 'work') === 'notEligible' || place === cafe) m.request.start(who, office, 'walk');
       },
     }));
     expect(mobility.read.walkTime(cafe, office)).toBe(1000);
@@ -126,7 +126,7 @@ describe('setting off', () => {
     const inside: number[] = [];
     const { sim, facilities, mobility } = createCity(core, (f, _, m) => ({
       steps: [[NOON, () => [0, 1, 2].forEach((i) => f.request.requestEntry(i, cafe, 'eat'))]],
-      onClosed: (who) => m.request.start(who, home),
+      onClosed: (who) => m.request.start(who, home, 'walk'),
       onArrived: (who) => (m.request.enter(who, 'sleep'), inside.push(sim.now)),
     }));
     const closing = clock(0, 21);
@@ -145,16 +145,16 @@ it('throws when the caller is wrong, and changes nothing', () => {
   const { sim, facilities } = createCity(core, (f, _, m) => ({
     steps: [
       [NOON, () => {
-        attempt(() => m.request.start(0, cafe), () => m.request.enter(0, 'eat')); // nowhere
+        attempt(() => m.request.start(0, cafe, 'walk'), () => m.request.enter(0, 'eat')); // nowhere
         f.request.requestEntry(0, home, 'sleep');
-        attempt(() => m.request.start(0, 999), () => m.request.start(0, home), () => m.request.enter(0, 'eat')); // at home
-        attempt(() => m.request.start(-1, cafe), () => m.read.walkTime(0, 1.5));
+        attempt(() => m.request.start(0, 999, 'walk'), () => m.request.start(0, home, 'walk'), () => m.request.enter(0, 'eat')); // at home
+        attempt(() => m.request.start(-1, cafe, 'walk'), () => m.read.walkTime(0, 1.5));
         expect(f.read.placeOf(0)).toBe(home);
-        m.request.start(0, cafe);
-        attempt(() => m.request.start(0, shop), () => m.request.enter(0, 'eat')); // walking
+        m.request.start(0, cafe, 'walk');
+        attempt(() => m.request.start(0, shop, 'walk'), () => m.request.enter(0, 'eat')); // walking
       }],
     ],
-    onArrived: () => attempt(() => m.request.start(0, cafe), () => m.request.enter(0, 'eat'), () => m.request.enter(0, 'eat')), // at the door, then inside
+    onArrived: () => attempt(() => m.request.start(0, cafe, 'walk'), () => m.request.enter(0, 'eat'), () => m.request.enter(0, 'eat')), // at the door, then inside
   }));
   sim.advanceTo(simTime(NOON + HOME_TO_CAFE));
   expect(codes).toEqual(['state', 'state', 'range', 'state', 'state', 'range', 'range', 'state', 'state', 'state', 'no error', 'state']);
@@ -181,14 +181,14 @@ describe('100 travellers in the district', () => {
       [0, () => PEOPLE.forEach((who) => FACILITIES.some((_, place) => f.request.requestEntry(who, place, 'sleep') === 'admitted'))],
       ...Array.from({ length: 24 * 60 }, (_, minute): [number, () => void] => [
         (minute + 1) * MINUTE,
-        () => PEOPLE.filter((who) => who % 60 === minute % 60).forEach((who) => errorCode(() => m.request.start(who, (minute * 7 + who * 3) % FACILITIES.length))),
+        () => PEOPLE.filter((who) => who % 60 === minute % 60).forEach((who) => errorCode(() => m.request.start(who, (minute * 7 + who * 3) % FACILITIES.length, 'walk'))),
       ]),
     ] as [number, () => void][],
-    onClosed: (who: number) => m.request.start(who, home),
+    onClosed: (who: number) => m.request.start(who, home, 'walk'),
     onArrived: (who: number, place: number) => {
       const result = m.request.enter(who, activities[place]![who % activities[place]!.length]!);
       results.push(result);
-      if (result !== 'admitted' && who % 5 === 0) m.request.start(who, (place + 1) % FACILITIES.length);
+      if (result !== 'admitted' && who % 5 === 0) m.request.start(who, (place + 1) % FACILITIES.length, 'walk');
     },
   });
 

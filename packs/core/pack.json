@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.6.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.7.0", "title": "Core district" },
   "sections": {
     "facilityTypes": [
       {"id": "apartments", "hours": "always",
@@ -63,6 +63,14 @@
       "morning": 60,
       "early": 15,
       "spread": 30
+    },
+    "bus": {
+      "weekday": ["06:00", "21:30"],
+      "weekend": ["08:00", "21:30"],
+      "headway": 10,
+      "capacity": 20,
+      "speed": 25,
+      "dwell": 20
     },
     "district": {
       "nodes": [
