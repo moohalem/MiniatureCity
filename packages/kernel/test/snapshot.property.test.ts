@@ -10,12 +10,16 @@ import { describe, expect, it } from 'vitest';
 import {
   captureSnapshot,
   createSnapshotWriter,
+  decodeSegments,
+  encodeSegments,
   HOUR,
   MINUTE,
   readSnapshot,
   restoreSnapshot,
+  storeChunkId,
   type SnapshotHeader,
   type SnapshotMeta,
+  type StoreSegments,
 } from '../src/index.js';
 import { defaultLive, Scenario, type ScenarioConfig } from './support/snapshot-scenario.js';
 
@@ -96,19 +100,43 @@ describe('container', () => {
 
 const META: SnapshotMeta = { config: null, dataPacks: [], worldHash: 0, seed: 0, stateHash: 0 };
 
-const NAN_BYTES = [0, 0, 0, 0, 0, 0, 0xf8, 0x7f];
-
-/** `loaded` as restore keeps it: wherever `again` holds the canonical NaN, any NaN is accepted (Phase 1 PR 0). */
-function withCanonicalNaNs(loaded: Uint8Array, again: Uint8Array): Uint8Array {
+/**
+ * `loaded` as restore keeps it: every NaN in the store's f64 data is the canonical one (Phase 1
+ * PR 0). All other bytes, and chunks that hold no store, stay as they are.
+ */
+function withCanonicalNaNs(loaded: Uint8Array, store: StoreSegments | undefined): Uint8Array {
+  if (store === undefined) return loaded;
   const out = loaded.slice();
-  const view = new DataView(out.buffer);
-  for (let o = 0; o + 8 <= out.length; o++) {
-    if (Number.isNaN(view.getFloat64(o, true)) && NAN_BYTES.every((b, k) => again[o + k] === b)) out.set(NAN_BYTES, o);
-  }
+  const segments = decodeSegments(out); // views into `out`
+  const skip = (): void => undefined;
+  store.forEachSegment(skip, (s) => {
+    const seg = segments[s] as Uint8Array;
+    const view = new DataView(seg.buffer, seg.byteOffset, seg.byteLength);
+    for (let o = 0; o < seg.length; o += 8) if (Number.isNaN(view.getFloat64(o, true))) view.setBigUint64(o, 0x7ff8000000000000n, true);
+  });
   return out;
 }
 
+const storeOf = (t: Scenario, chunk: number): StoreSegments | undefined =>
+  t.registry.stores().find((r) => storeChunkId(r.domainId, r.storeId) === chunk)?.store;
+
 describe('state', () => {
+  it('the fuzz comparison accepts canonical NaNs in f64 data only', () => {
+    const t = new Scenario({ seed: 3, agents: 4, live: [] });
+    const changed: string[] = [];
+    for (const { store } of t.registry.stores()) {
+      // NaN bit patterns in every segment: only the f64 columns may change.
+      const loaded = encodeSegments(store);
+      for (const seg of decodeSegments(loaded)) seg.fill(0xff);
+      decodeSegments(withCanonicalNaNs(loaded, store)).forEach((seg, i) => {
+        if (seg.some((b) => b !== 0xff)) changed.push(`${store.name}.${store.segmentNames[i]}`);
+      });
+    }
+    expect(changed).toEqual(['counter.weight', 'agent.energy']);
+    const other = new Uint8Array(16).fill(0xff);
+    expect(withCanonicalNaNs(other, undefined)).toEqual(new Uint8Array(16).fill(0xff));
+  });
+
   it('fuzz: altered but CRC-valid chunks are refused with nothing changed, or installed exactly', async () => {
     const cfg: ScenarioConfig = { seed: 3, agents: 12, live: defaultLive(10, 20 * MINUTE, 3) };
     const src = new Scenario(cfg);
@@ -158,7 +186,7 @@ describe('state', () => {
             const got = again.value.chunk(c);
             const want = loaded.value.chunk(c);
             if (got === undefined || want === undefined) throw new Error(`chunk ${c} is missing`);
-            expect(got).toEqual({ ...want, bytes: withCanonicalNaNs(want.bytes, got.bytes) });
+            expect(got).toEqual({ ...want, bytes: withCanonicalNaNs(want.bytes, storeOf(t, c)) });
           }
         },
       ),
