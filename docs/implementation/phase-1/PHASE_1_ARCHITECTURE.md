@@ -73,7 +73,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`. |
 | `dmath` | `exp` for softmax. |
 | SoA tables, arenas, generational handles | Every domain store. |
-| Message bus | `journeyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
+| Message bus | `journeyArrived`, `boardingDenied`, `facilityClosed`. |
 | Command queue and log | `setFacilityOpen`; replay. |
 | State hashing, minute hashes, `hashDetail` | Determinism checks on real domains. |
 | CSSNAP snapshots, all-or-nothing restore | Save and load of every domain store. |
@@ -110,7 +110,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | **Facilities** | <ul><li>Data-defined types: activities offered, capacity per role, opening hours by day kind.</li><li>Occupancy by role and admission with refusal reasons.</li><li>Scheduled opening and closing.</li><li>`setFacilityOpen`.</li></ul> |
 | **Economy core** | <ul><li>Accounts: household, business and one external account.</li><li>Double-entry postings in integer cents, and starting balances.</li><li>Positions from staff capacity, weekly payroll.</li><li>Fixed prices, and purchases that refuse only for insufficient funds.</li></ul> |
 | **Citizens** | <ul><li>Households placed from templates, persons aged 11+, school seats and jobs.</li><li>Hunger as a fixed-point need, household supplies, and one wake-up per citizen.</li><li>A daily agenda of obligations, utility choice at decision points, and an execution HFSM.</li><li>Reactions to refusals and denied boarding.</li><li>The last decision kept for the followed citizen.</li></ul> |
-| **Mobility** | Meso only: <ul><li>walk legs routed by Dijkstra;</li><li>one bus route with a headway timetable, fixed fleet, fixed dwell, FIFO stop queues, capacity, boarding and alighting;</li><li>wait and ride legs, and a walk or walk+bus option per trip;</li><li>positions for frames.</li></ul> |
+| **Mobility** | Meso only: <ul><li>walk legs routed by Dijkstra;</li><li>one bus route with a headway timetable, fixed dwell, FIFO stop queues, capacity, boarding and alighting;</li><li>wait and ride legs, and a walk or walk+bus option per trip;</li><li>positions for frames.</li></ul> |
 | **Host and protocol** | <ul><li>Read and request ports, request scopes and the read-only context.</li><li>The world lifecycle.</li><li>Three inspector queries.</li><li>Frame entity sections.</li><li>A one-time map-geometry copy.</li></ul> |
 | **Presentation** | `packages/presentation` with a frame buffer, interpolation and a Canvas 2D debug map. `apps/web` shows the map, clock, inspector and follow. |
 | **Tooling** | <ul><li>TypeScript scenario tests.</li><li>`run`/`verify` and Chrome equivalence on the district.</li><li>The `g1s` suite at district size.</li></ul> |
@@ -188,14 +188,13 @@ flowchart LR
 | Facility runtime: open state, occupancy by role | `facilities` | `facilityState`, `occupant` | request ports `requestEntry`, `leave` |
 | Accounts, postings, positions | `economy` | `account`, `posting`, `position` | request ports `openHousehold`, `purchase`, `hire` |
 | Citizens, households, needs, agenda, HFSM state | `citizens` | `citizen`, `household` | none |
-| Journeys with their current leg, buses, stop queues, riders | `mobility` | `journey`, `vehicle`, `stopQueue`, `rider` | request ports `start`, `enter`, `chooseWait`, `walkInstead` |
+| Journeys with their current leg, waiting and riding included | `mobility` | `journey` | request ports `start`, `enter` |
 | Clock, scheduler, command log, world hash | `sim-host`/`kernel` | kernel objects | none |
 
 **Rows that are never freed.** In Phase 1, these tables are never freed:
 
 - `citizen`, `household`;
 - `account`, `position`;
-- `vehicle`;
 - `facilityState`.
 
 A debug invariant checks this, so their handles are stable identifiers (ADR-033 as revised).
@@ -268,23 +267,22 @@ replicas and no RNG.
 
 - Owns the population, needs, agenda, decisions and execution (§6).
 - Consumes the `facilities`, `economy` and `mobility` ports.
-- Subscribes to `journeyArrived`, `JourneyDisrupted` and `FacilityClosed`.
+- Subscribes to `journeyArrived`, `boardingDenied` and `facilityClosed`.
 
 **`mobility` (order 60).**
 
 - **Read ports:**
-  - `walkTime(from, to)`; the walk+bus+walk option is added in PR 10;
-  - `positionOf`;
-  - `vehicleState`.
+  - `walkTime(from, to)`;
+  - `options(traveller, to)`: walking, and the best walk+bus+walk if a bus still comes today;
+  - `positionOf`.
 - **Request ports:**
-  - `start(traveller, to)`, which calls `facilities.leave` inside its own request scope (the
-    hand-over); the way to travel is added with the bus;
+  - `start(traveller, to, by)`, which calls `facilities.leave` inside its own request scope (the
+    hand-over); `by` is `'walk'` or `'bus'`;
   - `enter(traveller, activity)`, which calls `facilities.requestEntry` on arrival and ends the journey if
-    admitted;
-  - `chooseWait`, `walkInstead`, the reactions to denied boarding.
+    admitted.
 - **Messages:**
   - `journeyArrived{traveller, facility}`;
-  - `JourneyDisrupted{journey, cause: deniedBoarding}`.
+  - `boardingDenied{traveller, facility}`.
 
 ### 5.3 Dependencies
 
@@ -349,7 +347,7 @@ channel that never affects the state hash.
 | Activity end, obligation departure, need crossing a threshold | wake-up |
 | Journey arrived | `journeyArrived` message |
 | Entry refused | return value of `mobility.enter` |
-| Denied boarding | `JourneyDisrupted` message |
+| Denied boarding | `boardingDenied` message |
 | Facility closed while inside | `FacilityClosed` message |
 | New day | the citizen's own planning wake-up at 03:00 |
 
@@ -366,10 +364,10 @@ sequenceDiagram
   participant M as mobility
   participant F as facilities
   S->>C: wake(citizen) at departure time
-  C->>M: options(home, office, now) [read port]
+  C->>M: options(citizen, office) [read port]
   M-->>C: [walk 22 min, walk+bus+walk 14 min]
   C->>C: utility choice (keyed draw)
-  C->>M: start(citizen, option) [request scope: mobility]
+  C->>M: start(citizen, office, bus) [request scope: mobility]
   M->>F: leave(citizen, home) [request scope: facilities]
   M-->>C: journey
   Note over M: walk leg = one DES event at its end; position interpolated for frames
@@ -389,17 +387,15 @@ sequenceDiagram
 
 ### 7.2 A bus ride
 
-- **Waiting.** The walk leg to the stop ends, and the traveller joins the stop's FIFO queue (a
-  `wait` leg).
+- **Waiting.** The walk leg to the stop ends, and the traveller waits there (a `wait` leg). The queue
+  is first come, first served.
 - **At each stop**, the bus arrives at its scheduled time (headway timetable, fixed dwell, so it is
   always on schedule). Then:
-  1. riders for this stop alight, in manifest order;
+  1. riders for this stop alight;
   2. the queue boards in FIFO order, up to capacity;
-  3. those left behind get `JourneyDisrupted{deniedBoarding}`, and the citizen calls
-     `chooseWait` or `walkInstead`.
-- **Departure.** The bus departs after the fixed dwell, and its next stop arrival is the scheduled
-  time.
-- **Fleet.** A fixed fleet loops the route. Trips are assigned to buses in order.
+  3. those left behind get `boardingDenied`. The citizen keeps waiting, or calls `start` again.
+- **Buses are not stored.** They are always on time, so the timetable alone gives the place of each
+  ([PR_10_PLAN.md](PR_10_PLAN.md) §3).
 
 ### 7.3 Money
 
@@ -428,8 +424,8 @@ sequenceDiagram
   interpolated when frames are published.
 - **Travel-time estimates for planning and options:**
   - walk time is Dijkstra on the pedestrian graph;
-  - the bus option adds walk to the stop + half the headway + scheduled run time + walk from the
-    stop.
+  - the bus option adds walk to the stop + the wait for the next departure + scheduled run time + walk
+    from the stop.
 
   There is no cache: the district graph has a few hundred nodes.
 - **Fidelity.** Phase 1 is canonical and all-meso. Micro walking later changes how a walk leg is
@@ -514,7 +510,7 @@ The toy domain stays as the kernel's test fixture. Phase 0 tests do not change.
 2. **Frames.** Frame schema 2 keeps the 24-byte header and adds a section table and three
    fixed-stride sections:
    - `travellers`: citizen handle u32, x f32, z f32, mode u8, state u8, flags u16;
-   - `vehicles`: vehicle handle u32, x f32, z f32, load u16, pad;
+   - `vehicles`: trip number u32, x f32, z f32, load u16, pad;
    - `facilities`: every row, with occupancy u16 and open u8.
 
    Domains fill sections through `RegisterContext.frame(section, write)`, read-only. Publishing
