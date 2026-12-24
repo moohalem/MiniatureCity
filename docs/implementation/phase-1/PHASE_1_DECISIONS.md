@@ -344,47 +344,42 @@ Phase 1 travel times are deterministic functions of the world and the timetable.
 
 ## ADR-036 Simulation-to-client contract for Phase 1
 
-**Status.** Accepted by the owner on 2026-12-24 in the revised form (scope review D8).
+**Status.** Accepted by the owner on 2026-12-24 in the revised form (scope review D8). On the
+same day the owner accepted that the page asks for what it draws, and that the binary format waits
+for the 3D view (#46). The other differences follow from that and are listed in
+[PR_12_PLAN.md](PR_12_PLAN.md) §6.
 
 **Problem.** Phase 1 must be visible and inspectable without rendering shaping the simulation.
 Frames carry only a header (G5), and queries are host-only (G4).
 
 **Decision.**
 
-- **Frames.** Frame schema 2: the existing header, a section table and three fixed-stride
-  sections:
-  - `travellers`;
-  - `vehicles`;
-  - `facilities` (all rows).
-
-  Domains fill them through `RegisterContext.frame(section, write)`, read-only.
-- **Map geometry.** Sent once, as a structured-clone copy of:
-  - pedestrian nodes and edges;
-  - facility footprints and types;
-  - stops and the route.
+- **Questions.** The page asks through the existing query channel. The host answers between
+  instants from the domains' read ports, so read-only through ADR-032:
+  - `city.map`, once: footways, facility footprints and types, stops and the route;
+  - `city.now`, for each drawing: facilities with open and occupancy, travellers, and buses with
+    their riders;
+  - `city.citizen`: one citizen, for the inspector.
 
   The main thread builds no `WorldView`.
-- **Queries.**
-  - `RegisterContext.query(name, fn)` for `citizen`, `facility` and `bus`.
-  - Read-only, through the ADR-032 read-only context.
-  - Answered between instants.
-- **Renderer.** A Canvas 2D debug map in `packages/presentation`, with a frame buffer and
-  interpolation. `apps/web` adds an inspector and follow.
+- **Frames** keep the header only (time and speed).
+- **Renderer.** A Canvas 2D debug map in `packages/presentation`. `apps/web` adds an inspector and follow.
 - **Browser tests.** One Playwright smoke test:
   - the map draws;
   - the inspector answers;
   - there are no console errors;
-  - a renderer restart and frames on or off leave the hash unchanged.
+  - a renderer restart and questions asked or not leave the hash unchanged.
 
 **Deferred.**
 
 - World serialization and main-thread hash verification.
+- Binary entity sections in frames, to the 3D view.
 - Facility change tracking.
 - Three.js (ADR-021 unchanged).
 - `inspect` CLI commands.
 - A gated long-task trace.
 
-**Reversibility.** High for the map. Medium for frame schema 2, which is versioned.
+**Reversibility.** High: the questions are few, and only the page asks them.
 
 **Risks.** Pressure to add visual-only state to the simulation. The rule: anything that does not
 influence simulation outcomes is derived in presentation (ADR-022).
