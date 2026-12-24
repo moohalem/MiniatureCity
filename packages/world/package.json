@@ -1,0 +1,17 @@
+{
+  "name": "@cityscape/world",
+  "private": true,
+  "type": "module",
+  "description": "L1 immutable world: pedestrian graph, facilities and one bus route, validated and hashed (PHASE_1_ARCHITECTURE.md §5.2, ADR-031).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/kernel": "workspace:*"
+  }
+}

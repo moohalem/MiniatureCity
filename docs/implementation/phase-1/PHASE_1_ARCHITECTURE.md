@@ -223,7 +223,8 @@ A debug invariant checks this, so their handles are stable identifiers (ADR-033 
   opaque class with read-only scalar accessors and neighbour iteration.
 - **Immutability.** No public member returns a backing array. Tests re-hash the world at the end of
   runs.
-- **Pure functions.** `validateWorld` and `hashWorld`.
+- **Validation and hash.** `createWorld` validates and returns every issue it finds. `WorldView.hash` is
+  computed at creation, and `computeHash()` recomputes it for integrity checks.
 
 **`worldgen` (no state).** `buildDistrict(template) → Result<WorldView, WorldIssue[]>` translates
 the authored JSON template (the `district` section, schema owned here) into `WorldParts`. It uses no

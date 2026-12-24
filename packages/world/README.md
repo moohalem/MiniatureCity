@@ -1,0 +1,25 @@
+# @cityscape/world
+
+L1 immutable world of one district (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
+facilities and one bus route. It has no state and no randomness, reads no JSON, and imports only
+`@cityscape/kernel`. `worldgen` (Phase 1 PR 3) builds the real district with it.
+
+```ts
+const r = createWorld(parts); // Result<WorldView, WorldIssue[]>
+```
+
+- **`WorldParts`** is plain data. Ids are array positions; positions are in metres.
+- **`createWorld`** returns every problem it finds, each with its path (`route.stops[1].at`). Whether all
+  nodes are connected is checked last, when nothing else is wrong. The rules are in
+  `docs/implementation/phase-1/PR_2_PLAN.md` §4.
+- **`WorldView`** copies the parts into `#private` arrays and returns single numbers only, so a world
+  cannot change. An index out of range throws `KernelError('range')`.
+- **`hash`** is computed once, at creation. `computeHash()` hashes the stored arrays again, for
+  integrity checks at the end of a run.
+
+Things to know:
+
+- An entrance is the pedestrian node where a walk ends. It need not touch the footprint.
+- A footprint is only drawn. Crossing sides are not refused.
+- Neighbours are visited in the order the edges were given, so edge order is part of the world and of
+  its hash.

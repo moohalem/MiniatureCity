@@ -76,7 +76,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | D10 Long run | district, 7 game days | nightly | identical across 2 processes; save/load at day 3 12:00 |
 | D11 Cross-CPU | x86-64 CI vs macOS arm64 CI (existing nightly matrix) | nightly | identical world hash and day-1 final hash |
 | D12 World golden | district world hash | PR | equals the committed golden in Node and Chromium |
-| D13 World integrity | every scenario and determinism run | PR | `hashWorld` at the end equals `worldHash`; the worker's world hash is unchanged after the geometry copy |
+| D13 World integrity | every scenario and determinism run | PR | `computeHash()` at the end equals `worldHash`; the worker's world hash is unchanged after the geometry copy |
 
 The test numbers follow the original list. D7 (throttled worker) is already covered by Phase 0. D8
 (walk-time cache) no longer applies.

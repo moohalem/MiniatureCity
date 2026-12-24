@@ -164,11 +164,11 @@ Details: §6.1.
   - The pedestrian graph in CSR form, with node positions and edge lengths.
   - Facilities: type id, footprint, entrances to pedestrian nodes, capacity per role.
   - The bus route: a polyline and stops at pedestrian nodes.
-  - `validateWorld`:
-    - every entrance reaches every other through the pedestrian graph;
-    - capacities are positive;
-    - stops lie on the route.
-  - `hashWorld` over the canonical arrays.
+  - Validation inside `createWorld` (all rules: [PR_2_PLAN.md](PR_2_PLAN.md) §4). Among them:
+    - all pedestrian nodes are connected;
+    - capacities are ≥ 0, with at least one above 0;
+    - stops lie on the route, at their pedestrian node.
+  - The hash over the canonical arrays: `WorldView.hash` and `computeHash()`.
 - **PR 3, `packages/worldgen` and host.**
   - `buildDistrict(template)` translates the `district` section of `packs/core` into
     `WorldParts` and calls `createWorld`. Worldgen owns the section's Zod schema.
@@ -680,3 +680,22 @@ benchmark. No later PR has started.
   detected (accepted with D12).
 - State outside stores (closures, extra chunks) is not covered by the audit or the write guards, as in
   Phase 0.
+
+### 6.3 PR 2: the world package (M2, ADR-031)
+
+**Status:** implemented and tested; in review.
+
+**Scope delivered.** As in [PR_2_PLAN.md](PR_2_PLAN.md) (#25): `createWorld`, `WorldParts`, `WorldView` and
+`WorldIssue` in `packages/world`, with 34 tests and a golden hash for a hand-built world. No other
+package changed.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P2-1 | Upper bound of capacities and type ids | Whole numbers ≥ 0 | At most 2³² − 1 | They are stored as u32; a larger value is refused instead of wrapping |
+| P2-2 | Copy and validate | ADR-031: copy, then validate the copy | Validate the parts, then copy | The call is synchronous and the parts are plain data, so nothing can change in between |
+| P2-3 | Order of checks | Not specified | Connectivity is checked only when nothing else is wrong | It needs valid nodes and edges |
+
+**Remaining limitation.** A footprint whose points are almost, but not exactly, on one line is accepted:
+the area test is exact, with no tolerance.
