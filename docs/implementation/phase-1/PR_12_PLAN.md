@@ -20,9 +20,9 @@ section or binary format.
 The answers come from the **read ports** of the domains. Those already run read-only (ADR-032), so a question can
 change nothing, and `RegisterContext` needs nothing new either.
 
-**What it costs,** from a rough trial on the real map, with buses, once for each minute of a day: an answer to
-`city.now` took 0.02 ms on average and 0.5 ms at most. At most 36 people were on their way at once, and an
-answer was at most 1.5 KB.
+**What it costs,** from two rough trials on the real map, once for each minute of a day: an answer with the facilities
+and the travellers took 0.02 ms on average and about 1 ms at most. At most 36 people were on their way at
+once, and an answer was about 2 KB at most.
 
 ## 3. The questions
 
@@ -31,17 +31,20 @@ Coordinates are in metres, as in the world. Facilities are world indexes, and ci
 | Question | Answer |
 | --- | --- |
 | `city.map` | `footways`: the two end points of each edge. `facilities`: the type's id and the footprint of each. `route`: the points of the bus route. `stops`: a point each |
-| `city.now` | `now`: the game time. `facilities`: for each, `open` and the number of people `inside`. `travellers`: `citizen`, `x`, `y` of everybody on a journey, riders included. `buses`: `trip`, `x`, `y`, `riders` of each bus on the road |
+| `city.now` | `now`: the game time. `facilities`: for each, `open` and the number of people `inside`. `travellers`: `citizen`, `x`, `y` of everybody on a journey, riders included. `buses`: `trip`, `x`, `y` and `riders`, a list of citizens, of each bus on the road |
 | `city.citizen` `{ citizen }` | `stage`, `activity`, `goal` (only while the activity is `walk`), `hunger` in percent, `home`, `duty` (the place of work or school, if any), `place` (the facility they are in, if any), and the household's `portions` and `money` in cents |
 
 The page asks `city.map` once and `city.now` for each drawing. A bus or a building needs no question of its own:
 `city.now` and `city.map` have all that the inspector shows about it. A citizen that does not exist, or an unknown
-argument, is answered with `bad-args`, as in the questions that exist.
+argument, is answered with `bad-args`, as in the questions that exist. A field without a value is left out, because
+the channel refuses `undefined`.
+
+`activity` is `walk` for a whole journey. Who is in `riders` sits in a bus, so the inspector can say so.
 
 ## 4. The code
 
-- **`mobility`:** a read port `buses()`, for each trip of today that has left the first stop and has not reached the
-  last one: `trip`, its position, and its number of riders.
+- **`mobility`:** a read port `buses()`, for each trip of today that has started and has not reached the last stop:
+  `trip`, its position, and its riders. A bus that still stands at the first stop counts, because people are aboard.
 - **`citizens`:** its first ports, read only: `count()` and `describe(citizen)`, which gives the part of `city.citizen`
   that citizens know. `place` comes from `facilities` and `money` from `economy`.
 - **`sim-host`:**
@@ -59,13 +62,14 @@ The channel, the frame and their versions stay as they are. The frame goes on te
 All in `packages/sim-host/test`, on the real district.
 
 1. **`city.now` over a Monday, once a minute:** the people inside and the travellers together are all the citizens. The
-   riders of a bus add up to the travellers whose leg is a ride, and those are where the bus is. There is no
+   riders of all buses are the travellers whose leg is a ride, and each is where their bus is. There is no
    bus on the road at night.
 2. **The questions change nothing:** that day has the same minute hashes as one without questions. A second, short run
    asks all three with the audit `'always'`.
 3. **`city.map`:** the number of footways, facilities, route points and stops, and some positions, match the pack.
 4. **`city.citizen`:** one worker asleep at home, on the way and at work.
-5. **In the worker host:** `ready` names the questions, one is answered, and an unknown citizen gives `bad-args`.
+5. **In the worker host:** `ready` names the questions, `city.citizen` is answered for somebody without work or school,
+   and an unknown citizen gives `bad-args`.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`.
 

@@ -516,8 +516,8 @@ its thousands of people. Details: [PR_12_PLAN.md](PR_12_PLAN.md).
 
 `packages/presentation` holds:
 
-- a Canvas 2D map with pedestrian edges, the route, stops, facility footprints coloured by type and
-  occupancy, buses with load, and travellers as dots;
+- a Canvas 2D map with pedestrian edges, the route, stops, facility footprints coloured by type
+  with the number of people inside, buses with their number of riders, and travellers as dots;
 - the followed citizen highlighted.
 
 `apps/web` adds:

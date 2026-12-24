@@ -420,7 +420,7 @@ Details: §6.1.
       (candidates and scores) in a side channel that does not change the hash.
   - One Playwright smoke test.
 - **Dependencies.**
-  - PR 12 after PR 7: positions exist. It can be developed beside PR 8–11.
+  - PR 12 after PR 10: people and buses have positions.
   - PR 13 after PR 12.
 - **Out of scope.**
   - Three.js.
