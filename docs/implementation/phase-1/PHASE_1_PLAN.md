@@ -683,7 +683,7 @@ benchmark. No later PR has started.
 
 ### 6.3 PR 2: the world package (M2, ADR-031)
 
-**Status:** implemented and tested; in review.
+**Status:** merged. PR #26 was merged into `v3-development` by the owner on 2026-12-24 (`205cd65`).
 
 **Scope delivered.** As in [PR_2_PLAN.md](PR_2_PLAN.md) (#25): `createWorld`, `WorldParts`, `WorldView` and
 `WorldIssue` in `packages/world`, with 37 tests and a golden hash for a hand-built world. No other
