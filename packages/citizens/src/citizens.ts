@@ -29,7 +29,7 @@ const HOUSEHOLD = defineSchema({ name: 'household', version: 2, columns: { home:
 /**
  * `stage` is an index into `LIFE_STAGES`. `school` is 0 without a seat, or the facility's index + 1.
  * They have done `activity`, an index into `ACTIVITIES`, since the time `since`, when their level was
- * `hunger`. Who walks will do `goal` on arrival. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`). `wake` is their event.
+ * `hunger`. Who is on the way (`walk`, also by bus) will do `goal` on arrival. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`). `wake` is their event.
  */
 const CITIZEN = defineSchema({
   name: 'citizen',
@@ -184,6 +184,11 @@ export function createCitizens(): DomainModule {
         households.col('portions')[household] = portionsOf(household) - 1;
         begin(c, 'eat');
       };
+      /** Takes the bus if that is faster than walking the whole way. */
+      const setOff = (c: number, place: number): void => {
+        const { walk, bus } = mobility.read.options(c, place);
+        mobility.request.start(c, place, bus !== undefined && bus < walk ? 'bus' : 'walk');
+      };
       /** Does it at `place`, or sets off to it. */
       const go = (c: number, place: number, goal: Activity): void => {
         if (facilities.read.placeOf(c) === place) {
@@ -191,7 +196,7 @@ export function createCitizens(): DomainModule {
           else begin(c, goal);
           return;
         }
-        mobility.request.start(c, place, 'walk');
+        setOff(c, place);
         citizens.col('goal')[c] = ACTIVITIES.indexOf(goal);
         begin(c, 'walk');
       };
@@ -269,6 +274,8 @@ export function createCitizens(): DomainModule {
         } else decide(target, facilities.read.placeOf(target)!, reason === 'getUp');
       });
       ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, facility } }) => arrive(traveller, facility));
+      // The bus was full. They wait for the next one if that is still faster, and walk otherwise.
+      ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => setOff(traveller, facility));
       ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
         const inside: number[] = [];
         for (let c = 0; c < citizens.count; c++) if (facilities.read.placeOf(c) === facility) inside.push(c);

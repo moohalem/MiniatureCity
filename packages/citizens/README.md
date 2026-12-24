@@ -1,7 +1,7 @@
 # @cityscape/citizens
 
 L2 domain for people (PHASE_1_ARCHITECTURE.md §5.2, §6). When a run starts, every household gets a home and its
-savings, every student a school seat and every adult a job. Then they live: they plan the day at 03:00, walk to work
+savings, every student a school seat and every adult a job. Then they live: they plan the day at 03:00, go to work
 and school, eat when they are hungry, buy groceries, relax at home and sleep.
 
 | File | Contents |
@@ -20,7 +20,9 @@ Things to know:
 - **The people are not random:** the same pack gives the same people for every seed. Their daily plans depend on it.
 - **One wake-up each.** After every change, a citizen's only event is set to the first thing that happens next.
 - **Hunger is calculated, not updated.** The table holds its level at `since`, when the current activity began.
-- **`decide` is the only place** that says what comes next. It either starts an activity that lasts, or a walk.
+- **`decide` is the only place** that says what comes next. It either starts an activity that lasts, or a journey.
+- **They take the bus** if it is faster than walking the whole way. If it is full, they compare again from the stop.
+  The activity is `walk` during the whole journey, also while they wait and ride.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own
   food there. Everywhere else they are visitors and pay on entry.
 - **If somebody does not fit,** the run does not start, and the error names the household.
