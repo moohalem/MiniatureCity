@@ -110,14 +110,17 @@ describe('a place closed by command', () => {
     for (const c of [...comers, ...eaters]) expect(done[c]!.some(({ activity }) => activity === 'eat')).toBe(true);
   }, SLOW);
 
-  it('grocery A at 15:00: its customers go to another shop or home', () => {
+  it('grocery A in the afternoon: whoever is refused there goes straight to another shop', () => {
     const city = createDistrict(core, FAST);
-    city.sim.advanceTo(simTime(clock(0, 15)));
+    let minute = minutesOf(15);
+    do city.sim.advanceTo(simTime(minute++ * MINUTE));
+    while (goingTo(city, groceryA).length === 0);
+    expect(minute).toBeLessThan(minutesOf(19));
     close(city, groceryA);
-    const refused = new Set(goingTo(city, groceryA));
+    const refused = goingTo(city, groceryA);
     const done = follow(city, minutesOf(21), () => expect(insideOf(city, groceryA)).toEqual([]));
-    for (const c of refused) expect(done[c]!.some(({ place }) => place === homeOf(city, c) || (place !== undefined && SHOPS.includes(FACILITIES[place]!.type)))).toBe(true);
-    expect(purchases(city, ...SHOPS).filter(({ time, to }) => time > clock(0, 15) && to !== groceryA + 1).length).toBeGreaterThan(0);
+    // One walk to the closed shop and one to the next. Going home first would be a third.
+    for (const c of refused) expect(done[c]!.slice(0, 3).map(({ activity }) => activity)).toEqual(['walk', 'walk', 'shop']);
   }, SLOW);
 
   it('an office in the morning: its staff go home, and come back the next day', () => {

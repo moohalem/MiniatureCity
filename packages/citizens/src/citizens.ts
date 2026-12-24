@@ -218,13 +218,14 @@ export function createCitizens(): DomainModule {
         return choice !== undefined;
       };
 
-      /** Is the household short of food, without anybody getting more? */
-      const needsGroceries = (household: number): boolean => {
+      /** Is the citizen's household short of food, without anybody else getting more? */
+      const needsGroceries = (self: number): boolean => {
+        const household = get(self, 'household');
         let members = 0;
         for (let c = 0; c < citizens.count; c++) {
           if (get(c, 'household') !== household) continue;
           members += 1;
-          if (activityOf(c) === 'shop' || (activityOf(c) === 'walk' && goalOf(c) === 'shop')) return false;
+          if (c !== self && (activityOf(c) === 'shop' || (activityOf(c) === 'walk' && goalOf(c) === 'shop'))) return false;
         }
         return portionsOf(household) < portions.low * members;
       };
@@ -238,7 +239,7 @@ export function createCitizens(): DomainModule {
         const student = get(c, 'school') > 0;
         if (duty !== undefined) go(c, duty, student ? 'study' : 'work');
         else if (now >= bedtime) go(c, homeOf(c), 'sleep');
-        else if (student || !needsGroceries(get(c, 'household')) || !goOut(c, 'shop', at)) go(c, homeOf(c), 'relax');
+        else if (student || !needsGroceries(c) || !goOut(c, 'shop', at)) go(c, homeOf(c), 'relax');
       };
 
       /** Somebody stands at the entrance of `place`: they go in, and do what they came for. */
