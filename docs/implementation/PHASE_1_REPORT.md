@@ -46,14 +46,14 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | AR5 | No domain imports a browser API; the page reads only frames and answers | `pnpm deps` and `pnpm lint`, with their deliberate violations in `tools/checks` | Proven |
 | AR6 | Activities, needs, types, plans, prices, wages and weights are data | `facilities.test.ts`: "come from the data alone: a new type needs no code (AR6)", with a bakery | Proven |
 | AR7 | Handles are the identifiers; long-lived rows are never freed | The invariant of `citizen` and `household` ("freed a row"), checked every minute in the tests. A search finds no call of `free` in any domain | Proven |
-| AR8 | The world cannot change, and has the same hash at the end of a run | `packages/world/test`: "exposes no array and no writable field". The audited Monday compares the hash. The page gets a copy of the map through `city.map` | Proven |
+| AR8 | The world cannot change, and has the same hash at the end of a run | `packages/world/test`: "exposes no array and no writable field". The audited Monday calculates the hash again at midnight. The page gets a copy of the map through `city.map` | Proven |
 | AR9 | The architecture docs describe what was built | "What Phase 1 built" in `CITIZEN_SYSTEM.md` and `MOBILITY_SYSTEM.md`, and the changes of PR 14 in `ARCHITECTURE.md`, `ARCHITECTURAL_DECISIONS.md`, `DEVELOPMENT_ROADMAP.md` and `PERFORMANCE_STRATEGY.md` | Proven |
 
 ### 2.3 Tests
 
 | # | Requirement | Evidence | State |
 | --- | --- | --- | --- |
-| T1 | Unit and property tests; at least 90% of the lines of each new package | 810 of 810 tests pass. Lines covered: `citizens`, `economy`, `mobility`, `world` and `worldgen` 100%, `facilities` 99.2% | Proven |
+| T1 | Unit and property tests; at least 90% of the lines of each new package | 810 of 810 tests pass. The properties of PHASE_1_VALIDATION §3: P1 `mobility.property.test.ts`, P2 `facilities.property.test.ts`, P3 `economy.property.test.ts`, P4 `bus.test.ts` ("many travellers"), P5 `packages/citizens/test/hunger.test.ts`, P6 the wake-up check of the week in `daily-life.test.ts`, P7 `packages/kernel/test/snapshot.property.test.ts`. Lines covered: `citizens`, `economy`, `mobility`, `world` and `worldgen` 100%, `facilities` 99.2% | Proven |
 | T2 | Determinism tests on every PR; the state after day 1 also on macOS each night | On every PR: see §3. macOS: the audited Monday runs there from the first nightly run after the merge | **Open** (macOS) |
 | T3 | The district day on 3 seeds; the week on every PR | `living-day.test.ts` with seeds 1, 2 and 3; `daily-life.test.ts` | Proven |
 | T4 | Saves and loads, also with riders aboard | `living-day.test.ts`: "also when it is saved and loaded with people on the bus (E13)"; the refusals in `world.test.ts` and in the snapshot tests of the kernel | Proven |
@@ -66,7 +66,7 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | --- | --- | --- | --- |
 | PF1 | A day within 0.5 s and a week within 3 s, on the M1 Pro | Container: 0.18 s and 0.85 s (§4) | **Open** (M1 Pro) |
 | PF2 | At 600×, the browser reaches at least 95% of the speed | Container, headless Chromium: 100.0% (§4) | **Open** (M1 Pro) |
-| PF3 | Reported: decisions, saving and loading, long tasks on the page | Container: §4 | **Open** (M1 Pro) |
+| PF3 | Reported: decisions, saving and loading, long tasks on the page | Container: §4. The long tasks are reported from the container only, because the page does not show them | **Open** (M1 Pro, for decisions, saving and loading) |
 
 ## 3. The same city everywhere
 
@@ -93,17 +93,19 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | Loading the same | none | 2.9 ms (3.4 ms) | open |
 | One wake-up of a citizen, with all it causes at once (`g1s-decision`): half of them within | none | 0.019 ms | open |
 | The same: 95% of them within | target 0.04 ms | 0.53 ms | open |
-| Browser at 600×, for one minute | 95% | 100.0%, 60 drawings a second, no task of 50 ms or more on the page | open |
+| Browser at 600×, for one minute | 95% | 100.0% | open |
+| The page meanwhile | none | 60 drawings a second, no task of 50 ms or more | not measured |
 
 What the runs did, the same on every sample: 3,578 events on Monday, 23,589 in the week with 6,567 wake-ups, 0 to 2 garbage
 collections. The state after the week is `9021e4f2`.
 
-**The first cities in a process are faster.** In the benchmark, the first few runs of the city take less than half the
-time of the later ones: a week takes 0.3 s and then 0.85 s, and the 95% of the decisions are 0.13 ms and then 0.5 ms. The
-results are the same. It is probably the optimiser of the JavaScript engine, which has to serve many copies of the city's
-functions; that was not examined. The page and the command line run one city per process, so this does not slow them down.
+**The benchmark often runs the city 2 to 3 times slower than it can.** On this machine a week takes 0.3 s in the first six
+runs of a process and 0.85 s after them, also when no other bench runs. In the container of the reviewer it takes 0.19 s
+as long as only the city runs, and 0.53 s after the other benches. A plain loop over 16 weeks, without the benchmark, does
+not slow down. The results are always the same. The cause is not known; the optimiser of the JavaScript engine is a
+guess. The table has the numbers of the whole suite, which are the slow ones.
 
-**The decision target is missed in the container.** The benchmark counts more than the choice alone: finding the ways to
+**The decision target is missed in the container**, also in the fast runs, where the 95% are at 0.07 to 0.15 ms. The benchmark counts more than the choice alone: finding the ways to
 all candidates, and setting off. It is no limit, and the whole week stays far below its own.
 
 ## 5. What Phase 1 left out

@@ -857,7 +857,7 @@ still `59587ac4`, and the state after day 1 with seed 1 is `00ebf7ca`. The evide
 
 | # | Topic | Plan said | Done | Why |
 | --- | --- | --- | --- | --- |
-| P14-1 | The p95 of a wake-up | Within about 0.1 ms in the container | 0.13 ms in the first cities of a process, and about 0.5 ms in the later ones, which the benchmark mostly measures | See the report, §4. It is no gate |
+| P14-1 | The p95 of a wake-up | Within about 0.1 ms in the container | 0.13 ms when measured alone, and about 0.5 ms in the benchmark | The benchmark often runs the city slower than it can, for a reason that is not known (the report, §4). It is no gate |
 | P14-2 | How a bench reports percentiles of many short calls | Not said | The benches can record a time that they measured themselves (`record`) | The harness only timed whole functions |
 | P14-3 | The worker of the Chromium harness | Not said | `toy-worker.ts` is now `worker.ts`, because it runs the toy or the city | One worker for both |
 | P14-4 | The first check of `--inject` with the city | It makes `run` differ | The test changes the food of a household. A small change of somebody's hunger is gone after the next meal | The state at the end of the day must differ |

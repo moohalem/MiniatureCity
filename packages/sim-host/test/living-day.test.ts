@@ -257,11 +257,10 @@ it('is the same day again, also when it is saved and loaded with people on the b
 it('keeps to the ownership rules for a whole Monday, and ends it in the state that every machine must reach', () => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   const sim = createSimulation(config, modules(), { ...simulation, audit: 'always' });
-  const world = sim.world!.hash;
   sim.advanceTo(simTime(DAY));
   expect(sim.telemetry()).toMatchObject({ microSteps: 0, minutes: 24 * 60 });
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
-  expect(sim.world!.hash).toBe(world);
+  expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
   expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('00ebf7ca');
 }, SLOW);
