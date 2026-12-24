@@ -7,12 +7,13 @@ gives the go.
 
 ## 1. Goal
 
-One authored district, built from data into a `WorldView`, and a host that gives that world to the
-domains and checks it on load. No domain uses it yet: `facilities` (PR 4) is the first.
+One authored district in a data pack, and a host that builds its world, gives it to the domains and
+checks it on load. No domain uses it yet: `facilities` (PR 4) is the first.
 
 ## 2. The data: `packs/core/pack.json`
 
-One pack, version `0.1.0`, with two sections. `worldgen` owns both schemas.
+One pack, id `core`, version `0.1.0`, with two sections. `facilities` owns the schema of `facilityTypes`,
+and `worldgen` owns the schema of `district` (ADR-025).
 
 ```jsonc
 "facilityTypes": [
@@ -50,16 +51,27 @@ no street (ADR-030). It has room for what PR 6 will place there (100 ± 5 citize
 
 These numbers are a first estimate. PR 6 may change them, with a new pack version.
 
-## 3. `packages/worldgen`
+## 3. The packages
+
+**`packages/facilities`** starts with one thing: the `facilityTypes` schema (id and capacity per role). It
+refuses a repeated id and a type with room for nobody. PR 4 adds activities, opening hours and the domain
+itself. Starting the package now means the schema has its permanent owner from the first day.
+
+**`packages/worldgen`** has the `district` schema and the builder:
 
 ```ts
-const coreSections = { facilityTypes, district };         // Zod schemas, for definePackSchema
-function buildDistrict(sections: PackSections<typeof coreSections>): Result<WorldView, readonly WorldIssue[]>;
+function buildDistrict(
+  district: District,
+  types: readonly { id: string; capacity: Record<CapacityRole, number> }[],
+): Result<WorldView, readonly WorldIssue[]>;
 ```
+
+`types` is a plain parameter with only what the builder needs, because `worldgen` may not import
+`facilities`. The host passes the parsed `facilityTypes`.
 
 Problems are found in three steps, and each step runs only if the one before found nothing:
 
-1. **`loadPack`** (exists) checks the shape. The schema also refuses a facility type with room for nobody.
+1. **`loadPack`** (exists) checks the shape, with the two schemas.
 2. **`buildDistrict`** looks up the names, and reports every unknown or repeated one.
 3. **`createWorld`** (PR 2) checks the geometry. The builder only rewrites its paths to match the file:
    it adds `$.sections.district.` in front, and `route.path` and `route.stops` both become `route`. An
@@ -67,38 +79,48 @@ Problems are found in three steps, and each step runs only if the one before fou
 
 So every issue points into the pack, for example `$.sections.district.facilities[3].entrances[0]`.
 
-**Dependencies.** The new edge is `worldgen → data`, as accepted in ADR-031. The source uses it for the
-section type and the path format; the tests use it to load the pack. `worldgen` also imports Zod directly,
-at the version `data` already pins (ADR-025: each package owns its section schemas). No new library.
+**Dependencies.** `worldgen → data` is the only new edge, as accepted in ADR-031; `worldgen` uses it for the
+path format. The host may already import `facilities` and `worldgen`. Both packages import Zod directly, at
+the version `data` already pins. No new library.
 
 ## 4. The host
 
-- `SimulationOptions.world?: WorldView`, for fresh runs and for restores. The worker host already uses
-  one set of options for both, so it needs no change.
-- `RegisterContext.world` throws `KernelError('state')` when the run has no world, so domains need no
-  "is there a world" checks. The toy and shell runs have none and do not change.
-- `save` writes `world.hash` to the header, or 0 without a world.
-- `restore` refuses a snapshot whose `worldHash` differs, with `incompatible`.
+The host builds the world, before any domain registers. There is no option to pass one in.
+
+- **`corePackSchema`** in `sim-host` puts the two section schemas together. Callers load the pack with it
+  and pass it in `packs`, as today.
+- **A run with the `core` pack has a world.** The constructor checks the pack against its pinned hash (as
+  today), builds the world, then registers the domains. Fresh runs and restores use the same constructor,
+  so a restore rebuilds the world. If the district is invalid, it throws a `KernelError` that lists the
+  issues, like other invalid packs. The host reads both sections through their schemas, so a `core` pack
+  loaded with some other schema is refused too.
+- **A run without the `core` pack has no world.** The toy and shell runs do not change.
+- **`RegisterContext.world`** throws `KernelError('state')` when the run has no world, so domains need no
+  "is there a world" checks. `Simulation.world` is `undefined` in that case.
+- **`save`** writes `world.hash` to the header, or 0 without a world.
+- **`restore`** refuses a snapshot whose `worldHash` differs, with `incompatible`.
 
 **What each check catches.** An edited pack is already refused today: its hash is pinned in `SimConfig`,
 which must match the snapshot. The world hash catches what that cannot see: the same pack giving a
-different world because the builder changed, or a caller passing the wrong world.
+different world because the builder changed.
 
 The snapshot format does not change: the header already has `worldHash`.
 
 ## 5. Tests
 
-1. **Template errors,** each with its path in the pack: a wrong shape, a type with room for nobody,
-   unknown and repeated names, and a `createWorld` issue in a facility and in the route.
-2. **Golden district hash** in Node, and the same value in Chromium: one small test in the existing
-   `chrome-determinism` tool, which passes the pack text to the page.
-3. **District content:** the building counts and the minimum room of §2.
-4. **Host,** with a small test domain and the real district:
-   - a domain reads `ctx.world`; without a world, reading it throws;
+1. **Schemas:** a wrong shape, a repeated type id and a type with room for nobody are refused.
+2. **Builder errors,** each with its path in the pack: unknown and repeated names, and a `createWorld`
+   issue in a facility and in the route. The same district gives the same hash twice.
+3. **The real district:** the building counts and the minimum room of §2.
+4. **Host,** with a small test domain and the `core` pack:
+   - the domain reads `ctx.world` in `register`; without the pack, reading it throws;
    - save, restore and continue gives the same minute hashes as an uninterrupted run;
-   - restore is refused with an edited pack, with the same config but another world, and with no world;
+   - restore is refused with an edited pack, and separately with the same pack when the snapshot's
+     `worldHash` is another one (the test rewrites the header);
    - `computeHash()` at the end of the run equals `hash`.
-5. **Dependency fixtures:** `worldgen → data` passes; `world → data` still fails.
+5. **Golden district hash** in Node, and the same value in Chromium: one small test in the existing
+   `chrome-determinism` tool, where the page creates a run with the `core` pack and returns the hash.
+6. **Dependency fixtures:** `worldgen → data` passes; `world → data` still fails.
 
 Plus the usual full checks. Existing golden values must not change.
 
@@ -106,16 +128,12 @@ Plus the usual full checks. Existing golden values must not change.
 
 PR 3 updates these lines when it lands, together with the `worldgen → data` arrow in `ARCHITECTURE.md` §5.1:
 
-1. **The caller builds the world, not the host.** The docs say that the host builds it before `register`.
-   Passing it in is one option instead of a builder hook, and it keeps `worldgen` out of the simulation
-   core. The cost: on a fresh run, the host cannot tell that a caller passed a world from another pack. So
-   one function will build the world and the modules together, from PR 4 on, and the apps use only that.
-2. **`createCityModules` moves to PR 4.** It becomes that function. In PR 3 it would return an empty list,
-   and the host needs at least one module.
+1. **`facilities` owns `facilityTypes`.** The table in PHASE_1_PLAN §4 gives it to `worldgen`, which
+   contradicts ADR-025. The table is corrected.
+2. **`createCityModules` moves to PR 4.** In PR 3 it would return an empty list, and the host needs at
+   least one module.
 
 ## 7. Not included
 
 Apps and the command line stay as they are. Also not included: random generation, larger districts,
-storing the world in snapshots, the bus timetable, and any drawing of the map. PR 4 adds activities and
-opening hours to `facilityTypes`, and its plan settles how `facilities` reads them, because `facilities`
-may not import `worldgen`.
+storing the world in snapshots, the bus timetable, and any drawing of the map.
