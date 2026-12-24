@@ -1,18 +1,14 @@
 /** The `facilities` domain in the real host, on the real district (Phase 1 PR 4). */
 import type { EntryResult, FacilitiesPorts } from '@cityscape/facilities';
-import { CommandLog, KernelError, MINUTE, simTime } from '@cityscape/kernel';
+import { CommandLog, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createCity, editedCore, loadCore, openMinutes, restoreCity, type CorePack } from './city-support.js';
+import { clock, createCity, editedCore, errorCode, loadCore, openMinutes, placeIn, restoreCity, type CorePack } from './city-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
 const core = loadCore();
 /** The world index of a facility, by its name in the pack. */
-const place = (id: string, pack: CorePack = core): number => {
-  const i = pack.sections.district.facilities.findIndex((f) => f.id === id);
-  if (i < 0) throw new Error(`no facility '${id}'`);
-  return i;
-};
+const place = (id: string, pack: CorePack = core): number => placeIn(pack, id);
 const [cafe, school, office, shop, home] = [place('cafe'), place('school'), place('west-office'), place('general-store'), place('north-house')];
 
 /** Runs `ask` for each entry at its time and returns the answers in order. */
@@ -76,14 +72,7 @@ describe('entering a facility', () => {
 
   it('throws when the caller is wrong', () => {
     const codes: string[] = [];
-    const attempt = (fn: () => unknown): void => {
-      try {
-        fn();
-        codes.push('no error');
-      } catch (e) {
-        codes.push(e instanceof KernelError ? e.code : String(e));
-      }
-    };
+    const attempt = (fn: () => unknown): void => void codes.push(errorCode(fn));
     const { sim } = createCity(core, (f) => [
       [clock(0, 12), () => {
         attempt(() => f.request.leave(0));
@@ -110,7 +99,8 @@ describe('places for an activity', () => {
   });
 
   it('come from the data alone: a new type needs no code (AR6)', () => {
-    const pack = editedCore(({ facilityTypes, district }) => {
+    const pack = editedCore(({ facilityTypes, economy, district }) => {
+      economy.wages['bakery'] = 12000;
       facilityTypes.push({ id: 'bakery', hours: { weekday: ['22:00', '13:00'], weekend: null }, activities: { shop: 'visitor', work: 'staff' }, capacity: { staff: 2, visitor: 6, resident: 0, student: 0 } });
       district.facilities.push({ id: 'corner-bakery', type: 'bakery', footprint: [[400, 210], [410, 210], [410, 220]], entrances: ['main-3'] });
     });

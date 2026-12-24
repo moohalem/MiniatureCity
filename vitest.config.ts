@@ -49,6 +49,7 @@ export default defineConfig({
         'packages/world/src/**/*.ts': { lines: 90 },
         'packages/worldgen/src/**/*.ts': { lines: 90 },
         'packages/facilities/src/**/*.ts': { lines: 90 },
+        'packages/economy/src/**/*.ts': { lines: 90 },
         'packages/data/src/**/*.ts': { lines: 90 },
         'packages/protocol/src/**/*.ts': { lines: 90 },
         'packages/sim-host/src/**/*.ts': { lines: 90 },

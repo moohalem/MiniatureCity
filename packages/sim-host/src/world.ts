@@ -4,6 +4,7 @@
  */
 import { CORE_PACK_ID } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
+import { economySchema } from '@cityscape/economy';
 import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
@@ -13,7 +14,11 @@ import { buildDistrict, districtSchema } from '@cityscape/worldgen';
  * Load the `core` pack with this schema. Each section's schema belongs to the package that uses it.
  * The type is written out because the inferred one names zod, which this package does not depend on.
  */
-export const corePackSchema: PackSchema<{ readonly facilityTypes: typeof facilityTypesSchema; readonly district: typeof districtSchema }> = definePackSchema({ facilityTypes: facilityTypesSchema, district: districtSchema });
+export const corePackSchema: PackSchema<{ readonly facilityTypes: typeof facilityTypesSchema; readonly economy: typeof economySchema; readonly district: typeof districtSchema }> = definePackSchema({
+  facilityTypes: facilityTypesSchema,
+  economy: economySchema,
+  district: districtSchema,
+});
 
 /** Builds the world of the `core` pack in `packs`. A run without that pack has no world. Throws `KernelError` if it is invalid. */
 export function buildWorld(packs: readonly LoadedPack<SectionSchemas>[]): WorldView | undefined {

@@ -38,6 +38,12 @@
       "path": "packages/facilities/test"
     },
     {
+      "path": "packages/economy"
+    },
+    {
+      "path": "packages/economy/test"
+    },
+    {
       "path": "packages/protocol"
     },
     {

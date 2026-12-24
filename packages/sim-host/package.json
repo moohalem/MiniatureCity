@@ -14,6 +14,7 @@
   "dependencies": {
     "@cityscape/contracts": "workspace:*",
     "@cityscape/data": "workspace:*",
+    "@cityscape/economy": "workspace:*",
     "@cityscape/facilities": "workspace:*",
     "@cityscape/kernel": "workspace:*",
     "@cityscape/protocol": "workspace:*",
