@@ -6,5 +6,5 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../kernel" }]
+  "references": [{ "path": "../kernel" }, { "path": "../data" }, { "path": "../world" }]
 }

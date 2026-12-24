@@ -3,18 +3,16 @@
 L3 simulation host (ARCHITECTURE.md §6.10; SIMULATION_DESIGN.md §2.2, §3.3, §6, §8; PHASE_0_PLAN
 T6.1, T6.3, T6.4). It composes domain modules on top of the kernel, runs the advance loop, owns
 housekeeping, hashing, snapshots and the command log, and paces the run against a wall clock.
-Imports `kernel`, `contracts`, `data` and `protocol`, plus `world`, `worldgen` and the `facilities` pack
-schema to build the world. It knows no concrete domain yet (the toy domain lives in
-`@cityscape/testkit`).
+Imports `kernel`, `contracts`, `data` and `protocol`, `world` and `worldgen` to build the world, and the
+city's domains (the toy domain lives in `@cityscape/testkit`).
 
 ## Files
 
 | File | Contents |
 | --- | --- |
-| `config.ts` | `SimConfig` (format 1): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
-| `domain.ts` | `DomainModule` contract: `register(ctx)` (tables, arenas, event/stream/message/command kinds and handlers, subscriptions, micro participants, ports), `init(ctx)`, `extraChunks?()`, `checkInvariants(ctx)`; `requires` names earlier modules |
+| `city.ts` | `createCityModules()`: the city's domains in construction order, new for each simulation |
+| `config.ts` | `SimConfig` (format 1; the type is in `contracts`): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
 | `world.ts` | `corePackSchema` and the builder of the run's world from the `core` pack |
-| `micro.ts` | `MicroParticipant { active, step, resolveBoundaries }` (D3). `active()` depends only on state; activation happens in events |
 | `simulation.ts` | `Simulation` (`createSimulation` / `restoreSimulation`): composition, `advanceTo`, housekeeping, state hash, `submit`, `save`, telemetry, invariant sampling |
 | `pacing.ts` | `Pacer`: owed/backlog model, speed presets, pause/resume, achieved speed, "speed limited" |
 | `host.ts` | `PacedHost`: one `Simulation` + `Pacer` + save slots behind `protocol.validateCommand`; `WallClock` and `SaveSlots` are injected |
@@ -23,6 +21,9 @@ schema to build the world. It knows no concrete domain yet (the toy domain lives
 | `worker-host.ts` | `WorkerHost` (PR I): a `PacedHost` in a Web Worker, talking only through the protocol's worker channel; frames, command results, inspection queries, fatal errors, `runUntil` harness mode |
 | `worker-entry.ts` | `startWorker(opts)`: starts a `WorkerHost` on the worker's global scope |
 | `worker-client.ts` | `WorkerClient` (PR I): the page-thread end of the channel; typed promises for commands and queries, `onFrame`, `onError` |
+
+The contract that domains implement (`DomainModule`, `RegisterContext`, `MicroParticipant`) is in
+`@cityscape/contracts`, so that domains can import it. This package exports the same names.
 
 ## Ports between domains (ADR-032)
 

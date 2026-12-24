@@ -1,10 +1,17 @@
 # @cityscape/contracts
 
-L0 shared vocabulary (ARCHITECTURE.md §5, PHASE_0_PLAN T5.1): domain names, same-time order
+Shared vocabulary (ARCHITECTURE.md §5, PHASE_0_PLAN T5.1): domain names, same-time order
 classes and closed registries of kinds. Domains use it to talk about each other's events, messages
-and commands without importing each other. Imports only `@cityscape/kernel` (§5 rule 4; enforced
-by dependency-cruiser); the kernel never imports `contracts`. **Defines no domain-specific kinds**:
+and commands without importing each other. It also holds the contract that every domain implements.
+Imports `@cityscape/kernel`, and only types from `@cityscape/data` and `@cityscape/world` (§5 rule 4);
+none of them imports `contracts`. **Defines no domain-specific kinds**:
 each domain declares its own with the builders below.
+
+## The domain contract (`domain.ts`, `micro.ts`, `config.ts`)
+
+`DomainModule`, `RegisterContext` and the types they mention, `MicroParticipant`, `SimConfig`, and
+`CORE_PACK_ID`. They are here, and not in `sim-host` that implements them, because every domain needs them
+and `sim-host` imports the domains. `sim-host` exports the same names.
 
 ## Domains and order classes (`domains.ts`)
 
@@ -32,7 +39,8 @@ order must be total).
 | `command` | `commandKinds(owner, names)` | name | kernel `CommandQueue` `kinds` list |
 
 - Numeric ids are chosen by the owning domain, never assigned in registration order, so they stay
-  stable when another domain adds kinds.
+  stable when another domain adds kinds. All domains of a run share one id space, so a city domain
+  numbers its events and streams from 100 × its order class + 1 (`facilities`: 3001, 3002, …).
 - `messageKinds` is curried so the payload map is an explicit type argument and only its keys are
   accepted as names (compile error otherwise).
 - Builders throw `KernelError('range')` for invalid names, owners or ids, and `KernelError('state')`

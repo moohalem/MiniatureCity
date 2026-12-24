@@ -21,9 +21,10 @@ const DOMAINS = [
  * separately by `domain-ports-only`.
  */
 const ALLOWED = {
-  // L0 foundation (§5 rule 4: kernel imports nothing; protocol and contracts only kernel)
+  // L0 foundation (§5 rule 4: kernel imports nothing; protocol only kernel; contracts also types
+  // from data and world, which the domain contract mentions)
   kernel: [],
-  contracts: ['kernel'],
+  contracts: ['kernel', 'data', 'world'],
   protocol: ['kernel'],
   data: ['kernel'],
   // L1 world

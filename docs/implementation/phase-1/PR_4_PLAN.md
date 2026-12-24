@@ -1,7 +1,6 @@
 # PR 4 implementation plan: facilities that open, close and admit people (M3)
 
-**Status:** plan for Technical Director review. No code is written before it is approved and the owner
-gives the go.
+**Status:** approved. The plan was merged in #29, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M3 and PR table row 4; PHASE_1_ARCHITECTURE §5.2; the Phase 1 amendment of
 ADR-017 (D7).

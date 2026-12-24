@@ -1,14 +1,28 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.1.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.2.0", "title": "Core district" },
   "sections": {
     "facilityTypes": [
-      {"id": "apartments", "capacity": {"staff": 0, "visitor": 8, "resident": 16, "student": 0}},
-      {"id": "house", "capacity": {"staff": 0, "visitor": 4, "resident": 5, "student": 0}},
-      {"id": "school", "capacity": {"staff": 8, "visitor": 10, "resident": 0, "student": 40}},
-      {"id": "office", "capacity": {"staff": 19, "visitor": 10, "resident": 0, "student": 0}},
-      {"id": "grocery", "capacity": {"staff": 4, "visitor": 25, "resident": 0, "student": 0}},
-      {"id": "general-store", "capacity": {"staff": 3, "visitor": 15, "resident": 0, "student": 0}},
-      {"id": "cafe", "capacity": {"staff": 5, "visitor": 20, "resident": 0, "student": 0}}
+      {"id": "apartments", "hours": "always",
+       "activities": {"sleep": "resident", "eat": "resident", "relax": "resident"},
+       "capacity": {"staff": 0, "visitor": 8, "resident": 16, "student": 0}},
+      {"id": "house", "hours": "always",
+       "activities": {"sleep": "resident", "eat": "resident", "relax": "resident"},
+       "capacity": {"staff": 0, "visitor": 4, "resident": 5, "student": 0}},
+      {"id": "school", "hours": {"weekday": ["07:00", "17:00"], "weekend": null},
+       "activities": {"study": "student", "work": "staff"},
+       "capacity": {"staff": 8, "visitor": 10, "resident": 0, "student": 40}},
+      {"id": "office", "hours": {"weekday": ["07:00", "19:00"], "weekend": null},
+       "activities": {"work": "staff"},
+       "capacity": {"staff": 19, "visitor": 10, "resident": 0, "student": 0}},
+      {"id": "grocery", "hours": {"weekday": ["07:00", "21:00"], "weekend": ["07:00", "21:00"]},
+       "activities": {"shop": "visitor", "work": "staff"},
+       "capacity": {"staff": 4, "visitor": 25, "resident": 0, "student": 0}},
+      {"id": "general-store", "hours": {"weekday": ["09:00", "20:00"], "weekend": ["10:00", "18:00"]},
+       "activities": {"shop": "visitor", "work": "staff"},
+       "capacity": {"staff": 3, "visitor": 15, "resident": 0, "student": 0}},
+      {"id": "cafe", "hours": {"weekday": ["07:00", "21:00"], "weekend": ["08:00", "22:00"]},
+       "activities": {"eat": "visitor", "relax": "visitor", "work": "staff"},
+       "capacity": {"staff": 5, "visitor": 20, "resident": 0, "student": 0}}
     ],
     "district": {
       "nodes": [

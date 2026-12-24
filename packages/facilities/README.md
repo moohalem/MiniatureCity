@@ -1,7 +1,32 @@
 # @cityscape/facilities
 
-L2 domain for buildings (PHASE_1_ARCHITECTURE.md). For now it holds only `facilityTypesSchema`, the schema
-of the `facilityTypes` section of the `core` data pack; the domain itself comes in Phase 1 PR 4.
+L2 domain for buildings (PHASE_1_ARCHITECTURE.md §5.2): when each one is open, who is inside, and who may
+enter. All types behave alike; what differs is data (`facilityTypes` in `packs/core`).
 
-- A facility's type number in the world is its position in `facilityTypes`, so the order matters.
-- Each type gives its capacity per role: staff, visitors, residents, students.
+```ts
+const facilities = ctx.portsOf<FacilitiesPorts>('facilities');   // with requires: ['facilities']
+facilities.request.requestEntry(traveller, facility, 'eat');     // 'admitted' | 'closed' | 'full' | 'notEligible'
+facilities.request.leave(traveller);
+```
+
+| File | Contents |
+| --- | --- |
+| `ports.ts` | The ports and the `facilityClosed` message: all that other domains may import |
+| `facility-types.ts`, `hours.ts` | The schema of `facilityTypes` (the host uses it to load the pack), and opening hours |
+| `facilities.ts` | The domain: state, opening and closing, entry, leaving, the `setFacilityOpen` command |
+
+Things to know:
+
+- **A facility** is a world index. Its type number is its position in `facilityTypes`, so that order matters.
+- **A traveller** is a citizen's row index.
+- **The activity decides the role,** and the role decides which capacity counts.
+- **Hours:** open from the opening time up to, but not including, the closing time. A closing time at or before
+  the opening time is on the next day.
+- **When a place closes,** the domain that owns the people inside must subscribe to `facilityClosed` and call
+  `leave` for each of them. Facilities never move anybody.
+- **`setFacilityOpen`** lasts until the next scheduled opening or closing. Places that are always open cannot be
+  closed.
+- **The schema converts nothing,** because the host checks a loaded pack against it a second time.
+
+The tests with the real host are in `packages/sim-host/test/facilities*.test.ts`, because a domain may not
+import `sim-host`.

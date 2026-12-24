@@ -2,21 +2,20 @@
  * The world of a run (ADR-031). The host builds it from the `core` data pack before any domain
  * registers, for fresh runs and restores alike; nothing else can supply one.
  */
+import { CORE_PACK_ID } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { buildDistrict, districtSchema } from '@cityscape/worldgen';
 
-/** The pack that holds the world. A run without it has no world. */
-export const CORE_PACK_ID = 'core';
 /**
  * Load the `core` pack with this schema. Each section's schema belongs to the package that uses it.
  * The type is written out because the inferred one names zod, which this package does not depend on.
  */
 export const corePackSchema: PackSchema<{ readonly facilityTypes: typeof facilityTypesSchema; readonly district: typeof districtSchema }> = definePackSchema({ facilityTypes: facilityTypesSchema, district: districtSchema });
 
-/** Builds the world of the `core` pack in `packs`, if there is one. Throws `KernelError` if it is invalid. */
+/** Builds the world of the `core` pack in `packs`. A run without that pack has no world. Throws `KernelError` if it is invalid. */
 export function buildWorld(packs: readonly LoadedPack<SectionSchemas>[]): WorldView | undefined {
   const pack = packs.find((p) => p.manifest.id === CORE_PACK_ID);
   if (pack === undefined) return undefined;

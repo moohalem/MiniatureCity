@@ -36,7 +36,7 @@ import {
 } from '@cityscape/protocol';
 import { simTime, type JsonValue } from '@cityscape/kernel';
 import { simConfigIdentity, type SimConfig } from './config.js';
-import type { DomainModule } from './domain.js';
+import type { DomainModule } from '@cityscape/contracts';
 import { PacedHost, type SaveSlots, type WallClock } from './host.js';
 import { SYSTEM_WALL_CLOCK } from './node-host.js';
 import { DETAIL_LEVELS, detailCheckpoint, minuteCheckpoint, type Checkpoint, type DetailLevel } from './run-record.js';

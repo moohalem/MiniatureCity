@@ -250,7 +250,7 @@ requires to fail.
 Every domain follows the same shape:
 
 ```ts
-// packages/<domain>/src/index.ts — the only public entry (contract: packages/sim-host/src/domain.ts)
+// packages/<domain>/src/index.ts — the only public entry (contract: packages/contracts/src/domain.ts)
 export interface DomainModule {
   readonly name: string;
   readonly order: number;                 // same-time order class

@@ -1,0 +1,7 @@
+/** The domains of a city run, in construction order. Modules serve one simulation, so call it for each. */
+import type { DomainModule } from '@cityscape/contracts';
+import { createFacilities } from '@cityscape/facilities';
+
+export function createCityModules(): DomainModule[] {
+  return [createFacilities()];
+}

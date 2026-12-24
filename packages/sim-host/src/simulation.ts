@@ -70,14 +70,29 @@ import {
   type StateHash,
   type ReadonlyDetMap,
 } from '@cityscape/kernel';
-import { defineDomains, HOUSEKEEPING_ORDER, KindRegistry, MAX_DOMAIN_ORDER, NAME_PATTERN, type DomainTable } from '@cityscape/contracts';
+import {
+  CORE_PACK_ID,
+  defineDomains,
+  HOUSEKEEPING_ORDER,
+  KindRegistry,
+  MAX_DOMAIN_ORDER,
+  NAME_PATTERN,
+  type DomainModule,
+  type DomainPorts,
+  type DomainScheduler,
+  type DomainTable,
+  type ExtraChunk,
+  type InvariantReport,
+  type MicroParticipant,
+  type PortGroup,
+  type RegisterContext,
+  type StoreViews,
+} from '@cityscape/contracts';
 import type { LoadedPack, SectionSchemas } from '@cityscape/data';
 import type { WorldView } from '@cityscape/world';
 import { HOST_COMMAND_KINDS } from '@cityscape/protocol';
 import { packRefs, simConfigText, validateSimConfig, type SimConfig } from './config.js';
-import type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InvariantReport, PortGroup, RegisterContext, StoreViews } from './domain.js';
-import type { MicroParticipant } from './micro.js';
-import { buildWorld, CORE_PACK_ID } from './world.js';
+import { buildWorld } from './world.js';
 
 /** Same-time passes per loop iteration before the rest of the instant continues (SIMULATION §3.3). */
 export const MAX_SAME_TIME_PASSES = 8;

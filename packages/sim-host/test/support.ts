@@ -92,3 +92,32 @@ export function createProbe(order = 10): Probe {
 
 export const every = (period: number): Duration => period as Duration;
 export const at = (t: number): SimTime => simTime(t);
+
+const SCRIPT_EVENTS = eventKinds('script', { step: 60_001 });
+
+export interface Script extends DomainModule {
+  /** `[time, what to do]`. Set before the run starts; for a restore, set the same list again. */
+  steps: [number, () => void][];
+}
+
+/**
+ * A test domain that runs functions inside its own event handler, where they may call the request ports
+ * of the domains in `requires`, as a real domain does. `register` takes those ports and subscribes.
+ */
+export function createScript(requires: readonly string[], register: (ctx: RegisterContext) => void): Script {
+  let start!: () => void;
+  const s: Script = {
+    name: 'script',
+    order: 50,
+    requires,
+    steps: [],
+    register(ctx) {
+      ctx.events(SCRIPT_EVENTS as never, (e: ScheduledEvent) => s.steps[e.target]?.[1]());
+      start = () => s.steps.forEach(([t], i) => ctx.scheduler.schedule(simTime(t), SCRIPT_EVENTS.ids.step, i));
+      register(ctx);
+    },
+    init: () => start(),
+    checkInvariants: () => [],
+  };
+  return s;
+}

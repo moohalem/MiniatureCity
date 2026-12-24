@@ -19,7 +19,7 @@ import { DetMap, err, ok, type Result } from '@cityscape/kernel';
 import { isHostCommand, validateCommand, type ProtocolError, type SpeedPreset } from '@cityscape/protocol';
 import { Pacer, type PacerOptions, type SliceResult } from './pacing.js';
 import { Simulation, type RestoreSimulationOptions, type SimTelemetry, type WallBudget } from './simulation.js';
-import type { DomainModule } from './domain.js';
+import type { DomainModule } from '@cityscape/contracts';
 
 /** Monotonic wall-clock milliseconds. */
 export interface WallClock {

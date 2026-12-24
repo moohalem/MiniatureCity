@@ -2,7 +2,7 @@
   "name": "@cityscape/facilities",
   "private": true,
   "type": "module",
-  "description": "L2 facilities domain. So far only the schema of the facilityTypes data-pack section (ADR-025); the domain arrives with Phase 1 PR 4.",
+  "description": "L2 facilities domain: opening hours, occupancy and admission of every building, and the schema of the facilityTypes data-pack section (ADR-025).",
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -12,6 +12,9 @@
   },
   "sideEffects": false,
   "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*",
     "zod": "4.6.7"
   }
 }
