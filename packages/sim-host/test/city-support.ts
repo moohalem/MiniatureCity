@@ -13,11 +13,11 @@ export const CORE_TEXT = readFileSync(new URL('../../../packs/core/pack.json', i
 export const loadCore = (text = CORE_TEXT) => unwrap(loadPack(text, corePackSchema));
 export type CorePack = ReturnType<typeof loadCore>;
 
-export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0): SimConfig =>
-  unwrap(validateSimConfig({ ...config(), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
+export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, seed = 1): SimConfig =>
+  unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, unknown> }; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -166,8 +166,8 @@ export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Param
 }
 
 /** The city with its real citizens. */
-export function createDistrict(pack: CorePack): City {
-  const city = build(pack, () => [], createCityModules(), (modules, opts) => createSimulation(pinned(pack), modules, opts));
+export function createDistrict(pack: CorePack, more: SimulationOptions = {}, startDayOfWeek = 0, seed = 1): City {
+  const city = build(pack, () => [], createCityModules(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek, seed), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
 export const restoreDistrict = (bytes: Uint8Array, pack: CorePack): Promise<City> => restoreCity(bytes, pack, () => [], createCityModules());

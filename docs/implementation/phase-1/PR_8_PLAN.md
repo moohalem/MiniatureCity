@@ -1,6 +1,6 @@
 # PR 8 implementation plan: a daily plan and hunger (M6)
 
-**Status:** in review. No code before the review and the owner's go.
+**Status:** approved. The plan was merged in #37, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M6 and PR table row 8; PHASE_1_ARCHITECTURE §6 and §8; ADR-034 (D5).
 
