@@ -504,7 +504,7 @@ Tests are proportional:
 | 6 | `citizens`: stores and household synthesis, hiring | S | citizens | 4, 5 | Every citizen housed; seats and positions within capacity; deterministic |
 | 7 | `mobility`: walking journeys and legs, hand-over, positions | M | mobility, facilities, sim-host | 4 | Scripted 100-traveller day with zero conservation errors |
 | 8 | `citizens`: needs, one wake-up, daily agenda | M | citizens | 6, 7 | Needs and agenda tests; one pending wake-up per citizen |
-| 9 | `citizens`: utility, HFSM, hand-over, purchases; first living day on foot | L | citizens | 8 | District walk day green on 3 seeds |
+| 9 | `citizens`: choices, hand-over, purchases; first living day on foot | L | citizens | 8 | District walk day green on 3 seeds |
 | 10 | `mobility`: one bus route with capacity, boarding and alighting | M | mobility | 9 | Rider conservation and capacity property tests; save/load with riders aboard |
 | 11 | `citizens`: mode choice and denied-boarding reaction; E2E district day | S | citizens | 10 | E2E district day green on 3 seeds |
 | 12 | Frame schema 2, map geometry, inspector queries | M | protocol, sim-host, mobility, facilities, citizens | 7 | Round-trip and fuzz tests; hash-neutral frames |
@@ -782,7 +782,7 @@ still `59587ac4`.
 
 ### 6.9 PR 8: a daily plan and hunger (M6)
 
-**Status:** in review.
+**Status:** merged. PR #40 was merged into `v3-development` on 2026-12-24 (`7c9da16`).
 
 **Scope delivered.** As in [PR_8_PLAN.md](PR_8_PLAN.md) (#37): the citizens plan their day at 03:00, get up, eat,
 relax and go to bed at home. `needs`, `activities` and `dayTemplates` are in `packs/core` 0.5.0. The golden district
