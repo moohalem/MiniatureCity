@@ -68,7 +68,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | --- | --- | --- | --- |
 | D1 Same process twice | district, 1 game day | PR | identical minute hashes |
 | D2 Two processes | district, 1 game day | PR | identical minute hashes (`verify --determinism`) |
-| D3 Save/load mid-run | district, saved at 08:17:23.456 (riders aboard) and at random instants | PR | minute hashes after load equal an uninterrupted run |
+| D3 Save/load mid-run | district, saved at 08:10:23.456 (riders aboard) and at random instants | PR | minute hashes after load equal an uninterrupted run |
 | D4 Command-log replay | district with `setFacilityOpen` | PR | replay equals the live run |
 | D5 Paced vs headless | district at 5×, 600× and headless | PR | identical hashes |
 | D6 Side channels | follow on/off, frames on/off, renderer restarted | PR | identical hashes |
