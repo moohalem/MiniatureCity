@@ -366,7 +366,7 @@ sequenceDiagram
   S->>C: wake(citizen) at departure time
   C->>M: options(citizen, office) [read port]
   M-->>C: [walk 22 min, walk+bus+walk 14 min]
-  C->>C: utility choice (keyed draw)
+  C->>C: take the faster way
   C->>M: start(citizen, office, bus) [request scope: mobility]
   M->>F: leave(citizen, home) [request scope: facilities]
   M-->>C: journey

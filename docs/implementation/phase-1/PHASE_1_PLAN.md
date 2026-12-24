@@ -381,9 +381,9 @@ Details: §6.1.
   - **Legs:** `wait` and `ride`.
   - **Denied boarding:** sends `boardingDenied`.
   - **Bus option:** `options(traveller, to)` compares all pairs of stops with the next departure.
-- **PR 11, mode choice in `citizens`.**
-  - The utility chooses between walking and walk + bus + walk.
-  - On denied boarding, the citizen chooses between waiting and walking.
+- **PR 11, mode choice in `citizens`** ([PR_11_PLAN.md](PR_11_PLAN.md)).
+  - Citizens take the bus if it gets them there sooner than walking.
+  - On denied boarding, they compare the two again from the stop.
   - The E2E test "district day".
 - **Dependencies.** PR 9.
 - **Out of scope.**
