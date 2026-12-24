@@ -56,7 +56,6 @@ listed here; GitHub is the source for them.
 | PR 11: citizens take the bus | `packages/citizens`, `packages/sim-host` | Implemented, tested and merged (#45) |
 | PR 12: questions for the map and the inspector | `packages/sim-host`, `packages/mobility`, `packages/citizens` | Implemented, tested and merged (#48) |
 | PR 13: the city in the browser: map and inspector | `apps/web`, `packages/sim-host` | Implemented and tested, in review |
-| Debug map and inspector | `apps/web` | Planned, not implemented |
 | `environment` and `presentation` | not created | Not built in Phase 1 (D1, D11; ADR-036) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
