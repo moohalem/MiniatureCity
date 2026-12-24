@@ -15,6 +15,8 @@ export type MobilityPorts = {
     options(traveller: number, to: number): { readonly walk: Duration; readonly bus?: Duration };
     /** Where a traveller on a journey is now, in metres; `undefined` if they are on none. */
     positionOf(traveller: number): { readonly x: number; readonly y: number } | undefined;
+    /** Every bus on the road, in metres, and the travellers aboard. `trip` is its number of the day. */
+    buses(): readonly { readonly trip: number; readonly x: number; readonly y: number; readonly riders: readonly number[] }[];
   };
   request: {
     /**

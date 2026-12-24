@@ -38,6 +38,8 @@ export interface Timetable {
   nextTrip(day: number, stop: number, after: number): number | undefined;
   /** The trip that starts after this one, on the same or the next day. */
   following(day: number, trip: number): { readonly day: number; readonly trip: number };
+  /** The trips that have started and have not reached the last stop yet. A bus that still stands at the first stop counts. */
+  onRoad(now: number): number[];
   /** Does every trip end on the day on which it starts? */
   readonly endsBeforeMidnight: boolean;
 }
@@ -61,6 +63,14 @@ export function createTimetable(bus: BusData, world: WorldView, startDayOfWeek: 
       return trip < trips ? trip : undefined;
     },
     following: (day, trip) => (trip + 1 < planOf(day).trips ? { day, trip: trip + 1 } : { day: day + 1, trip: 0 }),
+    onRoad: (now) => {
+      const day = Math.floor(now / DAY);
+      const { first, trips } = planOf(day);
+      return Array.from({ length: trips }, (_, trip) => trip).filter((trip) => {
+        const since = now - day * DAY - first - trip * headway;
+        return since >= 0 && since < offsets.at(-1)!;
+      });
+    },
     endsBeforeMidnight: [weekday, weekend].every(({ first, trips }) => first + (trips - 1) * headway + offsets.at(-1)! < DAY),
   };
 }

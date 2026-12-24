@@ -1,6 +1,6 @@
 # PR 12 implementation plan: what the browser can ask (M8)
 
-**Status:** in review. The code starts when this plan is reviewed and merged.
+**Status:** approved. The plan was merged in #46. Its code is covered by the owner's go of 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M8 and PR table row 12; PHASE_1_ARCHITECTURE §12; ADR-036.
 
