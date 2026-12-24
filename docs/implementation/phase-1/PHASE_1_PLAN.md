@@ -789,3 +789,19 @@ relax and go to bed at home. `needs`, `activities` and `dayTemplates` are in `pa
 hash is still `59587ac4`.
 
 **Clarifications.** None.
+
+### 6.10 PR 9: the first living day on foot (M6)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_9_PLAN.md](PR_9_PLAN.md) (#39): the citizens walk to work and school, choose where to
+eat and shop, pay, and come home. `portions` and `choice` are new in `packs/core` 0.6.0. The golden district hash is
+still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P9-1 | Candidates for a meal, for people who work at the café | Every open place where the person is not inside already | During their working hours, also not the café itself | Otherwise, on the way to work, the café would be a candidate twice: with their own food, and as a guest. On arrival, the two could not be told apart |
+| P9-2 | E8, groceries by 20:00 | In the district walk day | In the district week, on every day | On the first Monday, no household is short of food at 16:00 |
+| P9-3 | Ownership audit in the test of saving and loading at breakfast (PR 8) | On for the whole run | On for the restored run, from 07:15 | Too slow for 100 people in CI since they go out. The small district keeps it on from 00:00 until after lunch |

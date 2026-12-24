@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.5.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.6.0", "title": "Core district" },
   "sections": {
     "facilityTypes": [
       {"id": "apartments", "hours": "always",
@@ -41,8 +41,14 @@
     "activities": {
       "sleep": {"hunger": -15},
       "relax": {"hunger": -32},
-      "eat": {"hunger": 400, "minutes": 30}
+      "eat": {"hunger": 500, "minutes": 30},
+      "work": {"hunger": -36},
+      "study": {"hunger": -36},
+      "shop": {"hunger": -36, "minutes": 30},
+      "walk": {"hunger": -36}
     },
+    "portions": {"start": 5, "low": 3, "purchase": 20},
+    "choice": {"walkMinutes": 10, "budgetPercent": 10},
     "dayTemplates": {
       "getUp": {"adult": "07:30", "student": "07:30", "retiree": "07:00"},
       "bedtime": {"adult": "22:30", "student": "22:00", "retiree": "22:00"},

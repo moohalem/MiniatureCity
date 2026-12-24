@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `7c9da16`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `251eb3d`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -16,13 +16,13 @@ the Technical Director.
   (`facilities`, the first city domain) is merged (#30). PR 5
   (`economy`) is merged (#33). PR 6 (`citizens`) is merged (#36).
   PR 7 (`mobility`, walking) is merged (#38). PR 8 (`citizens`: a daily plan and hunger) is merged (#40).
-  The PR 9 plan (the first living day on foot) is in review.
+  PR 9 (the first living day on foot) is implemented and in review.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `7c9da16` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34), PR 6 (#36), the PR 7 plan (#35), PR 7 (#38), the PR 8 plan (#37) and PR 8 (#40) |
+| `v3-development` (default branch) | `251eb3d` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34), PR 6 (#36), the PR 7 plan (#35), PR 7 (#38), the PR 8 plan (#37), PR 8 (#40) and the PR 9 plan (#39) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -48,6 +48,7 @@ listed here; GitHub is the source for them.
 | PR 6: households, homes, school seats, jobs | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#36) |
 | PR 7: walking routes, journeys, arriving and entering | `packages/mobility`, `packages/facilities`, `packages/sim-host` | Implemented, tested and merged (#38) |
 | PR 8: hunger, one wake-up, daily plan | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#40) |
+| PR 9: going out, choices, purchases | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented and tested, in review |
 | Phase 1 domain: `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
@@ -79,7 +80,7 @@ listed here; GitHub is the source for them.
 | 6 | M4 People | `citizens`: stores, household synthesis, hiring | 4, 5 | Merged (#36) |
 | 7 | M5 Walking | `mobility`: walking journeys and legs | 4 | Merged (#38) |
 | 8 | M6 First living day | `citizens`: hunger, one wake-up, daily plan | 6, 7 | Merged (#40) |
-| 9 | M6 First living day | `citizens`: choices, purchases; day on foot | 8 | Plan in review ([PR_9_PLAN.md](PR_9_PLAN.md)) |
+| 9 | M6 First living day | `citizens`: choices, purchases; day on foot | 8 | Implemented, in review |
 | 10 | M7 Bus | `mobility`: one bus route | 9 | Planned, not implemented |
 | 11 | M7 Bus | `citizens`: mode choice; E2E district day | 10 | Planned, not implemented |
 | 12 | M8 Visibility | Frame schema 2, map geometry, inspector queries | 7 | Planned, not implemented |
@@ -88,8 +89,8 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review the PR 9 plan (the first living day on foot).
-2. **Owner:** decide on the start of the PR 9 code.
+1. **Technical Director:** review the PR 9 code (the first living day on foot).
+2. **After the merge:** the PR 10 code, once its plan is approved and the owner gives the go.
 
 ## 5. Discrepancies between docs, code and CI
 

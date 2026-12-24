@@ -6,13 +6,14 @@ import type { LifeStage } from './households.js';
 const percentage = z.int().min(0).max(100);
 export const needsSchema = z.strictObject({ hunger: z.strictObject({ start: percentage, urgent: percentage }) });
 
-/** What people do at home, in the order of their stored numbers. */
-export const ACTIVITIES = Object.freeze(['sleep', 'relax', 'eat'] as const);
+/** What people do, in the order of their stored numbers. `walk` is every journey. */
+export const ACTIVITIES = Object.freeze(['sleep', 'relax', 'eat', 'work', 'study', 'shop', 'walk'] as const);
 export type Activity = (typeof ACTIVITIES)[number];
 const minutes = z.int().min(0);
 /** `hunger` is the rate, in billionths per ms. */
 const activity = z.strictObject({ hunger: z.int() });
-export const activitiesSchema = z.strictObject({ sleep: activity, relax: activity, eat: activity.extend({ minutes: minutes.min(1) }) });
+const timedActivity = activity.extend({ minutes: minutes.min(1) });
+export const activitiesSchema = z.strictObject({ sleep: activity, relax: activity, eat: timedActivity, work: activity, study: activity, shop: timedActivity, walk: activity });
 
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'must be a time from "00:00" to "23:59"');
 const byStage = z.strictObject({ adult: time, student: time, retiree: time });
@@ -35,10 +36,13 @@ export const dayTemplatesSchema = z.strictObject({
 });
 export type DayTemplates = z.output<typeof dayTemplatesSchema>;
 
-const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR + Number(hhmm.slice(3)) * MINUTE;
+export const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR + Number(hhmm.slice(3)) * MINUTE;
 
-/** Which random number of the day `random` returns. The numbers are part of the random key: never reuse one. */
-export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2 });
+/**
+ * Which random number of the day `random` returns. The numbers are part of the random key: never reuse one.
+ * `place` is the first of 48, one for each half hour, for choosing a place.
+ */
+export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, place: 16 });
 
 /** Times in ms since the start of the run. */
 export interface DayPlan {

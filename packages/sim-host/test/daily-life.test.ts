@@ -1,27 +1,15 @@
-/** The citizens' days in the real host: planning, getting up, eating and going to bed (Phase 1 PR 8). */
-import { ACTIVITIES, LIFE_STAGES, type Activity, type LifeStage } from '@cityscape/citizens';
+/** The citizens' days in the real host: planning, getting up, eating and going to bed (Phase 1 PR 8 and PR 9). */
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, editedCore, loadCore, restoreDistrict, walkTimes, type City } from './city-support.js';
+import { clock, createDistrict, editedCore, loadCore, restoreDistrict, type City } from './city-support.js';
+import { activityOf, cell, dutyOf, follow, goalOf, homeOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
 const core = loadCore();
-const { dayTemplates, district, facilityTypes } = core.sections;
-const PEOPLE = Array.from({ length: 100 }, (_, i) => i);
-const msOfDay = (hhmm: string): number => Number(hhmm.split(':')[0]) * HOUR + Number(hhmm.split(':')[1]) * MINUTE;
-
-const cell = ({ stores }: City, citizen: number, column: string): number => stores.table('citizen').col(column as never).get(citizen);
-const activityOf = (city: City, citizen: number): Activity => ACTIVITIES[cell(city, citizen, 'activity')]!;
-const stageOf = (city: City, citizen: number): LifeStage => LIFE_STAGES[cell(city, citizen, 'stage')]!;
-const homeOf = (city: City, citizen: number): number => city.stores.table('household').col('home' as never).get(cell(city, citizen, 'household'));
-/** Work or school: the walk to it, and when it starts. */
-function dutyOf(city: City, citizen: number): { walk: number; starts: number } | undefined {
-  const work = city.economy.read.positionOf(citizen)?.facility;
-  const place = work ?? cell(city, citizen, 'school') - 1;
-  if (place < 0) return undefined;
-  return { walk: walkTimes(core)[homeOf(city, citizen)]![place]!, starts: msOfDay(work === undefined ? dayTemplates.study[0] : dayTemplates.work[district.facilities[place]!.type]![0]) };
-}
+/** Without the ownership audit, which is too slow for 100 people in CI. A restored run and the small district of `living-day.test.ts` keep it on. */
+const FAST = { audit: 'off' } as const;
+const { dayTemplates, facilityTypes } = core.sections;
 
 describe('the core pack', () => {
   it('has working and school hours within the opening hours, for everybody who comes early too', () => {
@@ -38,34 +26,49 @@ describe('the core pack', () => {
   });
 });
 
-describe('a week at home', () => {
-  /** What each citizen did, in order: `[since, activity]`. */
-  const done = PEOPLE.map((): [number, Activity][] => []);
-  // Without the ownership audit, which is too slow for days of 100 people. The test of saving and loading keeps it on.
-  const city = createDistrict(core, { audit: 'off' });
+describe('a week', () => {
+  let done: Step[][] = [];
+  /** `[day, household]` for those with too little food at 16:00. */
+  const short: [number, number][] = [];
+  const city = createDistrict(core, FAST);
 
-  it('has everybody asleep at 05:00, always at home, and with exactly one wake-up', () => {
+  it('has everybody asleep at 05:00 on Monday, and always with exactly one wake-up', () => {
     const events = city.sim.pendingEvents;
-    for (let minute = 0; minute <= 7 * 24 * 60; minute++) {
-      // The run checks the invariants every minute, so each stored wake-up is pending.
-      city.sim.advanceTo(simTime(minute * MINUTE));
-      const wrong = PEOPLE.filter((c) => city.facilities.read.placeOf(c) !== homeOf(city, c));
-      if (minute === 5 * 60) wrong.push(...PEOPLE.filter((c) => activityOf(city, c) !== 'sleep'));
-      if (wrong.length > 0 || city.sim.pendingEvents !== events) expect([minute, wrong, city.sim.pendingEvents]).toEqual([minute, [], events]);
-      for (const c of PEOPLE) {
-        const [since, activity] = [cell(city, c, 'since'), activityOf(city, c)];
-        const last = done[c]!.at(-1);
-        if (last?.[0] !== since || last[1] !== activity) done[c]!.push([since, activity]);
+    const members = Array.from({ length: 40 }, (_, h) => PEOPLE.filter((c) => cell(city, c, 'household') === h).length);
+    done = follow(city, 7 * 24 * 60, (minute) => {
+      if (minute === 5 * 60) expect(PEOPLE.filter((c) => activityOf(city, c) !== 'sleep' || city.facilities.read.placeOf(c) !== homeOf(city, c))).toEqual([]);
+      if (minute % (24 * 60) === 16 * 60) {
+        members.forEach((n, h) => {
+          if (city.stores.table('household').col('portions' as never).get(h) < core.sections.portions.low * n) short.push([Math.floor(minute / (24 * 60)), h]);
+        });
       }
-    }
+      // At most one member of a household gets groceries.
+      const shoppers = PEOPLE.filter((c) => activityOf(city, c) === 'shop' || (activityOf(city, c) === 'walk' && goalOf(city, c) === 'shop')).map((c) => cell(city, c, 'household'));
+      if (new Set(shoppers).size < shoppers.length) throw new Error(`two members of a household shop at minute ${minute}`);
+      // The run checks the invariants every minute, so each stored wake-up is pending. Walks have an event too.
+      const walking = PEOPLE.filter((c) => activityOf(city, c) === 'walk').length;
+      if (city.sim.pendingEvents !== events + walking) expect([minute, city.sim.pendingEvents]).toEqual([minute, events + walking]);
+    });
   }, SLOW);
+
+  it('has work and school only from Monday to Friday', () => {
+    const days = done.flatMap((life) => life.filter(({ activity }) => activity === 'work' || activity === 'study').map(({ since }) => Math.floor(since / DAY)));
+    expect([...new Set(days)].sort()).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('brings groceries by 20:00 to every household that is short of food at 16:00 (E8)', () => {
+    const firstHousehold = 1 + core.sections.district.facilities.length;
+    const bought = city.postings().filter(({ reason, amount }) => reason === 'purchase' && amount === core.sections.economy.prices['shop']);
+    expect(short.length).toBeGreaterThan(5);
+    expect(short.filter(([day, h]) => !bought.some(({ time, from }) => from === firstHousehold + h && time >= clock(day, 16) && time < clock(day, 20)))).toEqual([]);
+  });
 
   it('has at least two meals a day, and nights of 6 to 10 hours', () => {
     for (const life of done) {
-      const meals = Array.from({ length: 7 }, (_, day) => life.filter(([since, activity]) => activity === 'eat' && Math.floor(since / DAY) === day).length);
+      const meals = Array.from({ length: 7 }, (_, day) => life.filter(({ since, activity }) => activity === 'eat' && Math.floor(since / DAY) === day).length);
       expect(Math.min(...meals)).toBeGreaterThanOrEqual(2);
       // Neither the first night, which starts at midnight, nor the one that is still running.
-      const nights = life.flatMap(([since, activity], i) => (activity === 'sleep' && i > 0 && i + 1 < life.length ? [(life[i + 1]![0] - since) / HOUR] : []));
+      const nights = life.flatMap(({ since, activity }, i) => (activity === 'sleep' && i > 0 && i + 1 < life.length ? [(life[i + 1]!.since - since) / HOUR] : []));
       expect(nights).toHaveLength(6);
       expect(Math.min(...nights)).toBeGreaterThanOrEqual(6);
       expect(Math.max(...nights)).toBeLessThanOrEqual(10);
@@ -74,9 +77,9 @@ describe('a week at home', () => {
 
   it('starts in time for work and school from Monday to Friday, and by the template on other days', () => {
     for (const c of PEOPLE) {
-      const duty = dutyOf(city, c);
+      const duty = dutyOf(core, city, c);
       const life = done[c]!;
-      const mornings = life.filter((_, i) => life[i - 1]?.[1] === 'sleep').map(([since]) => since);
+      const mornings = life.filter((_, i) => life[i - 1]?.activity === 'sleep').map(({ since }) => since);
       expect(mornings).toHaveLength(7);
       mornings.forEach((up, day) => {
         const [latest, range] =
@@ -95,13 +98,13 @@ describe('the plan of the day', () => {
   const leaving = (city: City): number[] => (city.sim.advanceTo(simTime(clock(0, 3))), PEOPLE.map((c) => cell(city, c, 'leave')));
 
   it('has work and school only on a weekday, also when the run starts on another day', () => {
-    const friday = createDistrict(core, {}, 4);
+    const friday = createDistrict(core, FAST, 4);
     expect(leaving(friday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => stageOf(friday, c) !== 'retiree'));
-    expect(leaving(createDistrict(core, {}, 5))).toEqual(PEOPLE.map(() => 0));
+    expect(leaving(createDistrict(core, FAST, 5))).toEqual(PEOPLE.map(() => 0));
   });
 
   it('differs with the seed, but the people do not', () => {
-    const [a, b, other] = [createDistrict(core), createDistrict(core), createDistrict(core, {}, 0, 2)];
+    const [a, b, other] = [createDistrict(core, FAST), createDistrict(core, FAST), createDistrict(core, FAST, 0, 2)];
     const who = (city: City): number[][] => PEOPLE.map((c) => ['household', 'stage', 'school', 'hunger'].map((column) => cell(city, c, column)));
     expect(who(other)).toEqual(who(a));
     const [first, second] = [leaving(a), leaving(other)];
@@ -119,9 +122,9 @@ it('does not start when somebody works where no working hours are defined', () =
 
 it('continues after a save and load in the middle of a meal exactly like an uninterrupted run', async () => {
   const until = simTime(clock(0, 9));
-  const whole = createDistrict(core);
+  const whole = createDistrict(core, FAST);
   whole.sim.advanceTo(until);
-  const first = createDistrict(core);
+  const first = createDistrict(core, FAST);
   first.sim.advanceTo(simTime(clock(0, 7, 15) + 1234));
   expect(PEOPLE.filter((c) => activityOf(first, c) === 'eat').length).toBeGreaterThan(10);
   const rest = await restoreDistrict(await first.sim.save(), core);
