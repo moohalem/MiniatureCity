@@ -5,8 +5,7 @@
 **Spec:** PHASE_1_PLAN M8 and PR table row 13; PHASE_1_ARCHITECTURE §12.2; ADR-036; F10 and PF2 of
 PHASE_1_COMPLETION.
 
-**Written against** `v3-development` at `bc87c87`, with the PR 12 plan merged. To be checked against the PR 12 code
-before merging.
+**Written against** `v3-development` at `812fa64`, with PR 12 merged.
 
 ## 1. Goal
 
@@ -83,7 +82,9 @@ still open**.
 
 ## 6. Known limits
 
-- **People inside a building** can only be selected by their number.
+- **People inside a building** can only be selected by their number. So can most people who wait at the same stop, because
+  they share one point.
+- **The route is drawn as a loop,** but a bus disappears at the last stop, where its trip ends.
 - **At 600×,** people jump about ten game seconds from one picture to the next.
 
 ## 7. Not included

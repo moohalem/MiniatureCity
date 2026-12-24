@@ -814,7 +814,7 @@ golden district hash is still `59587ac4`.
 
 ### 6.13 PR 12: what the browser can ask (M8)
 
-**Status:** in review.
+**Status:** merged. PR #48 was merged into `v3-development` on 2026-12-24 (`812fa64`).
 
 **Scope delivered.** As in [PR_12_PLAN.md](PR_12_PLAN.md) (#46): the questions `city.map`, `city.now` and
 `city.citizen`, answered from the read ports of the domains. The channel, the frame and their versions are unchanged.
