@@ -62,8 +62,9 @@ flowchart LR
 - **Performance.** `hash-50k` and `snapshot-50k` within 5% of the M1 Pro reference (container
   comparison only; a branch on NaN per value is cheap).
 - **Risks.** Hidden hot-path slowdown in hashing; measured in the PR.
-- **Status.** Implemented in PR #15 (O2 and O3, the owner chose O3 = reject `-0` on
-  2026-12-19); in review, not merged. Scope, clarifications and measurements: §6.1.
+- **Status.** **Complete.** PR #15 (O2 and O3, the owner chose O3 = reject `-0` on
+  2026-12-19) was merged by the owner on 2026-12-24 (merge `938f0ff`). The M1 Pro gate is met.
+  Scope, clarifications and measurements: §6.1.
 
 ### M1 Host contract: ports and request scopes
 
@@ -303,7 +304,7 @@ clarifications" section like Phase 0's §9.x for anything the plan did not say.
 
 | PR | Title | Size | Packages | Depends on | Completion criteria |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Kernel: canonical NaN in f64 hashing/snapshots (O2), optional `-0` rejection (O3) — **implemented in PR #15, in review (§6.1)** | S | kernel | — | NaN bit patterns hash and snapshot identically; golden unchanged; Phase 0 suite green |
+| 0 | Kernel: canonical NaN in f64 hashing/snapshots (O2), optional `-0` rejection (O3) — **merged in PR #15, 2026-12-24 (§6.1)** | S | kernel | — | NaN bit patterns hash and snapshot identically; golden unchanged; Phase 0 suite green |
 | 1 | Host: ports and request scopes under the ownership audit | M | kernel (audit), sim-host, testkit | 0 | ADR-032 tests; ARCHITECTURE §6/§7.2 describe the implemented contract |
 | 2 | `world`: definition types, CSR graphs, indexes, validation, hash, serialization | L | world | — | Property tests; golden hash of a hand-built test world; no dependency on anything but kernel |
 | 3 | `worldgen` district builder, `packs/core` v0, host world lifecycle, `inspect --world` | L | worldgen, sim-host, headless, depcruise | 1, 2 | Golden district hashes Node + Chromium; save/load with world; `worldgen → data` allowed, `world → data` still forbidden |
@@ -404,8 +405,9 @@ only when its status says merged.
 
 ### 6.1 PR 0: kernel determinism hardening (O2, O3)
 
-**Status:** implemented on `claude/project-thread-rtajql`, PR #15 against `v3-development`; in
-review, not merged. No later PR has started.
+**Status:** merged. PR #15 was merged into `v3-development` by the owner on 2026-12-24 (merge
+commit `938f0ff`, head `7eb5374`), after the Technical Director's review and the owner's M1 Pro
+benchmark. No later PR has started.
 
 **Scope delivered.**
 
