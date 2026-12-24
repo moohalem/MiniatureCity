@@ -17,7 +17,7 @@ Phase 1 is complete only when:
 | F1 | One district (~100 citizens) is built from the authored template, validated and hashed | Golden world hash (Node, Chromium); world tests |
 | F2 | Households from templates live in residences. Students aged 11+ have school seats, workers have positions, and households have starting savings | Synthesis tests |
 | F3 | Citizens plan a daily agenda of sleep and obligations, and decide meals, shopping and free time at decision points | Agenda and utility tests; E2E E1–E8 |
-| F4 | Citizens choose activities, places and modes (walk, or walk+bus+walk) with the utility and keyed randomness | E2E E5 |
+| F4 | Citizens choose places with the utility and keyed randomness, and the faster way there: walk, or walk+bus+walk | E2E E5 |
 | F5 | Every trip is a mobility journey with legs. The hand-over with facilities is two-phase, and nobody teleports | Conservation property test; E2E E11 |
 | F6 | Facilities enforce capacity and opening hours, and refuse with reasons. Citizens react to refusals | Facilities tests; closed-shop test |
 | F7 | One bus route runs a headway timetable with a fixed dwell, FIFO boarding, alighting, capacity and denied boarding. Citizens react to denials | Bus tests; small-capacity test |

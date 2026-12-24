@@ -57,7 +57,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | P3 Ledger conservation (A7-1) | random postings, including refusals | the sum of all balances is constant; per-account totals equal the postings |
 | P4 Bus riders | random boarding demand and capacities | riders conserved across stops; boarded ≤ capacity; FIFO respected |
 | P5 Needs | random rates and thresholds | the computed crossing time is the first millisecond at or past the threshold |
-| P6 Wake-up discipline | random event sequences in the citizens tests | every non-travelling citizen has exactly one pending wake-up; travelling citizens have none |
+| P6 Wake-up discipline | random event sequences in the citizens tests | every citizen has exactly one pending wake-up; for a travelling citizen it is the 03:00 plan |
 | P7 Snapshot | save at random instants of random runs | restore + continue = an uninterrupted run (minute hashes) |
 
 ---
@@ -104,7 +104,7 @@ district workload.
 | E2 | 05:00–09:00 | ≥ 90% of employed citizens start a journey from home to their workplace. No citizen starts a journey before its planning time. |
 | E3 | shift start + 15 min | ≥ 95% of employed citizens are at their workplace (citizen locations). |
 | E4 | 08:45 | Every enrolled student is at school. School occupancy ≤ capacity at every minute. |
-| E5 | 06:30–09:30 | ≥ 1 citizen chooses walk+bus+walk, and ≥ 1 chooses walking for a trip of similar length. |
+| E5 | 06:30–09:30 | ≥ 1 citizen takes walk+bus+walk, and ≥ 1 walks a trip of similar length. |
 | E6 | whole day | Every bus trip completes its route. Riders are empty at the last stop. Boarded ≤ capacity at every stop. |
 | E7 | 11:30–14:00 | ≥ 60% of working citizens eat within the lunch window. |
 | E8 | 16:00–20:00 | Every household whose supplies are below the shopping threshold at 16:00 completes a grocery purchase by 20:00, or has a recorded refusal and alternative. |
@@ -118,7 +118,7 @@ district workload.
 
 | Test | Purpose | Key assertions |
 | --- | --- | --- |
-| District walk day (PR 9) | E2E with the bus disabled | E1–E4, E7, E9–E12 |
+| District walk day (PR 9) | E2E before the bus; from PR 11 it is the day of §5.1 | E1–E4, E7, E9–E12; from PR 11 also E5 and E6 |
 | District week (nightly) | 7 days, including the weekend | E8 on every day; no work or school on Sat/Sun; wages paid weekly; balances within bands |
 | Bus capacity | Bus capacity 8 | ≥ 1 `boardingDenied`; the affected citizens re-decide in the same instant |
 | Shop closed | `setFacilityOpen{grocery A, false}` at 15:00 | Shoppers refused at A go to another shop or go home; nobody is inside A after 15:00 |

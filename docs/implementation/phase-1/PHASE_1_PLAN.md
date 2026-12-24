@@ -381,9 +381,9 @@ Details: §6.1.
   - **Legs:** `wait` and `ride`.
   - **Denied boarding:** sends `boardingDenied`.
   - **Bus option:** `options(traveller, to)` compares all pairs of stops with the next departure.
-- **PR 11, mode choice in `citizens`.**
-  - The utility chooses between walking and walk + bus + walk.
-  - On denied boarding, the citizen chooses between waiting and walking.
+- **PR 11, mode choice in `citizens`** ([PR_11_PLAN.md](PR_11_PLAN.md)).
+  - Citizens take the bus if it gets them there sooner than walking.
+  - On denied boarding, they compare the two again from the stop.
   - The E2E test "district day".
 - **Dependencies.** PR 9.
 - **Out of scope.**
@@ -804,7 +804,7 @@ still `59587ac4`.
 
 ### 6.11 PR 10: one bus route (M7)
 
-**Status:** in review.
+**Status:** merged. PR #44 was merged into `v3-development` on 2026-12-24 (`55cf9e6`).
 
 **Scope delivered.** As in [PR_10_PLAN.md](PR_10_PLAN.md) (#41): a bus drives the route by a timetable, and a
 traveller can walk to a stop, wait, ride and walk on. A full bus leaves people behind. `bus` is new in `packs/core`
