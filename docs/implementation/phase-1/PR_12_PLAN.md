@@ -75,7 +75,8 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
 ## 6. Corrections to the approved docs
 
-Made in the same PR as this plan. The first two rows change ADR-036, which is **the owner's decision and still open**.
+Made in the same PR as this plan. The first row changes ADR-036. The owner accepted it on
+2026-12-24. The other rows follow from it.
 
 | Was | Now | Why |
 | --- | --- | --- |

@@ -344,9 +344,10 @@ Phase 1 travel times are deterministic functions of the world and the timetable.
 
 ## ADR-036 Simulation-to-client contract for Phase 1
 
-**Status.** Accepted by the owner on 2026-12-24 in the revised form (scope review D8). The change
-from binary frame sections to questions was proposed with the PR 12 plan and waits for the owner's
-answer.
+**Status.** Accepted by the owner on 2026-12-24 in the revised form (scope review D8). On the
+same day the owner accepted that the page asks for what it draws, and that the binary format waits
+for the 3D view (#46). The other differences follow from that and are listed in
+[PR_12_PLAN.md](PR_12_PLAN.md) §6.
 
 **Problem.** Phase 1 must be visible and inspectable without rendering shaping the simulation.
 Frames carry only a header (G5), and queries are host-only (G4).
