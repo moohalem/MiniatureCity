@@ -63,8 +63,8 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
 ## 4. Corrections to the approved docs
 
-Made in the same PR as this plan. The first row changes how citizens choose, so it needs the owner's word before the
-merge.
+Made in the same PR as this plan. The first row changes how citizens choose. The owner accepted it on
+2026-12-24.
 
 | Was | Now | Why |
 | --- | --- | --- |
