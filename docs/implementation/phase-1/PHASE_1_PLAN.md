@@ -439,12 +439,11 @@ Details: §6.1.
 ### M9 Validation and report (PR 14)
 
 - **Scope.**
-  - `run` and `verify` accept the district.
+  - `run`, `verify` and `probe` accept the district.
   - The Chrome determinism harness gets a district workload.
-  - **CI tiers:**
-    - per PR: the district, 1 game day, 2 processes, save and load;
-    - nightly: the district, 7 game days, and Chrome for 1 game day.
-  - Bench suite `g1s` (§5), with the M1 Pro reference procedure.
+  - **CI, on every PR:** the district for 7 game days in 2 processes, with save and load, and Chrome
+    for 1 game day. No nightly job is added.
+  - The `g1s` benches (§5), in the reference run on the M1 Pro.
   - `docs/implementation/PHASE_1_REPORT.md`.
 - **Dependencies.** PR 11 and PR 13.
 - **Acceptance.** PHASE_1_COMPLETION as amended by the review (§6 there).
@@ -561,7 +560,6 @@ will be resubmitted with the simplified answers from the review (§3, ADR-032).
 | `g1s-day-100` | district, 1 game day, canonical | ≤ 0.5 s | Mandatory |
 | `g1s-week-100` | district, 7 game days | ≤ 3 s | Mandatory |
 | `g1s-snapshot-100` | district save / load | reported | Informational |
-| `g1s-decision` | utility decision cost, p95 | ≤ 40 µs | Aspirational (reported) |
 
 1k and 10k gates (old `g1s-day-1k`, `g1s-day-10k`, `g1s-snapshot-10k`, `g1s-memory-10k`) move
 to the world-generation phase (review decision D2).

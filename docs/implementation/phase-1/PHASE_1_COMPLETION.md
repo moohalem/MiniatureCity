@@ -6,7 +6,8 @@ Phase 1 is complete only when:
 
 - every item in §§1–4 is true on a merged commit of `v3-development`;
 - the evidence is recorded in `docs/implementation/PHASE_1_REPORT.md` (PR 14);
-- a post-merge audit like Phase 0's confirms it.
+- the reviewer has checked every row of that report before it was merged, and the first nightly run on
+  the merged commit is green.
 
 ---
 
@@ -45,8 +46,8 @@ Phase 1 is complete only when:
 | # | Requirement |
 | --- | --- |
 | T1 | Unit tests and the property tests of PHASE_1_VALIDATION §3; ≥ 90% line coverage per new package (Phase 0 rule) |
-| T2 | Determinism tests of PHASE_1_VALIDATION §4 green: the PR tier on every PR, the nightly tier on the final commit |
-| T3 | The E2E "district day" test (PHASE_1_VALIDATION §5.1) green on 3 seeds; the 7-day test nightly |
+| T2 | Determinism tests of PHASE_1_VALIDATION §4 green on every PR; D11 also in the nightly run on macOS |
+| T3 | The E2E "district day" test (PHASE_1_VALIDATION §5.1) green on 3 seeds; the 7-day tests on every PR |
 | T4 | Snapshot tests of PHASE_1_VALIDATION §7 green, including saves with riders aboard |
 | T5 | Browser smoke green |
 | T6 | All Phase 0 tests, checks and benchmarks still green (the toy domain remains the kernel fixture) |
@@ -57,7 +58,7 @@ Phase 1 is complete only when:
 | --- | --- | --- |
 | PF1 | `g1s-day-100` ≤ 0.5 s; `g1s-week-100` ≤ 3 s | Mandatory |
 | PF2 | Browser, district at 600×: achieved speed ≥ 95% of requested | Mandatory |
-| PF3 | Decision p95 ≤ 40 µs; snapshot save and load at district size; main-thread long tasks | Reported |
+| PF3 | Snapshot save and load at district size; main-thread long tasks | Reported |
 
 The numbers are targets [T] from estimates and Phase 0 measurements, and become [M] in the report.
 A mandatory miss is reported with a proposed fallback for the owner's decision.
