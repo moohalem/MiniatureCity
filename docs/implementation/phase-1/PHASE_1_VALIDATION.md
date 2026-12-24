@@ -159,6 +159,13 @@ G0:
 
 **Reference.** The owner runs the M1 Pro reference in PR 14.
 
+**Open future validation question: a scaling checkpoint (D2).** Phase 1 measures only the
+100-citizen district; 1k/10k replication, scenarios and gates moved to the world-generation phase.
+Scalability awareness stays an explicit question: which smallest useful synthetic scaling
+checkpoint to run beyond the district. It is decided once the first complete simulation exists
+(after PR 11), without building a generator or a new benchmark framework now. It is not a Phase 1
+gate.
+
 ---
 
 ## 8. Headless versus browser equivalence

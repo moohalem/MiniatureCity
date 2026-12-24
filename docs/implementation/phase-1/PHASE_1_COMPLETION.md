@@ -101,6 +101,7 @@ The full list, with target phases, is in PHASE_1_ARCHITECTURE §3.2. In short:
 | --- | --- | --- |
 | O4 | ADR-001…029: Proposed or Accepted. Phase 1 builds on parts of them as listed in PHASE_1_SCOPE_REVIEW §3 | Not blocking; the owner's choice |
 | Q2 | Review cadence: one PR at a time, or parallel reviews (PR 2 with 1; PR 4, 5, 7; PR 12–13 with 8–11) | Not blocking |
+| Q5 | Smallest useful synthetic scaling checkpoint beyond the 100-citizen district (D2; VALIDATION §7) | Not a Phase 1 gate; decided once the first complete simulation exists |
 
 Product questions U1–U7 are not needed for Phase 1.
 

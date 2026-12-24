@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `5be6f3f`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `915db90`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -17,12 +17,12 @@ the Technical Director.
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `5be6f3f` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17) and the ADR-032 acceptance (#18) |
+| `v3-development` (default branch) | `915db90` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18) and the ADR review and scope reduction (#20) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
-There is no version field in `package.json`; tags carry the version. There are no other open pull
-requests.
+There is no version field in `package.json`; tags carry the version. Open pull requests are not
+listed here; GitHub is the source for them.
 
 ## 2. Implementation status
 
@@ -35,7 +35,7 @@ requests.
 | Toy domain, synthetic stores, integration tests | `packages/testkit` | Implemented and tested (test-only) |
 | Headless CLI and browser shell | `apps/headless`, `apps/web` | Implemented and tested |
 | Benchmarks, determinism tools, guard-rail fixtures, lint and dependency rules | `tools/*` | Implemented and tested |
-| Phase 1 domains: `world`, `worldgen`, `environment`, `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented |
+| Phase 1 domains: `world`, `worldgen`, `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
 **Evidence:**
@@ -106,6 +106,7 @@ written; the owner created `v3.0.0-alpha.0` afterwards.
 | Q2 | Review cadence: one PR at a time, or parallel reviews (PR 2 with 1; PR 4, 5, 7; PR 12–13 with 8–11)? | Owner | Sequencing only |
 | Q3 | Investigate the RNG battery failure (D9) as a separate small PR, or accept it as a known nightly risk? | Technical Director | Nothing in Phase 1 directly |
 | Q4 | Commit the first CI-runner benchmark baseline (D8, O6), and mark ungated nights (O5)? | Owner | Nightly regression detection |
+| Q5 | Which larger synthetic scaling checkpoint, if any, to run beyond the 100-citizen district (D2) | Technical Director, then owner | Nothing in Phase 1; decided once the first complete simulation exists |
 
 Settled since the issue report: PR 0's M1 Pro gate (met) and its interface changes (reviewed, no
 blocker). Technical communication goes through pull requests, not issue comments.
