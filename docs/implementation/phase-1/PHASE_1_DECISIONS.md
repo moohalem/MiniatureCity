@@ -313,12 +313,14 @@ scenario metrics, and tuning through data.
   mobility that the journey was over.)
 - **The bus.**
   - One route, timetabled by first departure, headway and last departure per day kind.
-  - A fixed fleet loops the route, with trips assigned in order.
-  - Stop arrival and departure events with a fixed dwell.
+  - Buses are always on time, so none is stored: the timetable gives the place of each trip.
+  - One event per stop, on arrival. The fixed dwell is part of the timetable. (This and the line above:
+    [PR_10_PLAN.md](PR_10_PLAN.md) §5, accepted by the owner on 2026-12-24; before: a fixed fleet, and
+    arrival and departure events.)
   - A FIFO queue per stop; alighting, then boarding, up to capacity.
-  - Those left behind get `JourneyDisrupted{deniedBoarding}`, and the citizen chooses to wait or to
-    walk.
-- **Bus option.** Nearest stops, then the next departure: a plain function.
+  - Those left behind get `boardingDenied`, and the citizen chooses to wait or to walk.
+- **Bus option.** All pairs of stops with the next departure: a plain function. (Clarified in
+  [PR_10_PLAN.md](PR_10_PLAN.md) §3.3, like the name of the message above; before: nearest stops.)
 - **No micro participant** is registered.
 
 **Deferred.**

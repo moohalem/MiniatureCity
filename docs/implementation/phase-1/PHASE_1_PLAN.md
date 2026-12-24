@@ -373,18 +373,14 @@ Details: §6.1.
 
 ### M7 Bus (PR 10, PR 11)
 
-- **PR 10, the bus in `mobility`.**
+- **PR 10, the bus in `mobility`** ([PR_10_PLAN.md](PR_10_PLAN.md)).
   - **Timetable:** one route; first departure, headway and last departure by weekday or weekend
-    (data).
-  - **Fleet:** fixed. Trips are assigned to buses in order.
-  - **At each stop:**
-    - stop arrival and departure events with a fixed dwell;
-    - a FIFO queue;
-    - alighting, then boarding up to capacity.
+    (data). Buses are always on time, so none is stored.
+  - **At each stop:** one event. Riders get off, then those who wait get on, first come, first
+    served, up to capacity.
   - **Legs:** `wait` and `ride`.
-  - **Denied boarding:** sends `JourneyDisrupted{deniedBoarding}`.
-  - **Positions:** vehicle positions for frames.
-  - **Bus option:** `transitOption(from, to, t)` (nearest stops, then the next departure).
+  - **Denied boarding:** sends `boardingDenied`.
+  - **Bus option:** `options(traveller, to)` compares all pairs of stops with the next departure.
 - **PR 11, mode choice in `citizens`.**
   - The utility chooses between walking and walk + bus + walk.
   - On denied boarding, the citizen chooses between waiting and walking.
@@ -405,7 +401,7 @@ Details: §6.1.
   - A small-capacity test proving denied boarding and the re-decision.
 - **Acceptance.** The E2E "district day" test (PHASE_1_VALIDATION §5.1) passes on 3 seeds, with
   two readings:
-  - E6 is read as "every trip completes its route, manifests are empty at the last stop, and
+  - E6 is read as "every trip completes its route, nobody is aboard after the last stop, and
     boarded ≤ capacity";
   - E3 is checked through citizen locations instead of attendance records.
 
@@ -415,7 +411,7 @@ Details: §6.1.
   - **Frames:** protocol frame schema 2. It keeps the existing header and adds three fixed-stride
     sections:
     - `travellers`: handle, x, z, mode, state;
-    - `vehicles`: handle, x, z, load;
+    - `vehicles`: trip number, x, z, load;
     - `facilities`: every row, with open and occupancy.
   - **Who fills frames:** domains, through `RegisterContext.frame(section, write)`, which is
     read-only.
@@ -792,7 +788,7 @@ hash is still `59587ac4`.
 
 ### 6.10 PR 9: the first living day on foot (M6)
 
-**Status:** in review.
+**Status:** merged. PR #42 was merged into `v3-development` on 2026-12-24 (`7bbc747`).
 
 **Scope delivered.** As in [PR_9_PLAN.md](PR_9_PLAN.md) (#39): the citizens walk to work and school, choose where to
 eat and shop, pay, and come home. `portions` and `choice` are new in `packs/core` 0.6.0. The golden district hash is

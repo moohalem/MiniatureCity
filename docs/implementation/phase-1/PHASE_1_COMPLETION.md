@@ -20,7 +20,7 @@ Phase 1 is complete only when:
 | F4 | Citizens choose activities, places and modes (walk, or walk+bus+walk) with the utility and keyed randomness | E2E E5 |
 | F5 | Every trip is a mobility journey with legs. The hand-over with facilities is two-phase, and nobody teleports | Conservation property test; E2E E11 |
 | F6 | Facilities enforce capacity and opening hours, and refuse with reasons. Citizens react to refusals | Facilities tests; closed-shop test |
-| F7 | One bus route runs a headway timetable with a fixed fleet and dwell, FIFO boarding, alighting, capacity and denied boarding. Citizens react to denials | Bus tests; small-capacity test |
+| F7 | One bus route runs a headway timetable with a fixed dwell, FIFO boarding, alighting, capacity and denied boarding. Citizens react to denials | Bus tests; small-capacity test |
 | F8 | Money moves only through double-entry postings: wages, purchases and starting balances. Budgets change choices | Ledger property test; budget test |
 | F9 | Weekdays and weekends produce different days | 7-day test |
 | F10 | The browser shows the district on a debug map with moving travellers and buses, a clock, speed controls, an inspector and follow | Playwright smoke |
@@ -36,7 +36,7 @@ Phase 1 is complete only when:
 | AR4 | No per-step citizen updates: zero micro steps, and every non-travelling citizen has exactly one pending wake-up | Telemetry; wake-up test |
 | AR5 | No domain imports a rendering or browser API. The renderer reads only frames, the map geometry and query results | Depcruise; lint |
 | AR6 | Activities, needs, facility types, day templates, prices, wages and decision weights are data. Adding a shop type is data-only, checked by a test that adds a "bakery" type in a test pack without changing code | Fixture test |
-| AR7 | Handles are the identifiers. `citizen`, `household`, `account`, `position`, `vehicle` and `facilityState` never free a row | Invariant test |
+| AR7 | Handles are the identifiers. `citizen`, `household`, `account`, `position` and `facilityState` never free a row | Invariant test |
 | AR8 | The world is immutable by encapsulation, and its hash is unchanged at the end of every run. The browser receives a map-geometry copy | World tests; D12, D13 |
 | AR9 | ARCHITECTURE.md, ARCHITECTURAL_DECISIONS.md, DEVELOPMENT_ROADMAP.md and the CITIZEN and MOBILITY docs are updated to the implemented design | Docs diff |
 
