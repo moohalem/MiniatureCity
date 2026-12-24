@@ -325,8 +325,8 @@ Details: §6.1.
 
 - **Objective.** Autonomous citizens on foot (ADR-034 as revised).
 - **PR 8, needs and agenda.**
-  - **Needs:** energy, hunger and leisure. Household supplies come in PR 9.
-    - Each is a fixed-point i32 (0 to 10⁹) with an integer rate per millisecond, set by the current
+  - **Needs:** hunger. Energy, leisure and household supplies come in PR 9.
+    - It is a fixed-point i32 (0 to 10⁹) with an integer rate per millisecond, set by the current
       activity (data).
     - The crossing time of a threshold is computed exactly by integer ceil division.
   - **Wake-up:** exactly one pending wake-up per citizen, with a reason code.
@@ -336,7 +336,7 @@ Details: §6.1.
       (data, `dayTemplates`);
     - the departure time = start − a few minutes − walk time.
   - Until PR 9, citizens follow the plan at home: they get up, eat when hungry, relax and go to bed.
-  - Planning is staggered: each citizen plans at `03:00 + keyed offset`.
+  - Everybody plans at 03:00.
 - **PR 9, decisions and execution.**
   - **Utility choice:** one function.
     - Candidates (activity, place) come from `facilities.placesFor`.

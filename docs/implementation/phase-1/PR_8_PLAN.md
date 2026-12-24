@@ -1,4 +1,4 @@
-# PR 8 implementation plan: needs and a daily plan (M6)
+# PR 8 implementation plan: a daily plan and hunger (M6)
 
 **Status:** in review. No code before the review and the owner's go.
 
@@ -8,145 +8,121 @@
 
 ## 1. Goal
 
-The citizens start to live, but still at home. They get up, eat when they are hungry, relax and go to bed. Every
-night around 03:00 each of them plans the day that has just begun, including when to leave for work or school.
-On a workday they get up in time for that. They do not leave yet: going out and choosing come in PR 9.
+The citizens start to live, but still at home. They get up, eat when they are hungry, relax and go to bed. Each
+night at 03:00 they plan the day that has just begun, including when to leave for work or school, and on a workday
+they get up in time for that. They do not leave yet: going out and choosing come in PR 9.
 
 ## 2. The data
 
-Three new sections in `packs/core` (version `0.5.0`), owned by `citizens`.
-
-**`needs`.** Three needs from 0 to 100%, where 100% is satisfied. `start` is the level at midnight, when a run
-begins and everybody is asleep. When hunger falls to `urgent`, a citizen eats. The other two needs get such a level
-in PR 9.
+Three new sections in `packs/core` (version `0.5.0`), owned by `citizens`:
 
 ```jsonc
-"needs": { "energy": { "start": 35 }, "hunger": { "start": 50, "urgent": 30 }, "leisure": { "start": 80 } }
-```
+// Percent, where 100 is satisfied. `start` is the level at midnight, when a run begins.
+"needs": { "hunger": { "start": 50, "urgent": 30 } },
 
-**`activities`.** How fast each need changes, in billionths per millisecond, and how long the activity takes if
-that is fixed. `work`, `study` and `shop` follow in PR 9, when somebody does them.
+// How fast hunger changes, in billionths per millisecond, and how long the activity takes if that is fixed.
+"activities": {
+  "sleep": { "hunger": -15 },
+  "relax": { "hunger": -32 },                  // hungry about 6 hours after a meal
+  "eat":   { "hunger": 400, "minutes": 30 }
+},
 
-| Activity | `energy` | `hunger` | `leisure` | `minutes` | In words |
-| --- | --- | --- | --- | --- | --- |
-| `sleep` | 30 | −15 | 0 | | from 0 to 100% energy in about 9 hours |
-| `relax` | −14 | −32 | 30 | | hungry about 6 hours after a meal |
-| `eat` | −14 | 400 | 10 | 30 | |
-
-**`dayTemplates`.** This is also where working hours are defined, which no approved document does so far:
-
-```jsonc
 "dayTemplates": {
   "getUp":   { "adult": "07:30", "student": "07:30", "retiree": "07:00" },   // on a day without work or school
   "bedtime": { "adult": "22:30", "student": "22:00", "retiree": "22:00" },
   "work": { "school": ["07:45", "15:45"], "office": ["08:30", "17:00"], "grocery": ["07:30", "15:30"],
             "general-store": ["09:30", "17:30"], "cafe": ["07:30", "15:30"] },   // by facility type
   "study": ["08:15", "15:15"],
-  "morning": 60,       // minutes from getting up to leaving
-  "early": [5, 15],    // arrives this many minutes before the start
-  "spread": 30         // getUp, bedtime and planning are 0 to this many minutes later
+  "morning": 60,   // minutes from getting up to leaving
+  "early": 15,     // arrives 0 to this many minutes before the start
+  "spread": 30     // getUp and bedtime are 0 to this many minutes later
 }
 ```
 
-- **Work and school are from Monday to Friday,** one shift per workplace. Shops stay open in the evening and at
-  the weekend without staff, because staffed opening is deferred (D7).
-- **Every start is at least 15 minutes after opening,** so nobody who comes early stands at a closed door.
-- **Refused by the schema:** a missing need or activity, a rate that is not a whole number from −10⁹ to 10⁹, a
-  percentage that is not a whole number from 0 to 100, a window that does not end after it starts, a bedtime before `getUp`, `early` in
-  the wrong order, and a meal too small to bring hunger from 0 to above `urgent`.
+- **Hunger is the only need so far.** Energy and leisure follow in PR 9, with the choices that read them.
+- **Work and school are from Monday to Friday,** one shift per workplace. No approved document defines these hours
+  yet. Shops stay open in the evening and at the weekend without staff, because staffed opening is deferred (D7).
+- **Refused by the schema:** a missing entry, a rate that is not a whole number, a percentage that is not a whole
+  number from 0 to 100, and a window that does not end after it starts.
 - **Refused at the start of a run:** a citizen whose workplace has no working hours.
 
 ## 3. The domain
 
-**State.** `citizen` gains the current `activity`, the three needs, `since` (when they were last calculated) and
-`wake` (the handle of the pending wake-up). A new table `agenda` has one row per citizen with the times of the
-day's plan: `getUp`, `leave`, `dutyStart`, `dutyEnd` and `bedtime`. Without work or school that day, `leave`,
-`dutyStart` and `dutyEnd` are 0. Its column `nextDay` is the next day that gets a plan, so no day can be skipped.
-Rows are never freed.
+**State.** `citizen` gains these columns, and there is no new table:
 
-**The first day** follows the same rule as every other. `init` puts everybody to sleep at the `start` levels, sets
-`nextDay` to 0 and schedules the first `plan`. That event, on day 0 at 03:00 plus its random delay, plans day 0 and
-sets `nextDay` to 1. `init` makes no plan itself.
+| Column | Meaning |
+| --- | --- |
+| `activity`, `since` | what they are doing, and since when |
+| `hunger` | the level at `since` |
+| `getUp`, `leave`, `bedtime` | the plan for the day; `leave` is 0 without work or school |
+| `wake` | the handle of the pending wake-up |
 
-**Needs** are whole numbers from 0 to 10⁹. Nothing updates them over time. A level is calculated when somebody
-asks:
+**Hunger** is a whole number from 0 to 10⁹. Nothing updates it over time. It is calculated when somebody asks, and
+stored again only when the activity changes:
 
 ```
 level(t) = level(since) + rate × (t − since), kept between 0 and 10⁹
 ```
 
-The three levels are stored again only when the activity changes. The time at which a level reaches a limit is the
-distance divided by the rate, rounded up to a whole millisecond.
+This stays exact, however much time has passed. The function first calculates when the level reaches 0 or 10⁹. From
+then on, the answer is that bound, and it multiplies only before that. The time at which hunger becomes urgent is
+the distance divided by the rate, rounded up to a whole millisecond.
 
-All of this stays exact, however much time has passed. `level(t)` first calculates when the level reaches 0 or 10⁹.
-From then on, the answer is that bound. It multiplies only before that, when the result is still between the two.
+**The plan** for a day is made at 03:00 of that day:
 
-**The plan for day `d`** is made on day `d` at 03:00 plus a random delay:
+- **On a workday:** `leave` = start of work or school − `mobility.walkTime(home, place)` − a random 0 to `early`,
+  and `getUp` = `leave` − `morning`.
+- **On another day,** and for retirees every day: `getUp` from the template plus a random 0 to `spread`.
+- **`bedtime`** from the template plus a random 0 to `spread`.
 
-- **On a workday:** `leave` = start of work or school − `early` − `mobility.walkTime(home, place)`, and
-  `getUp` = `leave` − `morning`.
-- **On another day,** and for retirees every day: `getUp` from the template plus a random delay.
-- **`bedtime`** from the template plus a random delay.
-
-The place of work comes from `economy.positionOf`, the school from the citizen's own row.
-
-**The random numbers** are whole seconds, keyed by citizen and `dailyCounter(d, slot)`, where `d` is the day being
-planned. Each is `from + floor(rand × (to − from + 1))`, so both ends can occur:
-
-| Slot | For | From | To |
-| --- | --- | --- | --- |
-| 0 | planning | 0 | `spread` |
-| 1 | `early`, on a workday | first value of `early` | second value |
-| 2 | `getUp`, on another day | 0 | `spread` |
-| 3 | `bedtime` | 0 | `spread` |
-
-They are what makes two days or two seeds differ. A number that is not needed on a day is not drawn, which changes
-none of the others.
+The place of work comes from `economy.positionOf`, the school from the citizen's own row. A random 0 to `n` minutes is
+`floor(rand × (60n + 1))` seconds, so both ends can occur. It is keyed by citizen and `dailyCounter(day, slot)`, with
+slot 0 for `early`, 1 for `getUp` and 2 for `bedtime`.
 
 **One wake-up.** Each citizen has exactly one pending event. After every change, it is set to the earliest of
 these, and at the same time the upper one wins:
 
 | Reason | When | What happens |
 | --- | --- | --- |
-| `activityEnd` | while eating: after 30 minutes. Nothing else interrupts a meal | relax |
-| `plan` | the planning time of `nextDay` | makes the new plan; the activity goes on |
-| `getUp` | while asleep, if `getUp` is later than when they fell asleep. An earlier one is from the old plan | relax |
-| `bedtime` | while awake | sleep |
+| `plan` | the next 03:00 after now | makes the plan; the activity goes on |
+| `activityEnd` | while eating: after 30 minutes | relax |
+| `getUp` | while asleep, if `getUp` is later than `since`. An earlier one is from the old plan | relax |
+| `bedtime` | while relaxing | sleep |
 | `hungry` | while relaxing: when hunger reaches `urgent` | eat |
 
-A time that has already passed counts as now. Somebody who finishes eating after bedtime therefore goes to bed at
-once. The reason is the event's `arg`.
+A time that has already passed counts as now, so somebody who finishes eating after bedtime goes to bed at once. The
+reason is the event's `arg`.
+
+**The first day** needs no special rule. `init` puts everybody to sleep at the `start` level with an empty plan, and
+the first `plan`, on day 0 at 03:00, plans day 0.
 
 **Requires** `facilities`, `economy` and now `mobility`. There are no new ports, messages or commands.
 
-**Invariants.** Every citizen has a pending wake-up, and every level is between 0 and 10⁹.
+**Invariants.** The stored wake-up of every citizen is pending, and hunger is between 0 and 10⁹.
 
-A trial calculation outside the repository, with walks of up to 22 minutes, gave 6.4 to 10 hours of sleep and 2 or
-3 meals a day. On workdays, about 4 of 5 people were hungry between 11:30 and 14:00. This matters for the lunch
-break that PR 9 has to produce.
+With the real homes and jobs, the reviewer's trial calculation gave 7 to 10 hours of sleep and 2 or 3 meals a day.
+It used the same hours and hunger rates, and an `early` of 5 to 15 minutes.
 
 ## 4. Tests
 
 1. **Schema** (`packages/citizens/test`): each refusal of §2.
-2. **Needs:** level and time to reach a limit, at the bounds, and with a rate of 0. Property test: for random
-   rates and levels, the need is at or below the limit at the calculated millisecond, and not yet one before. With
-   rates of ±10⁹ and the longest possible time, the level is exactly 0 or 10⁹.
-3. **The plan:** a workday, a weekend, a retiree; Friday to Monday; a run that starts on another day of the week;
-   times in order; the smallest and the largest random number for each slot. The first `plan` event plans day 0, and
-   every day gets exactly one plan.
+2. **Hunger:** level and time to reach a limit, at the bounds, and with a rate of 0. Property test: for random
+   rates and levels, the level is at or below the limit at the calculated millisecond, and not yet one before. With
+   very large rates and times, the level is exactly 0 or 10⁹.
+3. **The plan:** a workday, a weekend, a retiree; a run that starts on another day of the week; the smallest and the
+   largest random number.
 4. **The core pack is consistent:** every facility type with staff has working hours, and these and the school
    hours, minus `early`, lie within the opening hours on weekdays.
 5. **The real district for 7 days** (`packages/sim-host/test`, real host, full audit):
    - everybody is asleep at 05:00 on Monday, and nobody leaves home;
-   - everybody sleeps 6 to 10 hours, both included, and eats at least twice a day. The first night does not
-     count for sleep, because it starts at midnight, and neither does the one still running at the end;
-   - on a workday, everybody with work or school gets up `morning`, the walk and 5 to 15 minutes before it starts;
+   - everybody eats at least twice a day and sleeps 6 to 10 hours, both included. The first night does not count,
+     because it starts at midnight, and neither does the one still running at the end;
+   - on a workday, everybody gets up `morning`, the walk and 0 to `early` minutes before work or school starts;
    - exactly one wake-up per citizen: every minute, the invariants hold, so each stored wake-up is pending, and
      `sim.pendingEvents` is the same as after the start, so there is no second one. The number of events of the
      other domains does not change while nobody walks.
 6. **Seeds:** the same seed gives the same hashes, another seed gives other days but the same people.
-7. **Save, load and continue,** during the planning at 03:10 and in the middle of a meal, gives the same minute
-   hashes as an uninterrupted run.
+7. **Save, load and continue** in the middle of a meal gives the same minute hashes as an uninterrupted run.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`.
 
@@ -159,17 +135,18 @@ in their own words before this PR is merged.
 | --- | --- | --- |
 | Needs from 0 to 10⁶, with rates per second | From 0 to 10⁹, with rates per millisecond | The rates are the same numbers. Closing a shop by command can happen at any millisecond, and the arithmetic stays exact there too |
 | Household supplies are a need with a rate, in PR 8 | Portions, counted in whole numbers, in PR 9 | A meal uses one portion, so nothing falls over time. Before anybody can shop, they would only run out |
+| Energy and leisure in PR 8 | In PR 9 | Nothing reads them before |
+| Planning at 03:00 plus a random delay | At 03:00 | 100 plans at once cost nothing. People still leave at different times, because of the walk and `early` |
 | Working hours not defined; ARCHITECTURE §6.7 gives them to economy, as `shift(position, day)` | In `dayTemplates`, by facility type | Economy knows who works where, and facilities when a place is open. Only citizens use the hours, as part of their day. Listed as C15 in PHASE_1_ARCHITECTURE §14 |
-| Table `agendaItem` | Table `agenda`, one row per citizen | A day has one night and at most one fixed duty |
+| Table `agendaItem` | Three columns in `citizen` | A day has one night and at most one fixed duty |
 | Citizens store where they are | They ask `facilities.placeOf` | It is known there already |
 
 ## 6. Known limits
 
 - **Meals at home are free and never run out** until PR 9 adds portions and shopping.
-- **Leisure stays high,** because nobody works yet.
 
 ## 7. Not included
 
-Leaving home, choosing between activities, lunch breaks, shopping and spending (PR 9); the bus in the travel time
-(PR 11); night shifts, weekend shifts, part-time work and holidays; showing needs and plans on screen (PR 12 and
-PR 13).
+Leaving home, choosing between activities, energy and leisure, lunch breaks, shopping and spending (PR 9); the bus in
+the travel time (PR 11); night shifts, weekend shifts, part-time work and holidays; showing plans on screen (PR 12
+and PR 13).
