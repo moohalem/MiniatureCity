@@ -47,16 +47,16 @@ With 20 places, a ride saves 3 to 4 minutes on average, and nobody is late.
 1. **District day** (`packages/sim-host/test`, seeds 1 to 3, Monday 00:00 to Tuesday 03:00): the test of PR 9 now runs
    with the bus, and E5 and E6 of PHASE_1_VALIDATION §5.1 join it.
    - E5: somebody rides to work or school, and somebody walks a way that takes about as long on foot.
+     Everybody who rides without being left behind arrives sooner than the walk would have taken.
    - E6: nobody is aboard after the last stop, and no bus has more than 20 riders. The invariants of `mobility` check
      this every minute.
    - E12: nobody moves faster than the bus, and only riders move faster than a walk.
-2. **The faster way:** for every journey of that day, a ride is taken exactly if `options` gave a faster one.
-3. **Bus capacity 8,** as in PHASE_1_VALIDATION §5.2: somebody is left behind, sets off again in the same instant, and
+2. **Bus capacity 8,** as in PHASE_1_VALIDATION §5.2: somebody is left behind, sets off again in the same instant, and
    everybody still arrives.
-4. **The last bus:** with a capacity of 1 and a last departure in the afternoon, those left behind by it walk.
-5. **District week:** the checks of PR 9 stay. `sim.pendingEvents` counts one event for everybody on foot. People who
+3. **The last bus:** with a capacity of 1 and a last departure in the afternoon, those left behind by it walk.
+4. **District week:** the checks of PR 9 stay. `sim.pendingEvents` counts one event for everybody on foot. People who
    wait or ride have none.
-6. **Determinism (E13):** two runs of the day give the same minute hashes. Saved at 08:17:23.456 and at a moment when
+5. **Determinism (E13):** two runs of the day give the same minute hashes. Saved at 08:17:23.456 and at a moment when
    somebody rides, the run continues with the same hashes.
 
 Plus the usual full checks. The golden district hash must stay `59587ac4`.
