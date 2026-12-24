@@ -788,7 +788,7 @@ hash is still `59587ac4`.
 
 ### 6.10 PR 9: the first living day on foot (M6)
 
-**Status:** in review.
+**Status:** merged. PR #42 was merged into `v3-development` on 2026-12-24 (`7bbc747`).
 
 **Scope delivered.** As in [PR_9_PLAN.md](PR_9_PLAN.md) (#39): the citizens walk to work and school, choose where to
 eat and shop, pay, and come home. `portions` and `choice` are new in `packs/core` 0.6.0. The golden district hash is
