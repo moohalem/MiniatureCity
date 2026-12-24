@@ -36,7 +36,8 @@ import {
   type MutableColumn,
   type ReadonlyColumnSlice,
 } from './column.js';
-import { copyBytes, type StoreSegments } from './segments.js';
+import { canonicalF64Bytes, canonicalizeNaNs } from '../hash/nan.js';
+import { copyBytes, type RawF64Segment, type StoreSegments } from './segments.js';
 
 export type ArenaType = 'u32' | 'i32' | 'f64';
 
@@ -232,10 +233,15 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
     this.#data[offset + i] = value;
   }
 
-  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void): void {
+  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void, f64?: RawF64Segment): void {
     this.#meta[0] = this.#top;
     this.#meta[1] = this.#live;
-    fn(0, columnBytes(this.#data, this.#top));
+    // f64 data goes out with every NaN canonical, without changing the arena (hash/nan.ts), or
+    // raw to `f64` when given (see `StoreSegments.forEachSegment`).
+    const d = this.#data;
+    if (!(d instanceof Float64Array)) fn(0, columnBytes(d, this.#top));
+    else if (f64 !== undefined) f64(0, d, this.#top);
+    else fn(0, canonicalF64Bytes(d, this.#top));
     fn(1, columnBytes(this.#meta, 2));
     fn(2, columnBytes(this.#len, this.#top));
   }
@@ -286,6 +292,8 @@ export class PooledArena<T extends ArenaType, D extends string> implements Arena
       freeLen.push(pos - start);
     }
     requireRange(live === blocks, `arena '${this.name}': ${live} blocks but blocks=${blocks}`);
+    // Restored f64 data holds only the canonical NaN, whatever bits the snapshot carried.
+    if (data instanceof Float64Array) canonicalizeNaNs(data, top);
     return () => {
       this.#data = data;
       this.#len = len;

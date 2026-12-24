@@ -12,7 +12,7 @@
  * with the fidelity governor, whose policy shape does not exist yet.
  */
 import { checkCommand, ok, requireRange, type Command, type Result } from '@cityscape/kernel';
-import { extraKeys, fail, inexactJson, isPlainObject, type ProtocolError } from './common.js';
+import { extraKeys, fail, inexactJson, isPlainObject, pathOf, type ProtocolError } from './common.js';
 
 /** SIMULATION §2.3 speed presets: game ms per wall ms. Pause is its own command (speed 0). */
 export const SPEED_PRESETS = Object.freeze([1, 5, 30, 120, 600] as const);
@@ -74,8 +74,10 @@ function hostCommand(o: Record<string, unknown>, k: HostCommandKind): Result<Hos
 /**
  * Validates a command received from a client. Host commands are checked field by field; any other
  * `k` must be in `domainKinds` and is checked by the kernel's `checkCommand` (JSON-plain values,
- * depth limit) plus the protocol rule that numbers have an exact JSON form (no `-0`). Returns a
- * frozen copy. Throws `KernelError('range')` if `domainKinds` contains a reserved host kind.
+ * depth limit, no `-0` since Phase 1 PR 0) plus the protocol rule that numbers have an exact JSON
+ * form (no `-0`; kept as defence in depth). A `bad-value` is reported at the path of the offending
+ * value (from the kernel's `CommandError.at`). Returns a frozen copy. Throws
+ * `KernelError('range')` if `domainKinds` contains a reserved host kind.
  */
 export function validateCommand<D extends Command>(value: unknown, domainKinds: readonly D['k'][]): Result<ClientCommand<D>, ProtocolError> {
   requireRange(Array.isArray(domainKinds), 'domainKinds must be an array');
@@ -87,7 +89,9 @@ export function validateCommand<D extends Command>(value: unknown, domainKinds: 
   const checked = checkCommand<D>(value, domainKinds);
   if (!checked.ok) {
     const e = checked.error;
-    return e.code === 'unknown-kind' ? fail('unknown-kind', '$.k', e.message) : fail(e.code === 'not-an-object' ? 'bad-shape' : 'bad-value', '$', e.message);
+    if (e.code === 'unknown-kind') return fail('unknown-kind', '$.k', e.message);
+    if (e.code === 'not-an-object') return fail('bad-shape', '$', e.message);
+    return fail('bad-value', (e.at ?? []).reduce<string>(pathOf, '$'), e.message);
   }
   const bad = inexactJson(checked.value);
   if (bad !== undefined) return fail('bad-value', bad, 'number has no exact JSON form (-0)');

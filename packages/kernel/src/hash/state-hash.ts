@@ -19,7 +19,8 @@
  */
 import { DetMap } from '../collections/det-map.js';
 import type { StoreRegistry } from '../store/registry.js';
-import { xxhash32, xxhash32Words } from './xxhash32.js';
+import type { RawF64Segment } from '../store/segments.js';
+import { xxhash32, xxhash32F64, xxhash32Words } from './xxhash32.js';
 
 export interface HashContributor {
   /** For diagnostics only; the contributor's position in the list is what is hashed. */
@@ -40,12 +41,21 @@ export interface StateHash {
   readonly perDomain: ReadonlyDetMap<string, number>;
 }
 
-/** Per-segment hashes of one store, in `segmentNames` order. */
-export function hashStoreSegments(store: { forEachSegment(fn: (s: number, b: Uint8Array) => void): void }, out: number[]): void {
+/**
+ * Per-segment hashes of one store, in `segmentNames` order. f64 data segments are hashed raw with
+ * `xxhash32F64`, which canonicalizes NaN while hashing (same value as hashing the canonical bytes,
+ * without a separate scan or copy; Phase 1 PR 0).
+ */
+export function hashStoreSegments(store: { forEachSegment(fn: (s: number, b: Uint8Array) => void, f64?: RawF64Segment): void }, out: number[]): void {
   out.length = 0;
-  store.forEachSegment((_, bytes) => {
-    out.push(xxhash32(bytes));
-  });
+  store.forEachSegment(
+    (s, bytes) => {
+      out[s] = xxhash32(bytes);
+    },
+    (s, col, count) => {
+      out[s] = xxhash32F64(col, count);
+    },
+  );
 }
 
 export function hashState(registry: StoreRegistry, extras: readonly HashContributor[] = []): StateHash {

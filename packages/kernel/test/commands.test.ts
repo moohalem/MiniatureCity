@@ -186,3 +186,87 @@ describe('CommandLog and replay', () => {
     expect(commandLogFromNdjson('{"applyAt":9,"cmd":{"k":"poke"},"cseq":12}\n', KINDS).ok).toBe(true);
   });
 });
+
+describe('negative zero is refused at the command boundary (F11; Phase 1 plan PR 0)', () => {
+  const negZero: [unknown, string, (string | number)[]][] = [
+    [{ k: 'poke', agent: -0 }, 'cmd.agent', ['agent']],
+    [{ k: 'closeRoad', links: [1, -0, 3] }, 'cmd.links[1]', ['links', 1]],
+    [{ k: 'closeRoad', links: [2], until: -0 }, 'cmd.until', ['until']],
+    [{ k: 'poke', agent: 1, meta: { deep: [{ v: -0 }] } }, 'cmd.meta.deep[0].v', ['meta', 'deep', 0, 'v']],
+    [{ k: 'poke', agent: 1, x: 0 * -1 }, 'cmd.x', ['x']],
+    [{ k: 'poke', agent: 1, x: Math.round(-0.4) }, 'cmd.x', ['x']],
+  ];
+
+  it('checkCommand rejects -0 anywhere with a deterministic bad-value error naming the path', () => {
+    for (const [cmd, path, at] of negZero) {
+      const r = checkCommand(cmd, KINDS);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toEqual({ code: 'bad-value', message: `negative zero (-0) at ${path}: commands must use 0`, at });
+      expect(checkCommand(cmd, KINDS)).toEqual(r); // deterministic: same input, same error
+    }
+  });
+
+  it('checkCommand accepts +0 and every other finite number unchanged', () => {
+    const values = [0, 1, -1, 0.5, -0.5, Number.MIN_VALUE, -Number.MIN_VALUE, Number.MAX_VALUE, -Number.MAX_VALUE, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER];
+    const r = checkCommand<Command>({ k: 'closeRoad', links: values, until: 0 }, KINDS);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const got = r.value['links'] as number[];
+    values.forEach((v, i) => expect(Object.is(got[i], v)).toBe(true));
+    expect(Object.is(r.value['until'], 0)).toBe(true);
+  });
+
+  it('submit and enqueue throw before anything is stamped, queued or logged', () => {
+    const log = new CommandLog();
+    const q = new CommandQueue({ kinds: KINDS, log });
+    q.submit({ k: 'poke', agent: 0 }, simTime(0));
+    const hash = q.hash();
+    for (const [cmd] of negZero) {
+      expect(code(() => q.submit(cmd as Command, simTime(0)))).toBe('range');
+      expect(code(() => q.enqueue({ applyAt: simTime(5), cseq: 1, cmd: cmd as Command }))).toBe('range');
+    }
+    expect(() => q.submit({ k: 'poke', agent: -0 }, simTime(0))).toThrow(/negative zero \(-0\) at cmd\.agent/);
+    expect([q.pending, q.nextCseq, log.size, q.hash()]).toEqual([1, 1, 1, hash]);
+    expect(log.toNdjson()).toBe('{"applyAt":1,"cmd":{"agent":0,"k":"poke"},"cseq":0}\n');
+  });
+
+  it('a serialized command log holding -0 is rejected with its line number', () => {
+    const text = '{"applyAt":1,"cmd":{"agent":0,"k":"poke"},"cseq":0}\n{"applyAt":2,"cmd":{"agent":-0,"k":"poke"},"cseq":1}\n';
+    const r = commandLogFromNdjson(text, KINDS);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.line).toBe(2);
+      expect(r.error.message).toMatch(/negative zero \(-0\) at cmd\.agent/);
+    }
+    const nested = commandLogFromNdjson('{"applyAt":1,"cmd":{"k":"closeRoad","links":[0,-0.0]},"cseq":0}\n', KINDS);
+    expect(nested.ok).toBe(false);
+    expect(commandLogFromNdjson('{"applyAt":1,"cmd":{"agent":0,"k":"poke"},"cseq":0}\n', KINDS).ok).toBe(true);
+  });
+
+  it('a restored queue holding -0 is refused (snapshot path)', () => {
+    const q = new CommandQueue({ kinds: KINDS });
+    const state = { nextCseq: 1, lastReceivedAt: 0, lastApplyAt: 1, applied: 0, pending: [{ applyAt: simTime(1), cseq: 0, cmd: { k: 'poke', agent: -0 } as Command }] };
+    expect(() => q.prepareRestore(state, 0)).toThrow(/negative zero/);
+    const ok = { ...state, pending: [{ applyAt: simTime(1), cseq: 0, cmd: { k: 'poke', agent: 0 } as Command }] };
+    expect(() => q.prepareRestore(ok, 0)).not.toThrow();
+  });
+
+  it('valid commands stamp, log, replay and hash exactly as before', () => {
+    const log = new CommandLog();
+    const q = new CommandQueue({ kinds: KINDS, log });
+    q.submit({ k: 'poke', agent: 0 }, simTime(0));
+    q.submit({ k: 'closeRoad', links: [0, 1.5, -2], until: 0 }, simTime(3));
+    expect(log.toNdjson()).toBe(
+      '{"applyAt":1,"cmd":{"agent":0,"k":"poke"},"cseq":0}\n' + '{"applyAt":4,"cmd":{"k":"closeRoad","links":[0,1.5,-2],"until":0},"cseq":1}\n',
+    );
+    const parsed = commandLogFromNdjson(log.toNdjson(), KINDS);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const replay = new CommandQueue({ kinds: KINDS });
+    for (const c of parsed.value.entries()) replay.enqueue(c);
+    expect(replay.hash()).toBe(q.hash());
+    const drain = (x: CommandQueue) => [1, 4].flatMap((t) => x.takeDue(simTime(t)).map((c) => [c.applyAt, c.cseq, canonicalJson(c.cmd)]));
+    expect(drain(replay)).toEqual(drain(q));
+    expect(replay.hash()).toBe(q.hash());
+  });
+});

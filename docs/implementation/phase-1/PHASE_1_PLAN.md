@@ -62,6 +62,8 @@ flowchart LR
 - **Performance.** `hash-50k` and `snapshot-50k` within 5% of the M1 Pro reference (container
   comparison only; a branch on NaN per value is cheap).
 - **Risks.** Hidden hot-path slowdown in hashing; measured in the PR.
+- **Status.** Implemented in PR #15 (O2 and O3, the owner chose O3 = reject `-0` on
+  2026-12-19); in review, not merged. Scope, clarifications and measurements: §6.1.
 
 ### M1 Host contract: ports and request scopes
 
@@ -301,7 +303,7 @@ clarifications" section like Phase 0's §9.x for anything the plan did not say.
 
 | PR | Title | Size | Packages | Depends on | Completion criteria |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Kernel: canonical NaN in f64 hashing/snapshots (O2), optional `-0` rejection (O3) | S | kernel | — | NaN bit patterns hash and snapshot identically; golden unchanged; Phase 0 suite green |
+| 0 | Kernel: canonical NaN in f64 hashing/snapshots (O2), optional `-0` rejection (O3) — **implemented in PR #15, in review (§6.1)** | S | kernel | — | NaN bit patterns hash and snapshot identically; golden unchanged; Phase 0 suite green |
 | 1 | Host: ports and request scopes under the ownership audit | M | kernel (audit), sim-host, testkit | 0 | ADR-032 tests; ARCHITECTURE §6/§7.2 describe the implemented contract |
 | 2 | `world`: definition types, CSR graphs, indexes, validation, hash, serialization | L | world | — | Property tests; golden hash of a hand-built test world; no dependency on anything but kernel |
 | 3 | `worldgen` district builder, `packs/core` v0, host world lifecycle, `inspect --world` | L | worldgen, sim-host, headless, depcruise | 1, 2 | Golden district hashes Node + Chromium; save/load with world; `worldgen → data` allowed, `world → data` still forbidden |
@@ -392,3 +394,58 @@ wishes.
 Basis: PHASE_1_ARCHITECTURE §10 estimates and the Phase 0 toy-day measurement (2.2 µs per event on
 the M1 Pro). If a mandatory estimate proves wrong by more than 2×, the PR reports it and the owner
 decides between optimization in Phase 1 and moving the gate; gates are not changed silently.
+
+---
+
+## 6. Implementation record
+
+One subsection per PR, written when its implementation is complete. A PR listed here is complete
+only when its status says merged.
+
+### 6.1 PR 0: kernel determinism hardening (O2, O3)
+
+**Status:** implemented on `claude/project-thread-rtajql`, PR #15 against `v3-development`; in
+review, not merged. No later PR has started.
+
+**Scope delivered.**
+
+- *O2, canonical NaN.* Every NaN in f64 state is turned into bytes as `0x7ff8000000000000`
+  (positive, quiet, zero payload) wherever the kernel hashes or snapshots it: f64 table columns and
+  f64 arena data (in `forEachSegment`, the one source for `hashState`, the ownership audit and store
+  chunks), `f64leBytes` (scheduler, command queue and clock hashes) and `ByteWriter.f64` (kernel
+  snapshot chunks). The bits are written as explicit u32 words, never by storing a NaN number, so
+  the result does not depend on the engine or CPU. Non-NaN values keep their exact bits (`-0`,
+  subnormals, ±Infinity). New module `packages/kernel/src/hash/nan.ts`.
+- *O3, `-0` rejected.* `checkCommand` refuses `-0` anywhere in a command with `bad-value`,
+  message ``negative zero (-0) at cmd.<path>: commands must use 0``. All stamping paths run it
+  (`CommandQueue.submit`/`enqueue`, `commandLogFromNdjson`, queue restore), so `-0` never reaches
+  the scheduler, the command log or a snapshot. `+0` and every other finite number are accepted.
+- *Hashing speed.* State hashing does not build canonical bytes: `hashStoreSegments` asks stores
+  for f64 data segments raw (`forEachSegment`'s optional `f64` callback) and hashes them with
+  `xxhash32F64`, which equals `xxhash32` over the canonical bytes (tested exhaustively for lengths
+  0–40 and by property). Snapshots keep the copy-if-needed path.
+- Tests: `packages/kernel/test/nan-canonical.test.ts` (new), additions to `commands.test.ts`,
+  `snapshot-state.test.ts` and `protocol.test.ts`.
+
+**Clarifications and deviations.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P0-1 | Where NaN is canonicalized | "column hash and snapshot writer" | In `forEachSegment` of tables and arenas (f64 only), plus `f64leBytes` and `ByteWriter.f64` | One choke point covers hashing, the audit and snapshots alike; a copy is made only when a non-canonical NaN is present, live state is never changed |
+| P0-2 | Reading | "reader keeps accepting any NaN bits and canonicalizes on read" | Store restore accepts any NaN bits and installs canonical NaNs in f64 columns and arena data; `ByteReader` is unchanged | Store data is the only place a NaN can be restored: kernel-chunk f64 fields are validated as safe integers. A snapshot written before this PR on x86-64 still loads (tested) |
+| P0-3 | `CommandError` | — | New optional field `at` (keys and indices of the bad value) | The kernel now catches `-0` before the protocol's own check, so `protocol.validateCommand` uses `at` to keep reporting `$.agent`-style paths. Side effect: protocol also reports the exact path for other bad domain-command values (non-finite, functions, `undefined`), previously `$` |
+| P0-4 | Defence in depth | — | Capture's exact-JSON refusal and the protocol's `-0` check stay | `CommandLog.append` does not validate, so a hand-built log can still hold `-0`; capture refuses it |
+| P0-5 | Performance | `hash-50k` and `snapshot-50k` within 5% | First version (e80be12): a separate NaN scan before hashing each f64 segment cost +11.7% on `hash-50k` on the M1 Pro (owner's measurement, 15.27 → 17.05 ms). Fixed by `xxhash32F64`, which canonicalizes NaN inside the hash loop (one load per word, swap only for NaN). Container, interleaved, 3 runs each: base 27.0–27.6 ms, e80be12 29.2–31.2 ms, fixed 22.8–22.9 ms (about −17% against base, because the fused loop reads whole u32 words instead of single bytes). `snapshot-50k` and `toy-day` within noise. **M1 Pro (owner, 2026-12-24, 5 invocations each, Node 24.24.0, on mains power): `hash-50k` 15.05 → 12.80 ms (−14.95%); `snapshot-50k` save, load, saveRaw and loadRaw within ±0.2%. M0 gate met** | The CPU profile showed all the extra time in the NaN scan (`firstNonCanonical`, about 10% of samples) and none in `xxhash32` itself. The state hash value is unchanged (same `stateHash` fact `8bc909f0` on all three commits) |
+| P0-6 | Golden and hashes | Golden unchanged | Golden snapshot unchanged; 120-minute toy run records at column detail are byte-identical to `v3-development` | The toy domain holds no NaN, so no hash changes |
+
+**Remaining limitations.**
+
+- NaN payloads are not preserved across save/load: every NaN restores as the canonical NaN. Code
+  that reads NaN bits (a `Uint32Array` view over an f64 column) can see a difference before and
+  after a load; such code is not deterministic and should not exist.
+- The ownership audit compares canonical hashes, so overwriting one NaN with another NaN of a
+  different pattern is not reported as a write (the logical value is unchanged).
+- Domain or host bytes written outside the kernel (domain `extra` snapshot chunks, protocol
+  frames) are not covered; they must use the kernel encoders or canonicalize themselves.
+- `PHASE_0_PLAN` §9.3 F11 is left as written (historical); this record closes it for the kernel.
+

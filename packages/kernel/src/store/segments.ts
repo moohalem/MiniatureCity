@@ -1,5 +1,8 @@
 import { requireRange } from '../errors.js';
 
+/** Receives an f64 data segment uncopied: the live column (do not modify it) and its used length. */
+export type RawF64Segment = (segment: number, col: Float64Array, count: number) => void;
+
 /**
  * What hashing, the ownership audit and snapshots see of a store: an ordered list of byte
  * segments. Only the used range is exposed, never capacity slack, so two stores with the same
@@ -13,8 +16,13 @@ export interface StoreSegments {
   readonly owner: string;
   /** Segment names in a fixed order: data columns first, then structural `$` columns. */
   readonly segmentNames: readonly string[];
-  /** Calls `fn(segmentIndex, bytes)` for every segment, in `segmentNames` order. */
-  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void): void;
+  /**
+   * Calls `fn(segmentIndex, bytes)` for every segment, in `segmentNames` order. f64 data segments
+   * are passed with every NaN canonical (Phase 1 PR 0). When `f64` is given, f64 data segments go
+   * to it instead, as the raw column and its used length, and the caller is responsible for
+   * canonical NaN (state hashing does this in one pass with `xxhash32F64`).
+   */
+  forEachSegment(fn: (segment: number, bytes: Uint8Array) => void, f64?: RawF64Segment): void;
   /**
    * Snapshot restore: validates segments in `segmentNames` order (as `forEachSegment` produced
    * them) and returns a function that installs them; nothing changes before it is called. Throws
