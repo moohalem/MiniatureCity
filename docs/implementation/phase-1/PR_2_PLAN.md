@@ -53,6 +53,12 @@ An index out of range throws `KernelError('range')`.
   (PR 3) checks that the type exists in `packs/core`.
 - **A stop is a vertex of the route's path,** so it lies on the route by construction, and its
   distance along the route is a running sum. A looping route repeats its first point at the end.
+- **A footprint is only drawn** (debug map). Nothing computes with it, so the checks stop at a real,
+  non-zero shape. Crossing sides are not checked: they would draw oddly but change no behaviour.
+- **An entrance is the pedestrian node where people go in and out.** It is a link, not a point on the
+  wall: it may lie on the boundary or on the path beside the building. A walk ends at that node, and
+  no walk from the node to the footprint is simulated. So `world` checks no distance between them;
+  the author of the district places them sensibly.
 - **Validation happens inside `createWorld`.** There is no separate `validateWorld`: nothing needs to
   validate a world that already exists.
 - **Not included:** spatial indexes, serialization, roads, zones, parcels, a road graph for the bus, a
@@ -63,8 +69,10 @@ An index out of range throws `KernelError('range')`.
 - Numbers are finite; ids are whole numbers in range.
 - No edge joins a node to itself, has zero length or appears twice.
 - All pedestrian nodes are connected.
-- A facility has at least 3 footprint points and at least 1 entrance. Capacities are whole numbers ≥ 0,
-  with at least one above 0.
+- A footprint has at least 3 points, all different, and its area is not zero. The last point joins
+  back to the first, which is not repeated. Either direction around is accepted.
+- A facility has at least 1 entrance, and no entrance is listed twice.
+- Capacities are whole numbers ≥ 0, with at least one above 0.
 - The route path has at least 2 points, and no two consecutive points are the same.
 - The route has at least 2 stops. Their path indexes are in range and strictly increasing.
 - A stop's path point and its pedestrian node have exactly the same coordinates, so passengers can
