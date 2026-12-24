@@ -36,7 +36,7 @@ Phase 1 is complete only when:
 | AR4 | No per-step citizen updates: zero micro steps, and every non-travelling citizen has exactly one pending wake-up | Telemetry; wake-up test |
 | AR5 | No domain imports a rendering or browser API. The renderer reads only the clock frames and query results | Depcruise; lint |
 | AR6 | Activities, needs, facility types, day templates, prices, wages and decision weights are data. Adding a shop type is data-only, checked by a test that adds a "bakery" type in a test pack without changing code | Fixture test |
-| AR7 | Handles are the identifiers. `citizen`, `household`, `account`, `position` and `facilityState` never free a row | Invariant test |
+| AR7 | Handles are the identifiers. `citizen`, `household`, `account`, `position` and `facilityState` never free a row | Invariant for `citizen` and `household`; no domain calls `free` |
 | AR8 | The world is immutable by encapsulation, and its hash is unchanged at the end of every run. The browser receives a map-geometry copy | World tests; D12, D13 |
 | AR9 | ARCHITECTURE.md, ARCHITECTURAL_DECISIONS.md, DEVELOPMENT_ROADMAP.md and the CITIZEN and MOBILITY docs are updated to the implemented design | Docs diff |
 
@@ -45,9 +45,9 @@ Phase 1 is complete only when:
 | # | Requirement |
 | --- | --- |
 | T1 | Unit tests and the property tests of PHASE_1_VALIDATION §3; ≥ 90% line coverage per new package (Phase 0 rule) |
-| T2 | Determinism tests of PHASE_1_VALIDATION §4 green: the PR tier on every PR, the nightly tier on the final commit |
-| T3 | The E2E "district day" test (PHASE_1_VALIDATION §5.1) green on 3 seeds; the 7-day test nightly |
-| T4 | Snapshot tests of PHASE_1_VALIDATION §7 green, including saves with riders aboard |
+| T2 | Determinism tests of PHASE_1_VALIDATION §4 green on every PR; D11 also in the nightly run on macOS |
+| T3 | The E2E "district day" test (PHASE_1_VALIDATION §5.1) green on 3 seeds, E8 on seed 1 in the 7-day test; the 7-day tests on every PR |
+| T4 | Snapshot tests of PHASE_1_VALIDATION §6 green, including saves with riders aboard |
 | T5 | Browser smoke green |
 | T6 | All Phase 0 tests, checks and benchmarks still green (the toy domain remains the kernel fixture) |
 

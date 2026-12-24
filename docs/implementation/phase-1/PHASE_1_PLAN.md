@@ -439,12 +439,11 @@ Details: §6.1.
 ### M9 Validation and report (PR 14)
 
 - **Scope.**
-  - `run` and `verify` accept the district.
+  - `run`, `verify` and `probe` accept the district.
   - The Chrome determinism harness gets a district workload.
-  - **CI tiers:**
-    - per PR: the district, 1 game day, 2 processes, save and load;
-    - nightly: the district, 7 game days, and Chrome for 1 game day.
-  - Bench suite `g1s` (§5), with the M1 Pro reference procedure.
+  - **CI, on every PR:** the district for 7 game days in 2 processes, with save and load, and Chrome
+    for 1 game day. No nightly job is added.
+  - The `g1s` benches (§5), in the reference run on the M1 Pro.
   - `docs/implementation/PHASE_1_REPORT.md`.
 - **Dependencies.** PR 11 and PR 13.
 - **Acceptance.** PHASE_1_COMPLETION as amended by the review (§6 there).
@@ -485,7 +484,7 @@ Tests are proportional:
 | 11 | `citizens`: mode choice and denied-boarding reaction; E2E district day | S | citizens | 10 | E2E district day green on 3 seeds |
 | 12 | Questions for the map and the inspector | S | sim-host, mobility, citizens | 10 | Answers agree with the world; asking leaves the hash unchanged |
 | 13 | The city in the browser: map, inspector and follow | M | apps/web | 12 | Playwright smoke; 600× with ≥ 95% speed |
-| 14 | District determinism CI, `g1s` benchmarks, Phase 1 report | M | headless, tools, workflows, docs | 11, 13 | PR and nightly tiers green; report with M1 Pro numbers |
+| 14 | District determinism CI, `g1s` benchmarks, Phase 1 report | M | headless, tools, workflows, docs | 11, 13 | CI green with the district; report with M1 Pro numbers |
 
 **14 implementation PRs (PR 1–14)**, down from 17. PR 0 is already merged. How the old PRs map:
 
@@ -830,7 +829,7 @@ The golden district hash is still `59587ac4`.
 
 ### 6.14 PR 13: the map in the browser (M8)
 
-**Status:** in review.
+**Status:** merged. PR #50 was merged into `v3-development` on 2026-12-24 (`5e23949`).
 
 **Scope delivered.** As in [PR_13_PLAN.md](PR_13_PLAN.md) (#47): the page runs the city, draws it on a canvas, and shows
 how a selected person, building or bus is doing. The golden district hash is still `59587ac4`.

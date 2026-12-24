@@ -113,7 +113,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | **Mobility** | Meso only: <ul><li>walk legs routed by Dijkstra;</li><li>one bus route with a headway timetable, fixed dwell, FIFO stop queues, capacity, boarding and alighting;</li><li>wait and ride legs, and a walk or walk+bus option per trip;</li><li>positions for the map.</li></ul> |
 | **Host and protocol** | <ul><li>Read and request ports, request scopes and the read-only context.</li><li>The world lifecycle.</li><li>Three questions for the map and the inspector.</li></ul> |
 | **Presentation** | `apps/web` shows a Canvas 2D debug map, the clock, an inspector and follow. |
-| **Tooling** | <ul><li>TypeScript scenario tests.</li><li>`run`/`verify` and Chrome equivalence on the district.</li><li>The `g1s` suite at district size.</li></ul> |
+| **Tooling** | <ul><li>TypeScript scenario tests.</li><li>`run`/`verify` and Chrome equivalence on the district.</li><li>The `g1s` benches at district size.</li></ul> |
 
 ### 3.2 Deferred, and where each item goes
 
