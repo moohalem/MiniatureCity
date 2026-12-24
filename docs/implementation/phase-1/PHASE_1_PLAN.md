@@ -484,7 +484,7 @@ Tests are proportional:
 | 11 | `citizens`: mode choice and denied-boarding reaction; E2E district day | S | citizens | 10 | E2E district day green on 3 seeds |
 | 12 | Questions for the map and the inspector | S | sim-host, mobility, citizens | 10 | Answers agree with the world; asking leaves the hash unchanged |
 | 13 | The city in the browser: map, inspector and follow | M | apps/web | 12 | Playwright smoke; 600× with ≥ 95% speed |
-| 14 | District determinism CI, `g1s` benchmarks, Phase 1 report | M | headless, tools, workflows, docs | 11, 13 | PR and nightly tiers green; report with M1 Pro numbers |
+| 14 | District determinism CI, `g1s` benchmarks, Phase 1 report | M | headless, tools, workflows, docs | 11, 13 | CI green with the district; report with M1 Pro numbers |
 
 **14 implementation PRs (PR 1–14)**, down from 17. PR 0 is already merged. How the old PRs map:
 

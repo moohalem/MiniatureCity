@@ -26,7 +26,7 @@ No new test dependency is needed.
 | Property | The invariants of §3 | `packages/<domain>/test/*.property.test.ts` | every PR (short); nightly at `FC_NUM_RUNS=100000` |
 | Integration and scenario | Real domains composed through `createCityModules` with the audit `'always'`, except in runs too long for it (PR 14 audits a whole day); scenario tests read state through queries and views, never internals | `packages/sim-host/test/` | every PR, 7-day runs included |
 | Determinism | §4 | `cityscape verify`, `tools/chrome-determinism`, Playwright | every PR (district, 7 days; Chromium 1 day) |
-| Snapshot | Round trips, golden schema manifest per store, restore refusals | per domain, plus `packages/sim-host/test/` | every PR |
+| Snapshot | Round trips, restore refusals, the golden state hash of D11 | per domain, plus `packages/sim-host/test/` | every PR |
 | Performance | `g1s` benches (district) | `tools/bench` | smoke per PR; reference on the M1 Pro in PR 14 |
 | Browser | Debug map smoke, inspector | `apps/web/e2e/` | every PR (smoke) |
 
@@ -57,7 +57,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | P3 Ledger conservation (A7-1) | random postings, including refusals | the sum of all balances is constant; per-account totals equal the postings |
 | P4 Bus riders | random boarding demand and capacities | riders conserved across stops; boarded ≤ capacity; FIFO respected |
 | P5 Needs | random rates and thresholds | the computed crossing time is the first millisecond at or past the threshold |
-| P6 Wake-up discipline | random event sequences in the citizens tests | every citizen has exactly one pending wake-up; for a travelling citizen it is the 03:00 plan |
+| P6 Wake-up discipline | scenario runs instead of random ones: a week, closed places and full buses, checked every minute | every citizen has exactly one pending wake-up; for a travelling citizen it is the 03:00 plan |
 | P7 Snapshot | the toy domain (Phase 0): save at random instants of random runs. The city saves at chosen busy moments (§6) | restore + continue = an uninterrupted run (minute hashes) |
 
 ---
@@ -75,7 +75,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | D10 Long run | district, 7 game days | PR | identical across 2 processes; save/load at day 3 12:00 |
 | D11 Cross-CPU | x86-64 CI vs macOS arm64 CI (existing nightly unit tests), and the M1 Pro reference run | nightly | world hash and state hash after day 1 equal the committed numbers |
 | D12 World golden | district world hash | PR | equals the committed golden in Node and Chromium |
-| D13 World integrity | a facilities week, and the audited Monday of PR 14 | PR | `computeHash()` at the end equals `worldHash` |
+| D13 World integrity | a save and load with people inside facilities, and the audited Monday of PR 14 | PR | `computeHash()` at the end equals `worldHash` |
 
 The test numbers follow the original list. D7 (throttled worker) is already covered by Phase 0. D8
 (walk-time cache) no longer applies. D5 (paced against headless) is covered by D9.
@@ -118,7 +118,7 @@ district workload.
 | Test | Purpose | Key assertions |
 | --- | --- | --- |
 | District walk day (PR 9) | E2E before the bus; from PR 11 it is the day of §5.1 | E1–E4, E7, E9–E12; from PR 11 also E5 and E6 |
-| District week | 7 days, including the weekend | E8 on every day; no work or school on Sat/Sun; wages paid weekly; balances within bands |
+| District week | 7 days, including the weekend | E8 on every day; no work or school on Sat/Sun; wages paid weekly; households with a job end between half and twice their savings (PR 14) |
 | Bus capacity | Bus capacity 8 | ≥ 1 `boardingDenied`; the affected citizens re-decide in the same instant |
 | Shop closed | `setFacilityOpen{grocery A, false}` at 15:00 | Shoppers refused at A go to another shop or go home; nobody is inside A after 15:00 |
 | Budget coupling | Halve starting savings and wages | Café visits fall by ≥ 30% against the baseline seed; grocery purchases do not fall |
@@ -170,7 +170,7 @@ gate.
 ## 8. Headless versus browser equivalence
 
 - **State equivalence.** D9 (Node vs Chromium worker) compares every minute hash.
-- **Host equivalence.** Paced `WorkerHost` vs headless `NodeHost` (D5).
+- **Host equivalence.** D9 covers it: the worker cuts the day into slices by wall time, and Node runs it in one go.
 - **Presentation isolation.** The page only asks questions, and asking changes nothing (D6).
 - **Browser responsiveness.** At 600× on the district, achieved speed ≥ 95% of requested
   (mandatory). Main-thread long tasks are reported.

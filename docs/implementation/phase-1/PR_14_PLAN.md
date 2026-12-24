@@ -32,9 +32,9 @@ the config, the modules and the pack for a run. The page, the command line, the 
 it. If PR 13 already has it, nothing is left to do here.
 
 **The command line.** `run`, `verify` and `probe` get the option `--city`. It reads
-`packs/core/pack.json` and runs the city instead of the toy, with the same `--seed`, duration, `--invariants` and `--inject`. The options that only make sense for the toy (`--agents`,
-`--no-micro`, `--synthetic-rows`) and `--log` are refused together with it. `determinism-diff` needs no change, because
-it calls `probe` with the options in the record.
+`packs/core/pack.json` and runs the city instead of the toy, with the same `--seed`, duration, `--invariants` and
+`--inject`. The options that only make sense for the toy (`--agents`, `--no-micro`, `--synthetic-rows`) and `--log` are
+refused together with it. `determinism-diff` needs no change, because it calls `probe` with the options in the record.
 
 **CI, on every PR.** One new step: `verify --determinism --city --hours 168`. It compares a week in the same process, in
 two other processes, and after a save and load on Thursday at noon.
@@ -55,8 +55,12 @@ worker with Node, with the `compare()` that exists.
 measuring code. It counts more than the choice alone, because deciding and setting off happen in one call. So it may
 miss the 40 µs, which is no gate.
 
+The city benches use seed 1, so the file from the M1 Pro has the same state hash after a day as test 1 of §4. The world
+hash is one of the facts of `g1s-day-100`.
+
 The two limits join the list of gates. So `pnpm bench:reference` stays one command that writes one file, and the
-nightly benchmark includes the city.
+nightly benchmark includes the city. The text of `bench:reference` says to hand the file to the PR that asks for it, no
+longer to "PR J".
 
 ## 4. Tests
 
@@ -68,6 +72,10 @@ nightly benchmark includes the city.
    `determinism-diff` names the column, and a toy option is refused.
 3. **The Chromium day** of §3.
 4. **The benches** appear in the smoke run, and their gates are evaluated.
+5. **Two more checks in tests that exist,** because two promises have no evidence yet:
+   - the café closed at lunch, in `living-day.test.ts`: a replay of the command log gives the same minute hashes (D4 with
+     real citizens);
+   - the week in `daily-life.test.ts`: every household with a job ends between half and twice its savings.
 
 A change of the city's behaviour changes the number of test 1 on purpose. The PR that does it says so.
 
@@ -102,6 +110,8 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 5. **The audit after the merge,** like Phase 0's, is a separate docs PR by the planner, who wrote none of the code:
    `docs/implementation/PHASE_1_POST_MERGE_AUDIT.md`. It repeats the checks on the merged commit, reads the first nightly
    run on it, and checks every row of the report again. Phase 1 is complete when it finds nothing open.
+   A nightly job that never got a machine is run again, and a failure of the random number battery is judged on its own
+   (D9 and D10 of the status page), so chance does not block the audit.
 
 If a limit is missed on the M1 Pro, the owner decides what to do.
 
@@ -116,6 +126,8 @@ single decisions, so both stay as approved.
 | A suite `g1s` | Four benches in the suite that exists | One command and one file for the owner |
 | D5, paced against headless | Covered by the Chromium day | The worker cuts the day into slices by wall time, and Node runs it in one go |
 | P7 and §6: saves of the city at random instants, inside a boarding pass and inside a cascade | Saves at chosen busy moments; random ones for the toy | A save is only possible between two instants, so never inside one. The random test of Phase 0 covers the mechanism |
+| P6, wake-ups under random event sequences | Checked every minute in the week, with closed places and with full buses | No such property test exists, and these runs cover it |
+| AR7: an invariant test for every table that never frees a row | An invariant for `citizen` and `household`, and a search that no domain calls `free` | Nothing in Phase 1 frees a row |
 | §6: a golden list of the columns of every store | The state hash of test 1 | It changes when a column is added or removed |
 
 ## 8. Not included
