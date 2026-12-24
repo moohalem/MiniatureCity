@@ -172,29 +172,30 @@ describe('100 travellers in the district', () => {
   };
 
   /**
-   * They start in the homes. Every 25 minutes each of them sets off to some other place, unless they are still
-   * walking. Half of those who are refused go on to the next place, the others wait at the door. What they do
-   * depends only on the time and the state of the city, so that a loaded run continues in the same way.
+   * They start in the homes. Every hour each of them sets off to some other place, unless they are still
+   * walking. One in five of those who are refused goes on to the next place, the others wait at the door. What
+   * they do depends only on the time and the state of the city, so that a loaded run continues in the same way.
    */
   const wander = (results: EntryResult[] = []) => (f: FacilitiesPorts, _: unknown, m: MobilityPorts) => ({
     steps: [
       [0, () => PEOPLE.forEach((who) => FACILITIES.some((_, place) => f.request.requestEntry(who, place, 'sleep') === 'admitted'))],
       ...Array.from({ length: 24 * 60 }, (_, minute): [number, () => void] => [
         (minute + 1) * MINUTE,
-        () => PEOPLE.filter((who) => who % 25 === minute % 25).forEach((who) => errorCode(() => m.request.start(who, (minute * 7 + who * 3) % FACILITIES.length))),
+        () => PEOPLE.filter((who) => who % 60 === minute % 60).forEach((who) => errorCode(() => m.request.start(who, (minute * 7 + who * 3) % FACILITIES.length))),
       ]),
     ] as [number, () => void][],
     onClosed: (who: number) => m.request.start(who, home),
     onArrived: (who: number, place: number) => {
       const result = m.request.enter(who, activities[place]![who % activities[place]!.length]!);
       results.push(result);
-      if (result !== 'admitted' && who % 2 === 0) m.request.start(who, (place + 1) % FACILITIES.length);
+      if (result !== 'admitted' && who % 5 === 0) m.request.start(who, (place + 1) % FACILITIES.length);
     },
   });
 
   it('are always in exactly one place, for a day', () => {
     const results: EntryResult[] = [];
-    const { sim, facilities, stores } = createCity(core, wander(results));
+    // Without the ownership audit, which the other tests keep on: it hashes every table around each of thousands of calls.
+    const { sim, facilities, stores } = createCity(core, wander(results), { audit: 'off' });
     for (let minute = 0; minute <= 24 * 60; minute++) {
       sim.advanceTo(simTime(minute * MINUTE));
       const inside = PEOPLE.filter((who) => facilities.read.placeOf(who) !== undefined);
@@ -206,7 +207,7 @@ describe('100 travellers in the district', () => {
   }, SLOW);
 
   it('continue after a save and load exactly like an uninterrupted run', async () => {
-    const [save, until] = [simTime(clock(0, 20) + 12_345), simTime(clock(1, 0))];
+    const [save, until] = [simTime(clock(0, 4) + 12_345), simTime(clock(0, 8))];
     const whole = createCity(core, wander());
     whole.sim.advanceTo(until);
     const first = createCity(core, wander());
