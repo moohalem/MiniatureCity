@@ -43,7 +43,8 @@ Three new sections in `packs/core` (version `0.5.0`), owned by `citizens`:
 - **Work and school are from Monday to Friday,** one shift per workplace. No approved document defines these hours
   yet. Shops stay open in the evening and at the weekend without staff, because staffed opening is deferred (D7).
 - **Refused by the schema:** a missing entry, a rate that is not a whole number, a percentage that is not a whole
-  number from 0 to 100, and a window that does not end after it starts.
+  number from 0 to 100, a window that does not end after it starts, and `minutes` below 1: a meal without duration
+  would repeat forever within one instant.
 - **Refused at the start of a run:** a citizen whose workplace has no working hours.
 
 ## 3. The domain
