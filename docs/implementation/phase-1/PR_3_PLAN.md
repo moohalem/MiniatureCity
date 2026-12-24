@@ -1,7 +1,6 @@
 # PR 3 implementation plan: the district and the host's world (M2)
 
-**Status:** plan for Technical Director review. No code is written before it is approved and the owner
-gives the go.
+**Status:** approved. The plan was merged in #27, and the owner gave the go for the code on 2026-12-24.
 
 **Spec:** PHASE_1_PLAN M2 and PR table row 3; ADR-031 (revised, D3); PHASE_1_ARCHITECTURE §1.
 

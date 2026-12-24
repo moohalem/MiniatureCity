@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { parseRunRecord, type Checkpoint } from '@cityscape/sim-host';
-import { browserRecordText, cliRunArgs, detailDifferences, paramsFromEnv, type HarnessParams } from '../src/index.js';
+import { browserRecordText, cliRunArgs, detailDifferences, districtHash, paramsFromEnv, type HarnessParams } from '../src/index.js';
 
 /**
  * T8.2 / SD-2 / P0-9: the toy simulation run in a headless Chromium Web Worker (through the same
@@ -42,6 +42,18 @@ interface Comparison {
   readonly errors: readonly string[];
 }
 
+/** Opens the built harness page, served from `dist/app`. */
+async function openHarness(page: Page): Promise<void> {
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const file = normalize(join(app, path === '/' ? 'index.html' : path));
+    if (!file.startsWith(app) || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
+    return route.fulfill({ contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
+  });
+  await page.goto(`${ORIGIN}/`);
+  await page.waitForFunction(() => 'cityscapeRun' in window);
+}
+
 async function compare(page: Page, info: TestInfo, p: HarnessParams, opts: { poke?: boolean } = {}): Promise<Comparison> {
   for (const f of [join(app, 'index.html'), cli, diffCli]) if (!existsSync(f)) throw new Error(`${f} is missing: run \`pnpm build\` first`);
 
@@ -59,14 +71,7 @@ async function compare(page: Page, info: TestInfo, p: HarnessParams, opts: { pok
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.route(`${ORIGIN}/**`, (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const file = normalize(join(app, path === '/' ? 'index.html' : path));
-    if (!file.startsWith(app) || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
-    return route.fulfill({ contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
-  });
-  await page.goto(`${ORIGIN}/`);
-  await page.waitForFunction(() => 'cityscapeRun' in window);
+  await openHarness(page);
   const run = await page.evaluate(
     ([q, o]) => (window as unknown as { cityscapeRun(p: unknown, o: unknown): Promise<Record<string, unknown>> }).cityscapeRun(q, o),
     [p as unknown as Record<string, unknown>, opts] as const,
@@ -116,4 +121,11 @@ test('self-test: a deliberate browser-only divergence is reported with time, dom
   expect(c.report).toContain('toy/toyAgent#energy');
   expect(c.report).toContain('Records kept in');
   expect(c.errors).toEqual([]);
+});
+
+test('Chromium and Node build the same world from the core pack', async ({ page }) => {
+  const text = readFileSync(join(root, 'packs/core/pack.json'), 'utf8');
+  await openHarness(page);
+  const hash = await page.evaluate((t) => (window as unknown as { cityscapeDistrictHash(t: string): number }).cityscapeDistrictHash(t), text);
+  expect(hash).toBe(districtHash(text));
 });

@@ -1,0 +1,20 @@
+{
+  "name": "@cityscape/worldgen",
+  "private": true,
+  "type": "module",
+  "description": "L1 world building: the district data-pack section and the builder that turns it into a WorldView (ADR-031).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/data": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

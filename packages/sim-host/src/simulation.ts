@@ -7,7 +7,8 @@
  * housekeeping minute hash (D4), invariant sampling, the state hash and save/load. It never reads
  * wall time: pacing lives in `pacing.ts` and the adapters (`node-host.ts`).
  *
- * Construction order: modules are constructed in list order (a module's `requires` must appear
+ * Construction order: the world is built from the `core` pack, if the run has one (world.ts). Then
+ * modules are constructed in list order (a module's `requires` must appear
  * earlier). Each module's `register` runs, then the host seals the store registry and the kind
  * registry, applies message subscriptions in construction order (delivery order, ARCH §7.1), seals
  * the bus and builds the command queue from the registered command kinds. A fresh run then starts
@@ -71,10 +72,12 @@ import {
 } from '@cityscape/kernel';
 import { defineDomains, HOUSEKEEPING_ORDER, KindRegistry, MAX_DOMAIN_ORDER, NAME_PATTERN, type DomainTable } from '@cityscape/contracts';
 import type { LoadedPack, SectionSchemas } from '@cityscape/data';
+import type { WorldView } from '@cityscape/world';
 import { HOST_COMMAND_KINDS } from '@cityscape/protocol';
 import { packRefs, simConfigText, validateSimConfig, type SimConfig } from './config.js';
 import type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InvariantReport, PortGroup, RegisterContext, StoreViews } from './domain.js';
 import type { MicroParticipant } from './micro.js';
+import { buildWorld, CORE_PACK_ID } from './world.js';
 
 /** Same-time passes per loop iteration before the rest of the instant continues (SIMULATION §3.3). */
 export const MAX_SAME_TIME_PASSES = 8;
@@ -208,6 +211,8 @@ export class Simulation {
   readonly domains: DomainTable<string>;
   readonly kinds: KindRegistry<string>;
   readonly log: LogRing;
+  /** The run's world; `undefined` without the `core` data pack. */
+  readonly world: WorldView | undefined;
   readonly #clock: SimClock;
   readonly #registry: StoreRegistry;
   readonly #scheduler: DesScheduler;
@@ -239,6 +244,7 @@ export class Simulation {
     this.#modules = Object.freeze([...modules]);
     this.domains = composeDomains(this.#modules);
     checkPacks(this.config, opts.packs ?? []);
+    this.world = buildWorld(opts.packs ?? []);
     this.log = new LogRing({ capacity: opts.logCapacity ?? 1024 });
     this.#clock = new SimClock(0 as SimTime, this.config.startDayOfWeek);
     this.#registry = new StoreRegistry();
@@ -292,7 +298,7 @@ export class Simulation {
   /**
    * Restores a snapshot into a freshly built simulation (SIMULATION §8; between instants only).
    * Never throws for a bad file: returns `SnapshotError`. The snapshot must have been taken with the
-   * same `SimConfig` (canonical text) and data packs (`incompatible` otherwise). On success the run
+   * same `SimConfig` (canonical text), data packs and world (`incompatible` otherwise). On success the run
    * continues exactly as the saved one would have, including handles and minute hashes.
    */
   static async restore(bytes: Uint8Array, config: SimConfig, modules: readonly DomainModule[], opts: RestoreSimulationOptions = {}): Promise<Result<Simulation, SnapshotError>> {
@@ -305,7 +311,7 @@ export class Simulation {
     if (canonicalJson(h.dataPacks as unknown as JsonValue) !== canonicalJson(packRefs(sim.config) as unknown as JsonValue)) {
       return err({ code: 'incompatible', message: 'the snapshot was taken with different data packs' });
     }
-    if (h.worldHash !== 0) return err({ code: 'incompatible', message: 'the snapshot has a world (Phase 0 runs have none)' });
+    if (h.worldHash !== sim.#worldHash()) return err({ code: 'incompatible', message: 'the snapshot was taken with a different world' });
     const kernel = restoreKernelState(reader, sim.#targets(), {
       otherChunks: sim.#extras.map((x) => x.id),
       ...(opts.migrations === undefined ? {} : { migrations: opts.migrations }),
@@ -443,7 +449,7 @@ export class Simulation {
     w.header({
       config: this.config as unknown as JsonValue,
       dataPacks: packRefs(this.config),
-      worldHash: 0,
+      worldHash: this.#worldHash(),
       seed: this.config.seed,
       stateHash: this.stateHash().global,
       now: this.#clock.now,
@@ -452,6 +458,11 @@ export class Simulation {
     writeKernelChunks(w, this.#targets(), opts.includeLog === true ? { commandLog: this.#commandLog } : {});
     for (const x of this.#extras) w.chunk(x.id, x.chunk.version, x.chunk.write());
     return w.finish(opts.codec ?? 'none');
+  }
+
+  /** The snapshot header's `worldHash`: 0 for a run without a world. */
+  #worldHash(): number {
+    return this.world?.hash ?? 0;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -572,6 +583,7 @@ export class Simulation {
     const requireWritable = (operation: string, target: string): void => {
       if (this.#registry.readOnly) throw new ReadOnlyViolation(operation, target);
     };
+    const { world } = this;
     const s = this.#scheduler;
     const scheduler: DomainScheduler = Object.freeze({
       schedule: (time: SimTime, kind: EventKind, target: number, arg = 0, o = order) => {
@@ -609,6 +621,10 @@ export class Simulation {
       config: this.config,
       settings: this.config.domains[domain],
       packs,
+      get world() {
+        if (world === undefined) throw new KernelError('state', `${domain}: this run has no world (no '${CORE_PACK_ID}' data pack)`);
+        return world;
+      },
       scheduler,
       stores: Object.freeze({ table: (n: string) => this.#registry.table(n), arena: (n: string) => this.#registry.arena(n) }) as StoreViews,
       createTable: (schema, opts) => {
@@ -670,6 +686,8 @@ export class Simulation {
         this.#micro.push({ domain, fn: p });
       },
     } as RegisterContext;
+    // Module wrappers copy the context with `{ ...ctx }`, which must not trip over a missing world.
+    if (world === undefined) Object.defineProperty(ctx, 'world', { enumerable: false });
     return Object.freeze(ctx);
   }
 

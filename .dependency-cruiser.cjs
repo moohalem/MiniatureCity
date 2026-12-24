@@ -28,7 +28,7 @@ const ALLOWED = {
   data: ['kernel'],
   // L1 world
   world: ['kernel'],
-  worldgen: ['world', 'kernel'],
+  worldgen: ['world', 'data', 'kernel'],
   // L2 domains (§5.1 edges; §5 rule 2: economy and cityevents import no other domain)
   environment: [...DOMAIN_BASE],
   cityevents: [...DOMAIN_BASE, 'environment'],

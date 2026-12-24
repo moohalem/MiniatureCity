@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, minuteCheckpoint, parseRunRecord, simConfigIdentity, simTime, type Checkpoint, type MinuteRecord, type RunRecordHeader } from '@cityscape/sim-host';
-import { browserRecordText, checkParams, cliRunArgs, DEFAULT_PARAMS, detailDifferences, harnessConfig, harnessModules, paramsFromEnv } from '../src/index.js';
+import { browserRecordText, checkParams, cliRunArgs, DEFAULT_PARAMS, detailDifferences, districtHash, harnessConfig, harnessModules, paramsFromEnv } from '../src/index.js';
 
 describe('harness parameters', () => {
   it('validates parameters', () => {
@@ -68,5 +69,13 @@ describe('browser run records', () => {
     const b: Checkpoint = { t: 1, global: 2, domains: { toy: 9, other: 2 }, contributors: { commands: 4, rng: 1 }, stores: { 'toy/a': { hash: 2, segments: { x: 1, y: 3 } }, 'toy/c': { hash: 1 } } };
     expect(detailDifferences(a, b)).toEqual(['toy', 'contributor:commands', 'contributor:rng', 'toy/a', 'toy/a#y', 'toy/b', 'toy/c']);
     expect(detailDifferences({ t: 1, global: 1, domains: {} }, { t: 1, global: 1, domains: {} })).toEqual([]);
+  });
+});
+
+describe('districtHash', () => {
+  it('returns the world hash of the core pack, and refuses a pack that does not load', () => {
+    const text = readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8');
+    expect(districtHash(text).toString(16)).toBe('59587ac4');
+    expect(() => districtHash('{}')).toThrow('core pack');
   });
 });

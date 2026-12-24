@@ -203,6 +203,7 @@ flowchart TB
   HL --> HOST
   HOST --> L2 & WG & P
   PRES --> W & P
+  WG --> D
   UI --> P
   L2 --> W --> K
   L2 --> D
