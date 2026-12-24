@@ -1,10 +1,10 @@
 # Phase 1 ADR review and scope reduction
 
-**Status:** Proposed, for Technical Director review and owner decisions. Docs only. Nothing in this
-document accepts an ADR:
-
-- ADR-032 Option C stays Accepted (#18);
-- every other ADR keeps its current status (Proposed) until the owner decides.
+**Status:** **Decided.** The owner accepted D1–D12 (§7) on 2026-12-24 (#20), after Technical
+Director review. D12 includes the read/request port contract and the accepted audit-`'off'`
+limitation (§3, ADR-032). The other Phase 1 documents were brought in line in the following docs
+PR. ADR statuses are recorded in [PHASE_1_DECISIONS.md](PHASE_1_DECISIONS.md). ADR-001…029
+keep their status.
 
 **Base:** `v3-development` at `5be6f3f`.
 **Asked for by:** the owner's technical direction of 2026-12-24 ("Phase 1 ADR Review and Scope
@@ -12,17 +12,8 @@ Reduction").
 **Goal:** build the MiniatureCity simulator that was designed, not a general-purpose simulation
 framework.
 
-Where this review and the older Phase 1 documents disagree, this review is the proposal under
-review. The older documents are:
-
-- `PHASE_1_ARCHITECTURE.md`;
-- `PHASE_1_DECISIONS.md`;
-- `PHASE_1_VALIDATION.md`;
-- `PHASE_1_COMPLETION.md`;
-- `PHASE_1_RISKS.md`.
-
-They are not rewritten in this PR. Once the owner has decided (§7), one docs PR brings them in line.
-`PHASE_1_PLAN.md` is revised in this PR because it is the work plan.
+This document records the reasoning. The decided scope lives in PHASE_1_ARCHITECTURE, DECISIONS,
+PLAN, VALIDATION, COMPLETION and RISKS.
 
 ---
 

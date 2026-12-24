@@ -1,46 +1,50 @@
 # Cityscape 3.0 Phase 1 planning: the living district
 
-**Status:** Proposed, for review. Planning only: no source code, no implementation, no Phase 0
-architecture or report changes. Implementation starts after the owner approves these documents
-and ADR-030…037.
-**Baseline:** `v3-development` at `e5be25c` (Phase 0 and its post-merge audit merged).
+**Status:** The scope is decided: the owner accepted the scope reduction (D1–D12) on 2026-12-24.
+Implementation proceeds PR by PR, each after its plan is reviewed. PR 0 is merged.
+**Baseline:** `v3-development` with Phase 0 and PR 0 merged.
 
 | Deliverable | Document |
 | --- | --- |
 | A Architecture proposal | [PHASE_1_ARCHITECTURE.md](PHASE_1_ARCHITECTURE.md) |
 | B Architecture decision records (ADR-030…037) | [PHASE_1_DECISIONS.md](PHASE_1_DECISIONS.md) |
-| C Implementation plan (milestones M0–M10) and D PR breakdown (PR 0–17) | [PHASE_1_PLAN.md](PHASE_1_PLAN.md) |
+| C Implementation plan (milestones M0–M9) and D PR breakdown (PR 0–14) | [PHASE_1_PLAN.md](PHASE_1_PLAN.md) |
 | E Testing and validation strategy, with the end-to-end district scenario | [PHASE_1_VALIDATION.md](PHASE_1_VALIDATION.md) |
 | F Risk register | [PHASE_1_RISKS.md](PHASE_1_RISKS.md) |
 | G Completion definition and final recommendation | [PHASE_1_COMPLETION.md](PHASE_1_COMPLETION.md) |
 | Current implementation status (updated by PR) | [PHASE_1_STATUS.md](PHASE_1_STATUS.md) |
-| ADR review and scope reduction (2026-12-24, proposed) | [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) |
+| ADR review and scope reduction (decided 2026-12-24) | [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) |
 
 ## In one paragraph
 
-Phase 1 should build a **living district**: about 100 autonomous citizens in a small authored
-district with homes, a school, offices, shops, a café, pedestrian paths and one timetabled bus
-route. Citizens plan their day from obligations and needs, choose where to go and whether to walk
-or take the bus, travel through real mobility journeys, are admitted by facilities with
-capacities and opening hours, earn and spend money through a double-entry economy core, and go
-home. Everything is deterministic, saveable mid-journey, runs headless and in the browser worker,
-and is visible on a 2D debug map with an inspector. The same code runs 1,000 and 10,000 citizens
-for scale measurement. It deliberately excludes procedural generation, cars, micro simulation,
-rail, social commitments, events, weather and Three.js visuals.
+Phase 1 builds a **living district**: about 100 autonomous citizens in one small authored district
+with homes, a school, offices, shops, a café, pedestrian paths and one timetabled bus route.
 
-## Things the owner should know first
+- **Citizens** plan sleep and obligations, and decide meals, shopping and free time as they come
+  up. They walk or take the bus through real mobility journeys.
+- **Facilities** admit them with capacities and opening hours.
+- **Money** moves through a double-entry economy core: wages in, purchases out.
 
-- **This re-sequences the approved roadmap** (ADR-030): the roadmap's Phase 1 is world generation
-  alone. The proposal moves generation to Phase 2 and pulls a thin slice of citizens, facilities,
-  economy and mobility forward.
-- **Phase 0 leaves one real gap for domain interaction**: the ownership audit treats a legitimate
-  synchronous request into another domain as a violation (gap G2). ADR-032 fixes it with request
-  scopes; it is PR 1.
-- **Spec conflicts found**: `worldgen` may not import `data` in the dependency rules although the
-  world generation spec says it does (ADR-031); the domain contract in ARCHITECTURE §6 differs from
-  the implemented one (ADR-032). Both are listed in PHASE_1_ARCHITECTURE §15 with all other
-  conflicts.
-- **Recommended**: 17 implementation PRs plus the small kernel NaN-hardening PR 0 that the owner
-  already chose in principle. First PR 0, then PR 1.
-- **Biggest technical risk**: plausible emergent behaviour under determinism (R1), not raw
+Everything is deterministic, can be saved mid-journey, runs headless and in the browser worker,
+and is visible on a 2D debug map with an inspector.
+
+**Deliberately excluded:**
+
+- procedural generation and 1k/10k scale;
+- holidays;
+- persistent uids;
+- learned-policy seams;
+- cars and micro simulation;
+- bus delays and transfers;
+- social commitments;
+- events and weather;
+- Three.js visuals.
+
+## Things to know first
+
+- **This re-sequences the roadmap** (ADR-030). World generation moves to Phase 2.
+- **Ports and request scopes** (ADR-032, Accepted) are PR 1. Read ports and queries are read-only:
+  they cannot call request ports, and the kernel write path refuses writes while they run.
+- **14 implementation PRs** (PR 1–14), after the scope reduction. PR 0 is merged.
+- **The biggest technical risk** is plausible emergent behaviour under determinism (R1), not raw
   performance.
