@@ -98,9 +98,17 @@ No Phase 1 domain is written in this PR.
     outer frame. Outer frames skip their stores.
 - **Sampling** is decided once by the outermost `run`, so a dispatch is audited completely or not
   at all. `calls` and `audited` count outermost calls only, so existing counts are unchanged.
-- **Re-entrancy.** `request(owner, …)` throws `ReentrantRequest` (scope, target) when `owner` is
-  already on the stack, the dispatcher included. The stack of names is kept whenever the audit is
-  not `'off'`, unsampled calls included. With `'off'` there is no stack.
+- **Re-entrancy, in every mode.** `request(owner, …)` throws `ReentrantRequest` (scope, target)
+  when `owner` is already on the active chain, the dispatcher included. This is a request-scope
+  rule, not an audit diagnostic, so the owner stack is kept in **every** audit mode, `'off'`
+  included:
+  - `run` pushes the dispatcher and `request` pushes the owner;
+  - both pop in a `finally`, so a throw cannot leave a stale entry.
+
+  The mode only decides whether frames hash. With `'off'`, a request costs a push, a pop and a
+  scan of a stack that is a few entries deep.
+- **Throwing callbacks.** A sampled request frame runs its exit check on success **and** on
+  throw, with the precedence rule of §4.2.
 - **Errors:**
   - `OwnershipViolation` gains `scope: readonly string[]`. The one-frame message is unchanged.
     Nested frames add ` (in request a > b > c)`.
@@ -126,8 +134,21 @@ No Phase 1 domain is written in this PR.
   3. reports any change as `ReadOnlyViolation`.
 
   It follows the outer call's sampling decision. With `'off'` it only maintains the counter.
-- **Accepted limitation (D12).** With `'off'`, a write through a raw array obtained *before* the
-  context was entered, and kept, is not detected. The kernel README states the rule. An
+
+  The counter is decremented in a `finally`.
+- **Throwing read callbacks.** When sampled, the after-check runs whether `fn` returns or throws, so
+  a retained-array write followed by a throw is still detected under `'always'`. The precedence
+  rule, the same for request frames (§4.1):
+  1. **The after-check finds a change.** It throws the violation (`ReadOnlyViolation`, or
+     `OwnershipViolation` for a request frame). If `fn` threw, that error is attached as `cause`.
+  2. **The after-check finds nothing.** The callback's own error is rethrown unchanged, or its
+     result is returned.
+
+  A detected integrity breach therefore always wins, and no error is lost. `KernelError` gains an
+  optional `{ cause }` argument for this, which is an additive change.
+- **Accepted limitation (D12), unchanged.** With `'off'`, a write through a raw array obtained
+  *before* the context was entered, and kept, is not detected. This is the only exclusion: under
+  `'always'` it is detected on both the success and the throw path. The kernel README states the rule. An
   `'always'` test shows the breach is caught when audited.
 
 ### 4.3 Host: ports
@@ -190,7 +211,8 @@ nested requests two deep.
   - `'outer'`: a `visitor` handler writes `venue` directly;
   - `'readOwn'`: `count` writes `venue`'s own store;
   - `'readRequest'`: `count` calls `venue.enter`;
-  - `'retained'`: `count` writes through a column kept from `register`.
+  - `'retained'`: `count` writes through a column kept from `register`;
+  - `'retainedThrow'`: the same write, followed by a throw.
 - `reenter`: `venue.leave` calls back into `courier`.
 
 `createRequestFixture(opts)` returns modules and config, with fixed seeds.
@@ -200,6 +222,7 @@ nested requests two deep.
 | File | Change |
 | --- | --- |
 | `packages/kernel/src/store/audit.ts` | Scope stack, `request`, `readOnly`, re-entrancy, scope path |
+| `packages/kernel/src/errors.ts` | `KernelError` optional `{ cause }` (additive) |
 | `packages/kernel/src/store/ownership.ts` | `OwnershipViolation.scope`; `ReentrantRequest`; `ReadOnlyViolation` |
 | `packages/kernel/src/store/registry.ts` | Read-only counter, passed to tables and arenas |
 | `packages/kernel/src/store/table.ts`, `arena.ts` | Write-path guards |
@@ -223,16 +246,24 @@ nested requests two deep.
 2. **An illegal write inside a request** names the inner owner, store, column and scope path.
 3. **Writes outside a request.** A write in the outer frame after a request is still caught, and
    so is a write to a store of a domain that was not entered.
-4. **Re-entrancy.** `ReentrantRequest` is thrown for a call back into any domain on the stack. It
-   is thrown on unsampled calls too.
+4. **Re-entrancy.** `ReentrantRequest` is thrown for a call back into any domain on the stack, with
+   the audit `'always'`, with it sampled out, and with it `'off'`. After a throw inside a request,
+   the stack is empty again: a following legal request succeeds.
 5. **Write-path guards.** In a read-only context, each of `alloc`, `free`, `col`, `push`,
    `release`, `set` and `data` throws `ReadOnlyViolation`, with the audit `'always'` and with
    it `'off'`.
 6. **Read-only frame.** Under `'always'`, a change to any store, the owner's included, through a
-   retained array is reported as `ReadOnlyViolation`.
-7. **Sampling.** An unsampled outer call hashes nothing in nested or read-only frames. `calls` and
+   retained array is reported as `ReadOnlyViolation`. This holds:
+   - when the callback returns;
+   - when it writes and then throws. The violation carries the callback's error as `cause`.
+
+   A callback that throws without writing rethrows its own error unchanged. After any throw, the
+   read-only counter is back to zero.
+7. **Request frame on throw.** Under `'always'`, a foreign write inside a request that then throws
+   is reported as `OwnershipViolation`, with `cause` set.
+8. **Sampling.** An unsampled outer call hashes nothing in nested or read-only frames. `calls` and
    `audited` are unchanged for existing patterns.
-8. **Phase 0.** Every existing audit and store test passes unchanged, including the one-frame
+9. **Phase 0.** Every existing audit and store test passes unchanged, including the one-frame
    message.
 
 **Host:**
@@ -262,12 +293,14 @@ nested requests two deep.
    - `inner`, `outer`;
    - `readOwn`, `readRequest`, in both audit modes;
    - `retained`, under `'always'`.
-3. **`reenter`** throws `ReentrantRequest`.
-4. **Identical minute-hash trails:**
+3. **`reenter`** throws `ReentrantRequest` with the audit `'always'` and `'off'`.
+4. **`readOwn` with a throw.** Variant `'retainedThrow'`: `count` writes through a retained column,
+   then throws. Under `'always'` this is reported as `ReadOnlyViolation` with `cause`.
+5. **Identical minute-hash trails:**
    - between `'always'` and `'off'`;
    - between in-process and worker-thread runs;
    - between a straight run and a save and load at midday.
-5. **Phase 0 guard.** The toy determinism tests, guard-rail fixtures and golden snapshot pass
+6. **Phase 0 guard.** The toy determinism tests, guard-rail fixtures and golden snapshot pass
    unchanged.
 
 **Full checks before review:**
@@ -281,7 +314,8 @@ nested requests two deep.
 ## 7. Performance
 
 - **Audit `'off'` (release):**
-  - a request port costs one extra call and one counter check;
+  - a request port costs one extra call, one counter check, and a push, scan and pop on the owner
+    stack (the re-entrancy guard);
   - a read port costs one extra call and a counter increment and decrement;
   - a guarded store method costs one integer compare.
 - **Reporting.** The one-off microbenchmark reports ns per call (wrapped against direct, and the
@@ -291,11 +325,17 @@ nested requests two deep.
 
 ## 8. Deviations and points to confirm
 
-- **T1. Sender and scheduler guards (§4.3).** These are not named in D12. I include them because
-  "read-only rejects all writes" covers hashed kernel state, not only stores. If you consider them
-  out of scope, they come out.
+- **T1. Sender and scheduler guards (§4.3).** Confirmed by the Technical Director on #22: kept.
 - **T2. `ReadOnlyViolation` and `ReentrantRequest`** are `KernelError` subclasses with code
-  `state`.
+  `state`. Confirmed on #22.
+- **T3. Review on #22.** Two changes follow from it:
+  - **Re-entrancy is enforced in every audit mode** (§4.1).
+  - **Read-only and request frames run their exit check on throw too**, with the precedence rule of
+    §4.2.
+- **T4. The outermost `run` is unchanged.** Its Phase 0 behaviour is kept: a throwing handler skips
+  its after-check. The host does not catch handler errors, so they propagate out of the step. Changing `run` was
+  not asked for. If
+  you want the same rule there, it is a few lines and one more test.
 - **No other deviations** from ADR-032 as accepted with D12.
 
 ## 9. Risks
