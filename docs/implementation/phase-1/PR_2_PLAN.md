@@ -19,7 +19,7 @@ type WorldParts = {
   nodes: readonly { x: number; y: number }[];
   edges: readonly { a: number; b: number }[];             // two-way, straight
   facilities: readonly {
-    type: number;                                         // index into the pack's facility types
+    type: number;                                         // facility type id, an integer >= 0
     footprint: readonly { x: number; y: number }[];
     entrances: readonly number[];                         // pedestrian nodes
     capacity: { staff: number; visitor: number; resident: number; student: number };
@@ -34,7 +34,8 @@ function createWorld(parts: WorldParts): Result<WorldView, readonly WorldIssue[]
 type WorldIssue = { path: string; message: string };      // e.g. 'facilities[3].entrances[0]'
 ```
 
-`WorldView` is a class with private arrays. It returns numbers only:
+`WorldView` is a class whose arrays are in `#private` fields, so they are private at run time too. It
+returns numbers only:
 
 - **graph:** `nodeCount`, `nodeX(n)`, `nodeY(n)`, `forEachNeighbour(n, (node, length) => …)`;
 - **facilities:** `facilityCount`, `facilityType(f)`, `capacity(f, role)`, entrances and footprint
@@ -48,6 +49,8 @@ An index out of range throws `KernelError('range')`.
 ## 3. Choices that keep it small
 
 - **Edges are straight.** Their length comes from the two node positions. A curved path is more nodes.
+- **`world` does not know the pack.** It checks that a facility type is an integer ≥ 0. `worldgen`
+  (PR 3) checks that the type exists in `packs/core`.
 - **A stop is a vertex of the route's path,** so it lies on the route by construction, and its
   distance along the route is a running sum. A looping route repeats its first point at the end.
 - **Validation happens inside `createWorld`.** There is no separate `validateWorld`: nothing needs to
@@ -62,7 +65,10 @@ An index out of range throws `KernelError('range')`.
 - All pedestrian nodes are connected.
 - A facility has at least 3 footprint points and at least 1 entrance. Capacities are whole numbers ≥ 0,
   with at least one above 0.
-- The route has at least 2 stops, in increasing path order.
+- The route path has at least 2 points, and no two consecutive points are the same.
+- The route has at least 2 stops. Their path indexes are in range and strictly increasing.
+- A stop's path point and its pedestrian node have exactly the same coordinates, so passengers can
+  walk to it.
 
 ## 5. Files
 
