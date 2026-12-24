@@ -52,7 +52,7 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 
 | Property | Generator | Checked |
 | --- | --- | --- |
-| P1 Conservation (CS-4) | random start/arrive/refuse/cancel sequences over random facilities | Σ citizens = Σ occupants + Σ travellers after every step |
+| P1 Conservation (CS-4) | random start/arrive/refuse sequences over random facilities | Σ citizens = Σ occupants + Σ travellers after every step |
 | P2 Capacity | random admit/leave sequences | occupancy ≤ capacity per role, never negative |
 | P3 Ledger conservation (A7-1) | random postings, including refusals | the sum of all balances is constant; per-account totals equal the postings |
 | P4 Bus riders | random boarding demand and capacities | riders conserved across stops; boarded ≤ capacity; FIFO respected |

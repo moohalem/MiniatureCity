@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `4429128`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `bc2a85f`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -14,13 +14,14 @@ the Technical Director.
 - PR 1 (ports and request scopes) is merged (#23). PR 2
   (`world`) is merged (#26). PR 3 (district and host world) is merged (#28). PR 4
   (`facilities`, the first city domain) is merged (#30). PR 5
-  (`economy`) is merged (#33). PR 6 (`citizens`) is in review.
+  (`economy`) is merged (#33). PR 6 (`citizens`) is merged (#36).
+  The PR 7 plan (`mobility`, walking) is in review.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `4429128` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33) and the PR 6 plan (#34) |
+| `v3-development` (default branch) | `bc2a85f` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34) and PR 6 (#36) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -43,7 +44,7 @@ listed here; GitHub is the source for them.
 | PR 3: district builder, facility type schema, `core` pack, world lifecycle | `packages/worldgen`, `packages/facilities`, `packs/core`, `packages/sim-host` | Implemented, tested and merged (#28) |
 | PR 4: opening hours, occupancy, admission; domain contract moved to `contracts` | `packages/facilities`, `packages/contracts`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#30) |
 | PR 5: accounts, ledger, jobs, weekly wages, purchases | `packages/economy`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#33) |
-| PR 6: households, homes, school seats, jobs | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented and tested; in review |
+| PR 6: households, homes, school seats, jobs | `packages/citizens`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#36) |
 | Phase 1 domains: `mobility`, `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
@@ -72,8 +73,8 @@ listed here; GitHub is the source for them.
 | 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Merged (#28) |
 | 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Merged (#30) |
 | 5 | M3 Places and money | `economy` core | 3 | Merged (#33) |
-| 6 | M4 People | `citizens`: stores, household synthesis, hiring | 4, 5 | Implemented, in review |
-| 7 | M5 Walking | `mobility`: walking journeys and legs | 4 | Planned, not implemented |
+| 6 | M4 People | `citizens`: stores, household synthesis, hiring | 4, 5 | Merged (#36) |
+| 7 | M5 Walking | `mobility`: walking journeys and legs | 4 | Plan in review ([PR_7_PLAN.md](PR_7_PLAN.md)) |
 | 8 | M6 First living day | `citizens`: needs, one wake-up, agenda | 6, 7 | Planned, not implemented |
 | 9 | M6 First living day | `citizens`: utility, HFSM, purchases; day on foot | 8 | Planned, not implemented |
 | 10 | M7 Bus | `mobility`: one bus route | 9 | Planned, not implemented |
@@ -84,8 +85,8 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review PR 6.
-2. **Owner:** merge PR 6. The PR 7 plan (`mobility`) is prepared separately.
+1. **Technical Director:** review the PR 7 plan (`mobility`, walking).
+2. **Owner:** merge the plan and decide on the start of the PR 7 code.
 
 ## 5. Discrepancies between docs, code and CI
 

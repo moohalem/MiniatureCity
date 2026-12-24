@@ -73,7 +73,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`. |
 | `dmath` | `exp` for softmax and response curves. |
 | SoA tables, arenas, generational handles | Every domain store. |
-| Message bus | `JourneyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
+| Message bus | `journeyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
 | Command queue and log | `setFacilityOpen`; replay. |
 | State hashing, minute hashes, `hashDetail` | Determinism checks on real domains. |
 | CSSNAP snapshots, all-or-nothing restore | Save and load of every domain store. |
@@ -188,7 +188,7 @@ flowchart LR
 | Facility runtime: open state, occupancy by role | `facilities` | `facilityState`, `occupant` | request ports `requestEntry`, `leave` |
 | Accounts, postings, positions | `economy` | `account`, `posting`, `position` | request ports `openHousehold`, `purchase`, `hire` |
 | Citizens, households, needs, agenda, HFSM state, location while not travelling | `citizens` | `citizen`, `household`, `agendaItem` | none |
-| Journeys, legs, buses, stop queues, riders | `mobility` | `journey`, `leg`, `vehicle`, `stopQueue`, `rider` | request ports `start`, `cancel`, `chooseWait`, `walkInstead` |
+| Journeys with their current leg, buses, stop queues, riders | `mobility` | `journey`, `vehicle`, `stopQueue`, `rider` | request ports `start`, `enter`, `chooseWait`, `walkInstead` |
 | Clock, scheduler, command log, world hash | `sim-host`/`kernel` | kernel objects | none |
 
 **Rows that are never freed.** In Phase 1, these tables are never freed:
@@ -238,7 +238,8 @@ replicas and no RNG.
 - **Read ports:**
   - `placesFor(activity)`, the facilities that offer it to visitors, in index order;
   - `isOpen`;
-  - `occupancy`.
+  - `occupancy`;
+  - `placeOf(traveller)`, the facility they are in, if any.
 - **Request ports:**
   - `requestEntry(citizen, facility, activity)`, which returns `admitted`, `closed`, `full` or
     `notEligible`; the facility type gives the role for each activity;
@@ -267,21 +268,22 @@ replicas and no RNG.
 
 - Owns the population, needs, agenda, decisions and execution (§6).
 - Consumes the `facilities`, `economy` and `mobility` ports.
-- Subscribes to `JourneyArrived`, `JourneyDisrupted` and `FacilityClosed`.
+- Subscribes to `journeyArrived`, `JourneyDisrupted` and `FacilityClosed`.
 
 **`mobility` (order 60).**
 
 - **Read ports:**
-  - `options(from, to, t)`, which returns a walk option and, where useful, a walk+bus+walk option;
+  - `walkTime(from, to)`; the walk+bus+walk option is added in PR 10;
   - `positionOf`;
   - `vehicleState`.
 - **Request ports:**
-  - `start(citizen, option)`, which calls `facilities.leave` inside its own request scope (the
-    hand-over);
-  - `cancel`;
+  - `start(traveller, to)`, which calls `facilities.leave` inside its own request scope (the
+    hand-over); the way to travel is added with the bus;
+  - `enter(traveller, activity)`, which calls `facilities.requestEntry` on arrival and ends the journey if
+    admitted;
   - `chooseWait`, `walkInstead`, the reactions to denied boarding.
 - **Messages:**
-  - `JourneyArrived{journey, citizen, facility}`;
+  - `journeyArrived{traveller, facility}`;
   - `JourneyDisrupted{journey, cause: deniedBoarding}`.
 
 ### 5.3 Dependencies
@@ -345,8 +347,8 @@ channel that never affects the state hash.
 | Trigger | Mechanism |
 | --- | --- |
 | Activity end, obligation departure, need crossing a threshold | wake-up |
-| Journey arrived | `JourneyArrived` message |
-| Entry refused | return value of `requestEntry` |
+| Journey arrived | `journeyArrived` message |
+| Entry refused | return value of `mobility.enter` |
 | Denied boarding | `JourneyDisrupted` message |
 | Facility closed while inside | `FacilityClosed` message |
 | New day | the citizen's own planning wake-up (staggered, not a burst at 00:00) |
@@ -371,15 +373,17 @@ sequenceDiagram
   M->>F: leave(citizen, home) [request scope: facilities]
   M-->>C: journey
   Note over M: walk leg = one DES event at its end; position interpolated for frames
-  M--)C: JourneyArrived{journey, office}
-  C->>F: requestEntry(citizen, office, work) [request scope: facilities]
-  F-->>C: Admitted
+  M--)C: journeyArrived{citizen, office}
+  C->>M: enter(citizen, work) [request scope: mobility]
+  M->>F: requestEntry(citizen, office, work) [request scope: facilities]
+  F-->>M: admitted
+  M-->>C: admitted, and the journey is over
 ```
 
 **Ownership never lapses:**
 
 - During `start`, the citizen moves from facility occupancy to the journey inside one request.
-- On arrival, it stays in the journey until `requestEntry` returns.
+- On arrival, it stays in the journey until `enter` returns `admitted`.
 - If entry is refused, the citizen decides at once: another place, or home. Mobility starts the
   next journey from the entrance.
 

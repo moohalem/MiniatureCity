@@ -296,16 +296,17 @@ Details: §6.1.
 - **Objective.** Real journeys on foot, with the two-phase hand-over (ADR-035 as revised).
 - **Scope.** `packages/mobility`:
   - Walk routing: Dijkstra on the pedestrian graph, with deterministic ties.
-  - Journeys and legs (`walk` first).
-  - `start(traveller, from, to)`:
+  - Journeys with a current leg (`walk` first), one row per traveller.
+  - `start(traveller, to)`:
     - calls `facilities.leave` inside a request scope;
     - schedules one event per walk leg.
-  - `JourneyArrived{journey, traveller, facility}`.
-  - `cancel`.
+  - `journeyArrived{traveller, facility}`.
+  - `enter(traveller, activity)`, which calls `facilities.requestEntry` and ends the journey if admitted.
+  - `walkTime(from, to)`.
   - `positionOf` (interpolated along the path).
-  - The invariant: travellers = started − arrived − cancelled.
+  - The invariant: nobody on a journey is inside a facility.
   - The `journey` query is not added yet.
-  - Testkit gets a scripted traveller domain.
+  - The scripted test domain in `packages/sim-host/test` plays the travellers.
 - **Dependencies.** PR 4. Travellers are handles owned by the calling domain.
 - **Out of scope.**
   - A*.
@@ -314,7 +315,7 @@ Details: §6.1.
 - **Tests.**
   - Shortest paths on small hand-made graphs.
   - Arrival at `start + ceilSeconds(length / speed)`.
-  - A conservation property test over random start, arrive and cancel sequences.
+  - A conservation property test over random start, arrive and refuse sequences.
   - Save and load mid-journey reproduces the arrival times.
   - Positions are monotone along the path.
 - **Acceptance.** The scripted domain moves 100 travellers among random facilities for one game
@@ -342,7 +343,7 @@ Details: §6.1.
       follow a total order.
   - **HFSM:** a table of `AtPlace{Performing, Deciding}` and `Travelling{OnJourney,
     AwaitingEntry}`.
-  - **Hand-over:** `mobility.start` → `JourneyArrived` → `requestEntry`.
+  - **Hand-over:** `mobility.start` → `journeyArrived` → `mobility.enter`.
   - **Refusal:** re-decide.
   - **`FacilityClosed`:** leave.
   - **Purchases:** a meal at the café or at home from supplies, and grocery shopping when supplies
@@ -501,7 +502,7 @@ Tests are proportional:
 | 4 | `facilities`: data-defined types, hours, occupancy, admission | M | facilities | 3 | Capacity property test; 7-day hours test |
 | 5 | `economy` core: accounts, postings, positions, payroll, prices, purchases | M | economy | 3 | Ledger conservation property test; weekly payroll test |
 | 6 | `citizens`: stores and household synthesis, hiring | S | citizens | 4, 5 | Every citizen housed; seats and positions within capacity; deterministic |
-| 7 | `mobility`: walking journeys and legs, hand-over, positions | M | mobility, testkit | 4 | Scripted 100-traveller day with zero conservation errors |
+| 7 | `mobility`: walking journeys and legs, hand-over, positions | M | mobility, facilities, sim-host | 4 | Scripted 100-traveller day with zero conservation errors |
 | 8 | `citizens`: needs, one wake-up, daily agenda | M | citizens | 6, 7 | Needs and agenda tests; one pending wake-up per citizen |
 | 9 | `citizens`: utility, HFSM, hand-over, purchases; first living day on foot | L | citizens | 8 | District walk day green on 3 seeds |
 | 10 | `mobility`: one bus route with capacity, boarding and alighting | M | mobility | 9 | Rider conservation and capacity property tests; save/load with riders aboard |
@@ -754,7 +755,7 @@ reserve in `packs/core` 0.3.0. The golden district hash is still `59587ac4`.
 
 ### 6.7 PR 6: citizens (M4)
 
-**Status:** implemented, in review.
+**Status:** merged. PR #36 was merged into `v3-development` on 2026-12-24 (`bc2a85f`).
 
 **Scope delivered.** As in [PR_6_PLAN.md](PR_6_PLAN.md) (#34): the `citizens` domain with 100 people in 40
 households, and `households` in `packs/core` 0.4.0. The golden district hash is still `59587ac4`.

@@ -455,7 +455,7 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | Partner | Mobility provides | Mobility consumes |
 | --- | --- | --- |
 | citizens | `options()`, `start()`, `JourneyArrived`, `JourneyDisrupted`, ETAs | journey choices, cancellations |
-| facilities | arrivals at entrances | `leave()`/`requestEntry` are called by citizens, not mobility; station capability state (concourse capacity) |
+| facilities | arrivals at entrances | `leave` and `requestEntry`: mobility calls them when a journey starts and when the traveller goes in; station capability state (concourse capacity) |
 | economy | `FreightDelivered`, fare events, fuel use per car-km | `FreightOrder` |
 | emergency | `dispatch()` results, unit positions, ETAs | dispatch requests |
 | cityevents | link/edge/vehicle facts for hazard models (vehicle-km, speeds, densities); `VehicleBrokeDown`/`CollisionOccurred` *detections* in micro | impositions |
