@@ -249,8 +249,10 @@ fixed: scheduling, the needs representation, and how much agenda machinery to bu
   equals the population, a cancellation is a `reschedule`, and the next wake-up is a function of
   state.
 - **Needs.**
-  - Fixed-point i32 (scale 10⁶) with integer rates per second: energy, hunger, leisure and
-    household supplies.
+  - Fixed-point i32 (0 to 10⁹) with integer rates per millisecond: energy, hunger and leisure.
+  - Household supplies are whole portions: a meal at home uses one. (Both clarified in
+    [PR_8_PLAN.md](PR_8_PLAN.md) §5; before: scale 10⁶, rates per second, and supplies as a fourth
+    need.)
   - Threshold crossings are computed by integer ceil division.
   - Floats appear only in transient utility scoring.
 - **Agenda.** Fixed items only: the sleep window and the work or school obligation, from day

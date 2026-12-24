@@ -325,15 +325,17 @@ Details: §6.1.
 
 - **Objective.** Autonomous citizens on foot (ADR-034 as revised).
 - **PR 8, needs and agenda.**
-  - **Needs:** energy, hunger and leisure, plus household supplies.
-    - Each is a fixed-point i32 with an integer rate per second, set by the current activity
-      (data).
+  - **Needs:** energy, hunger and leisure. Household supplies come in PR 9.
+    - Each is a fixed-point i32 (0 to 10⁹) with an integer rate per millisecond, set by the current
+      activity (data).
     - The crossing time of a threshold is computed exactly by integer ceil division.
   - **Wake-up:** exactly one pending wake-up per citizen, with a reason code.
   - **Daily agenda, from day templates by life stage and weekday or weekend:**
     - the sleep window;
-    - the work or school obligation, from the position and the school hours;
-    - the departure time = start − estimated walk time.
+    - the work or school obligation, from the working hours per facility type and the school hours
+      (data, `dayTemplates`);
+    - the departure time = start − a few minutes − walk time.
+  - Until PR 9, citizens follow the plan at home: they get up, eat when hungry, relax and go to bed.
   - Planning is staggered: each citizen plans at `03:00 + keyed offset`.
 - **PR 9, decisions and execution.**
   - **Utility choice:** one function.
@@ -346,6 +348,7 @@ Details: §6.1.
   - **Hand-over:** `mobility.start` → `journeyArrived` → `mobility.enter`.
   - **Refusal:** re-decide.
   - **`FacilityClosed`:** leave.
+  - **Supplies:** whole portions per household. A meal at home uses one, and shopping adds some.
   - **Purchases:** a meal at the café or at home from supplies, and grocery shopping when supplies
     are low.
   - **Debugging:** the last decision (candidates and scores) is kept for the followed citizen
