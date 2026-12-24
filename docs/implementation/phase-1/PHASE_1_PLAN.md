@@ -1,13 +1,14 @@
 # Phase 1 implementation plan and PR breakdown (Deliverables C and D)
 
-**Status:** Proposed, **revised 2026-12-24 for scope reduction**. The reasons for each change are
-in [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md). Implementation of PR 1 and later starts
-only after:
+**Status:** Accepted scope. This is the reduced plan, decided by the owner on 2026-12-24 (scope
+review D1–D12, #20). The reasons for each change are in
+[PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md), and ADR statuses are in
+[PHASE_1_DECISIONS.md](PHASE_1_DECISIONS.md).
 
-- the Technical Director has reviewed this revision;
-- the owner has decided D1–D12 (review §7).
+Each implementation PR starts only after two things:
 
-ADR-032 (Option C) is Accepted. Every other ADR keeps its current status.
+- its own plan is reviewed by the Technical Director;
+- the owner gives the go.
 
 Working rules are the same as Phase 0:
 

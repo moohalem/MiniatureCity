@@ -8,11 +8,10 @@ the Technical Director.
 **Summary:**
 
 - M0 (PR 0) is complete and merged.
-- ADR-032 was accepted by the owner on 2026-12-24. All other ADRs remain Proposed.
-- A scope reduction is under review: PR 1 to PR 14 replace PR 1 to PR 17
-  ([PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md)).
-- No Phase 1 domain code exists. PR 1 waits for the owner's scope decisions and a resubmitted
-  plan.
+- The owner accepted ADR-032 (#18) and the Phase 1 scope reduction D1–D12 (#20) on 2026-12-24.
+  The plan is now PR 1–14.
+- ADR statuses are in `PHASE_1_DECISIONS.md`. ADR-001…029 remain Proposed.
+- No Phase 1 domain code exists. PR 1 waits for its resubmitted plan to be reviewed and approved.
 
 ## 1. Version and commit
 
@@ -37,7 +36,7 @@ requests.
 | Headless CLI and browser shell | `apps/headless`, `apps/web` | Implemented and tested |
 | Benchmarks, determinism tools, guard-rail fixtures, lint and dependency rules | `tools/*` | Implemented and tested |
 | Phase 1 domains: `world`, `worldgen`, `environment`, `facilities`, `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented |
-| ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; all others Proposed |
+| ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
 **Evidence:**
 
@@ -56,7 +55,7 @@ requests.
 | PR | Milestone | Scope | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 0 | M0 Kernel hardening | Canonical NaN; reject `-0` in commands | none | Merged (#15) |
-| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032) | 0 | On hold: PR 1 plan (#19) closed pending the scope review; resubmitted after the owner's decisions |
+| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032, D12 contract) | 0 | Plan to be resubmitted for review; no code until approved |
 | 2 | M2 World | `world` types, pedestrian CSR graph, validation, hash | none | Planned, not implemented |
 | 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Planned, not implemented |
 | 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Planned, not implemented |
@@ -73,29 +72,24 @@ requests.
 
 ## 4. Next step
 
-The PR breakdown above is the **proposed revision** in
-[PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) and [PHASE_1_PLAN.md](PHASE_1_PLAN.md) (14
-implementation PRs instead of 17). It is under review and not yet decided.
+1. **Claude:** resubmit the PR 1 implementation plan against the accepted D12 contract and its
+   tests.
+2. **Technical Director:** review the plan.
+3. **Owner:** give the go.
 
-1. **Technical Director:** review the scope revision.
-2. **Owner:** decide D1–D12 (review §7). ADR-032 stays Accepted. Every other ADR stays Proposed
-   until the owner decides.
-3. **Claude:**
-   - update the remaining Phase 1 documents to the decisions;
-   - resubmit the PR 1 implementation plan for review;
-   - write no code before that plan is approved.
+No PR 1 code is written before the plan is approved.
 
 ## 5. Discrepancies between docs, code and CI
 
 | # | Discrepancy | Evidence | Resolution |
 | --- | --- | --- | --- |
-| D1 | Only ADR-032 is recorded as Accepted; the remaining ADRs are still Proposed, although the owner has approved the Phase 1 architecture direction | `ARCHITECTURAL_DECISIONS.md`; `PHASE_1_DECISIONS.md`; `README.md` in this folder | Other ADRs require their own explicit owner decisions |
-| D2 | The roadmap's Phase 1 is world generation; ADR-030 re-sequences it | `DEVELOPMENT_ROADMAP.md`; ADR-030 | Roadmap update once ADR-030 is accepted |
+| D1 | ADR-001…029 are still Proposed, although Phase 1 builds on parts of them | `ARCHITECTURAL_DECISIONS.md` | Owner decision O4; not blocking |
+| D2 | The roadmap's Phase 1 is world generation; ADR-030 re-sequences it | `DEVELOPMENT_ROADMAP.md`; ADR-030 | ADR-030 accepted 2026-12-24; the roadmap update is still to be written (AR9) |
 | D3 | `WORLD_GENERATION.md` says worldgen depends on `data`; the dependency rules forbid it | `.dependency-cruiser.cjs` (`worldgen: ['world', 'kernel']`) | ADR-031, PR 3 |
 | D4 | ARCHITECTURE §6 gives domains ports; the implemented `DomainModule` has none, and the audit treats a synchronous cross-domain request as a violation | `packages/sim-host/src/domain.ts`; `packages/kernel/src/store/audit.ts` | ADR-032, PR 1 |
 | D5 | No world lifecycle: snapshots save `worldHash: 0` and restore refuses any other value | `packages/sim-host/src/simulation.ts` | ADR-031, PR 3 |
-| D6 | Client queries are a fixed host list | `WORKER_QUERY_KINDS` in `packages/sim-host/src/worker-host.ts` | ADR-036, PR 4 |
-| D7 | A frame comment says entity sections arrive in Phase 3+; the plan brings them in PR 14 | `packages/protocol/src/frame.ts` | Updated in PR 14 |
+| D6 | Client queries are a fixed host list | `WORKER_QUERY_KINDS` in `packages/sim-host/src/worker-host.ts` | ADR-036, PR 12 |
+| D7 | A frame comment says entity sections arrive in Phase 3+; the plan brings them in PR 12 | `packages/protocol/src/frame.ts` | Updated in PR 12 |
 | D8 | The nightly job titled "+10% relative gate" does not gate: no CI baseline is committed, so the comparison passes with a notice | `bench-results/ci-ubuntu-latest/` holds only `.gitkeep`; `.github/workflows/nightly.yml` | Owner follow-ups O6 and O5 |
 | D9 | The nightly RNG battery failed once on `65b97cf`: sfc32 chi-square p = 0.99979 against an upper limit of 0.999 | Nightly run of 2026-12-19, seed 3300110405 | Not investigated; may be the test's expected false-alarm rate. The seed reproduces it |
 | D10 | The nightly macOS property-test job was cancelled on 2026-12-22 and 2026-12-23 without running any step | Nightly runs of those dates | Appears runner-side; not investigated |
@@ -108,8 +102,8 @@ written; the owner created `v3.0.0-alpha.0` afterwards.
 
 | # | Question | Decides | Blocks |
 | --- | --- | --- | --- |
-| Q1 | ADR-032 accepted? Broader ADR acceptance? | Owner | Settled: ADR-032 accepted; broader acceptance remains open and does not block PR 1 |
-| Q2 | Review cadence: one PR at a time, or parallel reviews for PR 2, PR 5 to 7 and PR 14 to 15? | Owner | Sequencing only |
+| Q1 | Accept ADR-001…029 (O4)? | Owner | Nothing (ADR-032 and the Phase 1 scope are settled) |
+| Q2 | Review cadence: one PR at a time, or parallel reviews (PR 2 with 1; PR 4, 5, 7; PR 12–13 with 8–11)? | Owner | Sequencing only |
 | Q3 | Investigate the RNG battery failure (D9) as a separate small PR, or accept it as a known nightly risk? | Technical Director | Nothing in Phase 1 directly |
 | Q4 | Commit the first CI-runner benchmark baseline (D8, O6), and mark ungated nights (O5)? | Owner | Nightly regression detection |
 
