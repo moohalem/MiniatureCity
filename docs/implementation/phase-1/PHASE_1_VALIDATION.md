@@ -71,12 +71,12 @@ Coverage stays at ≥ 90% lines per new package (Phase 0 rule).
 | D3 Save/load mid-run | district, saved at 08:17:23.456 (riders aboard) and at random instants | PR | minute hashes after load equal an uninterrupted run |
 | D4 Command-log replay | district with `setFacilityOpen` | PR | replay equals the live run |
 | D5 Paced vs headless | district at 5×, 600× and headless | PR | identical hashes |
-| D6 Side channels | follow on/off, frames on/off, renderer restarted | PR | identical hashes |
+| D6 Side channels | follow on/off, questions asked or not, renderer restarted | PR | identical hashes |
 | D9 Node vs Chromium | district, 1 game day in a worker | nightly (PR: 2 game hours) | identical minute hashes |
 | D10 Long run | district, 7 game days | nightly | identical across 2 processes; save/load at day 3 12:00 |
 | D11 Cross-CPU | x86-64 CI vs macOS arm64 CI (existing nightly matrix) | nightly | identical world hash and day-1 final hash |
 | D12 World golden | district world hash | PR | equals the committed golden in Node and Chromium |
-| D13 World integrity | every scenario and determinism run | PR | `computeHash()` at the end equals `worldHash`; the worker's world hash is unchanged after the geometry copy |
+| D13 World integrity | every scenario and determinism run | PR | `computeHash()` at the end equals `worldHash` |
 
 The test numbers follow the original list. D7 (throttled worker) is already covered by Phase 0. D8
 (walk-time cache) no longer applies.
@@ -172,6 +172,6 @@ gate.
 
 - **State equivalence.** D9 (Node vs Chromium worker) compares every minute hash.
 - **Host equivalence.** Paced `WorkerHost` vs headless `NodeHost` (D5).
-- **Presentation isolation.** Frames, follow and renderer on/off or restart (D6).
+- **Presentation isolation.** Questions, follow and renderer on/off or restart (D6).
 - **Browser responsiveness.** At 600× on the district, achieved speed ≥ 95% of requested
   (mandatory). Main-thread long tasks are reported.

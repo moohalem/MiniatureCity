@@ -34,7 +34,7 @@ Phase 1 is complete only when:
 | AR2 | Cross-domain changes happen only through request ports in request scopes, messages or commands. Read ports and queries are read-only. The audit (`'always'`) reports zero violations across the E2E test | Integration tests |
 | AR3 | Every domain store is serialized, hashed and invariant-checked. Restore rebuilds and verifies the world hash | Snapshot tests |
 | AR4 | No per-step citizen updates: zero micro steps, and every non-travelling citizen has exactly one pending wake-up | Telemetry; wake-up test |
-| AR5 | No domain imports a rendering or browser API. The renderer reads only frames, the map geometry and query results | Depcruise; lint |
+| AR5 | No domain imports a rendering or browser API. The renderer reads only the clock frames and query results | Depcruise; lint |
 | AR6 | Activities, needs, facility types, day templates, prices, wages and decision weights are data. Adding a shop type is data-only, checked by a test that adds a "bakery" type in a test pack without changing code | Fixture test |
 | AR7 | Handles are the identifiers. `citizen`, `household`, `account`, `position` and `facilityState` never free a row | Invariant test |
 | AR8 | The world is immutable by encapsulation, and its hash is unchanged at the end of every run. The browser receives a map-geometry copy | World tests; D12, D13 |

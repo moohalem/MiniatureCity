@@ -407,24 +407,13 @@ Details: §6.1.
 
 ### M8 Visibility (PR 12, PR 13)
 
-- **PR 12, the client contract.**
-  - **Frames:** protocol frame schema 2. It keeps the existing header and adds three fixed-stride
-    sections:
-    - `travellers`: handle, x, z, mode, state;
-    - `vehicles`: trip number, x, z, load;
-    - `facilities`: every row, with open and occupancy.
-  - **Who fills frames:** domains, through `RegisterContext.frame(section, write)`, which is
-    read-only.
-  - **Map geometry:** sent once, as a structured-clone copy of pedestrian nodes and edges,
-    footprints, stops and the route.
-  - **Queries:** `RegisterContext.query(name, fn)` with `citizen`, `facility` and `bus`, answered
-    by the worker between instants. Each query:
-    - runs in PR 1's read-only context, so it cannot call request ports;
-    - is subject to the same write-path guards as read ports, in every audit mode;
-    - is audited under a dispatcher that owns no store, so any write it makes is reported.
-  - **Version:** the worker channel version increases.
+- **PR 12, what the browser can ask** ([PR_12_PLAN.md](PR_12_PLAN.md)). Three questions through the existing query
+  channel, answered by the worker between instants from the domains' read ports:
+  - `city.map`: footways, footprints and types, stops and the route;
+  - `city.now`: every facility with open and occupancy, travellers, and buses with their riders;
+  - `city.citizen`: how one citizen is doing.
 - **PR 13, presentation and web.**
-  - `packages/presentation`: a frame buffer, interpolation and the Canvas 2D debug map.
+  - `packages/presentation`: the Canvas 2D debug map. It asks `city.now` for each drawing.
   - `apps/web`:
     - runs the city modules;
     - adds an inspector panel and follow: a client-side highlight, and the followed citizen's last decision
@@ -439,14 +428,8 @@ Details: §6.1.
   - Facility change tracking.
   - A gated long-task trace.
 - **Tests.**
-  - Frame encode and decode round trip, and a fuzzed reader.
-  - A query that calls a request port throws `ReadOnlyViolation`.
-  - A query that writes a store, its own domain's included, is rejected with
-    `ReadOnlyViolation`, with the audit `'always'` and with it `'off'`.
-  - Legitimate queries succeed.
-  - Frames on or off leave the hash unchanged.
-  - The geometry copy matches the world.
-  - The worker's world hash is unchanged afterwards.
+  - The answers agree with the world and with each other over a day.
+  - Asking or not asking leaves the hash unchanged.
   - Playwright:
     - the map draws;
     - the inspector shows a citizen;
@@ -503,7 +486,7 @@ Tests are proportional:
 | 9 | `citizens`: choices, hand-over, purchases; first living day on foot | L | citizens | 8 | District walk day green on 3 seeds |
 | 10 | `mobility`: one bus route with capacity, boarding and alighting | M | mobility | 9 | Rider conservation and capacity property tests; save/load with riders aboard |
 | 11 | `citizens`: mode choice and denied-boarding reaction; E2E district day | S | citizens | 10 | E2E district day green on 3 seeds |
-| 12 | Frame schema 2, map geometry, inspector queries | M | protocol, sim-host, mobility, facilities, citizens | 7 | Round-trip and fuzz tests; hash-neutral frames |
+| 12 | Questions for the map and the inspector | S | sim-host, mobility, citizens | 10 | Answers agree with the world; asking leaves the hash unchanged |
 | 13 | `presentation` debug map; web app with inspector and follow | M | presentation, apps/web | 12 | Playwright smoke; RA-4 renderer restart |
 | 14 | District determinism CI, `g1s` benchmarks, Phase 1 report | M | headless, tools, workflows, docs | 11, 13 | PR and nightly tiers green; report with M1 Pro numbers |
 
