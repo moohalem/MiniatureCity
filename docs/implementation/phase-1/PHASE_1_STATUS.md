@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `9371672`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `4b60f14`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -13,13 +13,13 @@ the Technical Director.
 - ADR statuses are in `PHASE_1_DECISIONS.md`. ADR-001…029 remain Proposed.
 - PR 1 (ports and request scopes) is merged (#23). PR 2
   (`world`) is merged (#26). PR 3 (district and host world) is merged (#28). PR 4
-  (`facilities`, the first city domain) is in review.
+  (`facilities`, the first city domain) is merged (#30). The PR 5 plan (`economy`) is in review.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `9371672` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28) and the PR 4 plan (#29) |
+| `v3-development` (default branch) | `4b60f14` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29) and PR 4 (#30) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -40,7 +40,7 @@ listed here; GitHub is the source for them.
 | Benchmarks, determinism tools, guard-rail fixtures, lint and dependency rules | `tools/*` | Implemented and tested |
 | PR 2: immutable world, validation, hash | `packages/world` | Implemented, tested and merged (#26) |
 | PR 3: district builder, facility type schema, `core` pack, world lifecycle | `packages/worldgen`, `packages/facilities`, `packs/core`, `packages/sim-host` | Implemented, tested and merged (#28) |
-| PR 4: opening hours, occupancy, admission; domain contract moved to `contracts` | `packages/facilities`, `packages/contracts`, `packages/sim-host`, `packs/core` | Implemented and tested; in review |
+| PR 4: opening hours, occupancy, admission; domain contract moved to `contracts` | `packages/facilities`, `packages/contracts`, `packages/sim-host`, `packs/core` | Implemented, tested and merged (#30) |
 | Phase 1 domains: `economy`, `citizens`, `mobility`, `presentation` | not yet created | Planned, not implemented. `environment` is not built in Phase 1 (D1, D11) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
@@ -67,8 +67,8 @@ listed here; GitHub is the source for them.
 | 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032, D12 contract) | 0 | Merged (#23) |
 | 2 | M2 World | `world` types, pedestrian CSR graph, validation, hash | none | Merged (#26) |
 | 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Merged (#28) |
-| 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Implemented, in review |
-| 5 | M3 Places and money | `economy` core | 3 | Planned, not implemented |
+| 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Merged (#30) |
+| 5 | M3 Places and money | `economy` core | 3 | Plan in review ([PR_5_PLAN.md](PR_5_PLAN.md)) |
 | 6 | M4 People | `citizens`: stores, household synthesis, hiring | 4, 5 | Planned, not implemented |
 | 7 | M5 Walking | `mobility`: walking journeys and legs | 4 | Planned, not implemented |
 | 8 | M6 First living day | `citizens`: needs, one wake-up, agenda | 6, 7 | Planned, not implemented |
@@ -81,8 +81,8 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review PR 4.
-2. **Owner:** merge PR 4. The PR 5 plan (`economy`) follows.
+1. **Technical Director:** review the PR 5 plan (`economy`).
+2. **Owner:** merge the plan and decide on the start of the PR 5 code.
 
 ## 5. Discrepancies between docs, code and CI
 

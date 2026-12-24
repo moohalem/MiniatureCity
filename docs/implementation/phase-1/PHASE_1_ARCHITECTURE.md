@@ -73,7 +73,7 @@ worker, and is visible on a 2D debug map with an inspector and follow.
 | Keyed RNG (`rand`) | Choices keyed by `(stream, citizen handle, day·64 + slot)`; household placement and job choice ties at synthesis. |
 | `dmath` | `exp` for softmax and response curves. |
 | SoA tables, arenas, generational handles | Every domain store. |
-| Message bus | `JourneyArrived`, `JourneyDisrupted`, `FacilityClosed`, `WagesPaid`. |
+| Message bus | `JourneyArrived`, `JourneyDisrupted`, `FacilityClosed`. |
 | Command queue and log | `setFacilityOpen`; replay. |
 | State hashing, minute hashes, `hashDetail` | Determinism checks on real domains. |
 | CSSNAP snapshots, all-or-nothing restore | Save and load of every domain store. |
@@ -186,7 +186,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | District geometry, pedestrian graph, facility definitions, bus route | `world` (immutable) | private typed arrays behind `WorldView` (not kernel stores) | none |
 | Facility runtime: open state, occupancy by role | `facilities` | `facilityState`, `occupant` | request ports `requestEntry`, `leave` |
-| Accounts, postings, positions | `economy` | `account`, `posting`, `position` | request ports `purchase`, `hire` |
+| Accounts, postings, positions | `economy` | `account`, `posting`, `position` | request ports `openHousehold`, `purchase`, `hire` |
 | Citizens, households, needs, agenda, HFSM state, location while not travelling | `citizens` | `citizen`, `household`, `agendaItem` | none |
 | Journeys, legs, buses, stop queues, riders | `mobility` | `journey`, `leg`, `vehicle`, `stopQueue`, `rider` | request ports `start`, `cancel`, `chooseWait`, `walkInstead` |
 | Clock, scheduler, command log, world hash | `sim-host`/`kernel` | kernel objects | none |
@@ -255,20 +255,19 @@ replicas and no RNG.
   - `price(activity)`;
   - `positionOf(citizen)`.
 - **Request ports:**
-  - `purchase(payer, business, activity, t)`, which returns a `Receipt` or
-    `Refused{InsufficientFunds}`;
-  - `hire(citizen, facility)`.
+  - `openHousehold(household, savings)`;
+  - `purchase(household, facility, activity)`, which returns `paid` or `insufficientFunds`;
+  - `hire(citizen, household, facility)`, which returns `hired` or `noVacancy`.
 - **Init:** positions are created at `init` from the world's staff capacities. The economy reads
   the world, never the facilities domain.
-- **Payroll:** weekly, from business to household. Office and school businesses are funded from the
-  external account.
-- **Message:** `WagesPaid{household, amount}`.
+- **Payroll:** weekly, from business to household. The external account covers what a business cannot
+  pay, which for offices and the school is everything.
 
 **`citizens` (order 50).**
 
 - Owns the population, needs, agenda, decisions and execution (§6).
 - Consumes the `facilities`, `economy` and `mobility` ports.
-- Subscribes to `JourneyArrived`, `JourneyDisrupted`, `FacilityClosed` and `WagesPaid`.
+- Subscribes to `JourneyArrived`, `JourneyDisrupted` and `FacilityClosed`.
 
 **`mobility` (order 60).**
 
@@ -404,7 +403,7 @@ sequenceDiagram
   `economy.purchase`. The posting goes from the household to the business, and the household's
   supplies are restored (the supplies are citizens state).
 - **Eating out** works the same way.
-- **Payroll.** Weekly payroll posts business → household and sends `WagesPaid`.
+- **Payroll.** Weekly payroll posts business → household.
 - **Budgets.** The utility reads `discretionaryBudget`, so short budgets change choices: eat at
   home, buy less.
 

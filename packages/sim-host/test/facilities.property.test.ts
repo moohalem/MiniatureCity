@@ -105,7 +105,11 @@ describe('facilities follow their rules', () => {
           expect(sim.checkInvariants()).toEqual([]);
         }
       }),
-      { numRuns: Math.max(20, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)) },
+      {
+        // Three people enter a place for two, so 'full' is always seen.
+        examples: [[[0, 1, 2].map((who): [number, Op] => [1, { k: 'enter', who, place: 0, activity: 'sleep' }])]],
+        numRuns: Math.max(20, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)),
+      },
     );
     expect([...seen].sort()).toEqual(['admitted', 'closed', 'full', 'notEligible']);
   }, 60_000);
