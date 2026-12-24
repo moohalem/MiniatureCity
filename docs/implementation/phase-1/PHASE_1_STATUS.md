@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `915db90`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `6e2da9b`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -11,13 +11,13 @@ the Technical Director.
 - The owner accepted ADR-032 (#18) and the Phase 1 scope reduction D1–D12 (#20) on 2026-12-24.
   The plan is now PR 1–14.
 - ADR statuses are in `PHASE_1_DECISIONS.md`. ADR-001…029 remain Proposed.
-- No Phase 1 domain code exists. PR 1 waits for its resubmitted plan to be reviewed and approved.
+- No Phase 1 domain code exists. PR 1's plan (`PR_1_PLAN.md`) is in review; no code until it is approved.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `915db90` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18) and the ADR review and scope reduction (#20) |
+| `v3-development` (default branch) | `6e2da9b` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20) and the docs sync (#21) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -55,7 +55,7 @@ listed here; GitHub is the source for them.
 | PR | Milestone | Scope | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 0 | M0 Kernel hardening | Canonical NaN; reject `-0` in commands | none | Merged (#15) |
-| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032, D12 contract) | 0 | Plan to be resubmitted for review; no code until approved |
+| 1 | M1 Host contract | Ports and request scopes under the ownership audit (ADR-032, D12 contract) | 0 | Plan in review (`PR_1_PLAN.md`); no code until approved |
 | 2 | M2 World | `world` types, pedestrian CSR graph, validation, hash | none | Planned, not implemented |
 | 3 | M2 World | `worldgen` district builder, `packs/core` v0, host world lifecycle | 1, 2 | Planned, not implemented |
 | 4 | M3 Places and money | `facilities` (data-defined types) | 3 | Planned, not implemented |
@@ -72,9 +72,9 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Claude:** resubmit the PR 1 implementation plan against the accepted D12 contract and its
-   tests.
-2. **Technical Director:** review the plan.
+1. **Technical Director:** review the PR 1 plan (`PR_1_PLAN.md`), including its point T1 (the
+   read-only context also refuses domain message sends and scheduling).
+2. **Claude:** address the review.
 3. **Owner:** give the go.
 
 No PR 1 code is written before the plan is approved.

@@ -14,6 +14,7 @@ Implementation proceeds PR by PR, each after its plan is reviewed. PR 0 is merge
 | G Completion definition and final recommendation | [PHASE_1_COMPLETION.md](PHASE_1_COMPLETION.md) |
 | Current implementation status (updated by PR) | [PHASE_1_STATUS.md](PHASE_1_STATUS.md) |
 | ADR review and scope reduction (decided 2026-12-24) | [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) |
+| PR 1 implementation plan (for review) | [PR_1_PLAN.md](PR_1_PLAN.md) |
 
 ## In one paragraph
 
