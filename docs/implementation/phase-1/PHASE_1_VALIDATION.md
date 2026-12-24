@@ -24,7 +24,7 @@ No new test dependency is needed.
 | --- | --- | --- | --- |
 | Unit | Functions that carry rules: needs math, agenda, response curves, utility, Dijkstra, timetable expansion, admission, postings, opening hours | `packages/<domain>/test/*.test.ts` | every PR |
 | Property | The invariants of §3 | `packages/<domain>/test/*.property.test.ts` | every PR (short); nightly at `FC_NUM_RUNS=100000` |
-| Integration and scenario | Real domains composed through `createCityModules` with the audit `'always'`; scenario tests read state through queries and views, never internals | `packages/sim-host/test/` | every PR (short); nightly (7 days) |
+| Integration and scenario | Real domains composed through `createCityModules` with the audit `'always'`, except in runs too long for it; scenario tests read state through queries and views, never internals | `packages/sim-host/test/` | every PR (short); nightly (7 days) |
 | Determinism | §4 | `cityscape verify`, `tools/chrome-determinism`, Playwright | PR (district, 1 day); nightly (district, 7 days) |
 | Snapshot | Round trips, golden schema manifest per store, restore refusals | per domain, plus `packages/sim-host/test/` | every PR |
 | Performance | `g1s` suite (district) | `tools/bench` | smoke per PR; reference on the M1 Pro in PR 14 |
@@ -119,7 +119,7 @@ district workload.
 | Test | Purpose | Key assertions |
 | --- | --- | --- |
 | District walk day (PR 9) | E2E with the bus disabled | E1–E4, E7–E12 |
-| District week (nightly) | 7 days, including the weekend | No work or school on Sat/Sun; more weekend shopping and café visits; wages paid weekly; balances within bands |
+| District week (nightly) | 7 days, including the weekend | No work or school on Sat/Sun; wages paid weekly; balances within bands |
 | Bus capacity | Bus capacity 8 | ≥ 1 `deniedBoarding`; the affected citizens re-decide in the same instant |
 | Shop closed | `setFacilityOpen{grocery A, false}` at 15:00 | Shoppers refused at A go to another shop or go home; nobody is inside A after 15:00 |
 | Budget coupling | Halve starting savings and wages | Café visits fall by ≥ 30% against the baseline seed; grocery purchases do not fall |

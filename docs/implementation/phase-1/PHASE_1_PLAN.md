@@ -325,7 +325,7 @@ Details: §6.1.
 
 - **Objective.** Autonomous citizens on foot (ADR-034 as revised).
 - **PR 8, needs and agenda.**
-  - **Needs:** hunger. Energy, leisure and household supplies come in PR 9.
+  - **Needs:** hunger. Household supplies come in PR 9.
     - It is a fixed-point i32 (0 to 10⁹) with an integer rate per millisecond, set by the current
       activity (data).
     - The crossing time of a threshold is computed exactly by integer ceil division.
@@ -337,36 +337,32 @@ Details: §6.1.
     - the departure time = start − a few minutes − walk time.
   - Until PR 9, citizens follow the plan at home: they get up, eat when hungry, relax and go to bed.
   - Everybody plans at 03:00.
-- **PR 9, decisions and execution.**
-  - **Utility choice:** one function.
-    - Candidates (activity, place) come from `facilities.placesFor`.
-    - Response curves and weights come from data, with zero vetoes.
-    - Softmax uses `dmath.exp`, and the sample is keyed by (citizen handle, day, slot). Ties
-      follow a total order.
-  - **HFSM:** a table of `AtPlace{Performing, Deciding}` and `Travelling{OnJourney,
-    AwaitingEntry}`.
+- **PR 9, decisions and execution** ([PR_9_PLAN.md](PR_9_PLAN.md)).
+  - **One function decides** what to do next: eat, work or study, sleep, shop, or relax at home.
+  - **Choosing a place** for a meal or groceries:
+    - Candidates come from `facilities.placesFor`. Closed, full and unaffordable places are left out.
+    - The score falls with the walk and with the price, with weights from data.
+    - Softmax uses `dmath.exp`, and the sample is keyed by (citizen, day, slot). Candidates have a
+      fixed order.
   - **Hand-over:** `mobility.start` → `journeyArrived` → `mobility.enter`.
-  - **Refusal:** re-decide.
-  - **`FacilityClosed`:** leave.
-  - **Supplies:** whole portions per household. A meal at home uses one, and shopping adds some.
-  - **Purchases:** a meal at the café or at home from supplies, and grocery shopping when supplies
-    are low.
-  - **Debugging:** the last decision (candidates and scores) is kept for the followed citizen
-    only. It is a side channel and does not change the hash.
+  - **Refusal and `facilityClosed`:** re-decide.
+  - **Supplies:** whole portions per household. A meal at home or from home uses one, and shopping
+    adds some.
+  - **Purchases:** meals at the café, and groceries when supplies are low.
 - **Dependencies.** PR 6 and PR 7.
 - **Out of scope.**
   - The `ChoicePolicy` seam.
   - Flexible-window planning and feasibility rescheduling.
   - Habits.
+  - Energy, leisure and outings for fun.
   - Full traces and the plausibility checker component.
 - **Tests.**
   - Needs math: the crossing time is exact; a property test over random rates.
   - Agenda: items are ordered and do not overlap, and obligations are present.
   - Utility: vetoes; consideration monotonicity; the sample distribution follows the weights over
     many keyed draws.
-  - HFSM: only table transitions; every citizen has exactly one pending wake-up or is travelling.
+  - Every citizen has exactly one pending wake-up, and one more event while walking.
   - Save and load at random instants.
-  - The side channel on or off leaves the hash unchanged.
 - **Acceptance.** A TypeScript test, "district walk day" (bus disabled), runs on 3 seeds. It
   asserts E1–E4 and E7–E11 of PHASE_1_VALIDATION §5.1, with E3 checked through citizen
   locations. It also asserts these plausibility checks:
@@ -435,7 +431,8 @@ Details: §6.1.
   - `packages/presentation`: a frame buffer, interpolation and the Canvas 2D debug map.
   - `apps/web`:
     - runs the city modules;
-    - adds an inspector panel and follow (a client-side highlight plus the PR 9 side channel).
+    - adds an inspector panel and follow: a client-side highlight, and the followed citizen's last decision
+      (candidates and scores) in a side channel that does not change the hash.
   - One Playwright smoke test.
 - **Dependencies.**
   - PR 12 after PR 7: positions exist. It can be developed beside PR 8–11.
