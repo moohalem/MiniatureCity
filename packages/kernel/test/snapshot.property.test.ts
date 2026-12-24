@@ -96,6 +96,18 @@ describe('container', () => {
 
 const META: SnapshotMeta = { config: null, dataPacks: [], worldHash: 0, seed: 0, stateHash: 0 };
 
+const NAN_BYTES = [0, 0, 0, 0, 0, 0, 0xf8, 0x7f];
+
+/** `loaded` as restore keeps it: wherever `again` holds the canonical NaN, any NaN is accepted (Phase 1 PR 0). */
+function withCanonicalNaNs(loaded: Uint8Array, again: Uint8Array): Uint8Array {
+  const out = loaded.slice();
+  const view = new DataView(out.buffer);
+  for (let o = 0; o + 8 <= out.length; o++) {
+    if (Number.isNaN(view.getFloat64(o, true)) && NAN_BYTES.every((b, k) => again[o + k] === b)) out.set(NAN_BYTES, o);
+  }
+  return out;
+}
+
 describe('state', () => {
   it('fuzz: altered but CRC-valid chunks are refused with nothing changed, or installed exactly', async () => {
     const cfg: ScenarioConfig = { seed: 3, agents: 12, live: defaultLive(10, 20 * MINUTE, 3) };
@@ -142,9 +154,16 @@ describe('state', () => {
           const again = await readSnapshot(await captureSnapshot(t, META));
           const loaded = await readSnapshot(bytes);
           if (!again.ok || !loaded.ok) throw new Error('re-read failed');
-          for (const c of ids) expect(again.value.chunk(c)).toEqual(loaded.value.chunk(c));
+          for (const c of ids) {
+            const got = again.value.chunk(c);
+            const want = loaded.value.chunk(c);
+            if (got === undefined || want === undefined) throw new Error(`chunk ${c} is missing`);
+            expect(got).toEqual({ ...want, bytes: withCanonicalNaNs(want.bytes, got.bytes) });
+          }
         },
       ),
+      // Found by a random run: edits that turn an f64 cell into a non-canonical NaN.
+      { examples: [[131072, [[1935639605, 255], [13, 0]], false]] },
     );
     expect(outcomes.get('malformed') ?? 0).toBeGreaterThan(0);
     expect(outcomes.get('ok') ?? 0).toBeGreaterThan(0);
