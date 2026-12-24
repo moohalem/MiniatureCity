@@ -560,6 +560,7 @@ will be resubmitted with the simplified answers from the review (§3, ADR-032).
 | `g1s-day-100` | district, 1 game day, canonical | ≤ 0.5 s | Mandatory |
 | `g1s-week-100` | district, 7 game days | ≤ 3 s | Mandatory |
 | `g1s-snapshot-100` | district save / load | reported | Informational |
+| `g1s-decision` | utility decision cost, p95 | ≤ 40 µs | Aspirational (reported) |
 
 1k and 10k gates (old `g1s-day-1k`, `g1s-day-10k`, `g1s-snapshot-10k`, `g1s-memory-10k`) move
 to the world-generation phase (review decision D2).

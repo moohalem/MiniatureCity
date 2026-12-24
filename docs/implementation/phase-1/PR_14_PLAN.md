@@ -19,6 +19,7 @@ Measured in the cloud container for this plan, with 100 people:
 | --- | --- |
 | One game day | about 0.1 s |
 | One game week | about 0.6 s |
+| One wake-up of a citizen, with everything it causes at once | half of them within 10 µs, 95% within about 0.1 ms |
 | Saving / loading (37 KB) | about 1 ms / 4 ms |
 | 27 hours with the ownership audit after every call | 0.3 s, or 1.7 s with coverage |
 
@@ -41,13 +42,18 @@ two other processes, and after a save and load on Thursday at noon.
 **Chromium, on every PR.** The harness can run the city too. One new test compares every minute of a game day in the
 worker with Node, with the `compare()` that exists.
 
-**The benchmark.** Three benches join the suite that exists, `g0`, and its smoke run:
+**The benchmark.** Four benches join the suite that exists, `g0`, and its smoke run:
 
 | Bench | Measures | Limit on the M1 Pro |
 | --- | --- | --- |
 | `g1s-day-100` | one game day | 0.5 s |
 | `g1s-week-100` | seven game days | 3 s |
 | `g1s-snapshot-100` | saving and loading on Monday at 08:10:23.456 | none, reported |
+| `g1s-decision` | every wake-up of a citizen in a week, p50 and p95 | none; the target of 40 µs is reported |
+
+`g1s-decision` wraps the event handler of `citizens` in the benchmark, as `--inject` does it, so the city has no
+measuring code. It counts more than the choice alone, because deciding and setting off happen in one call. So it may
+miss the 40 µs, which is no gate.
 
 The two limits join the list of gates. So `pnpm bench:reference` stays one command that writes one file, and the
 nightly benchmark includes the city.
@@ -93,20 +99,21 @@ Plus the usual full checks. The golden district hash must stay `59587ac4`.
 3. The builder adds the file and the numbers to the report. The state hashes in the file must equal those of the
    container, which proves the same day and week on both processors.
 4. The reviewer checks every row of the report, and the PR is merged.
-5. Phase 1 is complete when the first nightly run on the merged commit is green.
+5. **The audit after the merge,** like Phase 0's, is a separate docs PR by the planner, who wrote none of the code:
+   `docs/implementation/PHASE_1_POST_MERGE_AUDIT.md`. It repeats the checks on the merged commit, reads the first nightly
+   run on it, and checks every row of the report again. Phase 1 is complete when it finds nothing open.
 
 If a limit is missed on the M1 Pro, the owner decides what to do.
 
 ## 7. Corrections to the approved docs
 
-Made in the same PR as this plan. The first two rows change what Phase 1 promised, and the owner is asked about them.
+Made in the same PR as this plan. On 2026-12-24 the owner decided to keep the audit after the merge and the timing of
+single decisions, so both stay as approved.
 
 | Was | Now | Why |
 | --- | --- | --- |
-| A post-merge audit like Phase 0's confirms the end | The reviewer checks every row of the report before it merges | Every step was reviewed independently, and the checks run on every PR |
-| `g1s-decision`: the time of one decision, p95 ≤ 40 µs, reported | Left out | It needs its own measuring code, and a whole day of all decisions takes about 0.1 s |
 | The district nightly for 7 days in two processes, and in Chromium for a day | On every PR | They take seconds |
-| A suite `g1s` | Three benches in the suite that exists | One command and one file for the owner |
+| A suite `g1s` | Four benches in the suite that exists | One command and one file for the owner |
 | D5, paced against headless | Covered by the Chromium day | The worker cuts the day into slices by wall time, and Node runs it in one go |
 | P7 and §6: saves of the city at random instants, inside a boarding pass and inside a cascade | Saves at chosen busy moments; random ones for the toy | A save is only possible between two instants, so never inside one. The random test of Phase 0 covers the mechanism |
 | §6: a golden list of the columns of every store | The state hash of test 1 | It changes when a column is added or removed |

@@ -152,6 +152,7 @@ G0:
 
 - wall time per game day;
 - events per day;
+- decision p50/p95;
 - garbage collections and heap growth per sample, as for G0;
 - snapshot size and save/load time.
 

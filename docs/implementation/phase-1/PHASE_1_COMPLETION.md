@@ -6,8 +6,7 @@ Phase 1 is complete only when:
 
 - every item in §§1–4 is true on a merged commit of `v3-development`;
 - the evidence is recorded in `docs/implementation/PHASE_1_REPORT.md` (PR 14);
-- the reviewer has checked every row of that report before it was merged, and the first nightly run on
-  the merged commit is green.
+- a post-merge audit like Phase 0's confirms it.
 
 ---
 
@@ -58,7 +57,7 @@ Phase 1 is complete only when:
 | --- | --- | --- |
 | PF1 | `g1s-day-100` ≤ 0.5 s; `g1s-week-100` ≤ 3 s | Mandatory |
 | PF2 | Browser, district at 600×: achieved speed ≥ 95% of requested | Mandatory |
-| PF3 | Snapshot save and load at district size; main-thread long tasks | Reported |
+| PF3 | Decision p95 ≤ 40 µs; snapshot save and load at district size; main-thread long tasks | Reported |
 
 The numbers are targets [T] from estimates and Phase 0 measurements, and become [M] in the report.
 A mandatory miss is reported with a proposed fallback for the owner's decision.
