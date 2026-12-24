@@ -1,5 +1,10 @@
 # Phase 1 testing and validation strategy (Deliverable E)
 
+> **Scope review pending (2026-12-24).** [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) proposes
+> reducing the Phase 1 scope, and [PHASE_1_PLAN.md](PHASE_1_PLAN.md) has been revised to match. Where
+> this document differs, the review's proposals apply once the owner decides (review §7). This
+> document will be updated after those decisions; until then it describes the original proposal.
+
 **Status:** Proposed. Extends the Phase 0 test architecture (Vitest projects `unit` and
 `property`, fast-check, Playwright, `cityscape verify`, `tools/determinism-diff`,
 `tools/chrome-determinism`, `tools/bench`) rather than adding new tools. No new test dependency is

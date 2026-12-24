@@ -1,5 +1,10 @@
 # Phase 1 architecture proposal: the living district (Deliverable A)
 
+> **Scope review pending (2026-12-24).** [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) proposes
+> reducing the Phase 1 scope, and [PHASE_1_PLAN.md](PHASE_1_PLAN.md) has been revised to match. Where
+> this document differs, the review's proposals apply once the owner decides (review §7). This
+> document will be updated after those decisions; until then it describes the original proposal.
+
 **Status:** Proposed, for review. Nothing here is implemented. No source code changes until the
 owner approves this proposal and the decisions in [PHASE_1_DECISIONS.md](PHASE_1_DECISIONS.md).
 **Baseline:** `v3-development` at `e5be25c` (Phase 0 merged, post-merge audit merged).

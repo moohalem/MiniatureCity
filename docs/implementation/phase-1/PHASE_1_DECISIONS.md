@@ -1,5 +1,10 @@
 # Phase 1 architecture decision records (Deliverable B)
 
+> **Scope review pending (2026-12-24).** [PHASE_1_SCOPE_REVIEW.md](PHASE_1_SCOPE_REVIEW.md) proposes
+> reducing the Phase 1 scope, and [PHASE_1_PLAN.md](PHASE_1_PLAN.md) has been revised to match. Where
+> this document differs, the review's proposals apply once the owner decides (review §7). This
+> document will be updated after those decisions; until then it describes the original proposal.
+
 **Status:** ADR-032 **Accepted** by the owner on 2026-12-24. ADR-030…031 and ADR-033…037
 remain **Proposed**. They continue the numbering of
 `docs/architecture/ARCHITECTURAL_DECISIONS.md` (ADR-001…029, still Proposed). Accepted decisions
