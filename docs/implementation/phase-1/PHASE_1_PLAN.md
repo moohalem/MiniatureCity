@@ -801,3 +801,19 @@ still `59587ac4`.
 | P9-1 | Candidates for a meal, for people who work at the café | Every open place where the person is not inside already | During their working hours, also not the café itself | Otherwise, on the way to work, the café would be a candidate twice: with their own food, and as a guest. On arrival, the two could not be told apart |
 | P9-2 | E8, groceries by 20:00 | In the district walk day | In the district week, on every day | On the first Monday, no household is short of food at 16:00 |
 | P9-3 | Ownership audit in the test of saving and loading at breakfast (PR 8) | On for the whole run | On for the restored run, from 07:15 | Too slow for 100 people in CI since they go out. The small district keeps it on from 00:00 until after lunch |
+
+### 6.11 PR 10: one bus route (M7)
+
+**Status:** in review.
+
+**Scope delivered.** As in [PR_10_PLAN.md](PR_10_PLAN.md) (#41): a bus drives the route by a timetable, and a
+traveller can walk to a stop, wait, ride and walk on. A full bus leaves people behind. `bus` is new in `packs/core`
+0.7.0. The citizens still walk everywhere. The golden district hash is still `59587ac4`.
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P10-1 | `options` for somebody who cannot set off | Not said | Throws like `start`: on the way, nowhere, or already there | One rule for both ports, so whatever `options` answers can be started |
+| P10-2 | A walk to a stop that ends after midnight | "No trip comes any more today" | The first bus of the next day does not count, although the walk ends on that day | A ride never waits for the next day |
+| P10-3 | The economy's property test (PR 5) | Not said | Ownership audit off, invariants every hour and after each step | With buses in every city it reached its time limit of 60 s. The shorter economy tests keep the audit on |

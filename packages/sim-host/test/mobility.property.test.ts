@@ -37,7 +37,7 @@ describe('everybody is where the rules say', () => {
           const start = (who: number, to: number): void => {
             const { place, arrival } = model[who]!;
             const allowed = to !== place && (arrival === undefined || arrival <= sim.now);
-            expect(errorCode(() => m.request.start(who, to))).toBe(allowed ? 'no error' : 'state');
+            expect(errorCode(() => m.request.start(who, to, 'walk'))).toBe(allowed ? 'no error' : 'state');
             if (allowed) model[who] = { place: to, arrival: sim.now + times[place]![to]! };
           };
           return {
