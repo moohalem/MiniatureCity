@@ -9,8 +9,8 @@
 ## 1. Goal
 
 The citizens start to live, but still at home. They get up, eat when they are hungry, relax and go to bed. Every
-night each of them plans the next day, including when to leave for work or school. On a workday they get up in
-time for that. They do not leave yet: going out and choosing come in PR 9.
+night around 03:00 each of them plans the day that has just begun, including when to leave for work or school.
+On a workday they get up in time for that. They do not leave yet: going out and choosing come in PR 9.
 
 ## 2. The data
 
@@ -44,16 +44,16 @@ that is fixed. `work`, `study` and `shop` follow in PR 9, when somebody does the
   "study": ["08:15", "15:15"],
   "morning": 60,       // minutes from getting up to leaving
   "early": [5, 15],    // arrives this many minutes before the start
-  "spread": 30         // getUp, bedtime and planning vary by up to this many minutes
+  "spread": 30         // getUp, bedtime and planning are 0 to this many minutes later
 }
 ```
 
 - **Work and school are from Monday to Friday,** one shift per workplace. Shops stay open in the evening and at
   the weekend without staff, because staffed opening is deferred (D7).
 - **Every start is at least 15 minutes after opening,** so nobody who comes early stands at a closed door.
-- **Refused by the schema:** a missing need or activity, a rate that is not a whole number, a percentage outside
-  0 to 100, a window that does not end after it starts, a bedtime before `getUp`, `early` in the wrong order, and
-  a meal too small to bring hunger from 0 to above `urgent`.
+- **Refused by the schema:** a missing need or activity, a rate that is not a whole number from −10⁹ to 10⁹, a
+  percentage outside 0 to 100, a window that does not end after it starts, a bedtime before `getUp`, `early` in
+  the wrong order, and a meal too small to bring hunger from 0 to above `urgent`.
 - **Refused at the start of a run:** a citizen whose workplace has no working hours.
 
 ## 3. The domain
@@ -61,8 +61,12 @@ that is fixed. `work`, `study` and `shop` follow in PR 9, when somebody does the
 **State.** `citizen` gains the current `activity`, the three needs, `since` (when they were last calculated) and
 `wake` (the handle of the pending wake-up). A new table `agenda` has one row per citizen with the times of the
 day's plan: `getUp`, `leave`, `dutyStart`, `dutyEnd` and `bedtime`. Without work or school that day, `leave`,
-`dutyStart` and `dutyEnd` are 0. Its column `nextDay` is the day to plan next, so no day can be skipped. Rows are
-never freed.
+`dutyStart` and `dutyEnd` are 0. Its column `nextDay` is the next day that gets a plan, so no day can be skipped.
+Rows are never freed.
+
+**The first day** follows the same rule as every other. `init` puts everybody to sleep at the `start` levels, sets
+`nextDay` to 0 and schedules the first `plan`. That event, on day 0 at 03:00 plus its random delay, plans day 0 and
+sets `nextDay` to 1. `init` makes no plan itself.
 
 **Needs** are whole numbers from 0 to 10⁹. Nothing updates them over time. A level is calculated when somebody
 asks:
@@ -71,19 +75,33 @@ asks:
 level(t) = level(since) + rate × (t − since), kept between 0 and 10⁹
 ```
 
-The three levels are stored again only when the activity changes. All of this is exact integer arithmetic, and so
-is the time at which a level reaches a limit: the first millisecond at or below it.
+The three levels are stored again only when the activity changes. The time at which a level reaches a limit is the
+distance divided by the rate, rounded up to a whole millisecond.
 
-**The plan for a day** is made at 03:00 plus a random part of `spread`:
+All of this stays exact, however much time has passed. `level(t)` first calculates when the level reaches 0 or 10⁹.
+From then on, the answer is that bound. It multiplies only before that, when the result is still between the two.
+
+**The plan for day `d`** is made on day `d` at 03:00 plus a random delay:
 
 - **On a workday:** `leave` = start of work or school − `early` − `mobility.walkTime(home, place)`, and
   `getUp` = `leave` − `morning`.
-- **On another day,** and for retirees every day: `getUp` from the template plus a random part of `spread`.
-- **`bedtime`** from the template plus a random part of `spread`.
+- **On another day,** and for retirees every day: `getUp` from the template plus a random delay.
+- **`bedtime`** from the template plus a random delay.
 
-The place of work comes from `economy.positionOf`, the school from the citizen's own row. The four random numbers
-are keyed by citizen, day and slot (`dailyCounter`, slots 0 to 3), in whole seconds. They are what makes two days
-or two seeds differ.
+The place of work comes from `economy.positionOf`, the school from the citizen's own row.
+
+**The random numbers** are whole seconds, keyed by citizen and `dailyCounter(d, slot)`, where `d` is the day being
+planned. Each is `from + floor(rand × (to − from + 1))`, so both ends can occur:
+
+| Slot | For | From | To |
+| --- | --- | --- | --- |
+| 0 | planning | 0 | `spread` |
+| 1 | `early`, on a workday | first value of `early` | second value |
+| 2 | `getUp`, on another day | 0 | `spread` |
+| 3 | `bedtime` | 0 | `spread` |
+
+They are what makes two days or two seeds differ. A number that is not needed on a day is not drawn, which changes
+none of the others.
 
 **One wake-up.** Each citizen has exactly one pending event. After every change, it is set to the earliest of
 these, and at the same time the upper one wins:
@@ -111,9 +129,11 @@ break that PR 9 has to produce.
 
 1. **Schema** (`packages/citizens/test`): each refusal of §2.
 2. **Needs:** level and time to reach a limit, at the bounds, and with a rate of 0. Property test: for random
-   rates and levels, the need is at or below the limit at the calculated millisecond, and not yet one before.
+   rates and levels, the need is at or below the limit at the calculated millisecond, and not yet one before. With
+   rates of ±10⁹ and the longest possible time, the level is exactly 0 or 10⁹.
 3. **The plan:** a workday, a weekend, a retiree; Friday to Monday; a run that starts on another day of the week;
-   times in order; arrival between 5 and 15 minutes early.
+   times in order; the smallest and the largest random number for each slot. The first `plan` event plans day 0, and
+   every day gets exactly one plan.
 4. **The core pack is consistent:** every facility type with staff has working hours, and these and the school
    hours, minus `early`, lie within the opening hours on weekdays.
 5. **The real district for 7 days** (`packages/sim-host/test`, real host, full audit):
