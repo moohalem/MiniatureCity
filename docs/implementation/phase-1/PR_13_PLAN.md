@@ -51,7 +51,8 @@ All of it is in `apps/web`:
 - **`main.ts`:** asks `city.map` once. Then, for each animation frame, it asks `city.now`, and `city.citizen` if a
   person is selected, and draws when the answers are there. It asks again only after that, so questions never pile up.
 
-There are no new dependencies, and nothing changes in the simulation.
+The page title and the README of `apps/web` no longer say "Phase 0". There are no new dependencies, and nothing changes
+in the simulation.
 
 ## 4. Tests
 
@@ -59,7 +60,7 @@ There are no new dependencies, and nothing changes in the simulation.
    to it, otherwise the building around it, otherwise nothing.
 2. **`inspector.ts`,** in Node: a person on foot, in a bus and inside, somebody without work or school, a building and
    a bus.
-3. **The speed test that exists (A0-5)** now runs with the city.
+3. **The speed test that exists (A0-5)** now runs with the city, and expects the page to start at 600×.
 4. **One Playwright smoke test:** the map has drawn something; the field selects a person, and the text says that they
    sleep at home; while paused, selecting them changes the picture; a click on a building shows its type; there are no
    errors on the console.
