@@ -1,7 +1,7 @@
 # Phase 2 plan: cities with a character
 
 **Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). The owner gave the go for the code
-on the same day. PRs 1 (#54), 2 (#56), 3 (#57) and 4 (#58) are merged.
+on the same day. PRs 1 (#54), 2 (#56), 3 (#57), 4 (#58) and 5 (#59) are merged.
 **Written against:** `v3-development` with Phase 1 complete (#52).
 
 **What revision 2 changes**
@@ -288,7 +288,7 @@ numbers. Routes are read from the rows. This stays inside `mobility`: the walks 
 | **3 Lots** | `world`: `lots`, each with its block and outline. The map draws them. Generator version 2 | The checks for lots. The areas of the blocks can be read from the lots. A list that a world does not have stays out of its hash, so the district keeps `59587ac4` |
 | **4 Remembered distances** | `mobility`: `route.ts`, and its rows in `createMobility` | §6.1. All state hashes are unchanged |
 | **5 People** | Own plan: `PR_5_PLAN.md`. Generator version 3 | A full weekday in a town of each character (A2-4), and the facility checks (WG-4) |
-| **6 Ten thousand** | Own plan first | The limits of §6 on the M1 Pro for all three characters, no broken invariant, and the Phase 2 report. The audit after the merge follows, as in Phase 1 |
+| **6 Ten thousand** | Own plan: `PR_6_PLAN.md` | The limits of §6 on the M1 Pro for all three characters, no broken invariant, and the Phase 2 report. The audit after the merge follows, as in Phase 1 |
 
 **PR 1 touches many packages, so it is done when its tests protect these three things:**
 
