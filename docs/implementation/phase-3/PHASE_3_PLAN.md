@@ -62,7 +62,7 @@ S1 and S2 change decisions that are written down, so the owner decides on them (
 | S2 | Every ability of a building is a module of code (ADR-017). An `environment` domain has the calendar | Buildings stay data, as in Phase 1. Opening with staff and queues are the same for all types. The calendar is a list of days in the data pack | No building of this phase behaves in its own way. The calendar has no state |
 | S3 | Friendships grow and fade | Who is friends with whom follows from the city and never changes, so it is not saved | Nothing uses a change yet |
 | S4 | A curve of time and place for each need, seven needs, preferences | Hunger stays the only need. Free time is a chance for each day | The owner left the other needs out in Phase 1 (ADR-034) |
-| S5 | A person looks at all places in the city | At the 12 nearest ones | `CITIZEN_SYSTEM.md` §6.4 says 12 too. Nobody walks to a café at the other end of the city, and a decision takes half the time |
+| S5 | A person looks at all places in the city | At the 12 nearest ones | `CITIZEN_SYSTEM.md` §6.4 says 12 too. Nobody walks to a café at the other end of the city, and a decision takes about a third less time |
 
 ## 3. Scope
 
