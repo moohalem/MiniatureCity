@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, minuteCheckpoint, parseRunRecord, simConfigIdentity, simTime, type Checkpoint, type MinuteRecord, type RunRecordHeader } from '@cityscape/sim-host';
-import { browserRecordText, checkParams, cliRunArgs, DEFAULT_PARAMS, detailDifferences, districtHashes, harnessConfig, harnessModules, paramsFromEnv } from '../src/index.js';
+import { browserRecordText, checkParams, cliRunArgs, DEFAULT_PARAMS, detailDifferences, districtHashes, generatedHashes, harnessConfig, harnessModules, paramsFromEnv } from '../src/index.js';
 
 describe('harness parameters', () => {
   it('validates parameters', () => {
@@ -79,4 +79,11 @@ describe('districtHashes', () => {
     expect(districtHashes(text).world.toString(16)).toBe('59587ac4');
     expect(() => districtHashes('{}')).toThrow('core pack');
   });
+});
+
+it('generatedHashes returns the world hash of every generated city', () => {
+  const [core, cities] = ['core', 'cities'].map((id) => readFileSync(new URL(`../../../packs/${id}/pack.json`, import.meta.url), 'utf8')) as [string, string];
+  const hashes = Object.entries(generatedHashes(core, cities)).map(([name, hash]) => `${name} ${hash.toString(16).padStart(8, '0')}`);
+  // The golden hashes of packages/worldgen/test/city.test.ts.
+  expect(hashes).toEqual(['grid-city town a0e2fb8b', 'grid-city city 2447f750', 'old-town town 4b1590e8', 'old-town city c0c4133d']);
 });

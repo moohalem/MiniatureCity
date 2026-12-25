@@ -2,7 +2,7 @@
   "name": "@cityscape/worldgen",
   "private": true,
   "type": "module",
-  "description": "L1 world building: the district data-pack section and the builder that turns it into a WorldView (ADR-031).",
+  "description": "L1 world building: the authored district (ADR-031) and the generator of cities (ADR-038).",
   "exports": {
     ".": {
       "source": "./src/index.ts",

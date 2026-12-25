@@ -1,6 +1,7 @@
 # Phase 2 plan: cities with a character
 
-**Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). **The code waits for the owner's explicit go.**
+**Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). The owner gave the go for the code
+on the same day. PR 1 is in review; PRs 2 to 6 are not started.
 **Written against:** `v3-development` with Phase 1 complete (#52).
 
 **What revision 2 changes**
@@ -349,5 +350,5 @@ this plan.
   an angle of about 180°, and nothing needs the upper one before the junctions of Phase 4.
 - It adds a second source of worlds to ADR-031. PR 1 records it in `ARCHITECTURAL_DECISIONS.md`.
 
-The owner approved the simplified direction and S1 to S3, asked for this revision, and then approved merging it. The code,
-starting with PR 1, needs a separate, explicit go.
+The owner approved the simplified direction and S1 to S3, asked for this revision, approved merging it, and then gave the
+go for the code. A change of the design goes to the owner first.

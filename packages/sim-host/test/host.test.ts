@@ -83,6 +83,10 @@ describe('SimConfig identity', () => {
     expect(bad({ dataPacks: [{ id: 'b', version: '1.0.0', hash: 1 }, { id: 'a', version: '1.0.0', hash: 1 }] })).toBe('$.dataPacks[1].id');
     expect(bad({ dataPacks: [{ id: 'a', version: '1.0', hash: 1 }] })).toBe('$.dataPacks[0].version');
     expect(bad({ extra: 1 })).toBe('$');
+    expect(bad({ city: { character: 'old-town', generator: 1 } })).toBe('ok');
+    for (const city of [null, { character: 'old-town' }, { character: 'old-town', generator: 1, seed: 1 }]) expect(bad({ city })).toBe('$.city');
+    expect(bad({ city: { character: 'Old town', generator: 1 } })).toBe('$.city.character');
+    for (const generator of [0, 1.5, '1']) expect(bad({ city: { character: 'old-town', generator } })).toBe('$.city.generator');
     expect(validateSimConfig(null).ok).toBe(false);
   });
 });

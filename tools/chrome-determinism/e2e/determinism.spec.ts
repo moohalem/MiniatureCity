@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { parseRunRecord, type Checkpoint } from '@cityscape/sim-host';
-import { browserRecordText, cliRunArgs, detailDifferences, districtHashes, paramsFromEnv, type CityParams, type DistrictHashes, type HarnessParams } from '../src/index.js';
+import { browserRecordText, cliRunArgs, detailDifferences, districtHashes, generatedHashes, paramsFromEnv, type CityParams, type DistrictHashes, type HarnessParams } from '../src/index.js';
 
 /**
  * T8.2 / SD-2 / P0-9: the toy simulation run in a headless Chromium Web Worker (through the same
@@ -136,4 +136,11 @@ test('Chromium and Node build the same city from the core pack', async ({ page }
   await openHarness(page);
   const hashes = await page.evaluate((t) => (window as unknown as { cityscapeDistrictHashes(t: string): DistrictHashes }).cityscapeDistrictHashes(t), text);
   expect(hashes).toEqual(districtHashes(text));
+});
+
+test('Chromium and Node generate the same cities', async ({ page }) => {
+  const [core, cities] = ['core', 'cities'].map((id) => readFileSync(join(root, `packs/${id}/pack.json`), 'utf8')) as [string, string];
+  await openHarness(page);
+  const hashes = await page.evaluate(([a, b]) => (window as unknown as { cityscapeGeneratedHashes: typeof generatedHashes }).cityscapeGeneratedHashes(a, b), [core, cities] as const);
+  expect(hashes).toEqual(generatedHashes(core, cities));
 });

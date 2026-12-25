@@ -1,8 +1,9 @@
 # @cityscape/world
 
-L1 immutable world of one district (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
-facilities and one bus route. It has no state and no randomness, reads no JSON, and imports only
-`@cityscape/kernel`. `worldgen` builds the real district with it.
+L1 immutable world of a city (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
+facilities and at most one bus route. It has no state and no randomness, reads no JSON, and imports only
+`@cityscape/kernel`. `worldgen` builds the authored district and the
+generated cities with it.
 
 ```ts
 const r = createWorld(parts); // Result<WorldView, WorldIssue[]>

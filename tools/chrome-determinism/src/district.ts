@@ -1,4 +1,4 @@
-/** The city at the start of a run with the `core` pack: the same function runs in Node and in Chromium. */
+/** Cities at the start of a run: the same functions run in Node and in Chromium. */
 import { createSimulation, loadCity } from '@cityscape/sim-host';
 
 export interface DistrictHashes {
@@ -12,4 +12,17 @@ export function districtHashes(packText: string): DistrictHashes {
   const sim = createSimulation(config, modules(), simulation);
   if (sim.world === undefined) throw new Error('the run has no world');
   return { world: sim.world.hash, state: sim.stateHash().global };
+}
+
+/** The world hash of seed 1 for each character and size of the `cities` pack, such as `old-town city`. */
+export function generatedHashes(coreText: string, citiesText: string): Record<string, number> {
+  const { characters, sizes } = (JSON.parse(citiesText) as { sections: Record<'characters' | 'sizes', { id: string }[]> }).sections;
+  const hashes: Record<string, number> = {};
+  for (const { id: character } of characters) {
+    for (const { id: size } of sizes) {
+      const { config, modules, simulation } = loadCity(coreText, 1, { packText: citiesText, character, size });
+      hashes[`${character} ${size}`] = createSimulation(config, modules(), simulation).world!.hash;
+    }
+  }
+  return hashes;
 }

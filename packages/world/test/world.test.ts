@@ -4,7 +4,7 @@ import { CAPACITY_ROLES, createWorld, type WorldParts } from '../src/index.js';
 
 /** `WorldParts` without the `readonly`s, so tests can edit it. */
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
-type Parts = Mutable<WorldParts>;
+type Parts = Mutable<Required<WorldParts>>;
 
 /**
  * A 30 × 40 m block of paths with one diagonal, a home, a shop and a looping bus route:
@@ -96,6 +96,14 @@ describe('WorldView', () => {
     ];
     for (const read of reads) expect(read, String(read)).toThrow(KernelError);
   });
+});
+
+it('a world needs no bus route', () => {
+  const { route: _, ...parts } = block();
+  const world = build(parts);
+  expect([world.nodeCount, world.facilityCount, world.routePointCount, world.stopCount]).toEqual([4, 2, 0, 0]);
+  expect(world.computeHash()).toBe(world.hash);
+  expect(world.hash).not.toBe(build(block()).hash);
 });
 
 describe('createWorld', () => {

@@ -58,9 +58,9 @@ blocks and lots, and land use with building placement. There is no `citygen` pac
 `world.createWorld`, so both give a `WorldView`. Domains and rendering cannot tell how a city was made.
 The authored district stays as a test world.
 
-**The world model grows in Phase 2, not before.** The Phase 1 `world` package has footpaths, facilities
-and exactly one bus route. Phase 2 lays the network of the footpaths along the middle of the streets, adds lots with the
-number of their block, and makes the bus route optional, because steps 2.1–2.3 have none. Existing
+**The world model grows in Phase 2.** The Phase 1 `world` package had footpaths, facilities
+and exactly one bus route. Phase 2 lays the network of the footpaths along the middle of the streets, makes the bus route
+optional, because steps 2.1–2.3 have none, and adds lots with the number of their block. Existing
 facility, building and transport concepts stay compatible wherever possible.
 
 **The plan counts.** For Phase 2, `../implementation/phase-2/PHASE_2_PLAN.md` replaces what W-1, §2, §4 and §5

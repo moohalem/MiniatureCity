@@ -1,10 +1,12 @@
 /**
- * The page's entry: starts the simulation worker (ADR-003), and shows the clock, the map and the
- * inspector. The page only asks questions and sends commands; the simulation runs in the worker.
+ * The page's entry: starts the simulation worker (ADR-003) with the city of the page's address, and
+ * shows the clock, the map and the inspector. The page only asks questions and sends commands; the
+ * simulation runs in the worker.
  */
 import { WorkerClient, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
+import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
-import { describeSelection } from './inspector.js';
+import { describeCity, describeSelection } from './inspector.js';
 import { drawMap, fitMap, pick, type Selection } from './map.js';
 
 const byId = <T extends HTMLElement>(id: string): T => {
@@ -25,13 +27,16 @@ const view = new ClockView({
   speeds,
 });
 
-const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'cityscape-sim' });
+const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: location.search });
 const client = new WorkerClient(worker, { onFrame: (h) => view.frame(h), onError: (e) => view.error(e) });
 view.bind(client);
 client.ready.then(
   (r) => view.ready(r.speed, r.paused),
   () => undefined, // reported through onError
 );
+
+// The form opens the page again, with the choice in its address.
+for (const [id, value] of Object.entries(readChoice(location.search))) byId<HTMLInputElement | HTMLSelectElement>(id).value = String(value);
 
 const canvas = byId<HTMLCanvasElement>('map');
 const field = byId<HTMLInputElement>('person');
@@ -44,8 +49,8 @@ async function ask<T>(kind: string): Promise<T> {
 }
 
 async function showMap(): Promise<void> {
-  await client.ready;
   const map = await ask<CityMap>('city.map');
+  byId('city').textContent = describeCity(map);
   const ctx = canvas.getContext('2d')!;
   let selection: Selection | undefined;
   let now = await ask<CityNow>('city.now');
@@ -77,4 +82,4 @@ async function showMap(): Promise<void> {
     inspector.textContent = describeSelection(selected, map, now, person);
   }
 }
-void showMap();
+void client.ready.then(showMap, () => undefined);

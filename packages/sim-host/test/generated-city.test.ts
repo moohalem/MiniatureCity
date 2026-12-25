@@ -1,0 +1,113 @@
+/** Generated cities in the real host, a world without a bus, and a save of Phase 1 (Phase 2 PR 1). */
+import { readFileSync } from 'node:fs';
+import { createSnapshotWriter, DAY, HOUR, readSnapshot, simTime, unwrap, type JsonValue } from '@cityscape/kernel';
+import { describe, expect, it } from 'vitest';
+import { createSimulation, loadCity, restoreSimulation, simConfigIdentity, type CityChoice, type CityMap, type Simulation } from '../src/index.js';
+import { clock, CORE_TEXT, createDistrict, editedCore, pinned, restoreDistrict } from './city-support.js';
+import { PEOPLE } from './people-support.js';
+
+const SLOW = 60_000;
+const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
+const OLD_TOWN: CityChoice = { packText: CITIES_TEXT, character: 'old-town', size: 'town' };
+const hex = (sim: Simulation): string => sim.stateHash().global.toString(16).padStart(8, '0');
+const start = (seed: number, choice?: CityChoice, more: object = {}): Simulation => {
+  const { config, modules, simulation } = loadCity(CORE_TEXT, seed, choice);
+  return createSimulation({ ...config, ...more }, modules(), simulation);
+};
+
+it('a save made by the Phase 1 code loads, and ends the day as Phase 1 did', async () => {
+  // Seed 1, Monday at 17:15, saved with commit 9768900: before generated cities, and before the bus was optional.
+  const bytes = new Uint8Array(readFileSync(new URL('./fixtures/phase-1-monday.save', import.meta.url)));
+  const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
+  expect(simConfigIdentity(config)).toBe(1268145840);
+  const sim = unwrap(await restoreSimulation(bytes, config, modules(), simulation));
+  expect(sim.now).toBe(17.25 * HOUR);
+  sim.advanceTo(simTime(DAY));
+  expect(hex(sim)).toBe('00ebf7ca');
+}, SLOW);
+
+it('people live a whole day without a bus, also after a save', async () => {
+  const pack = editedCore((sections) => ((sections.district as unknown as { route: unknown[] }).route = []));
+  const [city, first] = [createDistrict(pack, { audit: 'off' }), createDistrict(pack, { audit: 'off' })];
+  let journeys = 0;
+  for (let minute = 5 * 60; minute <= 24 * 60; minute += 5) {
+    city.sim.advanceTo(simTime(clock(0, 0, minute)));
+    expect(city.mobility.read.buses()).toEqual([]);
+    for (const c of PEOPLE) {
+      const inside = city.facilities.read.placeOf(c);
+      if (inside === undefined) journeys += 1;
+      else expect(city.mobility.read.options(c, inside === 0 ? 1 : 0)).not.toHaveProperty('bus');
+    }
+  }
+  expect(journeys).toBeGreaterThan(100);
+
+  first.sim.advanceTo(simTime(clock(0, 8, 10)));
+  const rest = await restoreDistrict(await first.sim.save(), pack);
+  rest.sim.advanceTo(simTime(DAY));
+  expect(rest.sim.stateHash()).toEqual(city.sim.stateHash());
+}, SLOW);
+
+it('the household list can be used several times, or not at all', () => {
+  // One household of each kind: 13 people.
+  const pack = editedCore(({ households }) => {
+    for (const h of households) h['count'] = 1;
+  });
+  const people = (settings?: JsonValue): number => {
+    const domains = settings === undefined ? {} : { citizens: settings };
+    const { modules } = loadCity(CORE_TEXT, 1);
+    const sim = createSimulation({ ...pinned(pack), domains }, modules(), { packs: [pack] });
+    return sim.readPorts<{ count(): number }>('citizens').count();
+  };
+  expect([people(), people({ householdLists: 1 }), people({ householdLists: 3 }), people({ householdLists: 0 })]).toEqual([13, 13, 39, 0]);
+  for (const wrong of [{ householdLists: -1 }, { households: 1 }, 2]) expect(() => people(wrong)).toThrow();
+});
+
+describe('a generated city', () => {
+  it('is what the config says, and runs a day, saves and loads', async () => {
+    const [whole, first] = [start(1, OLD_TOWN), start(1, OLD_TOWN)];
+    expect(whole.config).toMatchObject({ format: 1, sizePreset: 'town', city: { character: 'old-town', generator: 1 }, dataPacks: [{ id: 'cities' }, { id: 'core' }] });
+    whole.advanceTo(simTime(DAY));
+    // Only the housekeeping of each minute: no people, no opening hours and no bus.
+    expect(whole.telemetry()).toMatchObject({ minutes: 24 * 60, events: 24 * 60 });
+    first.advanceTo(simTime(9 * HOUR));
+    const { config, modules, simulation } = loadCity(CORE_TEXT, 1, OLD_TOWN);
+    const rest = unwrap(await restoreSimulation(await first.save(), config, modules(), simulation));
+    rest.advanceTo(simTime(DAY));
+    expect(rest.stateHash()).toEqual(whole.stateHash());
+    expect(start(2, OLD_TOWN).world!.hash).not.toBe(whole.world!.hash);
+  });
+
+  it('answers `city.map` with its measurements, and `city.now` with nobody', () => {
+    const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
+    const sim = start(1, OLD_TOWN);
+    const { measurements, footways, ...rest } = queries['city.map'](sim, {}) as CityMap;
+    expect(rest).toEqual({ facilities: [], route: [], stops: [] });
+    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26 });
+    expect(footways.length).toBe(4 * (2 * 9 * 10 - (81 - 62)));
+    expect(queries['city.now'](sim, {})).toEqual({ now: 0, facilities: [], travellers: [], buses: [] });
+    expect(queries['city.map'](start(1), {})).not.toHaveProperty('measurements');
+  });
+
+  it('refuses an unknown character, an unknown size, another generator version and a missing or wrong pack', () => {
+    expect(() => start(1, { ...OLD_TOWN, character: 'new-town' })).toThrow("no character 'new-town'");
+    expect(() => start(1, { ...OLD_TOWN, size: 'village' })).toThrow("no size 'village'");
+    expect(() => start(1, OLD_TOWN, { city: { character: 'old-town', generator: 2 } })).toThrow('needs version 2 of the generator, and this build has version 1');
+    // The district, with a character in its config.
+    expect(() => start(1, undefined, { sizePreset: 'town', city: { character: 'old-town', generator: 1 } })).toThrow("needs the 'cities' data pack");
+    expect(() => loadCity(CORE_TEXT, 1, { ...OLD_TOWN, packText: CORE_TEXT })).toThrow('cities pack');
+  });
+
+  it('refuses a save from another generator version, and names both', async () => {
+    const reader = unwrap(await readSnapshot(await start(1, OLD_TOWN).save()));
+    const w = createSnapshotWriter();
+    const saved = reader.header.config as { readonly [key: string]: JsonValue };
+    w.header({ ...reader.header, config: { ...saved, city: { character: 'old-town', generator: 2 } } });
+    for (const id of reader.chunkIds) {
+      const c = reader.chunk(id)!;
+      w.chunk(id, c.schemaVersion, c.bytes);
+    }
+    const { config, modules, simulation } = loadCity(CORE_TEXT, 1, OLD_TOWN);
+    const r = await restoreSimulation(await w.finish(), config, modules(), simulation);
+    expect(r).toMatchObject({ ok: false, error: { code: 'incompatible', message: 'the city of the snapshot was made by version 2 of the generator, and this build has version 1' } });
+  });
+});

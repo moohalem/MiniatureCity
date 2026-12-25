@@ -44,6 +44,7 @@ a new ADR that references it.
 | [035](../implementation/phase-1/PHASE_1_DECISIONS.md) | Phase 1 mobility: meso walking and one functional bus route | Accepted (2026-12-24) |
 | [036](../implementation/phase-1/PHASE_1_DECISIONS.md) | Simulation-to-client contract for Phase 1 | Accepted (2026-12-24) |
 | [037](../implementation/phase-1/PHASE_1_DECISIONS.md) | Economy core is part of Phase 1 | Accepted (2026-12-24) |
+| 038 | Generated cities: a bent chessboard, identified by the config | Accepted (2026-12-25) |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -443,3 +444,31 @@ read-only depth, not for hashing. Not added: transactions, rollback, new messagi
 Accepted limitations: with the audit `'off'`, a write through a raw array kept from before a read-only
 context is not detected, so `col()` and `data` must never be kept across calls; and a foreign write
 to a domain that the same call also enters is not detected by the outer frame.
+
+## ADR-038 Generated cities
+
+**Status.** Accepted by the owner on 2026-12-25 (#53). Implemented in Phase 2 from PR 1 on. It adds a second
+source of worlds to ADR-031.
+
+**Context.** Phase 2 needs cities with different characters. The full pipeline of `WORLD_GENERATION.md` needs a
+geometry library, repairs and many special cases. The documents also disagreed on whether the version of the
+generator belongs to the world hash.
+
+**Decision.** The details are in [PHASE_2_PLAN.md](../implementation/phase-2/PHASE_2_PLAN.md).
+- Every city is a chessboard that is bent (§4), of whole blocks (§4.1). A street pattern is one function that says
+  where a point of the board is in the city.
+- A city is identified by its character, size, seed and generator version in `SimConfig`, and not by the world hash,
+  which covers only the content of the world (§3). A save from another generator version is refused.
+- The world has one network, for people on foot, along the middle of the streets (§2.1). Phase 4 adds roads beside it.
+- The world has lots with the number of their block, instead of blocks and land use. Walking distances are looked
+  up exactly, in a memory with a limit (§6.1), instead of travel-time estimates between zones.
+- A failed check is an error (§5.1). Nothing is repaired or generated again.
+- Of the angles of ADR-019 (60° to 120°), Phase 2 keeps only the lower limit. A T-junction has an angle of about 180°,
+  and nothing needs the upper limit before the junctions of Phase 4.
+
+**Alternatives.** Free-form streets with blocks found from the faces of the graph and lots cut from polygons (more
+code and special cases); a road network now (nothing drives on it yet); the generator version in the world hash (two
+versions that make the same city would differ).
+
+**Consequences.** Every city has a square outline and one pattern. Saves of generated cities end with a generator
+version; saves of the authored district are not affected.
