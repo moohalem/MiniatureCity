@@ -18,7 +18,7 @@ flowchart LR
   P1 --> P2["Phase 2\nCity generation\n& scale"]
   P2 --> P3["Phase 3\nCitizens &\nfacilities complete"]
   P2 --> P6a["Phase 6a\nStatic city\nrendering"]
-  P3 --> P4["Phase 4\nMobility core\n(cars, meso/micro)"]
+  P3 --> P4["Phase 4\nCars and\nrush hour"]
   P4 --> P5["Phase 5\nPublic transport\n(bus, rail, RAPTOR)"]
   P4 --> P6["Phase 6\nPresentation\nparity"]
   P6a --> P6
@@ -37,9 +37,9 @@ flowchart LR
 | 1 (built) | Living district: one authored district, about 100 citizens, walking and one bus route, economy core, 2D debug map | 0 | L |
 | 2 | Character-driven city generation in small steps, population at city scale, 1k/10k scale gates | 1 | L |
 | 3 | Citizens and facilities complete: commitments, children and escort, all capabilities, holidays and calendar | 2 | L |
-| 4 | Mobility core: cars, parking, taxis, road traffic, micro pedestrians, bus delays | 3 | XL |
-| 5 | Public transport complete: RAPTOR, rail, multi-route, transfers, disruptions | 4 | L |
-| 6 | Presentation parity: V2-level visuals on V3 contracts (6a static city can start once Phase 2 places buildings) | 2, 4 | L |
+| 4 | Cars and rush hour: household cars, crossings that let one car through at a time, jams, by events only (ADR-040) | 3 | L |
+| 5 | Public transport complete: RAPTOR, rail, multi-route, late buses, taxis, transfers, disruptions | 4 | L |
+| 6 | Presentation parity: V2-level visuals on V3 contracts (6a static city can start once Phase 2 places buildings), and the close-up model of traffic | 2, 4 | XL |
 | 7 | City events, hazards, impositions, emergency services, gatherings | 5 | L |
 | 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5 | M |
 | 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 8 | L |
@@ -54,7 +54,7 @@ architecture documents and ADR-001…029 still use the earlier numbers. Read the
 | --- | --- |
 | 1 World model and generation | 2 |
 | 2 Citizens and facilities | 1 (first slice), 2 (population at city scale) and 3 (the rest) |
-| 3 Mobility core | 4 (meso walking is in 1) |
+| 3 Mobility core | 4 (meso walking is in 1, the micro model is in 6, taxis and bus delays are in 5) |
 | 4 Public transport | 5 (one bus route is in 1) |
 | 5 Presentation, 5a static city | 6, 6a |
 | 6 Events and emergency | 7 |
@@ -148,25 +148,23 @@ capabilities come with the phase that uses them ([PHASE_3_PLAN.md](../implementa
 - A3-2 Plausibility checklist passes for 100 sampled citizens.
 - A3-3 CS-8 ("add sauna" fixture is data-only).
 
-### Phase 4 — Mobility core
+### Phase 4 — Cars and rush hour
 
-**Scope.** Extends the journeys of Phase 1 (ADR-035). Generation adds lanes, junction geometry,
-signals and parking to the streets (W5, W11). Network state overlays, travel-time model, route service
-(walk A*, drive ALT), journey planner and manager with reverse indexes, leg executors: walk (adds
-micro), drive (micro IDM, junctions, signals, lane changes; meso link queues), parking, taxis, bus
-delays; micro↔meso transitions; attention region command; canonical mode.
+**Scope.** Extends the journeys of Phase 1 (ADR-035) with cars that households own: driving to every kind of building and back, riding
+along, and waiting at crossings, by events only (ADR-040). Generation writes down which streets there are. The plan is
+[PHASE_4_PLAN.md](../implementation/phase-4/PHASE_4_PLAN.md).
 
-**Acceptance.**
-- A4-1 MO-1, MO-3 (10⁵ boundary transitions fuzz), MO-4 calibration, MO-7 (walk/drive parts).
-- A4-2 CS-1 with real travel (cars + walking only): ≥ 97% on time.
-- A4-3 Rush hour emerges: morning peak traffic volume ≥ 2.5× 03:00 volume without any demand curve.
-- A4-4 Headless 1 day ≤ 25 s (10k).
-- A4-5 WG-6 (junction geometry).
+**Acceptance.** §9 of the plan has the full criteria.
+- A4-1 MO-1, MO-3 (without the border between two models), MO-7 (drive part). The week of Phase 3 holds with cars.
+- A4-2 CS-1 with cars: ≥ 97% at work at most 15 minutes after the start of their shift.
+- A4-3 Rush hour emerges: at least 2.5 times as many cars leave between 08:00 and 09:00 as at noon and as at 03:00, without any demand
+  curve, and drives in the rush hour wait at crossings.
+- A4-4 Headless 1 day ≤ 10 s (10k), as in Phase 3.
 
 ### Phase 5 — Public transport
 
 **Scope.** Generation adds the rail corridor (W3) and the full transit supply (W11: routes,
-patterns, trips, blocks, depots), TransitOps (buses on road micro/meso, dwell, holding, real-time
+patterns, trips, blocks, depots), taxis, TransitOps (buses on road micro/meso, dwell, holding, real-time
 delays), RailOps (blocks, platforms, trains), stop and platform queues, manifests, fares hook,
 RAPTOR with real-time adjustment, multimodal journeys (walk–bus–train–walk), P+R, crowd cohorts,
 transit disruptions (vehicle disabled, stop closure, trip cancellation, block failure handlers).
@@ -185,10 +183,16 @@ dynamics (ported V2 vehicle dynamics), pedestrians, transit and trains, synthesi
 weather, wet surfaces, reflections, optics, quality presets, UI (HUD, inspector, follow, overlays),
 WebGPU evaluation gate.
 
+Moved here from Phase 4 (ADR-040): the close-up model of traffic near the camera (car following, lanes, traffic lights), the shapes
+of crossings (W5), pavements and pedestrian crossings, close-up pedestrians, the attention region with its command, and runs that are the same for every camera
+position. The events change first: streets with limited room, and crossings with lights. The phase starts with a short trial of how many
+close-up cars the M1 Pro can calculate, before its plan.
+
 **Acceptance.**
 - A6-1 RA-1 visual parity sign-off by the owner; RA-2 frame budget; RA-3/RA-4 isolation tests.
 - A6-2 Follow mode shows a citizen's agenda, journey legs and live position at all speeds.
 - A6-3 RA-6 synthesized traffic at 600×.
+- A6-4 MO-3 across the border between the two models (10⁵ transitions fuzz), MO-4 and CS-7 (both models agree), WG-6 (junction geometry), formerly A4-1 and A4-5.
 
 ### Phase 7 — City events and emergency services
 
@@ -205,7 +209,7 @@ dispatch, on-scene procedures, patient transport, fire behaviour). Director comm
 
 **Scope.** Extends the economy core of Phase 1 (ADR-037): ledger compaction, rent, price adjustments
 (U6), household budgets feeding utilities, businesses (revenue, costs, staffing, stock), production
-cycles, freight orders → freight journeys, transit fares, city account. `ECONOMY_SYSTEM.md` written
+cycles, freight orders → freight journeys, transit fares, costs of cars and fuel, city account. `ECONOMY_SYSTEM.md` written
 at phase start, conforming to the contract in `ARCHITECTURE.md` §6.7.
 
 **Acceptance.**
@@ -250,7 +254,7 @@ closures, policies), bicycles/trams, long-term targets (50k).
 | M1 | Phase 1 | A district of about 100 citizens living their week on the 2D debug map, with an inspector |
 | M2 | Phase 2 | Cities with different characters, generated from a seed and lived in; 10k citizens headless |
 | M3 | Phase 3 | Families, escorts and shared plans; every facility type of daily life at work |
-| M4 | Phase 4 | Cars and pedestrians commuting; rush hour emerges; follow a citizen |
+| M4 | Phase 4 | Cars and pedestrians commuting on the 2D debug map; rush hour emerges; follow a citizen |
 | M5 | Phase 5 | Multimodal commutes with buses and trains; crowding |
 | M6 | Phase 6 | Visual parity with V2 on V3 architecture (6a earlier: a generated city rendered statically) |
 | M7/M8 | Phases 7 & 8 | Incidents with consequences; money flows |

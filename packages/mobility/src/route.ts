@@ -1,4 +1,4 @@
-/** Shortest walks on the pedestrian graph. */
+/** Shortest walks on the pedestrian graph. `drive.ts` uses the same search for cars. */
 import { IntQueue, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 
@@ -20,6 +20,9 @@ export interface Route {
   readonly length: number;
 }
 
+/** The part of a world that a search needs. */
+export type Graph = Pick<WorldView, 'nodeCount' | 'forEachNeighbour'>;
+
 /** How much memory the remembered distances take at most, in bytes. */
 const MEMORY = 64 * 1024 * 1024;
 
@@ -39,7 +42,7 @@ export interface Routes {
  * Finds routes in a world, and remembers for each start how far it is to every node (PHASE_2_PLAN.md §6.1).
  * With `limit` starts remembered, the oldest one is forgotten for a new one.
  */
-export function createRoutes(world: WorldView, limit = Math.max(1, Math.floor(MEMORY / (8 * world.nodeCount)))): Routes {
+export function createRoutes(world: Graph, limit = Math.max(1, Math.floor(MEMORY / (8 * world.nodeCount)))): Routes {
   /** For each start, the distances to all nodes, if they are remembered. */
   const rows = Array.from({ length: world.nodeCount }, (): Float64Array | undefined => undefined);
   const remembered = new IntQueue();
@@ -89,7 +92,7 @@ export function createRoutes(world: WorldView, limit = Math.max(1, Math.floor(ME
  * In metres. A node is looked at again whenever a shorter way to it is found, until there is none. The
  * order does not matter for the result: it is the least sum of lengths, added from the start on.
  */
-function distancesFrom(world: WorldView, start: number): Float64Array {
+function distancesFrom(world: Graph, start: number): Float64Array {
   const distance = new Float64Array(world.nodeCount).fill(Infinity);
   const waiting = new Uint8Array(world.nodeCount);
   const queue = new IntQueue(world.nodeCount);

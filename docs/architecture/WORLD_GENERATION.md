@@ -65,13 +65,14 @@ facility, building and transport concepts stay compatible wherever possible.
 
 **The plan counts.** For Phase 2, `../implementation/phase-2/PHASE_2_PLAN.md` replaces what W-1, §2, §4 and §5
 say about three size presets, repairs, regenerating with another seed, and which golden worlds there are:
-it has two sizes of whole blocks, and a failed check is an error. Separate networks for roads and pavements (§3)
-come in Phase 4, from the same planned streets.
+it has two sizes of whole blocks, and a failed check is an error. Phase 4 only writes down which
+streets there are, on the same network (ADR-040). Separate networks for roads and pavements (§3) come in Phase 6, from the same planned streets.
 
 ### 1.2 What Phase 2 built
 
 - **Code:** `worldgen` has the board and its three patterns, the lots, the buildings with the bus route, the checks and the measurements.
-  `packs/cities` has the characters and sizes. The generator version is 4: since Phase 3, there are parks and swimming pools.
+  `packs/cities` has the characters and sizes. The generator version is 5: since Phase 3, there are parks and swimming pools,
+  and since Phase 4, the world has its streets for cars, from crossing to crossing.
 - **Characters:** `grid-city`, `old-town`, `garden-suburb`. **Sizes:** `town` (700 m, 1,000 people) and `city` (2 km, 10,000).
 - **Parameters of a character:** the pattern, the block size, how often a street ends at another one, and which share of the beds is in
   apartments and which share of the businesses is on the main street.

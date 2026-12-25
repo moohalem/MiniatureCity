@@ -1,7 +1,7 @@
 # @cityscape/world
 
 L1 immutable world of a city (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
-facilities, at most one bus route, and building lots. It has no state and no randomness, reads no JSON, and imports only
+facilities, at most one bus route, building lots, and the streets for cars. It has no state and no randomness, reads no JSON, and imports only
 `@cityscape/kernel`. `worldgen` builds the authored district and the
 generated cities with it.
 
@@ -21,7 +21,8 @@ const r = createWorld(parts); // Result<WorldView, WorldIssue[]>
 Things to know:
 
 - A lot has the number of its block. The lots of a block together are the block. Points 0 and 1 of a lot are its front.
-- A world without lots has the same hash as before there were lots.
+- A street leads from one crossing to another, and its other points are no crossings. The streets of a world cover all edges, or there are none, and then no cars.
+- A world without lots or without streets has the same hash as before there were any.
 - An entrance is the pedestrian node where a walk ends. It need not touch the footprint.
 - A footprint is only drawn. Crossing sides are not refused.
 - Neighbours are visited in the order the edges were given, so edge order is part of the world and of

@@ -12,17 +12,17 @@ a new ADR that references it.
 | 003 | Simulation in a dedicated Web Worker; same code headless in Node | Proposed |
 | 004 | Frame transport by transferable buffers; shared memory optional | Proposed |
 | 005 | One honest game-time base | Proposed |
-| 006 | Hybrid discrete-event scheduling + fixed micro step | Proposed |
+| 006 | Hybrid discrete-event scheduling + fixed micro step | Proposed; in Phase 4, ADR-040 applies |
 | 007 | Integer time and integer money | Proposed |
 | 008 | Keyed counter-based randomness at runtime; forked streams for generation | Proposed |
 | 009 | Determinism scope and deterministic math | Proposed |
 | 010 | Data-oriented domain stores instead of an ECS framework | Proposed |
 | 011 | Single-owner state; queries, requests, messages, impositions | Proposed |
 | 012 | Citizen AI: agenda + utility + hierarchical FSM (no BT, no GOAP) | Proposed |
-| 013 | Fidelity tiers with conservation; fidelity policy as logged input | Proposed |
+| 013 | Fidelity tiers with conservation; fidelity policy as logged input | Proposed; in Phase 4, ADR-040 applies |
 | 014 | Unified multimodal mobility: one Journey/Leg model, one owner | Proposed |
-| 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed |
-| 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed |
+| 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed; in Phase 4, ADR-040 applies |
+| 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed; in Phase 4, ADR-040 applies |
 | 017 | Facility capability model | Proposed; until Phase 3, facility types are data (Phase 1 amendment, ADR-039) |
 | 018 | City events as entities that act through impositions | Proposed |
 | 019 | General planar road graph from day one | Proposed |
@@ -44,8 +44,9 @@ a new ADR that references it.
 | [035](../implementation/phase-1/PHASE_1_DECISIONS.md) | Phase 1 mobility: meso walking and one functional bus route | Accepted (2026-12-24) |
 | [036](../implementation/phase-1/PHASE_1_DECISIONS.md) | Simulation-to-client contract for Phase 1 | Accepted (2026-12-24) |
 | [037](../implementation/phase-1/PHASE_1_DECISIONS.md) | Economy core is part of Phase 1 | Accepted (2026-12-24) |
-| 038 | Generated cities: a bent chessboard, identified by the config | Accepted (2026-12-25) |
+| 038 | Generated cities: a bent chessboard, identified by the config | Accepted (2026-12-25). Pavements come in Phase 6 instead of Phase 4 (ADR-040) |
 | 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
+| 040 | Traffic by events only: simple crossings, and one car with one driver for a household | Accepted (2026-12-25) |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -498,3 +499,32 @@ behaves in its own way); saved friendships that change (nothing depends on how s
 
 **Consequences.** Phase 7 can add what S1 leaves out if concerts need it. Until then, nobody can refuse, book or
 change a plan after 03:00.
+
+## ADR-040 Traffic by events only: simple crossings, and one car with one driver for a household
+
+**Status.** Accepted by the owner on 2026-12-25 (#67). Implemented in Phase 4. For this phase, it replaces what ADR-006,
+013, 015 and 016 say about road traffic. It moves the pavements of ADR-038 to Phase 6.
+
+**Context.** The documents describe traffic for a camera at a crossing: cars that move in steps of 100 ms near the
+camera, lanes, traffic lights, and a second model by events elsewhere that must agree with it. Until Phase 6, there is only
+a map of the whole city, on which a car is a dot.
+
+**Decision.** The details are in [PHASE_4_PLAN.md](../implementation/phase-4/PHASE_4_PLAN.md) §2.1, §4 and §5.
+- **S1, events everywhere:** a drive has one event for each crossing. The close-up model, lanes, traffic lights and the shapes of
+  crossings come in Phase 6, with the 3D view that shows them.
+- **S2, simple crossings:** each one lets one car through every three seconds, in the order of arrival. A line of cars can
+  get longer than its street and does not block the crossing behind it.
+- **S3, people walk along the middle of the street,** as before, and do not wait for cars, nor cars for them.
+- **S4, the bus has its own lane** and is never late, until Phase 5.
+- **S5, there is room for every car at every building.** Taxis come in Phase 5.
+- **S6, a household has one car or none, and always the same driver.** Others of the family ride along. Driving costs nothing until
+  Phase 8. Drivers work anywhere in the city.
+- **S7, drivers take the fastest way for empty streets** and do not know about jams. The times between crossings are
+  remembered, as walking distances are.
+
+**Alternatives.** Both models now (several times the work, and the map does not show the difference); streets that fill up and
+block each other, with drivers who avoid them (a city can then block itself completely, which needs further rules).
+
+**Consequences.** Phase 6 grows from L to XL: before it can show cars close up, streets need their real room and crossings their
+lights, and the jams will change with that. Only then is it known how many close-up cars the M1 Pro can calculate. Saves from
+Phase 3 no longer load.

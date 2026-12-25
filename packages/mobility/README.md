@@ -17,6 +17,7 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | --- | --- |
 | `ports.ts` | The ports and the messages `journeyArrived` and `boardingDenied`: all that other domains may import, from `@cityscape/mobility/ports` |
 | `route.ts` | `createRoutes(world)`: the shortest route on the pedestrian graph, with remembered distances, and the point at some distance along it |
+| `drive.ts` | `createDrives(world, speeds)`: how long cars take between crossings on empty streets, and which crossing comes next. Nobody drives yet (Phase 4 step 2) |
 | `bus.ts` | The `bus` data of the `core` pack, the timetable, and the best ride between two places |
 | `mobility.ts` | The domain: the `journey` table, setting off, waiting, riding, arriving and entering |
 

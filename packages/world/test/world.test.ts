@@ -36,6 +36,7 @@ function block(): Parts {
       stops: [{ at: 0, node: 1 }, { at: 2, node: 3 }],
     },
     lots: [],
+    streets: [],
   };
 }
 
@@ -145,6 +146,58 @@ describe('lots', () => {
   });
 });
 
+/**
+ * The block with streets. Three edges meet at the nodes 0, 2 and 4, so they are crossings. Streets also end at the new nodes
+ * 5 and 6. The nodes 1 and 3 are on the way.
+ */
+const withStreets = (edit: (p: Parts) => void = () => undefined): Parts =>
+  edited((p) => {
+    p.nodes.push({ x: 15, y: 25 }, { x: 60, y: 40 }, { x: 20, y: 60 });
+    p.edges = [[0, 1], [1, 2], [0, 4], [4, 2], [2, 5], [5, 3], [3, 0], [4, 6]].map(([a, b]) => ({ a: a!, b: b! }));
+    p.streets = [
+      { nodes: [0, 1, 2], main: true },
+      { nodes: [2, 5], main: false },
+      { nodes: [5, 3, 0], main: false },
+      { nodes: [0, 4], main: false },
+      { nodes: [4, 2], main: false },
+      { nodes: [6, 4], main: false },
+    ];
+    edit(p);
+  });
+
+describe('streets', () => {
+  it('are read by their number', () => {
+    const world = build(withStreets());
+    expect([world.streetCount, world.isMainStreet(0), world.isMainStreet(1), world.streetNodeCount(0), world.streetNodeCount(1)]).toEqual([6, true, false, 3, 2]);
+    expect([world.streetNode(0, 1), world.streetNode(1, 0), world.streetNode(2, 2)]).toEqual([1, 2, 0]);
+    for (const wrong of [() => world.isMainStreet(6), () => world.streetNodeCount(-1), () => world.streetNode(1, 2), () => world.streetNode(6, 0)]) expect(wrong).toThrow(KernelError);
+  });
+
+  it('count for the hash, but a world without any keeps the hash that it had before there were streets', () => {
+    const { streets: _, ...parts } = block();
+    expect(build(parts).hash).toBe(build(block()).hash);
+    const same = withStreets();
+    const edits = [same, withStreets((p) => (p.streets = [])), withStreets((p) => (p.streets[1]!.main = true)), withStreets((p) => p.streets[1]!.nodes.reverse()), withStreets((p) => p.streets.reverse())];
+    expect(new Set(edits.map((p) => build(p).hash)).size).toBe(edits.length);
+  });
+
+  const refused: [rule: string, issue: string, edit: (p: Parts) => void][] = [
+    ['its nodes exist', 'streets[1].nodes[1]: no pedestrian node 9', (p) => (p.streets[1]!.nodes[1] = 9)],
+    ['it has two ends', 'streets[1].nodes: must lead from one crossing to another', (p) => p.streets[1]!.nodes.pop()],
+    ['it does not come back to its start', 'streets[0].nodes: must lead from one crossing to another', (p) => (p.streets[0]!.nodes = [0, 1, 2, 4, 0])],
+    ['there is an edge between its nodes', 'streets[1].nodes[1]: no edge from node 2', (p) => (p.streets[1]!.nodes[1] = 6)],
+    ['no other street uses its edges', 'streets[6].nodes[1]: the edge from node 5 is already part of streets[1]', (p) => p.streets.push({ nodes: [5, 2], main: false })],
+    ['it does not turn round', 'streets[1].nodes[2]: the edge from node 5 is already part of streets[1]', (p) => (p.streets[1]!.nodes = [2, 5, 2, 5])],
+    ['it has no crossing on its way', 'streets[3].nodes[1]: is a crossing in the middle of the street', (p) => p.streets.splice(3, 2, { nodes: [0, 4, 2], main: false })],
+    ['all edges are part of streets', 'edges[4]: is not part of a street', (p) => p.streets.splice(1, 1)],
+    ['no other street joins its crossings', 'streets[3].nodes: joins the same crossings as streets[0]', (p) => (p.edges.pop(), p.nodes.pop(), p.streets.splice(3, 3, { nodes: [0, 4, 2], main: false }))],
+  ];
+  it.each(refused)('are refused unless for each one, %s', (_, issue, edit) => {
+    const r = createWorld(withStreets(edit));
+    expect(r.ok ? [] : r.error.map((i) => `${i.path}: ${i.message}`)).toContain(issue);
+  });
+});
+
 describe('createWorld', () => {
   const refused: [rule: string, path: string, edit: (p: Parts) => void][] = [
     ['node coordinates are finite', 'nodes[2]', (p) => (p.nodes[2]!.x = NaN)],
@@ -201,7 +254,7 @@ describe('createWorld', () => {
   });
 
   it('exposes no array and no writable field', () => {
-    const world = build(withLots());
+    const world = build({ ...withStreets(), lots: withLots().lots });
     expect(Reflect.ownKeys(world)).toEqual([]);
     const members = Object.entries(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(world) as object));
     expect(members.length).toBeGreaterThan(20);
@@ -210,7 +263,7 @@ describe('createWorld', () => {
       expect(member.set, name).toBeUndefined();
       const arg = name === 'forEachNeighbour' ? (...seen: unknown[]) => expect(seen.map((v) => typeof v)).toEqual(['number', 'number']) : name === 'capacity' ? 'staff' : 0;
       const value: unknown = member.get ? member.get.call(world) : (member.value as (...args: unknown[]) => unknown).call(world, 0, arg);
-      expect(typeof value, name).toBe(name === 'forEachNeighbour' ? 'undefined' : 'number');
+      expect(typeof value, name).toBe({ forEachNeighbour: 'undefined', isMainStreet: 'boolean' }[name] ?? 'number');
     }
   });
 });
