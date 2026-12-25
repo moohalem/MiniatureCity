@@ -1,6 +1,7 @@
 /** Generated cities in the real host, a world without a bus, and a save of Phase 1 (Phase 2 PR 1). */
 import { readFileSync } from 'node:fs';
 import { createSnapshotWriter, DAY, HOUR, readSnapshot, simTime, unwrap, type JsonValue } from '@cityscape/kernel';
+import { GENERATOR_VERSION } from '@cityscape/worldgen';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, loadCity, restoreSimulation, simConfigIdentity, type CityChoice, type CityMap, type Simulation } from '../src/index.js';
 import { clock, CORE_TEXT, createDistrict, editedCore, pinned, restoreDistrict } from './city-support.js';
@@ -65,7 +66,7 @@ it('the household list can be used several times, or not at all', () => {
 describe('a generated city', () => {
   it('is what the config says, and runs a day, saves and loads', async () => {
     const [whole, first] = [start(1, OLD_TOWN), start(1, OLD_TOWN)];
-    expect(whole.config).toMatchObject({ format: 1, sizePreset: 'town', city: { character: 'old-town', generator: 1 }, dataPacks: [{ id: 'cities' }, { id: 'core' }] });
+    expect(whole.config).toMatchObject({ format: 1, sizePreset: 'town', city: { character: 'old-town', generator: GENERATOR_VERSION }, dataPacks: [{ id: 'cities' }, { id: 'core' }] });
     whole.advanceTo(simTime(DAY));
     // Only the housekeeping of each minute: no people, no opening hours and no bus.
     expect(whole.telemetry()).toMatchObject({ minutes: 24 * 60, events: 24 * 60 });
@@ -80,20 +81,25 @@ describe('a generated city', () => {
   it('answers `city.map` with its measurements, and `city.now` with nobody', () => {
     const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
     const sim = start(1, OLD_TOWN);
-    const { measurements, footways, ...rest } = queries['city.map'](sim, {}) as CityMap;
+    const { measurements, footways, lots, ...rest } = queries['city.map'](sim, {}) as CityMap;
     expect(rest).toEqual({ facilities: [], route: [], stops: [] });
-    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26 });
+    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486 });
+    expect(lots.map((outline) => outline.length)).toEqual(lots.map(() => 4));
+    expect(lots).toHaveLength(486);
+    expect(lots[7]![1]).toEqual({ x: sim.world!.lotX(7, 1), y: sim.world!.lotY(7, 1) });
     expect(footways.length).toBe(4 * (2 * 9 * 10 - (81 - 62)));
     expect(queries['city.now'](sim, {})).toEqual({ now: 0, facilities: [], travellers: [], buses: [] });
-    expect(queries['city.map'](start(1), {})).not.toHaveProperty('measurements');
+    const district = queries['city.map'](start(1), {});
+    expect(district).toMatchObject({ lots: [] });
+    expect(district).not.toHaveProperty('measurements');
   });
 
   it('refuses an unknown character, an unknown size, another generator version and a missing or wrong pack', () => {
     expect(() => start(1, { ...OLD_TOWN, character: 'new-town' })).toThrow("no character 'new-town'");
     expect(() => start(1, { ...OLD_TOWN, size: 'village' })).toThrow("no size 'village'");
-    expect(() => start(1, OLD_TOWN, { city: { character: 'old-town', generator: 2 } })).toThrow('needs version 2 of the generator, and this build has version 1');
+    expect(() => start(1, OLD_TOWN, { city: { character: 'old-town', generator: 1 } })).toThrow(`needs version 1 of the generator, and this build has version ${GENERATOR_VERSION}`);
     // The district, with a character in its config.
-    expect(() => start(1, undefined, { sizePreset: 'town', city: { character: 'old-town', generator: 1 } })).toThrow("needs the 'cities' data pack");
+    expect(() => start(1, undefined, { sizePreset: 'town', city: { character: 'old-town', generator: GENERATOR_VERSION } })).toThrow("needs the 'cities' data pack");
     expect(() => loadCity(CORE_TEXT, 1, { ...OLD_TOWN, packText: CORE_TEXT })).toThrow('cities pack');
   });
 
@@ -112,7 +118,7 @@ describe('a generated city', () => {
       return restoreSimulation(await w.finish(), config, modules(), simulation);
     };
     const refusal = (message: string) => ({ ok: false, error: { code: 'incompatible', message } });
-    expect(await load({ ...saved, city: { character: 'old-town', generator: 2 } })).toMatchObject(refusal('the city of the snapshot was made by version 2 of the generator, and this build has version 1'));
+    expect(await load({ ...saved, city: { character: 'old-town', generator: 1 } })).toMatchObject(refusal(`the city of the snapshot was made by version 1 of the generator, and this build has version ${GENERATOR_VERSION}`));
     expect(await load(null)).toMatchObject(refusal('the snapshot was taken with a different SimConfig'));
   });
 });

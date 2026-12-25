@@ -85,5 +85,5 @@ it('generatedHashes returns the world hash of every generated city', () => {
   const [core, cities] = ['core', 'cities'].map((id) => readFileSync(new URL(`../../../packs/${id}/pack.json`, import.meta.url), 'utf8')) as [string, string];
   const hashes = Object.entries(generatedHashes(core, cities)).map(([name, hash]) => `${name} ${hash.toString(16).padStart(8, '0')}`);
   // The golden hashes of packages/worldgen/test/city.test.ts.
-  expect(hashes).toEqual(['grid-city town a0e2fb8b', 'grid-city city 2447f750', 'old-town town 4b1590e8', 'old-town city c0c4133d', 'garden-suburb town 076be7a8', 'garden-suburb city 3aec2810']);
+  expect(hashes).toEqual(['grid-city town 061c5177', 'grid-city city 9a59bd45', 'old-town town 6171fa9b', 'old-town city b7ef3019', 'garden-suburb town e0a2e5f4', 'garden-suburb city 0524fcf7']);
 });

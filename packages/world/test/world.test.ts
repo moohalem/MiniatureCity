@@ -35,6 +35,7 @@ function block(): Parts {
       path: [{ x: 30, y: 0 }, { x: 30, y: 40 }, { x: 0, y: 40 }, { x: 0, y: 0 }, { x: 30, y: 0 }],
       stops: [{ at: 0, node: 1 }, { at: 2, node: 3 }],
     },
+    lots: [],
   };
 }
 
@@ -106,6 +107,44 @@ it('a world needs no bus route', () => {
   expect(world.hash).not.toBe(build(block()).hash);
 });
 
+/** The block with two lots: a triangle, and a square. */
+const withLots = (): Parts =>
+  edited((p) => (p.lots = [{ block: 4, outline: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 40 }] }, { block: 5, outline: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }, { x: 0, y: 9 }] }]));
+
+describe('lots', () => {
+  it('are read by their number', () => {
+    const world = build(withLots());
+    expect([world.lotCount, world.lotBlock(0), world.lotBlock(1), world.lotPointCount(0), world.lotPointCount(1)]).toEqual([2, 4, 5, 3, 4]);
+    expect([world.lotX(0, 2), world.lotY(0, 2), world.lotX(1, 1), world.lotY(1, 3)]).toEqual([30, 40, 9, 9]);
+    for (const wrong of [() => world.lotBlock(2), () => world.lotPointCount(2), () => world.lotX(0, 3), () => world.lotY(1, -1)]) expect(wrong).toThrow(KernelError);
+  });
+
+  it('count for the hash, but a world without any keeps the hash that it had before there were lots', () => {
+    const { lots: _, ...parts } = block();
+    expect(build(parts).hash).toBe(build(block()).hash);
+    const edits: ((p: Parts) => void)[] = [() => undefined, (p) => p.lots.pop(), (p) => (p.lots[0]!.block = 5), (p) => p.lots[1]!.outline.pop(), (p) => (p.lots[0]!.outline[1]!.x = 29), (p) => (p.lots[0]!.outline[2]!.y = 41)];
+    const edited = edits.map((edit) => {
+      const p = withLots();
+      edit(p);
+      return p;
+    });
+    const hashes = [block(), ...edited].map((p) => build(p).hash);
+    expect(new Set(hashes).size).toBe(hashes.length);
+  });
+
+  it('are refused without a block or a real outline', () => {
+    const paths = (edit: (p: Parts) => void): string[] => {
+      const p = withLots();
+      edit(p);
+      const r = createWorld(p);
+      return r.ok ? [] : r.error.map((i) => i.path);
+    };
+    expect(paths((p) => (p.lots[0]!.block = -1))).toEqual(['lots[0].block']);
+    expect(paths((p) => p.lots[0]!.outline.pop())).toEqual(['lots[0].outline']);
+    expect(paths((p) => (p.lots[1]!.outline[2]!.x = NaN))).toEqual(['lots[1].outline[2]']);
+  });
+});
+
 describe('createWorld', () => {
   const refused: [rule: string, path: string, edit: (p: Parts) => void][] = [
     ['node coordinates are finite', 'nodes[2]', (p) => (p.nodes[2]!.x = NaN)],
@@ -162,7 +201,7 @@ describe('createWorld', () => {
   });
 
   it('exposes no array and no writable field', () => {
-    const world = build(block());
+    const world = build(withLots());
     expect(Reflect.ownKeys(world)).toEqual([]);
     const members = Object.entries(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(world) as object));
     expect(members.length).toBeGreaterThan(20);

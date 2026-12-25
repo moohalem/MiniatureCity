@@ -12,6 +12,9 @@ export type CityMeasurements = {
   /** Junctions of three or more streets. Those on the outer edge do not count, because no street can carry on there. */
   readonly junctions: number;
   readonly fourWayJunctions: number;
+  readonly lots: number;
+  /** The average area of a block, in square metres. */
+  readonly blockArea: number;
 };
 
 /** For a world whose nodes all have two neighbours or more. */
@@ -31,16 +34,32 @@ export function measureCity(world: WorldView): CityMeasurements {
   });
   const onEdge = outerEdge(world);
   const inside = degrees.filter((degree, n) => degree >= 3 && !onEdge[n]);
+  let land = 0;
+  for (let lot = 0; lot < world.lotCount; lot++) land += lotArea(world, lot);
+  const blocks = ends / 2 - world.nodeCount + 1;
   const span = (values: readonly number[]): number => values.reduce((a, b) => Math.max(a, b)) - values.reduce((a, b) => Math.min(a, b));
   return {
     width: span(xs),
     height: span(ys),
     // Each edge was seen from both ends.
     streets: length / 2,
-    blocks: ends / 2 - world.nodeCount + 1,
+    blocks,
     junctions: inside.length,
     fourWayJunctions: inside.filter((degree) => degree === 4).length,
+    lots: world.lotCount,
+    blockArea: land / blocks,
   };
+}
+
+/** In square metres. The area of a block is the sum of its lots. */
+export function lotArea(world: WorldView, lot: number): number {
+  const count = world.lotPointCount(lot);
+  let double = 0;
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    double += world.lotX(lot, i) * world.lotY(lot, next) - world.lotX(lot, next) * world.lotY(lot, i);
+  }
+  return double / 2;
 }
 
 /** For each node, whether it is on the outer edge. This walks once around the network, and always takes the street furthest to the right. */

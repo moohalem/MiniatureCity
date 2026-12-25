@@ -77,7 +77,7 @@ const COLOURS: Readonly<Record<string, string>> = {
   'general-store': '#74c2bd',
   cafe: '#eda57c',
 };
-const [FOOTWAY, ROUTE, PERSON, BUS, TEXT, MARK] = ['#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#1d2430', '#d6006c'];
+const [LOT, LOT_EDGE, FOOTWAY, ROUTE, PERSON, BUS, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#1d2430', '#d6006c'];
 
 /** Draws everything. `person` is the answer about the selected person, if there is one. */
 export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap, now: CityNow, selection?: Selection, person?: CityCitizen): void {
@@ -113,6 +113,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
 
+  drawLots(ctx, view, map.lots);
   line(map.route, ROUTE, 9);
   for (const ends of map.footways) line(ends, FOOTWAY, 3);
   for (const stop of map.stops) {
@@ -149,4 +150,23 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     ctx.fillRect(x - 11, y - 8, 22, 16);
     text(bus.riders.length, { x, y }, '#fff');
   }
+}
+
+function drawLots(ctx: CanvasRenderingContext2D, view: MapView, lots: CityMap['lots']): void {
+  if (lots.length === 0) return;
+  // All in one path, because a large city has thousands.
+  ctx.beginPath();
+  for (const outline of lots) {
+    outline.forEach((point, i) => {
+      const { x, y } = toCanvas(view, point);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+  }
+  ctx.fillStyle = LOT;
+  ctx.fill();
+  ctx.strokeStyle = LOT_EDGE;
+  ctx.lineWidth = 1;
+  ctx.stroke();
 }

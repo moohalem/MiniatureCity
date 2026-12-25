@@ -1,6 +1,6 @@
 /**
  * The immutable world of a city (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
- * facilities and at most one bus route. `createWorld` validates plain parts, copies them into private arrays
+ * facilities, at most one bus route, and the building lots of a generated city. `createWorld` validates plain parts, copies them into private arrays
  * and hashes them; everything else reads the result through `WorldView`.
  */
 import { DetMap, err, KernelError, ok, requireRange, xxhash32, type Result } from '@cityscape/kernel';
@@ -36,6 +36,13 @@ export interface WorldParts {
     /** `at`: index of the stop's point in `path`; `node`: the pedestrian node at the same place. */
     readonly stops: readonly { readonly at: number; readonly node: number }[];
   };
+  /** The land that can be built on. The authored district has none. */
+  readonly lots?: readonly {
+    /** The number of the block that the lot is part of. All lots of a block together are the block. */
+    readonly block: number;
+    /** The last point joins back to the first. The side between the first two points is the front, on a street. */
+    readonly outline: readonly Point[];
+  }[];
 }
 
 /** One reason why parts were refused. `path` locates it, e.g. `facilities[3].entrances[0]`. */
@@ -109,10 +116,14 @@ class WorldView {
   readonly #routeDistance: Float64Array;
   readonly #stopAt: Uint32Array;
   readonly #stopNode: Uint32Array;
+  readonly #lotBlock: Uint32Array;
+  readonly #lotStart: Uint32Array;
+  readonly #lotX: Float64Array;
+  readonly #lotY: Float64Array;
   readonly #hash: number;
 
   /** `parts` must be valid: only `createWorld` calls this. */
-  constructor({ nodes, edges, facilities, route = NO_ROUTE }: WorldParts) {
+  constructor({ nodes, edges, facilities, route = NO_ROUTE, lots = [] }: WorldParts) {
     const starts = (rows: readonly (readonly unknown[])[]): Uint32Array => {
       const out = new Uint32Array(rows.length + 1);
       rows.forEach((row, r) => (out[r + 1] = (out[r] as number) + row.length));
@@ -141,6 +152,12 @@ class WorldView {
     this.#routeDistance = Float64Array.from(route.path, (p, i) => (along += distance(route.path[i - 1] ?? p, p)));
     this.#stopAt = Uint32Array.from(route.stops, (s) => s.at);
     this.#stopNode = Uint32Array.from(route.stops, (s) => s.node);
+
+    const outlines = lots.map((lot) => lot.outline);
+    this.#lotBlock = Uint32Array.from(lots, (lot) => lot.block);
+    this.#lotStart = starts(outlines);
+    this.#lotX = Float64Array.from(outlines.flat(), (p) => p.x);
+    this.#lotY = Float64Array.from(outlines.flat(), (p) => p.y);
 
     this.#hash = this.computeHash();
   }
@@ -217,6 +234,25 @@ class WorldView {
     return this.#routeDistance[at(this.#stopAt, stop, 'stop')] as number;
   }
 
+  /** 0 without lots. */
+  get lotCount(): number {
+    return this.#lotBlock.length;
+  }
+  lotBlock(lot: number): number {
+    return at(this.#lotBlock, lot, 'lot');
+  }
+  lotPointCount(lot: number): number {
+    at(this.#lotBlock, lot, 'lot');
+    return (this.#lotStart[lot + 1] as number) - (this.#lotStart[lot] as number);
+  }
+  /** Points 0 and 1 are the ends of the front. */
+  lotX(lot: number, i: number): number {
+    return at(this.#lotX, this.#lotPoint(lot, i), 'lot point');
+  }
+  lotY(lot: number, i: number): number {
+    return at(this.#lotY, this.#lotPoint(lot, i), 'lot point');
+  }
+
   /** Hash of the whole world, computed once when it was created. */
   get hash(): number {
     return this.#hash;
@@ -227,8 +263,15 @@ class WorldView {
       this.#nodeX, this.#nodeY, this.#neighbourStart, this.#neighbour, this.#edgeLength,
       this.#type, this.#capacity, this.#entranceStart, this.#entrance, this.#footprintStart, this.#footprintX, this.#footprintY,
       this.#routeX, this.#routeY, this.#routeDistance, this.#stopAt, this.#stopNode,
+      // Left out of a world without lots, so that the district keeps the hash that it had before there were any.
+      ...(this.lotCount === 0 ? [] : [this.#lotBlock, this.#lotStart, this.#lotX, this.#lotY]),
     ];
     return arrays.reduce((h, a) => xxhash32(new Uint8Array(a.buffer), h), 0);
+  }
+
+  #lotPoint(lot: number, i: number): number {
+    if (!(i >= 0 && i < this.lotPointCount(lot))) throw new KernelError('range', `no point ${i} in lot ${lot}`);
+    return (this.#lotStart[lot] as number) + i;
   }
 
   #rowLength(start: Uint32Array, facility: number): number {
@@ -249,7 +292,7 @@ export function createWorld(parts: WorldParts): Result<WorldView, readonly World
   return issues.length > 0 ? err(issues) : ok(new WorldView(parts));
 }
 
-function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[] {
+function validate({ nodes, edges, facilities, route, lots = [] }: WorldParts): WorldIssue[] {
   const issues: WorldIssue[] = [];
   const check = (condition: boolean, path: string, message: string): boolean => {
     if (!condition) issues.push({ path, message });
@@ -257,6 +300,12 @@ function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[]
   };
   const checkPoints = (points: readonly Point[], path: string): boolean =>
     points.map((p, i) => check(Number.isFinite(p.x) && Number.isFinite(p.y), `${path}[${i}]`, 'coordinates must be finite numbers')).every(Boolean);
+  const checkOutline = (points: readonly Point[], path: string): void => {
+    if (!check(points.length >= 3, path, 'needs at least 3 points') || !checkPoints(points, path)) return;
+    points.forEach((p, k) => check(points.findIndex((q) => samePlace(p, q)) === k, `${path}[${k}]`, 'repeats an earlier point'));
+    const area = doubleArea(points);
+    check(area !== 0 && Number.isFinite(area), path, 'must enclose a finite area above 0');
+  };
   const checkNode = (node: number, path: string): boolean => check(isCount(node) && node < nodes.length, path, `no pedestrian node ${node}`);
 
   const nodesOk = checkPoints(nodes, 'nodes');
@@ -276,11 +325,7 @@ function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[]
   facilities.forEach((f, i) => {
     const path = `facilities[${i}]`;
     check(isCount(f.type), `${path}.type`, 'must be a whole number from 0');
-    if (check(f.footprint.length >= 3, `${path}.footprint`, 'needs at least 3 points') && checkPoints(f.footprint, `${path}.footprint`)) {
-      f.footprint.forEach((p, k) => check(f.footprint.findIndex((q) => samePlace(p, q)) === k, `${path}.footprint[${k}]`, 'repeats an earlier point'));
-      const area = doubleArea(f.footprint);
-      check(area !== 0 && Number.isFinite(area), `${path}.footprint`, 'must enclose a finite area above 0');
-    }
+    checkOutline(f.footprint, `${path}.footprint`);
     check(f.entrances.length > 0, `${path}.entrances`, 'needs at least 1 entrance');
     f.entrances.forEach((node, k) => {
       if (checkNode(node, `${path}.entrances[${k}]`)) check(f.entrances.indexOf(node) === k, `${path}.entrances[${k}]`, 'repeats an earlier entrance');
@@ -290,6 +335,10 @@ function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[]
   });
 
   if (route !== undefined) checkRoute(route);
+  lots.forEach(({ block, outline }, i) => {
+    check(isCount(block), `lots[${i}].block`, 'must be a whole number from 0');
+    checkOutline(outline, `lots[${i}].outline`);
+  });
   if (issues.length === 0) checkConnected(nodes.length, edges, issues);
   return issues;
 

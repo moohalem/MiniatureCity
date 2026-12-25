@@ -25,6 +25,8 @@ export type CityMap = {
   /** Empty without a bus, and so is `stops`. */
   readonly route: readonly MapPoint[];
   readonly stops: readonly MapPoint[];
+  /** The outlines of the building lots. Only a generated city has them. */
+  readonly lots: readonly (readonly MapPoint[])[];
   /** Only of a generated city. */
   readonly measurements?: CityMeasurements;
 };
@@ -73,6 +75,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       })),
       route: upTo(world.routePointCount).map((i) => ({ x: world.routeX(i), y: world.routeY(i) })),
       stops: upTo(world.stopCount).map((stop) => node(world.stopNode(stop))),
+      lots: upTo(world.lotCount).map((lot) => upTo(world.lotPointCount(lot)).map((i) => ({ x: world.lotX(lot, i), y: world.lotY(lot, i) }))),
       ...(config.city === undefined ? {} : { measurements: measureCity(world) }),
     };
   };
