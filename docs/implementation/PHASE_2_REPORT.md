@@ -1,7 +1,7 @@
 # Phase 2 report: cities with a character
 
 **Status:** all six steps are built. Every limit of A2-5 and A2-6 is met on the owner's M1 Pro, and the page holds 600× in Safari there (§6).
-Next is the audit by the owner, who decides whether Phase 2 is complete. No work on the code of Phase 3 has started.
+The owner accepted Phase 2 on 2026-12-25, with its known limits, after [the audit](PHASE_2_AUDIT.md). No work on the code of Phase 3 has started.
 
 Steps are called "Phase 2 step 1" to "step 6" here. Each was one pull request: #54, #56, #57, #58, #59 and #61.
 "Container" is a shared cloud machine (Intel Xeon at 2.80 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -85,7 +85,7 @@ All tests named here run on every pull request.
 | `tools/checks` (deliberate violations) | 55 of 55 behave as declared |
 | `pnpm test:coverage` | 901 of 901 tests pass. Lines covered: 98.9% in all; `worldgen` 100%, `world` 100%, `mobility` 100%, `economy` 100%, `citizens` 100%, `facilities` 99.2% |
 | `pnpm test:e2e` in Chromium | 13 of 13 |
-| `verify --determinism --city --hours 168` | Pass: twice in one process, in two others, and saved and loaded. The week ends in `9021e4f2` |
+| `verify --determinism --city --hours 168 --seed 1` | Pass: twice in one process, in two others, and saved and loaded. The week ends in `9021e4f2` |
 | Deliberate mistakes in the code of step 6 | 10 of 10 are found by a test |
 
 No test is skipped. Safari is not part of the automatic tests.
