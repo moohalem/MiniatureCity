@@ -287,7 +287,7 @@ numbers. Routes are read from the rows. This stays inside `mobility`: the walks 
 | **2 Curved streets** | One more pattern and character | The checks, sizes and golden hashes for it. The hashes of PR 1 are unchanged |
 | **3 Lots** | `world`: `lots`, each with its block and outline. The map draws them. Generator version 2 | The checks for lots. The areas of the blocks can be read from the lots. A list that a world does not have stays out of its hash, so the district keeps `59587ac4` |
 | **4 Remembered distances** | `mobility`: `route.ts`, and its rows in `createMobility` | §6.1. All state hashes are unchanged |
-| **5 People** | Own plan first. Generator version 3 | A full weekday in a town of each character (A2-4), and the facility checks (WG-4) |
+| **5 People** | Own plan: `PR_5_PLAN.md`. Generator version 3 | A full weekday in a town of each character (A2-4), and the facility checks (WG-4) |
 | **6 Ten thousand** | Own plan first | The limits of §6 on the M1 Pro for all three characters, no broken invariant, and the Phase 2 report. The audit after the merge follows, as in Phase 1 |
 
 **PR 1 touches many packages, so it is done when its tests protect these three things:**
