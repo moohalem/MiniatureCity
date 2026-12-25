@@ -53,6 +53,7 @@ No table, port or number changes. Nothing else is made faster: the rest of the d
 **One change:** lots, streets, the bus route and the stops never move, but the page draws them again every time. It draws them once
 into a picture in the background, and again only when the size of the map changes. Then it copies that picture and draws the
 buildings, people and buses on top. The map looks the same as before.
+The comment at the top of `map.ts` says that nothing is kept between drawings, so it changes too.
 
 The numbers in the buildings can still be read at this size. Zooming stays out of scope.
 
@@ -60,17 +61,22 @@ The numbers in the buildings can still be read at this size. Zooming stays out o
 
 1. **All golden hashes stay**, for the district and for the generated towns.
 2. **Asking for a job:** after loading a save, everybody has the job they had before. A second `hire` is still refused.
-3. **CI, on every PR:** one new step runs Monday with 10,000 people in each character, and checks all invariants every game hour
-   (`run --city … --hours 24 --invariants 60`). *Trial: 9 s for the old town.*
+3. **A day with 10,000 people, on every PR.** `cli.test.ts` already runs the built program for one minute in a city of each
+   character, side by side. The same test now runs Monday (`--hours 24 --invariants 60`), which checks all invariants every
+   game hour, and compares the three state hashes with golden ones. *Trial: grid city `8aa477ce`, old town `fcc8eed4`, garden suburb
+   `59e92a07`; 8 to 9 s each.*
 4. **The benchmark** gets two benches for each character, in the suite `g0` and the same file as before:
 
    | Bench | Measures | Limits on the M1 Pro |
    | --- | --- | --- |
-   | `g2-town-<character>` | one day with 1,000 people | 3 s |
-   | `g2-city-<character>` | with 10,000 people: creating the run, one day, saving and loading at the end of it, and the memory after it | 10 s, 30 s, 1 s, 2 s, 250 MB |
+   | `a2-town-<character>` | one day with 1,000 people | 3 s |
+   | `a2-city-<character>` | with 10,000 people: creating the run, one day, saving and loading at the end of it, and the memory after it | 10 s, 30 s, 1 s, 2 s, 250 MB |
 
    A bench can say how many samples it takes. These take 1 for warming up and 3 more, so that the run on the M1 Pro stays
    short. The smoke suite in CI runs only the towns.
+   Memory is a number with its own unit (MB) in the result, not one of the times, and the gate reads it there. It is read
+   after collecting garbage several times, because one collection can leave some behind.
+   The names come from A2-5, because PERFORMANCE_STRATEGY §12 already has another gate G2 (see §7).
    The result also says which part of creating the run is the streets and buildings (PHASE_2_PLAN §6).
 5. **The map:** the present tests of the page stay as they are. No new one is needed.
 
@@ -104,16 +110,19 @@ commands. The hashes in the file must equal those of the container.
 - each acceptance criterion (A2-1 to A2-6, WG-4) with its evidence, or "open";
 - test results, and the numbers of §6 next to the limits;
 - deviations and why; known limits (with the one of §5) and technical debt; deferred work;
+- **the owner's rules for all phases, with evidence:** it works offline (the packs are inside the page), in Safari on the M1 Pro, is safe
+  for children, and has no new dependency;
 - **what it means for later phases:**
 
   | Phase | Takes from Phase 2 |
   | --- | --- |
-  | 3 Citizens and facilities complete | 10,000 people as the test city for a week (A3-1); buildings with a multiple of the capacity of their type; the household list, which is the same for every city; the hungry mornings of §5 |
+  | 3 Citizens and facilities complete | 10,000 people as the test city for a week (A3-1); buildings with a multiple of the capacity of their type; the household list, which is the same for every city; the hungry mornings of §5; **the time of one decision**. A3-1 asks for 0.04 ms (CS-6, p95). The Reviewer measured 0.16 ms in a garden suburb of 10,000, and 0.02 to 0.03 ms in a town. It is no limit of Phase 2 |
   | 4 Mobility core | The planned streets, from which roads and pavements are both made (PHASE_2_PLAN §2.1); the remembered distances, which must be dropped once a street can change; a day of 10,000 in 25 s, with cars |
   | 6a Static 3D city | Lots, outlines, types and the main street. Floors, heights and building styles are not there yet |
 
 The architecture docs get what changed, as in Phase 1: a section "What Phase 2 built" in WORLD_GENERATION, the marks in DEVELOPMENT_ROADMAP, and
-the measured numbers in PERFORMANCE_STRATEGY.
+the measured numbers in PERFORMANCE_STRATEGY. The table of gates in its §12 still has the phase numbers of an older roadmap. It gets
+today's, and a row for Phase 2 with the limits of A2-5 and A2-6. The limits of the other gates stay.
 
 ## 8. The order at the end
 
