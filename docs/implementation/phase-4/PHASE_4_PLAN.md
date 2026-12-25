@@ -1,6 +1,6 @@
 # Phase 4 plan: cars and rush hour
 
-**Status:** draft. It is checked against all six steps of Phase 3. It waits for the numbers of the owner's M1 Pro (§7), and then for the owner's and ChatGPT's review. No code of Phase 4
+**Status:** ready for the owner's and ChatGPT's review. It is checked against all six steps of Phase 3 and its numbers from the owner's M1 Pro. No code of Phase 4
 starts before the owner has said yes to this plan and has accepted Phase 3.
 
 **Written against** the code of Phase 3 with all six steps, and [its report](../PHASE_3_REPORT.md).
@@ -216,8 +216,6 @@ lie on top of each other. This is only a picture, and changes nothing in the sim
 | A test that watches 10,000 people for a week | Yes, `week.test.ts`, a run of its own in CI. Step 4 adds the cars to it |
 | Room for more decisions in `citizens` | **No.** `citizens.ts` has almost 800 lines, and the report of Phase 3 asks to divide it first. Step 3 begins with that, and life in the city does not change by it |
 
-Still to come: the numbers of the M1 Pro.
-
 **For later phases:**
 
 | Phase | What this phase leaves for it |
@@ -233,20 +231,19 @@ Nothing is built in advance for these phases.
 All on the owner's M1 Pro, in a fresh process for each city, for all three characters with seed 1, as in Phase 3. **None gets weaker.** The roadmap allows 25 s for a day
 in Phase 4; the 10 s of Phase 3 stay.
 
-| 10,000 people with cars | Limit | Phase 3, without cars, container | *Trial: what cars change* |
+| 10,000 people with cars | Limit | Phase 3 on the M1 Pro, without cars | *Trial in the container: what cars change* |
 | --- | --- | --- | --- |
-| Creating the run | 10 s | 1.3 to 1.4 s | not measured |
-| One day, on average over the week | 10 s | 2.5 to 2.6 s | 8 to 14% longer |
-| Saving / loading | 1 s / 2 s | 0.06 s / 0.14 to 0.18 s | not tried |
+| Creating the run | 10 s | 0.8 s | not measured |
+| One day, on average over the week | 10 s | 1.2 s | 8 to 14% longer |
+| Saving / loading | 1 s / 2 s | 0.04 s / 0.09 to 0.11 s | not tried |
 | Memory after a week | 250 MB | 64 to 93 MB | not measured. New: 4 MB at most for drive times |
-| **One wake-up of a person with its decision, 95% of all** | 0.04 ms | **0.048 to 0.050 ms, above the limit here** | up to 6% longer |
-| **Planning the day at 03:00, 95% of all** | 0.05 ms | 0.037 to **0.052 ms, above the limit here** | up to 11% longer |
-| Safari at 600× | at least 570× | not Safari, but Chromium: 600×, with one dip to 553× at 03:00 | not tried. The hour after 07:00 takes up to 11% longer, and the one after 03:00 up to 31%, each measured once |
+| One wake-up of a person with its decision, 95% of all | 0.04 ms | 0.021 ms | up to 6% longer |
+| Planning the day at 03:00, 95% of all | 0.05 ms | 0.015 to 0.019 ms | up to 11% longer |
+| Safari at 600× | at least 570× | 600× all the time, as the owner saw it | not tried. The hour after 07:00 takes up to 11% longer, and the one after 03:00 up to 31%, each measured once |
 | **New (MO-7):** asking for a drive, 95% of all | 2 ms | | not measured alone |
 
-**The two bold lines are the tight ones.** They are above their limit in the container already without cars, and only the M1 Pro decides. It needed about half the time of the container in Phase 2.
-If that holds, a wake-up with cars takes less than 0.03 ms there. *Its column is empty in the report of Phase 3 until the owner has run it, and this section is checked again then.*
-The dip at 03:00 is the one to watch in Safari, because then all people plan their day at once.
+**So there is room for cars:** a wake-up of a person is the closest to its limit, and it takes about half of it. The cloud container is about half as fast. There, a wake-up is above the limit already
+without cars, so only a run on the M1 Pro can decide. In Safari, the hour after 03:00 is the one to watch, because then all people plan their day at once.
 
 Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car again and again without remembering anything, so the real code probably needs less. Drawing up to about 1,000 more dots is the only new work for the page.
 
@@ -258,7 +255,7 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 
 | Risk | Answer |
 | --- | --- |
-| The M1 Pro is slower than expected, and a wake-up of a person is near its limit before there are cars | Its numbers come before the owner's review of this plan (§7). Step 3 measures the wake-up once in the container, before and after. A limit that is missed goes to the owner |
+| Cars make a wake-up of a person too slow | It takes half of its limit on the M1 Pro now, and cars added 6% at most in the trial (§7). Step 3 measures it once in the container, before and after. A limit that is missed goes to the owner |
 | **Phase 6 cannot simply add the close-up model on top.** Lines of cars are longer than their streets, and traffic lights let cars through in another rhythm than one every three seconds | Phase 6 first changes the events: streets with limited room, and crossings with lights. The jams will change with that. It is work that this plan moves and does not save, so Phase 6 grows (§10). Phase 5 does not need it |
 | Whether the M1 Pro can calculate 1,000 cars close up is known two phases later | Phase 6 starts with a short trial of exactly that, before its plan |
 | Jams grow until many come too late | The share of cars is a number in the data pack, and §9 has a limit. *Trial: with a car in every household of the grid city, a drive between 08:00 and 09:00 waits 10 minutes on average, and almost 10% of all workers come more than 15 minutes late. With every second household it is 1.0%, and 0.9% without cars* |
