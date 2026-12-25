@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { unwrap } from '@cityscape/kernel';
-import { createWorld } from '@cityscape/world';
+import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { buildingsSchema, charactersSchema, checkLots, checkStreets, generateCity, lotArea, measureCity, sizesSchema, type FacilityTypeCapacity } from '../src/index.js';
 
@@ -14,12 +14,12 @@ const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `
 
 /** The world hash of seed 1. It changes only with the generator or the pack; a new hash for an old choice needs a new `GENERATOR_VERSION`. */
 const GOLDEN: Readonly<Record<string, string>> = {
-  'grid-city town': 'c190689f',
-  'grid-city city': '0133b0ab',
-  'old-town town': '9099a8de',
-  'old-town city': 'cd1cf4f3',
-  'garden-suburb town': 'a25e30c7',
-  'garden-suburb city': 'caef7ad1',
+  'grid-city town': '0a02183b',
+  'grid-city city': 'ed1d91bc',
+  'old-town town': '90713599',
+  'old-town city': 'd9ea3dcc',
+  'garden-suburb town': 'f1edeee7',
+  'garden-suburb city': '4787ae51',
 };
 /** The blocks from west to east and from south to north. */
 const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {
@@ -38,6 +38,27 @@ const LOTS_IN_ROW: Readonly<Record<string, number>> = { 'grid-city': 4, 'old-tow
  */
 const LOOSE = { grid: [0, 0], organic: [48, 48], curved: [44, 142] } as const;
 
+/**
+ * Are the streets for cars those of the board? `createWorld` has checked that they cover the network. No entrance is on a
+ * crossing, and the bus drives from one end of the main street to the other.
+ */
+function rightStreets(world: WorldView, nx: number, ny: number, removed: number): boolean {
+  const streets = Array.from({ length: world.streetCount }, (_, s) => Array.from({ length: world.streetNodeCount(s) }, (_, i) => world.streetNode(s, i)));
+  const crossings = new Set(streets.flatMap((nodes) => [nodes[0]!, nodes.at(-1)!]));
+  const main = streets.filter((_, s) => world.isMainStreet(s));
+  const onMain = new Set(main.flat());
+  const entrances = Array.from({ length: world.facilityCount }, (_, f) => Array.from({ length: world.entranceCount(f) }, (_, i) => world.entrance(f, i))).flat();
+  return (
+    streets.length === nx * (ny + 1) + (nx + 1) * ny - removed &&
+    crossings.size === (nx + 1) * (ny + 1) &&
+    main.length === nx &&
+    main.every((nodes, k) => k === 0 || nodes[0] === main[k - 1]!.at(-1)) &&
+    Array.from({ length: world.stopCount }, (_, s) => world.stopNode(s)).every((node) => onMain.has(node)) &&
+    entrances.length > 0 &&
+    !entrances.some((node) => crossings.has(node))
+  );
+}
+
 describe.each(choices)('$name', ({ name, character, size }) => {
   it('keeps its golden hash, and another seed gives another city', () => {
     const [one, again, two] = [1, 1, 2].map((seed) => unwrap(generateCity(character, size, RULES, seed)).hash.toString(16).padStart(8, '0'));
@@ -50,7 +71,8 @@ describe.each(choices)('$name', ({ name, character, size }) => {
     const most = nx * ny * 2 * LOTS_IN_ROW[character.id]!;
     const [looseX, looseY] = LOOSE[character.pattern];
     for (let seed = 0; seed < 100; seed++) {
-      const m = measureCity(unwrap(generateCity(character, size, RULES, seed)), types);
+      const world = unwrap(generateCity(character, size, RULES, seed));
+      const m = measureCity(world, types);
       const removed = nx * ny - m.blocks;
       const wrong = [
         m.junctions !== (nx - 1) * (ny - 1),
@@ -61,6 +83,7 @@ describe.each(choices)('$name', ({ name, character, size }) => {
         m.lots !== most && !(character.pattern === 'curved' && m.lots < most && (most - m.lots) % 8 === 0),
         Math.abs(m.width - nx * character.block[0]) > looseX,
         Math.abs(m.height - ny * character.block[1]) > looseY,
+        !rightStreets(world, nx, ny, removed),
       ];
       if (wrong.includes(true)) expect([seed, wrong, m]).toEqual([seed, wrong.map(() => false), m]);
     }

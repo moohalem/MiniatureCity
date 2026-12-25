@@ -12,7 +12,7 @@ import { checkLots, checkStreets } from './checks.js';
 import type { FacilityTypeCapacity } from './district.js';
 
 /** Goes up when a change alters the world of a choice that existed before. It is part of the config (§3). */
-export const GENERATOR_VERSION = 4;
+export const GENERATOR_VERSION = 5;
 
 /** How much the distance between two lines varies. */
 const VARIATION = 0.15;
@@ -48,7 +48,7 @@ export function generateCity(character: Character, size: CitySize, rules: Buildi
   if (character.pattern === 'curved') place = curvedPattern(grid, rng);
   const streets = removeStreets(board, character, rng);
   const lots = cutLots(board, character.block, streets.removed);
-  const { nodes, edges, nodeOn } = network(board, streets.kept, place);
+  const { nodes, edges, streets: carStreets, nodeOn } = network(board, streets.kept, place);
   const facilities = placeBuildings(board, lots, place, nodeOn, { ...rules, character, size, seed });
   if (!facilities.ok) return facilities;
   const world = createWorld({
@@ -57,6 +57,7 @@ export function generateCity(character: Character, size: CitySize, rules: Buildi
     facilities: facilities.value,
     route: busRoute(board, character.block[0], nodes, nodeOn),
     lots: lots.map(({ block, outline }) => ({ block, outline: outline.map(([s, t]) => place(s, t)) })),
+    streets: carStreets,
   });
   if (!world.ok) return world;
   const issues = [...checkStreets(world.value), ...checkLots(world.value)];
@@ -185,10 +186,15 @@ function removeStreets(board: Board, { pattern, fourWay }: Character, rng: Rng):
 }
 
 /** The crossings, row by row from the south-west, and then three points in between for each street. */
-function network({ nx, ny }: Board, streets: readonly Street[], place: Place): { nodes: Point[]; edges: WorldParts['edges']; nodeOn: NodeOn } {
+function network(
+  board: Board,
+  streets: readonly Street[],
+  place: Place,
+): { readonly nodes: Point[]; readonly edges: WorldParts['edges']; readonly streets: NonNullable<WorldParts['streets']>; readonly nodeOn: NodeOn } {
+  const { nx, ny } = board;
   const nodes: Point[] = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) nodes.push(place(i, j));
-  const edges: { a: number; b: number }[] = [];
+  const lines: { nodes: number[]; main: boolean }[] = [];
   /** The first point of each street in between, by its first crossing: to the east, and to the north. */
   const first: number[] = [];
   const key = ({ i, j, east }: Street): number => 2 * (j * (nx + 1) + i) + (east ? 0 : 1);
@@ -196,15 +202,11 @@ function network({ nx, ny }: Board, streets: readonly Street[], place: Place): {
     const { i, j, east } = street;
     first[key(street)] = nodes.length;
     const [di, dj] = east ? [1, 0] : [0, 1];
-    let a = j * (nx + 1) + i;
-    for (const part of [0.25, 0.5, 0.75]) {
-      const b = nodes.push(place(i + di * part, j + dj * part)) - 1;
-      edges.push({ a, b });
-      a = b;
-    }
-    edges.push({ a, b: (j + dj) * (nx + 1) + i + di });
+    const between = [0.25, 0.5, 0.75].map((part) => nodes.push(place(i + di * part, j + dj * part)) - 1);
+    lines.push({ nodes: [j * (nx + 1) + i, ...between, (j + dj) * (nx + 1) + i + di], main: east && j === mainStreet(board) });
   }
-  return { nodes, edges, nodeOn: (street, quarter) => first[key(street)]! + quarter - 1 };
+  const edges = lines.flatMap((line) => line.nodes.slice(1).map((b, k) => ({ a: line.nodes[k]!, b })));
+  return { nodes, edges, streets: lines, nodeOn: (street, quarter) => first[key(street)]! + quarter - 1 };
 }
 
 /**

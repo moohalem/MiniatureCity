@@ -33,7 +33,7 @@ the bus are in `PR_5_PLAN.md` §2: a fixed number of each type for 1,000 people 
 | --- | --- |
 | `characters.ts` | The schemas of `packs/cities`: characters (pattern, block, shares), sizes (width, people) and the numbers of buildings |
 | `board.ts` | The board, its main street and its lots, before it is bent |
-| `city.ts` | The generator of the streets and lots, and `GENERATOR_VERSION` |
+| `city.ts` | The generator of the streets (for people and for cars) and lots, and `GENERATOR_VERSION` |
 | `buildings.ts` | Which buildings there are, their lots, and the bus route |
 | `checks.ts` | `checkStreets(world)`: crossings without a junction, streets too close to each other, sharp corners, dead ends. `checkLots(world)`: lots turned over or folded, and lots without a street at their front |
 | `measure.ts` | `measureCity(world)`: real size, length of the streets, blocks, junctions, lots and buildings |

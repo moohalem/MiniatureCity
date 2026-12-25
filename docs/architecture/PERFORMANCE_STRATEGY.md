@@ -319,7 +319,8 @@ values from V3.
 | A2 | 2 | A day with 1,000 and 10,000 people; creating a run, saving, loading and memory with 10,000 (A2-5, A2-6) | ≤ 3 s; ≤ 30 s; ≤ 10 s, ≤ 1 s, ≤ 2 s, ≤ 250 MB | The owner decides |
 | G1 | When larger presets are added | Generation time per preset; world memory | medium ≤ 10 s, large ≤ 25 s | Cache generated worlds; simplify W4/W5 |
 | G2 | 3 | Citizen memory per entity; decision and agenda cost; headless day with stub travel (10k, 50k) | ≤ 0.8 KB/citizen; CS-6; ≤ 10 s/day at 10k | Fewer candidates, precomputed considerations |
-| G3 | 4 | Micro cost per entity on M1 Pro; routing p95; headless day with real mobility; 5× interactive with micro region | ≤ 1.2 µs/entity-step; MO-7; ≤ 25 s/day at 10k; achieved ≥ 4.8× | Reduce micro budgets; route workers earlier; CCH |
+| G3 | 4 | Drive query p95; headless day with cars (10k) | MO-7; ≤ 10 s/day at 10k | The owner decides |
+| G3, close-up part (moved by ADR-040) | 6 | Micro cost per entity on M1 Pro; 5× interactive with micro region | ≤ 1.2 µs/entity-step; achieved ≥ 4.8× | Reduce micro budgets; route workers earlier; CCH |
 | G4 | 5 | RAPTOR p95; transit operations cost; concert egress step cost | MO-7; no budget breach | Cohort thresholds lower; timetable compression |
 | G5 | 6 | Frame time per preset with V3 frames; transfer cost | RA-2; frame handling ≤ 1 ms | Lower publish rate; lower presets |
 | G8 | 9 | 50k headless day; 600× sustained at 10k and 50k; 90-day soak; save/load at 50k | §10.2 | Cap max speed for large cities; long-term targets move to post-3.0 |

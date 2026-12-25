@@ -1,6 +1,6 @@
 /**
  * The immutable world of a city (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
- * facilities, at most one bus route, and the building lots of a generated city. `createWorld` validates plain parts, copies them into private arrays
+ * facilities, at most one bus route, and the building lots and streets of a generated city. `createWorld` validates plain parts, copies them into private arrays
  * and hashes them; everything else reads the result through `WorldView`.
  */
 import { DetMap, err, KernelError, ok, requireRange, xxhash32, type Result } from '@cityscape/kernel';
@@ -42,6 +42,12 @@ export interface WorldParts {
     readonly block: number;
     /** The last point joins back to the first. The side between the first two points is the front, on a street. */
     readonly outline: readonly Point[];
+  }[];
+  /** The streets that cars use, both ways, from crossing to crossing (PHASE_4_PLAN.md §4.1). They cover all edges. A world without streets has no cars. */
+  readonly streets?: readonly {
+    /** Pedestrian nodes in order. The first and the last one are crossings, the others are not. */
+    readonly nodes: readonly number[];
+    readonly main: boolean;
   }[];
 }
 
@@ -120,10 +126,14 @@ class WorldView {
   readonly #lotStart: Uint32Array;
   readonly #lotX: Float64Array;
   readonly #lotY: Float64Array;
+  /** 1 for a main street, 0 for another one. */
+  readonly #streetMain: Uint32Array;
+  readonly #streetStart: Uint32Array;
+  readonly #streetNode: Uint32Array;
   readonly #hash: number;
 
   /** `parts` must be valid: only `createWorld` calls this. */
-  constructor({ nodes, edges, facilities, route = NO_ROUTE, lots = [] }: WorldParts) {
+  constructor({ nodes, edges, facilities, route = NO_ROUTE, lots = [], streets = [] }: WorldParts) {
     const starts = (rows: readonly (readonly unknown[])[]): Uint32Array => {
       const out = new Uint32Array(rows.length + 1);
       rows.forEach((row, r) => (out[r + 1] = (out[r] as number) + row.length));
@@ -158,6 +168,11 @@ class WorldView {
     this.#lotStart = starts(outlines);
     this.#lotX = Float64Array.from(outlines.flat(), (p) => p.x);
     this.#lotY = Float64Array.from(outlines.flat(), (p) => p.y);
+
+    const lines = streets.map((street) => street.nodes);
+    this.#streetMain = Uint32Array.from(streets, (street) => Number(street.main));
+    this.#streetStart = starts(lines);
+    this.#streetNode = Uint32Array.from(lines.flat());
 
     this.#hash = this.computeHash();
   }
@@ -253,6 +268,23 @@ class WorldView {
     return at(this.#lotY, this.#lotPoint(lot, i), 'lot point');
   }
 
+  /** 0 without streets for cars. */
+  get streetCount(): number {
+    return this.#streetMain.length;
+  }
+  isMainStreet(street: number): boolean {
+    return at(this.#streetMain, street, 'street') === 1;
+  }
+  streetNodeCount(street: number): number {
+    at(this.#streetMain, street, 'street');
+    return (this.#streetStart[street + 1] as number) - (this.#streetStart[street] as number);
+  }
+  /** The first and the last one are crossings. */
+  streetNode(street: number, i: number): number {
+    if (!(i >= 0 && i < this.streetNodeCount(street))) throw new KernelError('range', `no node ${i} in street ${street}`);
+    return at(this.#streetNode, (this.#streetStart[street] as number) + i, 'street node');
+  }
+
   /** Hash of the whole world, computed once when it was created. */
   get hash(): number {
     return this.#hash;
@@ -263,8 +295,9 @@ class WorldView {
       this.#nodeX, this.#nodeY, this.#neighbourStart, this.#neighbour, this.#edgeLength,
       this.#type, this.#capacity, this.#entranceStart, this.#entrance, this.#footprintStart, this.#footprintX, this.#footprintY,
       this.#routeX, this.#routeY, this.#routeDistance, this.#stopAt, this.#stopNode,
-      // Left out of a world without lots, so that the district keeps the hash that it had before there were any.
+      // Left out of a world without them, so that the district keeps the hash that it had before there were any.
       ...(this.lotCount === 0 ? [] : [this.#lotBlock, this.#lotStart, this.#lotX, this.#lotY]),
+      ...(this.streetCount === 0 ? [] : [this.#streetMain, this.#streetStart, this.#streetNode]),
     ];
     return arrays.reduce((h, a) => xxhash32(new Uint8Array(a.buffer), h), 0);
   }
@@ -292,7 +325,7 @@ export function createWorld(parts: WorldParts): Result<WorldView, readonly World
   return issues.length > 0 ? err(issues) : ok(new WorldView(parts));
 }
 
-function validate({ nodes, edges, facilities, route, lots = [] }: WorldParts): WorldIssue[] {
+function validate({ nodes, edges, facilities, route, lots = [], streets = [] }: WorldParts): WorldIssue[] {
   const issues: WorldIssue[] = [];
   const check = (condition: boolean, path: string, message: string): boolean => {
     if (!condition) issues.push({ path, message });
@@ -310,6 +343,8 @@ function validate({ nodes, edges, facilities, route, lots = [] }: WorldParts): W
 
   const nodesOk = checkPoints(nodes, 'nodes');
 
+  /** The same number for an edge or a pair of nodes in both directions. */
+  const pair = (a: number, b: number): number => Math.min(a, b) * nodes.length + Math.max(a, b);
   const seen = new DetMap<number, number>();
   edges.forEach(({ a, b }, i) => {
     const path = `edges[${i}]`;
@@ -317,7 +352,7 @@ function validate({ nodes, edges, facilities, route, lots = [] }: WorldParts): W
     if (!checkNode(b, `${path}.b`) || !aOk) return;
     const length = distance(nodes[a] as Point, nodes[b] as Point);
     if (nodesOk) check(length > 0 && Number.isFinite(length), path, 'the two ends must be different places');
-    const key = Math.min(a, b) * nodes.length + Math.max(a, b);
+    const key = pair(a, b);
     check(!seen.has(key), path, `same edge as edges[${seen.get(key)}]`);
     if (!seen.has(key)) seen.set(key, i);
   });
@@ -340,7 +375,33 @@ function validate({ nodes, edges, facilities, route, lots = [] }: WorldParts): W
     checkOutline(outline, `lots[${i}].outline`);
   });
   if (issues.length === 0) checkConnected(nodes.length, edges, issues);
+  if (issues.length === 0 && streets.length > 0) checkStreets();
   return issues;
+
+  /** With good edges, each edge in one street, and only two edges at each node inside a street, no street goes through a crossing. */
+  function checkStreets(): void {
+    const neighbours = neighboursOf(nodes.length, edges);
+    const [used, joined] = [new DetMap<number, number>(), new DetMap<number, number>()];
+    streets.forEach((street, i) => {
+      const path = `streets[${i}].nodes`;
+      const [first, last] = [street.nodes[0], street.nodes.at(-1)];
+      if (!street.nodes.map((node, k) => checkNode(node, `${path}[${k}]`)).every(Boolean)) return;
+      if (!check(first !== undefined && last !== undefined && first !== last, path, 'must lead from one crossing to another')) return;
+      street.nodes.forEach((node, k) => {
+        const before = street.nodes[k - 1];
+        if (before === undefined) return;
+        if (k < street.nodes.length - 1) check(neighbours[node]!.length === 2, `${path}[${k}]`, 'is a crossing in the middle of the street');
+        const edge = pair(before, node);
+        if (!check(neighbours[before]!.includes(node), `${path}[${k}]`, `no edge from node ${before}`)) return;
+        check(!used.has(edge), `${path}[${k}]`, `the edge from node ${before} is already part of streets[${used.get(edge)}]`);
+        used.set(edge, i);
+      });
+      const ends = pair(first!, last!);
+      check(!joined.has(ends), path, `joins the same crossings as streets[${joined.get(ends)}]`);
+      joined.set(ends, i);
+    });
+    edges.forEach(({ a, b }, i) => check(used.has(pair(a, b)), `edges[${i}]`, 'is not part of a street'));
+  }
 
   function checkRoute(route: NonNullable<WorldParts['route']>): void {
     const pathOk = checkPoints(route.path, 'route.path');

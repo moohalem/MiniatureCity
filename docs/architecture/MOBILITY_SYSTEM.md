@@ -252,6 +252,11 @@ Results are therefore identical with 0 or N workers.
 
 ## 6. Road traffic
 
+**Phase 4 builds something simpler (ADR-040):** traffic by events only. Each crossing lets one car through every three seconds, in the
+order of arrival, and streets have room for any number of cars. There are no lanes, signals or full car parks. Drivers take the
+fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE_4_PLAN.md` §5. §6.1 to §6.3 come with
+Phase 6, and §6.5 with Phase 5. No phase needs the full car parks of §6.4 yet.
+
 ### 6.1 Micro model (attention region)
 
 Ported in spirit from V2 (proven) but on the general road graph:

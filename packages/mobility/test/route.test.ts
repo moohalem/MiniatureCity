@@ -52,7 +52,7 @@ describe('the shortest route', () => {
 it('distances are calculated once for each start, until the limit makes room for a new one', () => {
   let asked = 0;
   const counted = { nodeCount: blocks.nodeCount, forEachNeighbour: (...args: Parameters<WorldView['forEachNeighbour']>) => ((asked += 1), blocks.forEachNeighbour(...args)) };
-  const routes = createRoutes(counted as unknown as WorldView, 2);
+  const routes = createRoutes(counted, 2);
   /** Does this start need a new calculation? Without one, a route to the start itself looks at no neighbours. */
   const calculates = (start: number): boolean => {
     asked = 0;
