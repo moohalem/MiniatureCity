@@ -137,7 +137,7 @@ test('the form opens a generated city, and the address keeps the choice', async 
   await page.locator('#seed').fill('7');
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page).toHaveURL(`${ORIGIN}/?character=old-town&size=town&seed=7`);
-  await expect(page.locator('#city')).toHaveText(/^7\d\d × 7\d\d m · 1\d\.\d km of streets · \d\d blocks · 41% of the junctions are four-way$/);
+  await expect(page.locator('#city')).toHaveText(/^7\d\d × 7\d\d m · 1\d\.\d km of streets · \d\d blocks of 0\.\d hectares on average · 486 lots · 41% of the junctions are four-way$/);
   await expect(page.locator('#status')).toHaveAttribute('data-state', 'running');
   await expect(page.locator('#character')).toHaveValue('old-town');
   await expect(page.locator('#seed')).toHaveValue('7');

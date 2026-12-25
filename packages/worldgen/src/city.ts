@@ -1,15 +1,15 @@
 /**
  * The generator of cities (ADR-038, PHASE_2_PLAN.md §4). Every city is a chessboard that is bent:
- * streets run along the lines of the board, and each square is a block. A pattern says where the
+ * streets run along the lines of the board, and the squares between them are the blocks. A pattern says where the
  * points of the board are in the city; the rest is the same for all.
  */
 import { createRng, dmath, err, type Result, type Rng } from '@cityscape/kernel';
 import { createWorld, type WorldIssue, type WorldView } from '@cityscape/world';
 import type { Character, CitySize } from './characters.js';
-import { checkStreets } from './checks.js';
+import { checkLots, checkStreets } from './checks.js';
 
 /** Goes up when a change alters the world of a choice that existed before. It is part of the config (§3). */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 interface Point {
   readonly x: number;
@@ -29,6 +29,8 @@ type Place = (s: number, t: number) => Point;
 const VARIATION = 0.15;
 /** How far an organic city moves a crossing in each direction, as a part of the block. */
 const SHIFT = 0.3;
+/** About how wide a building lot is, in metres. */
+const LOT_WIDTH = 25;
 /** The lengths of the waves that the lines of a curved city follow, in metres. */
 const [SHORTEST_WAVE, LONGEST_WAVE] = [700, 1100];
 /**
@@ -49,9 +51,10 @@ export function generateCity(character: Character, size: CitySize, seed: number)
   if (character.pattern === 'organic') place = organicPattern(board, character.block, grid, rng);
   if (character.pattern === 'curved') place = curvedPattern(grid, rng);
   const streets = removeStreets(board, character, rng);
-  const world = createWorld({ ...network(board, streets, place), facilities: [] });
+  const lots = cutLots(board, character.block, streets.removed).map(({ block, outline }) => ({ block, outline: outline.map(([s, t]) => place(s, t)) }));
+  const world = createWorld({ ...network(board, streets.kept, place), facilities: [], lots });
   if (!world.ok) return world;
-  const issues = checkStreets(world.value);
+  const issues = [...checkStreets(world.value), ...checkLots(world.value)];
   return issues.length > 0 ? err(issues) : world;
 }
 
@@ -137,13 +140,17 @@ interface Street {
   readonly east: boolean;
 }
 
+/** The squares of the board on both sides of a street, by their number: row by row from the south-west. */
+const besides = ({ nx }: Board, { i, j, east }: Street): readonly [number, number] => [j * nx + i, east ? (j - 1) * nx + i : j * nx + i - 1];
+
 /**
  * The streets of the board without those that are taken away, so that the share of four-way junctions
  * comes as near to `fourWay` as it can. The outer edge does not count, and always stays whole. A
  * junction loses one street at most, and so does a block, so nothing becomes a dead end or gets lost.
  * In a curved city, the cross streets go first, so that the long curves carry on.
  */
-function removeStreets({ nx, ny }: Board, { pattern, fourWay }: Character, rng: Rng): Street[] {
+function removeStreets(board: Board, { pattern, fourWay }: Character, rng: Rng): { readonly kept: Street[]; readonly removed: Street[] } {
+  const { nx, ny } = board;
   const streets: Street[] = [];
   for (let j = 0; j <= ny; j++) {
     for (let i = 0; i <= nx; i++) {
@@ -168,18 +175,19 @@ function removeStreets({ nx, ny }: Board, { pattern, fourWay }: Character, rng: 
   for (const s of order) {
     // Each removal takes two four-way junctions away. Stop where one more would miss by more.
     if (left - 1 <= wanted) break;
-    const { i, j, east } = streets[s]!;
+    const street = streets[s]!;
+    const { i, j, east } = street;
     const [endI, endJ] = east ? [i + 1, j] : [i, j + 1];
     if (!inside(i, j) || !inside(endI, endJ)) continue;
     const crossings = [j * (nx + 1) + i, endJ * (nx + 1) + endI];
-    const blocks = [j * nx + i, east ? (j - 1) * nx + i : j * nx + i - 1];
+    const blocks = besides(board, street);
     if (crossings.some((c) => cutCrossing[c]) || blocks.some((b) => cutBlock[b])) continue;
     for (const c of crossings) cutCrossing[c] = true;
     for (const b of blocks) cutBlock[b] = true;
     removed[s] = true;
     left -= 2;
   }
-  return streets.filter((_, s) => !removed[s]);
+  return { kept: streets.filter((_, s) => !removed[s]), removed: streets.filter((_, s) => removed[s]) };
 }
 
 /** The crossings, row by row from the south-west, and then three points in between for each street. */
@@ -198,4 +206,40 @@ function network({ nx, ny }: Board, streets: readonly Street[], place: Place): {
     edges.push({ a, b: (j + dj) * (nx + 1) + i + di });
   }
   return { nodes, edges };
+}
+
+/** A lot on the board. The side between the first two points is its front. */
+interface BoardLot {
+  readonly block: number;
+  readonly outline: readonly (readonly [s: number, t: number])[];
+}
+
+/**
+ * Every square is halved, and each half is cut into lots side by side, with their fronts on the street.
+ * Two squares without a street between them are one block. They are halved across that missing street, so
+ * no lot has its front there. Other squares are halved along their longer side.
+ */
+function cutLots(board: Board, [width, height]: Character['block'], removed: readonly Street[]): BoardLot[] {
+  const { nx, ny } = board;
+  const squares = Array.from({ length: nx * ny }, (_, square) => ({ first: square, eastWest: width >= height }));
+  for (const street of removed) {
+    const pair = besides(board, street);
+    for (const square of pair) squares[square] = { first: Math.min(...pair), eastWest: !street.east };
+  }
+
+  /** The number of each block, by its first square. */
+  const numbers: number[] = [];
+  let blocks = 0;
+  return squares.flatMap(({ first, eastWest }, square) => {
+    if (first === square) numbers[square] = blocks++;
+    const [i, j] = [square % nx, Math.floor(square / nx)];
+    const count = Math.max(1, Math.floor((eastWest ? width : height) / LOT_WIDTH + 0.5));
+    return Array.from({ length: count }, (_, k) => [k / count, (k + 1) / count] as const).flatMap(([a, b]): BoardLot[] => {
+      // Counterclockwise from the front: in the south and the north, or in the west and the east.
+      const outlines = eastWest
+        ? [[[a, 0], [b, 0], [b, 0.5], [a, 0.5]], [[b, 1], [a, 1], [a, 0.5], [b, 0.5]]] as const
+        : [[[0, b], [0, a], [0.5, a], [0.5, b]], [[1, a], [1, b], [0.5, b], [0.5, a]]] as const;
+      return outlines.map((outline) => ({ block: numbers[first]!, outline: outline.map(([s, t]) => [i + s, j + t] as const) }));
+    });
+  });
 }

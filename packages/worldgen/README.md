@@ -32,11 +32,11 @@ The method is in `docs/implementation/phase-2/PHASE_2_PLAN.md` §4: every city i
 | --- | --- |
 | `characters.ts` | The schemas of `packs/cities`: characters (pattern, block, share of four-way junctions) and sizes |
 | `city.ts` | The generator, and `GENERATOR_VERSION` |
-| `checks.ts` | `checkStreets(world)`: crossings without a junction, streets too close to each other, sharp corners, dead ends |
-| `measure.ts` | `measureCity(world)`: real size, length of the streets, blocks and junctions |
+| `checks.ts` | `checkStreets(world)`: crossings without a junction, streets too close to each other, sharp corners, dead ends. `checkLots(world)`: lots turned over or folded, and lots without a street at their front |
+| `measure.ts` | `measureCity(world)`: real size, length of the streets, blocks, junctions and lots |
 
 - The same character, size and seed always give the same world, in Node and in every browser. The golden hashes are in
   `test/city.test.ts`.
 - **A change that alters an existing city needs a new `GENERATOR_VERSION`.** Saves of older versions are then refused.
 - The checks and measurements see only the finished world, so they also find mistakes in the generator.
-- A generated city has streets only: no buildings and no bus yet (PR 5).
+- A generated city has streets and empty lots: no buildings and no bus yet (PR 5).
