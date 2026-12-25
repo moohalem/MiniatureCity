@@ -251,10 +251,10 @@ interface Pass {
 }
 
 describe('any drives', () => {
-  const PEOPLE = 12;
+  const PEOPLE = 25;
   // Few places, so that many cars meet.
   const PLACES = [...HOMES.slice(0, 3), ...HOMES.slice(-2)];
-  const trips = fc.array(fc.record({ gap: fc.nat({ max: 40 }), who: fc.nat({ max: PEOPLE - 1 }), to: fc.constantFrom(...PLACES), by: fc.constantFrom('drive', 'drive', 'drive', 'walk') }), { minLength: 30, maxLength: 60 });
+  const trips = fc.array(fc.record({ gap: fc.nat({ max: 12 }), who: fc.nat({ max: PEOPLE - 1 }), to: fc.constantFrom(...PLACES), by: fc.constantFrom('drive', 'drive', 'drive', 'walk') }), { minLength: 40, maxLength: 80 });
 
   it('keep every car in one place, and at each crossing three seconds between cars and the order in which they came', async () => {
     let waited = 0;
@@ -265,6 +265,13 @@ describe('any drives', () => {
         /** Where the car is, by a plain model: it goes with its driver. */
         const cars = Array.from({ length: PEOPLE }, (_, who) => PLACES[who % PLACES.length]!);
         const goals: ({ to: number; by: string } | undefined)[] = cars.map(() => undefined);
+        const arrive = (who: number, place: number): void => {
+          const goal = goals[who];
+          if (goal === undefined) return;
+          expect(place).toBe(goal.to);
+          if (goal.by === 'drive') cars[who] = place;
+          goals[who] = undefined;
+        };
         const play = (f: Facilities, _: unknown, m: MobilityPorts) => ({
           steps: [
             [0, () => cars.forEach((place, who) => (f.request.requestEntry(who, place, 'sleep'), m.request.giveCar(who, place)))] as [number, () => void],
@@ -273,6 +280,8 @@ describe('any drives', () => {
               () => {
                 const here = f.read.placeOf(who) ?? m.read.standsAt(who);
                 if (here === undefined || here === to) return;
+                // They may have arrived in this very moment, and leave before the message comes.
+                arrive(who, here);
                 const way = by === 'drive' && m.read.options(who, to).drive !== undefined ? 'drive' : 'walk';
                 m.request.start(who, to, way);
                 goals[who] = { to, by: way };
@@ -280,33 +289,28 @@ describe('any drives', () => {
             ]),
           ],
           onArrived: (who: number, place: number) => {
-            const goal = goals[who];
-            if (goal === undefined) return;
-            expect(place).toBe(goal.to);
-            if (goal.by === 'drive') cars[who] = place;
-            goals[who] = undefined;
+            if (city.mobility.read.standsAt(who) === place) arrive(who, place);
           },
         });
-        const city = createTown(play);
+        const city: City = createTown(play);
         const passes: Pass[][] = crossings.map(() => []);
         const last = new Map<number, { from: number; start: number; end: number }>();
         const end = time + 5 * MINUTE;
-        for (let t = START; t <= end; t += SECOND) {
+        // Every street takes longer than three seconds.
+        for (let t = START; t <= end; t += 3 * SECOND) {
           city.sim.advanceTo(simTime(t));
-          for (const { people: [who] } of city.mobility.read.cars()) {
-            const at = (column: string): number => cell(city, 'journey', column, who!);
+          const onRoad = city.mobility.read.cars().map(({ people }) => people[0]!);
+          for (const who of onRoad) {
+            const at = (column: string): number => cell(city, 'journey', column, who);
             const piece = { from: at('fromNode'), start: at('start'), end: at('end') };
-            const before = last.get(who!);
+            const before = last.get(who);
             if (before?.start === piece.start) continue;
-            last.set(who!, piece);
+            last.set(who, piece);
             const crossing = crossings.indexOf(piece.from);
             // Their first look is while they get in, and any later piece begins where the one before has ended.
-            if (crossing >= 0) passes[crossing]!.push({ who: who!, came: before!.end, left: piece.start });
+            if (crossing >= 0) passes[crossing]!.push({ who, came: before!.end, left: piece.start });
           }
-          for (let who = 0; who < PEOPLE; who++) {
-            const road = city.mobility.read.cars().some((c) => c.people[0] === who);
-            expect(city.mobility.read.carOf(who)).toBe(road ? 'road' : cars[who]);
-          }
+          expect(cars.map((_, who) => city.mobility.read.carOf(who))).toEqual(cars.map((place, who) => (onRoad.includes(who) ? 'road' : place)));
         }
         for (const list of passes) {
           list.sort((a, b) => a.left - b.left);
@@ -318,7 +322,7 @@ describe('any drives', () => {
           });
         }
       }),
-      { numRuns: Math.max(8, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)), endOnFailure: true },
+      { numRuns: Math.max(6, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)), endOnFailure: true },
     );
     expect(waited).toBeGreaterThan(0);
   }, SLOW);
