@@ -5,7 +5,8 @@
  * a school seat and every adult a job with a shift. Nothing here is random, so a pack always gives the same people.
  *
  * Then they live. At 03:00 each of them plans the day. They go to work and school, eat when they are
- * hungry, buy groceries, go out in their free time, relax and sleep. `decide` says what comes next. Each citizen has one pending
+ * hungry, buy groceries, go out in their free time, relax and sleep. Parents take their small children to school and fetch
+ * them, and one of them stays at home while a child is there. `decide` says what comes next. Each citizen has one pending
  * event, for the next time that something happens by itself.
  *
  * Jobs and money belong to `economy`, and who is inside a building to `facilities`.
@@ -20,7 +21,7 @@ import { z } from 'zod';
 import { choiceSchema, choose, portionsSchema, type Candidate } from './choice.js';
 import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, DRAWS, msOfDay, needsSchema, planDay, type Activity, type DayPlan, type DayTemplates } from './day.js';
 import { FULL, levelAfter, percent, timeUntil } from './hunger.js';
-import { householdsSchema, LIFE_STAGES, settingsSchema } from './households.js';
+import { householdsSchema, LIFE_STAGES, settingsSchema, type LifeStage } from './households.js';
 import { isFree, leisureSchema, outingStart } from './leisure.js';
 import type { CitizensPorts } from './ports.js';
 
@@ -33,15 +34,16 @@ const HOUSEHOLD = defineSchema({ name: 'household', version: 2, columns: { home:
  * The members of a household stand next to each other.
  * They have done `activity`, by its stored number (`names`), since the time `since`, when their level was
  * `hunger`. Who is on the way (`walk`, also by bus) or waits in front of a full place (`queue`) will do `goal` there. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`).
- * `out` is when they leave for today's outing, or 0 without one. `wake` is their event.
+ * `out` is when they leave for today's outing, or 0 without one. `take` and `fetch` are when a parent leaves home with the children for
+ * school, and when they set off to fetch them; 0 if somebody else does it, or when it is done. `wake` is their event.
  */
 const CITIZEN = defineSchema({
   name: 'citizen',
-  version: 4,
+  version: 5,
   columns: {
     household: 'u32', stage: 'u8', school: 'u32',
     activity: 'u8', since: 'f64', hunger: 'u32', goal: 'u8',
-    getUp: 'f64', leave: 'f64', bedtime: 'f64', out: 'f64', wake: 'handle',
+    getUp: 'f64', leave: 'f64', bedtime: 'f64', out: 'f64', take: 'f64', fetch: 'f64', wake: 'handle',
   },
 } as const);
 
@@ -55,7 +57,7 @@ const STREAMS = streamIds(NAME, { day: 5001 });
  * Why a citizen wakes up. The number is the event's `arg`; of two at the same time, the first one wins.
  * After `plan` they go on with what they were doing, and after every other reason they decide.
  */
-const REASONS = ['plan', 'activityEnd', 'getUp', 'leave', 'out', 'snack', 'bedtime', 'hungry'] as const;
+const REASONS = ['plan', 'activityEnd', 'getUp', 'take', 'fetch', 'leave', 'out', 'snack', 'bedtime', 'hungry'] as const;
 type Reason = (typeof REASONS)[number];
 const PLAN_TIME = 3 * HOUR;
 /** Somebody who is hungry and finds nothing to eat tries again after this time. */
@@ -73,6 +75,13 @@ const LATEST = 30 * MINUTE;
 const SNACK = 45 * MINUTE;
 const PECKISH = percent(50);
 
+/** Row indexes. The parents are the adults of a household with small children; without any, there are none. */
+interface Family {
+  readonly members: number[];
+  readonly parents: readonly number[];
+  readonly children: readonly number[];
+}
+
 /** Of the sections of other packages, only what citizens need. */
 const facilityTypeIds = z.array(z.object({ id: z.string() }));
 
@@ -84,6 +93,7 @@ export function createCitizens(): DomainModule {
   /** The name of each activity, by its stored number. */
   let names: readonly Activity[] = ACTIVITIES;
   let facilities!: FacilitiesPorts;
+  let mobility!: MobilityPorts;
   let createPeople!: () => void;
   let scheduler!: DomainScheduler;
 
@@ -138,12 +148,12 @@ export function createCitizens(): DomainModule {
       outings = ctx.createTable(OUTING);
       facilities = ctx.portsOf<FacilitiesPorts>('facilities');
       const economy = ctx.portsOf<EconomyPorts>('economy');
-      const mobility = ctx.portsOf<MobilityPorts>('mobility');
+      mobility = ctx.portsOf<MobilityPorts>('mobility');
 
       /** The shifts at a business. `economy` refuses one without any. */
       const shiftsAt = (facility: number): DayTemplates['work'][string] => templates.work[types[world.facilityType(facility)]!.id]!;
 
-      const get = (citizen: number, column: 'household' | 'stage' | 'school' | 'activity' | 'since' | 'hunger' | 'goal' | 'out' | 'wake' | keyof DayPlan): number => citizens.view().col(column).get(citizen);
+      const get = (citizen: number, column: 'household' | 'stage' | 'school' | 'activity' | 'since' | 'hunger' | 'goal' | 'out' | 'take' | 'fetch' | 'wake' | keyof DayPlan): number => citizens.view().col(column).get(citizen);
       /** On the way, or in a queue. */
       const isComing = (c: number): boolean => ['walk', 'queue'].includes(activityOf(c));
       const goalOf = (c: number): Activity => names[get(c, 'goal')]!;
@@ -152,6 +162,28 @@ export function createCitizens(): DomainModule {
       const hungerNow = (c: number): number => levelAfter(get(c, 'hunger'), activities[activityOf(c)]!.hunger, ctx.clock.now - get(c, 'since'));
       const randomOf = (c: number, slot: number): number => rand(ctx.config.seed, STREAMS.ids.day, c, dailyCounter(ctx.clock.day, slot));
 
+      const stageOf = (c: number): LifeStage => LIFE_STAGES[get(c, 'stage')]!;
+      /** By household. They never change. Not saved. */
+      let families: Family[] | undefined;
+      const familyOf = (c: number): Family => {
+        if (families === undefined) {
+          const members: number[][] = [];
+          for (let m = 0; m < citizens.count; m++) (members[get(m, 'household')] ??= []).push(m);
+          families = members.map((all) => {
+            const children = all.filter((m) => stageOf(m) === 'child');
+            return { members: all, children, parents: children.length > 0 ? all.filter((m) => stageOf(m) === 'adult') : [] };
+          });
+        }
+        return families[get(c, 'household')]!;
+      };
+      /** Is a small child of theirs at home, without another parent who stays there? Then this parent cannot leave, and goes straight home from elsewhere. */
+      const isNeeded = (c: number): boolean => {
+        const { parents, children } = familyOf(c);
+        const atHome = (m: number): boolean => facilities.read.placeOf(m) === homeOf(c);
+        const isLeaving = (p: number): boolean => dutyNow(p) !== undefined || (get(p, 'out') > 0 && ctx.clock.now >= get(p, 'out'));
+        return parents.includes(c) && children.some(atHome) && !parents.some((p) => p !== c && atHome(p) && !isLeaving(p));
+      };
+
       /** Where the citizen works or studies, on which days, and from when to when. */
       const dutyOf = (c: number): { place: number; days: DayKind; hours: readonly [string, string] } | undefined => {
         const school = get(c, 'school');
@@ -159,6 +191,12 @@ export function createCitizens(): DomainModule {
         const job = economy.read.positionOf(c);
         return job && { place: job.facility, ...shiftsAt(job.facility)[job.shift]! };
       };
+      /** Work or school, if it is today. */
+      const dutyToday = (c: number): ReturnType<typeof dutyOf> => {
+        const duty = dutyOf(c);
+        return duty?.days === ctx.clock.dayKind ? duty : undefined;
+      };
+      const today = (hhmm: string): number => ctx.clock.day * DAY + msOfDay(hhmm);
       /** When work or school ends on the day of `leave`. */
       const dutyEnds = (c: number): number => Math.floor(get(c, 'leave') / DAY) * DAY + msOfDay(dutyOf(c)!.hours[1]);
       /** The place of work or school during its hours, the walk there included. */
@@ -194,16 +232,28 @@ export function createCitizens(): DomainModule {
         const { now } = ctx.clock;
         const [leave, out] = [get(c, 'leave'), get(c, 'out')];
         const snack = out > 0 && outingActivity(c) !== 'eat' && out - SNACK > now ? out - SNACK : out;
-        return Math.min(leave > now ? leave : Infinity, snack > now ? snack : Infinity);
+        const times = [leave, snack, get(c, 'take'), get(c, 'fetch')];
+        // While a small child is at home, they have to be back before the other parent leaves.
+        const { parents, children } = familyOf(c);
+        if (parents.includes(c) && children.some((child) => facilities.read.placeOf(child) === homeOf(c))) {
+          for (const p of parents) if (p !== c) times.push(get(p, 'leave'), get(p, 'out'));
+        }
+        return Math.min(...times.filter((t) => t > now));
       };
-      /** `duty` is today's work or school, if any. */
-      const planOuting = (c: number, duty: readonly [string, string] | undefined): void => {
+      const planOuting = (c: number): void => {
         const { day, dayKind } = ctx.clock;
         dropOuting(c);
+        if (stageOf(c) === 'child') return;
         if (100 * randomOf(c, DRAWS.outing) >= leisure.chance[dayKind]) return;
         const start = outingStart(leisure, day, dayKind, randomOf(c, DRAWS.outingStart));
         const end = start + leisure.minutes * MINUTE;
-        if (duty && !isFree(start, end, day * DAY + msOfDay(duty[0]), day * DAY + msOfDay(duty[1]))) return;
+        // The other parent stays with the children, so it depends on their day too.
+        const others = familyOf(c).parents.includes(c) ? familyOf(c).parents.filter((p) => p !== c) : [];
+        for (const p of [c, ...others]) {
+          const duty = dutyToday(p);
+          if (duty && !isFree(start, end, today(duty.hours[0]), today(duty.hours[1]))) return;
+        }
+        if (others.some((p) => get(p, 'out') > 0 && !isFree(start, end, outing(p, 'start'), outing(p, 'end')))) return;
         const activity = leisure.activities[Math.floor(randomOf(c, DRAWS.outingActivity) * leisure.activities.length)]!;
         if (economy.read.discretionaryBudget(get(c, 'household')) < economy.read.price(activity)) return;
         const home = homeOf(c);
@@ -216,22 +266,53 @@ export function createCitizens(): DomainModule {
         citizens.col('out')[c] = start - choice.walk / 2;
       };
 
+      /** The school of the small children in the family. */
+      const schoolOf = (c: number): number => get(familyOf(c).children[0]!, 'school') - 1;
+      /** The parent whose work starts latest takes the children to school, and the one whose work ends earliest fetches them. */
+      const planSchool = (c: number): void => {
+        const { parents, children } = familyOf(c);
+        const [getUp, take, fetch] = [citizens.col('getUp'), citizens.col('take'), citizens.col('fetch')];
+        take[c] = fetch[c] = 0;
+        if (ctx.clock.dayKind !== 'weekday' || ![...parents, ...children].includes(c)) return;
+        const [home, school] = [homeOf(c), schoolOf(c)];
+        const { walkTime } = mobility.read;
+        // Hours compare as text. Of two shifts that end together, the one that started first counts as the earlier.
+        const [startOf, endOf] = [(p: number) => dutyToday(p)?.hours[0] ?? '24:00', (p: number) => dutyToday(p)?.hours.toReversed().join() ?? ''];
+        const taker = parents.reduce((a, b) => (startOf(b) > startOf(a) ? b : a));
+        const fetcher = parents.reduce((a, b) => (endOf(b) < endOf(a) ? b : a));
+        const leaves = today(templates.study[0]) - walkTime(home, school) - Math.floor(randomOf(taker, DRAWS.escort) * (60 * templates.early + 1)) * 1000;
+        if (c === taker) {
+          take[c] = leaves;
+          // Work comes after school, even if it starts too soon for that.
+          const leave = citizens.col('leave');
+          if (leave[c]! > 0) leave[c] = Math.max(leave[c]!, leaves);
+        }
+        if (c === taker || children.includes(c)) getUp[c] = Math.min(getUp[c]!, leaves - templates.morning * MINUTE);
+        if (c !== fetcher) return;
+        const [ends, duty] = [today(templates.study[1]), dutyToday(c)];
+        const fromWork = duty === undefined ? Infinity : ends - walkTime(duty.place, school);
+        fetch[c] = duty && today(duty.hours[0]) <= fromWork && fromWork < today(duty.hours[1]) ? fromWork : ends - walkTime(home, school);
+      };
+
       const plan = (c: number): void => {
-        const { day, dayKind } = ctx.clock;
-        const duty = dutyOf(c);
-        const today = planDay(templates, day, LIFE_STAGES[get(c, 'stage')]!, duty?.days === dayKind ? { starts: duty.hours[0], walk: mobility.read.walkTime(homeOf(c), duty.place) } : undefined, (slot) => randomOf(c, slot));
-        for (const column of ['getUp', 'leave', 'bedtime'] as const) citizens.col(column)[c] = today[column];
-        planOuting(c, duty?.days === dayKind ? duty.hours : undefined);
+        // Children leave when their parent does.
+        const duty = stageOf(c) === 'child' ? undefined : dutyToday(c);
+        const times = planDay(templates, ctx.clock.day, stageOf(c), duty && { starts: duty.hours[0], walk: mobility.read.walkTime(homeOf(c), duty.place) }, (slot) => randomOf(c, slot));
+        for (const column of ['getUp', 'leave', 'bedtime'] as const) citizens.col(column)[c] = times[column];
+        planSchool(c);
+        planOuting(c);
       };
 
       /** Sets the citizen's one event, to the first thing that happens next. A time that has passed counts as now. They must have no other event. */
       const setWake = (c: number): void => {
         const { now, day, timeOfDay } = ctx.clock;
-        const [activity, since] = [activityOf(c), get(c, 'since')];
-        const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, leave: Infinity, out: Infinity, snack: Infinity, bedtime: Infinity, hungry: Infinity };
+        const [activity, since, isChild] = [activityOf(c), get(c, 'since'), stageOf(c) === 'child'];
+        const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, take: Infinity, fetch: Infinity, leave: Infinity, out: Infinity, snack: Infinity, bedtime: Infinity, hungry: Infinity };
         if (isOuting(c, facilities.read.placeOf(c), activity, since)) times.activityEnd = outing(c, 'end');
         else if (activity === 'eat' || activity === 'shop') times.activityEnd = since + activities[activity].minutes * MINUTE;
-        if (activity === 'work' || activity === 'study') times.activityEnd = dutyEnds(c);
+        if (activity === 'work' || activity === 'study') times.activityEnd = isChild ? today(templates.study[1]) : dutyEnds(c);
+        // At work, only the time to fetch the children can come: they take them before.
+        if (activity === 'relax' || activity === 'work') for (const reason of ['take', 'fetch'] as const) if (get(c, reason) > since) times[reason] = get(c, reason);
         if (activity === 'queue') times.activityEnd = since + PATIENCE;
         // An earlier `getUp` is from the plan of the day that is ending.
         if (activity === 'sleep' && get(c, 'getUp') > since) times.getUp = get(c, 'getUp');
@@ -266,20 +347,33 @@ export function createCitizens(): DomainModule {
         begin(c, 'eat');
       };
       /** Takes the bus if that is faster than walking the whole way. */
-      const setOff = (c: number, place: number): void => {
+      const setOff = (c: number, place: number, companions?: readonly number[]): void => {
         const { walk, bus } = mobility.read.options(c, place);
-        mobility.request.start(c, place, bus !== undefined && bus < walk ? 'bus' : 'walk');
+        mobility.request.start(c, place, bus !== undefined && bus < walk ? 'bus' : 'walk', companions);
       };
-      /** Does it at `place`, or sets off to it. */
-      const go = (c: number, place: number, goal: Activity): void => {
+      const setGoal = (c: number, goal: Activity): void => {
+        citizens.col('goal')[c] = names.indexOf(goal);
+      };
+      /** Does it at `place`, or sets off to it. `at` is where they are, or at whose entrance they stand. */
+      const go = (c: number, at: number, place: number, goal: Activity): void => {
         if (facilities.read.placeOf(c) === place) {
           if (goal === 'eat') eatPortion(c);
           else begin(c, goal);
           return;
         }
+        setGoal(c, goal);
+        // A teacher who brings a child to school is there already.
+        if (at === place) return arrive(c, place);
         setOff(c, place);
-        citizens.col('goal')[c] = names.indexOf(goal);
         begin(c, 'walk');
+      };
+      /** A parent sets off with small children. The parent only comes along to school, and that is the goal `walk`. */
+      const goWith = (c: number, children: readonly number[], to: 'home' | 'school'): void => {
+        setOff(c, to === 'home' ? homeOf(c) : schoolOf(c), children);
+        for (const m of [c, ...children]) {
+          setGoal(m, to === 'home' ? 'relax' : m === c ? 'walk' : 'study');
+          begin(m, 'walk');
+        }
       };
 
       /** Goes to eat or shop at one of the places where that is possible, if there is any. `at` is the facility they are in or at. */
@@ -290,9 +384,10 @@ export function createCitizens(): DomainModule {
         const budget = activity === 'eat' ? economy.read.discretionaryBudget(household) : economy.read.balance(household);
         const { walkTime } = mobility.read;
         const timeLeft = nextLeaving(c) - ctx.clock.now;
+        const staysIn = isNeeded(c) || get(c, 'take') > ctx.clock.now;
         const candidates: Candidate[] = [];
         if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
-        if (budget >= price) {
+        if (budget >= price && !staysIn) {
           for (const place of placesNear(base, activity)) {
             // Somebody whose base is a café has their own food there.
             if (place === base || place === at) continue;
@@ -303,21 +398,62 @@ export function createCitizens(): DomainModule {
           }
         }
         const choice = choose(candidates, weights, randomOf(c, DRAWS.place + Math.floor(ctx.clock.timeOfDay / HALF_HOUR)));
-        if (choice !== undefined) go(c, choice.place, activity);
+        if (choice !== undefined) go(c, at, choice.place, activity);
         return choice !== undefined;
       };
 
       /** Is the citizen's household short of food, without anybody else getting more? */
       const needsGroceries = (self: number): boolean => {
-        const household = get(self, 'household');
-        let first = self;
-        while (first > 0 && get(first - 1, 'household') === household) first -= 1;
-        let members = 0;
-        for (let c = first; c < citizens.count && get(c, 'household') === household; c++) {
-          members += 1;
-          if (c !== self && (activityOf(c) === 'shop' || (isComing(c) && goalOf(c) === 'shop'))) return false;
+        const { members } = familyOf(self);
+        if (members.some((c) => c !== self && (activityOf(c) === 'shop' || (isComing(c) && goalOf(c) === 'shop')))) return false;
+        return portionsOf(get(self, 'household')) < portions.low * members.length;
+      };
+
+      /** Takes the children to school, fetches them, or takes them home from a closed school, if it is time. */
+      const escort = (c: number, at: number): boolean => {
+        const { parents, children } = familyOf(c);
+        if (!parents.includes(c)) return false;
+        const { now } = ctx.clock;
+        const [take, fetch, home, school] = [get(c, 'take'), get(c, 'fetch'), homeOf(c), schoolOf(c)];
+        const outside = children.filter((child) => mobility.read.standsAt(child) === at);
+        const inside = children.filter((child) => facilities.read.placeOf(child) === at);
+        if (outside.length > 0) {
+          // The school is closed. This parent stays at home today.
+          for (const column of ['leave', 'fetch'] as const) citizens.col(column)[c] = 0;
+          goWith(c, outside, 'home');
+          return true;
         }
-        return portionsOf(household) < portions.low * members;
+        if (take > 0 && now >= take) {
+          if (at !== home) go(c, at, home, 'relax');
+          else {
+            citizens.col('take')[c] = 0;
+            goWith(c, inside, 'school');
+          }
+          return true;
+        }
+        if (fetch === 0 || now < fetch) return false;
+        if (!children.some((child) => facilities.read.placeOf(child) === school)) {
+          citizens.col('fetch')[c] = 0;
+          return false;
+        }
+        // Work is over for today.
+        citizens.col('leave')[c] = 0;
+        if (at !== school) go(c, at, school, 'walk');
+        else {
+          citizens.col('fetch')[c] = 0;
+          goWith(c, inside, 'home');
+        }
+        return true;
+      };
+
+      /** A small child stays where they are, until a parent takes them along. They eat what the family has. */
+      const decideChild = (c: number, breakfast = false): void => {
+        const { now, dayKind } = ctx.clock;
+        const place = facilities.read.placeOf(c)!;
+        if ((breakfast || hungerNow(c) <= URGENT) && now < get(c, 'bedtime') && portionsOf(get(c, 'household')) > 0) eatPortion(c);
+        else if (now >= get(c, 'bedtime')) begin(c, 'sleep');
+        else if (place !== homeOf(c) && dayKind === 'weekday' && facilities.read.isOpen(place) && now < today(templates.study[1])) begin(c, 'study');
+        else begin(c, 'relax');
       };
 
       /**
@@ -325,29 +461,38 @@ export function createCitizens(): DomainModule {
        * Whoever waits there gives up.
        */
       const decide = (c: number, at: number, breakfast = false): void => {
+        if (stageOf(c) === 'child') return decideChild(c, breakfast);
         const { now } = ctx.clock;
         const bedtime = get(c, 'bedtime');
         if (facilities.read.waitsAt(c) !== undefined) facilities.request.leaveQueue(c);
+        if (escort(c, at)) return;
         // It is over, or it is too late to set off.
-        if (get(c, 'out') > 0 && now > outing(c, 'start') + LATEST) dropOuting(c);
+        if (get(c, 'out') > 0 && (now > outing(c, 'start') + LATEST || (now >= get(c, 'out') && isNeeded(c)))) dropOuting(c);
         const out = get(c, 'out');
         const outingNow = out > 0 && now >= out;
         // They were not let in, could not pay, or are there already: it is over.
         if (outingNow && at === outing(c, 'place')) dropOuting(c);
-        else if (outingNow && outingActivity(c) === 'eat') return go(c, outing(c, 'place'), 'eat');
+        else if (outingNow && outingActivity(c) === 'eat') return go(c, at, outing(c, 'place'), 'eat');
         if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && goOut(c, 'eat', at)) return;
         const duty = dutyNow(c);
         const student = get(c, 'school') > 0;
-        if (duty !== undefined) go(c, duty, student ? 'study' : 'work');
-        else if (outingNow && get(c, 'out') > 0) go(c, outing(c, 'place'), outingActivity(c));
-        else if (now >= bedtime) go(c, homeOf(c), 'sleep');
-        else if (out > now && now >= out - SNACK && outingActivity(c) !== 'eat' && hungerNow(c) <= PECKISH && portionsOf(get(c, 'household')) > 0) go(c, homeOf(c), 'eat');
-        else if (student || !needsGroceries(c) || !goOut(c, 'shop', at)) go(c, homeOf(c), 'relax');
+        if (duty !== undefined) go(c, at, duty, student ? 'study' : 'work');
+        else if (outingNow && get(c, 'out') > 0) go(c, at, outing(c, 'place'), outingActivity(c));
+        else if (now >= bedtime) go(c, at, homeOf(c), 'sleep');
+        else if (out > now && now >= out - SNACK && outingActivity(c) !== 'eat' && hungerNow(c) <= PECKISH && portionsOf(get(c, 'household')) > 0) go(c, at, homeOf(c), 'eat');
+        else if (student || !needsGroceries(c) || !goOut(c, 'shop', at)) go(c, at, homeOf(c), 'relax');
       };
 
       /** Somebody stands at the entrance of `place`: they go in and do what they came for, or join the queue. */
       const arrive = (c: number, place: number): void => {
         const [household, goal, home] = [get(c, 'household'), goalOf(c), homeOf(c)];
+        if (stageOf(c) === 'child') {
+          // In front of a closed school, they wait for their parent, who arrives in the same instant.
+          if (mobility.request.enter(c, goal) === 'admitted') decideChild(c);
+          return;
+        }
+        // They brought children, or come to fetch them.
+        if (goal === 'walk') return decide(c, place);
         const out = isOuting(c, place, goal, get(c, 'since'));
         if (out && ctx.clock.now >= outing(c, 'end')) return decide(c, place);
         const visiting = place !== (dutyNow(c) ?? home) && facilities.read.placesFor(goal).includes(place);
@@ -374,7 +519,7 @@ export function createCitizens(): DomainModule {
         return {
           stage: LIFE_STAGES[get(c, 'stage')]!,
           activity,
-          ...(isComing(c) ? { goal: goalOf(c) } : {}),
+          ...(isComing(c) && goalOf(c) !== 'walk' ? { goal: goalOf(c) } : {}),
           hunger: hungerNow(c) / percent(1),
           home: homeOf(c),
           ...(duty === undefined ? {} : { duty: duty.place }),
@@ -403,10 +548,15 @@ export function createCitizens(): DomainModule {
         const there: number[] = [];
         for (let c = 0; c < citizens.count; c++) if ((facilities.read.placeOf(c) ?? facilities.read.waitsAt(c)) === facility) there.push(c);
         for (const c of there) {
+          // Children stay in the school until a parent comes, also if it is closed.
           if (dutyOf(c)?.place === facility) citizens.col('leave')[c] = 0;
           decide(c, facility);
         }
       });
+
+      /** One parent is there for the small children on days off, and one starts work after they are at school. */
+      const clashes = (a: { days: DayKind; hours: readonly [string, string] }, b: typeof a): boolean =>
+        a.days === b.days && (a.days === 'weekend' || [a, b].every(({ hours }) => hours[0] < templates.study[0]));
 
       createPeople = () => {
         const [homes, schools, businesses] = [placesWith('resident'), placesWith('student'), placesWith('staff')];
@@ -430,14 +580,19 @@ export function createCitizens(): DomainModule {
             households.col('portions')[household] = portions.start * members.length;
             economy.request.openHousehold(household, savings);
 
+            const pupils = members.filter((stage) => stage === 'student' || stage === 'child').length;
+            /** The job of the first adult. */
+            let partner: ReturnType<typeof dutyOf>;
+            let school: number | undefined;
             for (const stage of members) {
               const citizen = citizens.count;
               citizens.alloc();
               outings.alloc();
               citizens.col('household')[citizen] = household;
               citizens.col('stage')[citizen] = LIFE_STAGES.indexOf(stage);
-              if (stage === 'student') {
-                const school = nearestFirst(home, schools).find((f) => seats[f]! > 0) ?? fail('no school has a free seat');
+              if (stage === 'student' || stage === 'child') {
+                // All of a household go to the same school.
+                school ??= nearestFirst(home, schools).find((f) => seats[f]! >= pupils) ?? fail('no school has enough free seats');
                 seats[school]! -= 1;
                 citizens.col('school')[citizen] = school + 1;
               }
@@ -445,10 +600,15 @@ export function createCitizens(): DomainModule {
               citizens.col('hunger')[citizen] = percent(hunger.start);
               if (stage === 'adult') {
                 // First, one person for each shift: a place without staff does not open.
-                const waiting = businesses.filter((f) => empty[f]!.length > 0);
-                const hired = nearestFirst(home, waiting.length > 0 ? waiting : businesses).some((f) => economy.request.hire(citizen, household, f) === 'hired');
+                const possible = (f: number): number[] => shiftsAt(f).flatMap((shift, i) => (members.includes('child') && partner && clashes(partner, shift) ? [] : [i]));
+                const waiting = businesses.filter((f) => possible(f).some((shift) => empty[f]!.includes(shift)));
+                const hired =
+                  waiting.length > 0
+                    ? nearestFirst(home, waiting).some((f) => economy.request.hire(citizen, household, f, possible(f).filter((shift) => empty[f]!.includes(shift))) === 'hired')
+                    : nearestFirst(home, businesses).some((f) => economy.request.hire(citizen, household, f, possible(f)) === 'hired');
                 if (!hired) fail('no business has a vacancy');
                 const { facility, shift } = economy.read.positionOf(citizen)!;
+                partner ??= dutyOf(citizen);
                 empty[facility] = empty[facility]!.filter((s) => s !== shift);
               }
               const entry = facilities.request.requestEntry(citizen, home, 'sleep');
@@ -468,7 +628,14 @@ export function createCitizens(): DomainModule {
           if (n > world.capacity(f, role)) problems.push(`facility ${f} has ${n} as ${role}, more than ${world.capacity(f, role)}`);
         });
       }
+      const { leaderOf } = mobility.read;
       for (let c = 0; c < citizens.count; c++) {
+        const [household, stage] = [citizens.view().col('household'), citizens.view().col('stage')];
+        if (LIFE_STAGES[stage.get(c)] === 'child') {
+          const [at, leader] = [facilities.read.placeOf(c), leaderOf(c)];
+          const looksAfter = at === undefined ? leader !== undefined && household.get(leader) === household.get(c) && LIFE_STAGES[stage.get(leader)] === 'adult' : [households.view().col('home').get(household.get(c)), citizens.view().col('school').get(c) - 1].includes(at);
+          if (!looksAfter) problems.push(`the small child ${c} is ${at === undefined ? 'on the way' : `in facility ${at}`} without a parent`);
+        }
         if (!scheduler.isPending(citizens.view().col('wake').get(c) as EventHandle)) problems.push(`citizen ${c} has no pending wake-up`);
         const place = facilities.read.placeOf(c);
         // Nobody waits inside a facility, which `facilities` checks.

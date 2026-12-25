@@ -35,6 +35,11 @@ Things to know:
 - **People choose among the 12 nearest places** of where they belong now, on foot. They go out to eat or shop only if they are
   back before they have to leave again, and they eat before they leave for a park or a pool.
 - **If a place is full,** they wait in front of it for 15 minutes at most (`queue`), and then choose again without it.
+- **Small children** (`child`) never leave a building without a parent, and are never at home without one. The parent whose work
+  starts latest takes them to school (`take`), and the one whose work ends earliest leaves work to fetch them (`fetch`). Until
+  then they stay in the school, also if it closes. `escort` has these rules, `decideChild` what a child does alone, and `isNeeded`
+  says when a parent cannot go out.
+- **Jobs of parents:** they do not both work on days off, and one starts after the children are at school.
 - **They take the bus** if it is faster than walking the whole way. If it is full, they compare again from the stop.
   The activity is `walk` during the whole journey, also while they wait and ride.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own

@@ -6,8 +6,8 @@ import { activitiesSchema, dayTemplatesSchema, needsSchema } from '../src/index.
 const needs = { hunger: { start: 50, urgent: 30 } };
 const activities = { sleep: { hunger: -15 }, relax: { hunger: -32 }, eat: { hunger: 500, minutes: 30 }, work: { hunger: -36 }, study: { hunger: -36 }, shop: { hunger: -36, minutes: 30 }, walk: { hunger: -36 }, queue: { hunger: -36 } };
 const templates: DayTemplates = {
-  getUp: { adult: '07:30', student: '07:30', retiree: '07:00' },
-  bedtime: { adult: '22:30', student: '22:00', retiree: '22:00' },
+  getUp: { adult: '07:30', student: '07:30', retiree: '07:00', child: '07:00' },
+  bedtime: { adult: '22:30', student: '22:00', retiree: '22:00', child: '22:00' },
   work: { office: [{ days: 'weekday', hours: ['08:30', '17:00'] }] },
   study: ['08:15', '15:15'],
   morning: 60,
@@ -30,7 +30,7 @@ describe('the schemas', () => {
     expect(problems(needsSchema, {})).toEqual(['hunger']);
     expect(problems(activitiesSchema, { ...activities, relax: undefined })).toEqual(['relax']);
     expect(problems(activitiesSchema, { ...activities, eat: { hunger: 500 } })).toEqual(['eat.minutes']);
-    expect(problems(dayTemplatesSchema, { ...templates, bedtime: { adult: '22:30', student: '22:00' } })).toEqual(['bedtime.retiree']);
+    expect(problems(dayTemplatesSchema, { ...templates, bedtime: { adult: '22:30', student: '22:00' } })).toEqual(['bedtime.retiree', 'bedtime.child']);
     expect(problems(dayTemplatesSchema, { ...templates, study: undefined })).toEqual(['study']);
   });
 
@@ -75,6 +75,6 @@ describe('planDay', () => {
     const slots = (slot: number): number => [0.1, 0.2, 0.3][slot]!;
     expect(planDay(templates, 2, 'student', undefined, slots)).toEqual({ getUp: at(7, 30) + 360_000, leave: 0, bedtime: at(22, 0) + 540_000 });
     expect(planDay(templates, 2, 'student', duty, slots).leave).toBe(at(8, 20) - 90_000);
-    expect(DRAWS).toEqual({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, place: 16 });
+    expect(DRAWS).toEqual({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, place: 16 });
   });
 });

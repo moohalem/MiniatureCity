@@ -20,8 +20,8 @@ export type EconomyPorts = {
   request: {
     /** Opens the account of the next household (0, 1, 2, …). Savings: a safe integer, at least 0. */
     openHousehold(household: number, savings: number): void;
-    /** Gives the citizen a free position at the facility, the one with the lowest number. So each shift gets somebody before any gets a second. Throws if they already have a job. */
-    hire(citizen: number, household: number, facility: number): HireResult;
+    /** Gives the citizen a free position at the facility: the one with the lowest number, of those with one of the `shifts`, if they are given. Throws if they already have a job. */
+    hire(citizen: number, household: number, facility: number, shifts?: readonly number[]): HireResult;
     /** Pays for one visit. It may use the whole balance, the reserve included. */
     purchase(household: number, facility: number, activity: string): PurchaseResult;
   };

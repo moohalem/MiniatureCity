@@ -42,7 +42,7 @@ describe('the people of the district', () => {
 
   it('are 100 people in 40 households', () => {
     expect([city.stores.table('household').count, all.length]).toEqual([40, 100]);
-    expect([count('adult'), count('student'), count('retiree')]).toEqual([60, 30, 10]);
+    expect([count('adult'), count('student'), count('child'), count('retiree')]).toEqual([60, 15, 15, 10]);
   });
 
   it('are all at home, and every home has people but not too many', () => {
@@ -57,9 +57,9 @@ describe('the people of the district', () => {
     });
   });
 
-  it('have a school seat if they are students, and a job if they are adults', () => {
+  it('have a school seat if they are students or children, and a job if they are adults', () => {
     for (const p of all) {
-      expect(p.school !== undefined).toBe(p.stage === 'student');
+      expect(p.school !== undefined).toBe(['student', 'child'].includes(p.stage));
       expect(p.job !== undefined).toBe(p.stage === 'adult');
     }
   });
@@ -94,8 +94,13 @@ describe('choosing', () => {
   });
 
   it('a school: the nearest with a free seat, and the first of two that are equally near', () => {
-    const pack = small([['far', 'school', 'main-9'], ['right', 'school', 'main-6'], ['left', 'school', 'main-4'], ['home', 'house', 'main-5']], [some(3, 'student')], 1);
+    const pack = small([['far', 'school', 'main-9'], ['right', 'school', 'main-6'], ['left', 'school', 'main-4'], ['home', 'house', 'main-5']], [some(1, 'student'), some(1, 'student'), some(1, 'student')], 1);
     expect(people(createDistrict(pack), pack).map((p) => p.school)).toEqual(['right', 'left', 'far']);
+  });
+
+  it('one school for brothers and sisters: the nearest with room for all of them', () => {
+    const pack = small([['far', 'school', 'main-9'], ['near', 'school', 'main-6'], ['work', 'office', 'main-3'], ['home', 'house', 'main-5']], [some(1, 'student'), ['adult', 'child', 'student']], 2);
+    expect(people(createDistrict(pack), pack).map((p) => p.school)).toEqual(['near', undefined, 'far', 'far']);
   });
 
   it('a job: the nearest with a vacancy', () => {
@@ -109,7 +114,7 @@ describe('a run does not start', () => {
   const home: [string, string, string] = ['home', 'house', 'main-1'];
   it.each([
     ['without a home for everybody', small([home], [some(3, 'retiree'), some(3, 'retiree')]), "household 1 ('kind-1') does not fit in the district: no home has enough room"],
-    ['without a seat for every student', small([home, ['school', 'school', 'main-2']], [some(2, 'student')], 1), "household 0 ('kind-0') does not fit in the district: no school has a free seat"],
+    ['without a seat for every student', small([home, ['school', 'school', 'main-2']], [some(2, 'student')], 1), "household 0 ('kind-0') does not fit in the district: no school has enough free seats"],
     ['without a job for every adult', small([home, ['shop', 'general-store', 'main-2']], [some(4, 'adult')]), "household 0 ('kind-0') does not fit in the district: no business has a vacancy"],
   ])('%s', (_, pack, message) => {
     expect(() => createDistrict(pack)).toThrow(message);

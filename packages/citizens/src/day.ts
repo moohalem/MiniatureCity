@@ -17,7 +17,7 @@ const timedActivity = activity.extend({ minutes: minutes.min(1) });
 export const activitiesSchema = z.object({ sleep: activity, relax: activity, eat: timedActivity, work: activity, study: activity, shop: timedActivity, walk: activity, queue: activity }).catchall(activity);
 
 export const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'must be a time from "00:00" to "23:59"');
-const byStage = z.strictObject({ adult: time, student: time, retiree: time });
+const byStage = z.strictObject({ adult: time, student: time, retiree: time, child: time });
 /** Times compare as text. */
 const window = z.tuple([time, time]).refine(([starts, ends]) => starts < ends, 'must end after it starts');
 export const dayTemplatesSchema = z.strictObject({
@@ -41,9 +41,9 @@ export const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR
 
 /**
  * Which random number of the day `random` returns. The numbers are part of the random key: never reuse one.
- * The four of an outing are whether, when, what for and where. `place` is the first of 48, one for each half hour, for choosing a place.
+ * The four of an outing are whether, when, what for and where. `escort` is how early a parent brings the children to school. `place` is the first of 48, one for each half hour, for choosing a place.
  */
-export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, place: 16 });
+export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, place: 16 });
 
 /** Times in ms since the start of the run. */
 export interface DayPlan {

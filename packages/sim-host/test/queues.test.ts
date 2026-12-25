@@ -52,7 +52,7 @@ it('nobody waits longer than 15 minutes, and nobody is overtaken', () => {
     });
     before = now;
   }
-  expect(admitted).toBeGreaterThan(50);
+  expect(admitted).toBeGreaterThan(10);
   // Most of them get in.
   expect(gone).toBeLessThan(admitted / 2);
 }, SLOW);

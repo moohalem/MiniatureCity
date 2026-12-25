@@ -1,4 +1,4 @@
-/** The town of an old town with its 1,000 people, for tests that look at their tables. */
+/** A town with its 1,000 people, an old town if nothing else is asked for, for tests that look at their tables. */
 import { readFileSync } from 'node:fs';
 import type { CitizensPorts } from '@cityscape/citizens';
 import type { FacilitiesPorts } from '@cityscape/facilities';
@@ -8,7 +8,7 @@ import { CORE_TEXT } from './city-support.js';
 /** Generous: coverage instrumentation makes everything several times slower. */
 export const SLOW = 240_000;
 export const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
-export const load = (core = CORE_TEXT, packText = CITIES_TEXT) => loadCity(core, 1, { packText, character: 'old-town', size: 'town' });
+export const load = (core = CORE_TEXT, packText = CITIES_TEXT, character = 'old-town', seed = 1) => loadCity(core, seed, { packText, character, size: 'town' });
 export const start = (...texts: Parameters<typeof load>): Simulation => {
   const { config, modules, simulation } = load(...texts);
   return createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } });

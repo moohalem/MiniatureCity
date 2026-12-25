@@ -191,8 +191,8 @@ export function createCity(pack: CorePack, play: Parameters<typeof build>[1] = (
   return { ...city, sim: city.sim as Simulation };
 }
 
-export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted()): Promise<City> {
-  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, opts)));
+export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted(), more: SimulationOptions = {}): Promise<City> {
+  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, { ...opts, ...more })));
   return { ...city, sim: await city.sim };
 }
 
@@ -209,4 +209,4 @@ export function createDistrict(pack: CorePack, more: SimulationOptions = {}, sta
   const city = build(pack, nobodyLeft, createCityModules(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek, seed), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
-export const restoreDistrict = (bytes: Uint8Array, pack: CorePack): Promise<City> => restoreCity(bytes, pack, nobodyLeft, createCityModules());
+export const restoreDistrict = (bytes: Uint8Array, pack: CorePack, more: SimulationOptions = {}): Promise<City> => restoreCity(bytes, pack, nobodyLeft, createCityModules(), more);

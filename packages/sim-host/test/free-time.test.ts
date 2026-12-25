@@ -29,9 +29,9 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   const { placeOf } = facilitiesOf(sim);
   const typeOf = (f: number): string => sections.facilityTypes[sim.world!.facilityType(f)]!.id;
 
-  // 40% of all, except who works then.
-  expect(plans.length).toBeGreaterThan(300);
-  expect(plans.length).toBeLessThan(420);
+  // 40% of all who are not small children, except who works then or stays with the children.
+  expect(plans.length).toBeGreaterThan(250);
+  expect(plans.length).toBeLessThan(340);
   expect(new Set(plans.map(({ activity }) => activity))).toEqual(new Set(sections.leisure.activities));
   for (const { c, place, activity, start: from, end } of plans) {
     expect((from - clock(3, 0)) % (30 * MINUTE)).toBe(0);

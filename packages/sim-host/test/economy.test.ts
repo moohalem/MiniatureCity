@@ -87,6 +87,17 @@ describe('jobs', () => {
     expect([0, 1, 2, 3, 4, 5].map((citizen) => economy.read.positionOf(citizen)!.shift)).toEqual([0, 1, 2, 3, 0, 1]);
   });
 
+  it('are given only for the shifts that somebody wants', () => {
+    const results: string[] = [];
+    const { economy } = after((e) => {
+      e.request.openHousehold(0, 0);
+      // The general store has one job for each of its three shifts.
+      for (const [citizen, shifts] of [[0, [1, 2]], [1, [1]], [2, [0, 1, 2]], [3, []]] as const) results.push(e.request.hire(citizen, 0, shop, shifts));
+    });
+    expect(results).toEqual(['hired', 'noVacancy', 'hired', 'noVacancy']);
+    expect([0, 2].map((citizen) => economy.read.positionOf(citizen)!.shift)).toEqual([1, 0]);
+  });
+
   it('are the same after a save and load, and nobody can take a second one', async () => {
     const staff = [[7, shop], [1, cafe], [9, shop], [2, school]] as const;
     const later = START + 60_000;

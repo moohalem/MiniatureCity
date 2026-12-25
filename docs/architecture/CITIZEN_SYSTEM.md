@@ -19,8 +19,9 @@ This document describes the whole 3.0 design. The first part of it runs since Ph
   machine (§8). Everybody is simulated in the same detail.
 - **Since Phase 3:** jobs with shifts, holidays, and places that open when the first of their staff is inside. In their
   free time, people go to a park, a swimming pool or a café. The activities for this are data.
-  In front of a full place, they wait for up to 15 minutes, first come, first served.
-- **Not yet:** relationships, shared plans, preferences, children under 11, weather, events and learned habits.
+  In front of a full place, they wait for up to 15 minutes, first come, first served. Children from 4 to 10 go to school with a parent
+  and are never alone.
+- **Not yet:** relationships, shared plans, preferences, weather, events and learned habits.
 
 Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-034 in
 `../implementation/phase-1/PHASE_1_DECISIONS.md`, and the plans of PR 6, 8, 9 and 11 there.

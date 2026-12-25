@@ -20,8 +20,13 @@ describe('householdsSchema', () => {
     expect(problems([{ ...family, count: 0 }])).toEqual(['0.count']);
     expect(problems([{ ...family, count: 1.5 }])).toEqual(['0.count']);
     expect(problems([{ ...family, members: [] }])).toEqual(['0.members']);
-    expect(problems([{ ...family, members: ['adult', 'child'] }])).toEqual(['0.members.1']);
+    expect(problems([{ ...family, members: ['adult', 'baby'] }])).toEqual(['0.members.1']);
     for (const savings of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) expect(problems([{ ...family, savings }])).toEqual(['0.savings']);
     expect(problems([{ ...family, age: 40 }])).toEqual(['0']);
+  });
+
+  it('refuses a small child without an adult', () => {
+    expect(problems([{ ...family, members: ['student', 'child'] }])).toEqual(['0.members']);
+    expect(problems([{ ...family, members: ['child', 'adult'] }])).toEqual([]);
   });
 });

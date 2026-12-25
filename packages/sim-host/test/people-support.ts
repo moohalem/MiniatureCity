@@ -12,8 +12,9 @@ export const activityOf = (city: City, citizen: number): Activity => ACTIVITIES[
 export const goalOf = (city: City, citizen: number): Activity => ACTIVITIES[cell(city, citizen, 'goal')]!;
 export const stageOf = (city: City, citizen: number): LifeStage => LIFE_STAGES[cell(city, citizen, 'stage')]!;
 export const homeOf = (city: City, citizen: number): number => city.stores.table('household').col('home' as never).get(cell(city, citizen, 'household'));
-/** The part of a journey that a citizen is on: 1 on foot, 3 waiting for a bus, 4 aboard. 0 in a facility. */
-export const legOf = (city: City, citizen: number): number => (city.facilities.read.placeOf(citizen) === undefined ? city.stores.table('journey').col('leg' as never).get(citizen) : 0);
+/** The part of a journey that a citizen is on: 1 on foot, 3 waiting for a bus, 4 aboard. 0 in a facility. A child is on the same part as the parent. */
+export const legOf = (city: City, citizen: number): number =>
+  city.facilities.read.placeOf(citizen) === undefined ? city.stores.table('journey').col('leg' as never).get(city.mobility.read.leaderOf(citizen) ?? citizen) : 0;
 /** Work or school: the walk to it, on which days, and when it starts. */
 export function dutyOf(pack: CorePack, city: City, citizen: number): { place: number; walk: number; days: 'weekday' | 'weekend'; starts: number } | undefined {
   const job = city.economy.read.positionOf(citizen);

@@ -13,7 +13,7 @@ import { msOfDay } from './people-support.js';
 const SLOW = 180_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 /** The state after Monday, with seed 1. A PR that changes it on purpose says so. */
-const TOWNS = [['grid-city', 'c61640f0'], ['old-town', '391c6117'], ['garden-suburb', '66f88c0d']] as const;
+const TOWNS = [['grid-city', '9a974ab8'], ['old-town', 'a1792663'], ['garden-suburb', '733163b9']] as const;
 
 const run = (character: string) => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character, size: 'town' });
 const start = (character: string, more: SimulationOptions = {}): Simulation => {
@@ -30,7 +30,7 @@ const people = (sim: Simulation) => {
     const job = positionOf(c);
     const shift = job && dayTemplates.work[facilityTypes[sim.world!.facilityType(job.facility)]!.id]![job.shift]!;
     const person = citizens.describe(c);
-    return { c, ...person, place: placeOf(c), job, hours: shift ?? (person.stage === 'student' ? { days: 'weekday' as const, hours: dayTemplates.study } : undefined) };
+    return { c, ...person, place: placeOf(c), job, hours: shift ?? (person.stage === 'student' || person.stage === 'child' ? { days: 'weekday' as const, hours: dayTemplates.study } : undefined) };
   });
 };
 /** Is this moment, a time of a day, within their hours of today? */
