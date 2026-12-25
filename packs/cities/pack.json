@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "cities", "version": "0.5.0", "title": "Generated cities" },
+  "manifest": { "format": 1, "id": "cities", "version": "0.6.0", "title": "Generated cities" },
   "sections": {
     "characters": [
       {"id": "grid-city", "pattern": "grid", "block": [100, 100], "fourWay": 90, "apartments": 80, "mainStreet": 60, "cars": 50},
@@ -7,8 +7,15 @@
       {"id": "garden-suburb", "pattern": "curved", "block": [120, 80], "fourWay": 40, "apartments": 20, "mainStreet": 60, "cars": 70}
     ],
     "sizes": [
-      {"id": "town", "width": 700, "people": 1000},
-      {"id": "city", "width": 2000, "people": 10000}
+      {"id": "town", "width": 700, "people": 1000, "lines": []},
+      {
+        "id": "city", "width": 2000, "people": 10000,
+        "lines": [
+          {"kind": "bus", "passes": [[0.2, 0], [0.2, 0.25], [0.5, 0.5], [0.8, 0.75], [0.8, 1]]},
+          {"kind": "bus", "passes": [[0.8, 0], [0.8, 0.25], [0.5, 0.5], [0.2, 0.75], [0.2, 1]]},
+          {"kind": "train", "passes": [[0.5, 0.1], [0.5, 0.5], [0.5, 0.9]]}
+        ]
+      }
     ],
     "buildings": {
       "beds": 1400,

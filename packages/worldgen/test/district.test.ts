@@ -47,7 +47,7 @@ describe('districtSchema', () => {
 describe('buildDistrict', () => {
   it('turns names into positions and takes capacity from the type', () => {
     const w = unwrap(buildDistrict(triangle(), TYPES));
-    expect([w.nodeCount, w.facilityCount, w.stopCount]).toEqual([3, 2, 3]);
+    expect([w.nodeCount, w.facilityCount, w.stopCount(0)]).toEqual([3, 2, 3]);
     expect([w.facilityType(0), w.facilityType(1)]).toEqual([1, 0]);
     expect(CAPACITY_ROLES.map((role) => w.capacity(0, role))).toEqual([3, 20, 0, 0]);
     expect([w.entrance(0, 0), w.entrance(1, 0), w.entrance(1, 1)]).toEqual([1, 2, 0]);
@@ -55,15 +55,14 @@ describe('buildDistrict', () => {
 
   it('has no bus if the route is empty', () => {
     const w = unwrap(buildDistrict(edited((d) => (d.route = [])), TYPES));
-    expect([w.facilityCount, w.routePointCount, w.stopCount]).toEqual([2, 0, 0]);
+    expect([w.facilityCount, w.lineCount]).toEqual([2, 0]);
   });
 
   it('closes the bus route', () => {
     const w = unwrap(buildDistrict(triangle(), TYPES));
-    expect(w.routePointCount).toBe(5);
-    expect([w.routeX(4), w.routeY(4)]).toEqual([0, 0]);
-    expect(w.routeLength).toBe(140);
-    expect([0, 1, 2].map((s) => [w.stopNode(s), w.stopDistance(s)])).toEqual([[0, 0], [1, 40], [2, 110]]);
+    expect(w.linePointCount(0)).toBe(5);
+    expect([w.lineX(0, 4), w.lineY(0, 4)]).toEqual([0, 0]);
+    expect([0, 1, 2].map((s) => [w.stopNode(0, s), w.stopDistance(0, s)])).toEqual([[0, 0], [1, 40], [2, 110]]);
   });
 
   it('gives the same hash for the same district', () => {

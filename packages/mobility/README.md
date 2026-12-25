@@ -1,7 +1,7 @@
 # @cityscape/mobility
 
 L2 domain for getting around (PHASE_1_ARCHITECTURE.md §5.2, §7.1, §7.2; ADR-035): it takes people from one
-building to another, on foot, by the city's bus route, if it has one, or in their car (ADR-040). `citizens`
+building to another, on foot, by the city's bus, if it has one, or in their car (ADR-040). `citizens`
 decides which.
 
 ```ts
@@ -35,7 +35,8 @@ Things to know:
   numbers (`PHASE_2_PLAN.md` §6.1). They take 64 MiB at most, belong to one simulation, are in no save and in no hash,
   and never change a route.
 - **The path is not stored.** It is found again from the first and last node when somebody asks for a position.
-- **A world without a route** has no bus, and `options` never offers one.
+- **Only the first line has a bus** so far. The others get theirs in step 2 of Phase 5.
+- **A world without a line** has no bus, and `options` never offers one.
 - **Buses are not stored.** They are always on time, so the timetable says where each one is.
 - **A bus stops at a stop in one moment:** people get off, then those who waited get on, first come, first served.
   Who comes in the same moment or later takes the next bus.

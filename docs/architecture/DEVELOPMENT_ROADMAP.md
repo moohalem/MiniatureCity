@@ -19,7 +19,7 @@ flowchart LR
   P2 --> P3["Phase 3\nCitizens &\nfacilities complete"]
   P2 --> P6a["Phase 6a\nStatic city\nrendering"]
   P3 --> P4["Phase 4\nCars and\nrush hour"]
-  P4 --> P5["Phase 5\nPublic transport\n(bus, rail, RAPTOR)"]
+  P4 --> P5["Phase 5\nPublic transport\n(buses and a train)"]
   P4 --> P6["Phase 6\nPresentation\nparity"]
   P6a --> P6
   P5 --> P7["Phase 7\nEvents &\nemergency"]
@@ -38,9 +38,9 @@ flowchart LR
 | 2 | Character-driven city generation in small steps, population at city scale, 1k/10k scale gates | 1 | L |
 | 3 | Citizens and facilities complete: commitments, children and escort, all capabilities, holidays and calendar | 2 | L |
 | 4 | Cars and rush hour: household cars, crossings that let one car through at a time, jams, by events only (ADR-040) | 3 | L |
-| 5 | Public transport complete: RAPTOR, rail, multi-route, late buses, taxis, transfers, disruptions | 4 | L |
+| 5 | Public transport: three bus lines and a train, changes, late and full buses, jobs in the whole city (ADR-041) | 4 | L |
 | 6 | Presentation parity: V2-level visuals on V3 contracts (6a static city can start once Phase 2 places buildings), and the close-up model of traffic | 2, 4 | XL |
-| 7 | City events, hazards, impositions, emergency services, gatherings | 5 | L |
+| 7 | City events, hazards, impositions, emergency services, gatherings, disrupted buses | 5 | L |
 | 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5 | M |
 | 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 8 | L |
 | 10+ | Population dynamics, urban development, player intervention | 9 | — |
@@ -54,7 +54,7 @@ architecture documents and ADR-001…029 still use the earlier numbers. Read the
 | --- | --- |
 | 1 World model and generation | 2 |
 | 2 Citizens and facilities | 1 (first slice), 2 (population at city scale) and 3 (the rest) |
-| 3 Mobility core | 4 (meso walking is in 1, the micro model is in 6, taxis and bus delays are in 5) |
+| 3 Mobility core | 4 (meso walking is in 1, the micro model is in 6, bus delays are in 5, taxis in 7 if they are needed) |
 | 4 Public transport | 5 (one bus route is in 1) |
 | 5 Presentation, 5a static city | 6, 6a |
 | 6 Events and emergency | 7 |
@@ -163,17 +163,18 @@ along, and waiting at crossings, by events only (ADR-040). Generation writes dow
 
 ### Phase 5 — Public transport
 
-**Scope.** Generation adds the rail corridor (W3) and the full transit supply (W11: routes,
-patterns, trips, blocks, depots), taxis, TransitOps (buses on road micro/meso, dwell, holding, real-time
-delays), RailOps (blocks, platforms, trains), stop and platform queues, manifests, fares hook,
-RAPTOR with real-time adjustment, multimodal journeys (walk–bus–train–walk), P+R, crowd cohorts,
-transit disruptions (vehicle disabled, stop closure, trip cancellation, block failure handlers).
+**Scope.** A city of 10,000 people gets three bus lines and a train. Buses stand in the traffic and are late, vehicles are full,
+people change between lines, and everybody can work anywhere in the city (ADR-041). The plan is
+[PHASE_5_PLAN.md](../implementation/phase-5/PHASE_5_PLAN.md).
 
-**Acceptance.**
-- A5-1 MO-2 (scenario 1 executable test passes), MO-6, MO-7 (RAPTOR), MO-8.
-- A5-2 Scenario 6 (bus breakdown) executable test passes (`ARCHITECTURE_VALIDATION.md` §6).
-- A5-3 Mode shares in the default city within data-pack target bands (e.g. walk 25–40%, transit
-  20–35%, car 30–50%) without per-city tuning.
+**Acceptance.** §9 of the plan has the full criteria.
+- A5-1 MO-2 (one journey on foot, by bus, by train and on foot), MO-3, MO-6. The weeks of Phases 3 and 4 hold with the lines.
+- A5-3 On working days, at least 10% of the ways to work are by line in each city, and at least 5% of the journeys by line have a
+  change. It replaces the target bands for all ways, because most ways are too short in a city of 2 km.
+- A5-4 At least 95% of the beds are within 600 m of a stop.
+
+Not here any more: A5-2 (a broken bus) is in Phase 7, and tickets are in Phase 8. MO-8 (route workers) and MO-10 (drivers and depots) end,
+until a phase needs them.
 
 ### Phase 6 — Presentation parity (6a: static city may start after step 2.4)
 
@@ -200,10 +201,14 @@ close-up cars the M1 Pro can calculate, before its plan.
 programmes, ticketing hook, awareness channels) and `emergency` (stations, units with crews,
 dispatch, on-scene procedures, patient transport, fire behaviour). Director commands for triggering.
 
+Moved here from Phase 5 (ADR-041): broken buses, closed stops, cancelled trips, detours, crowds after a concert and extra buses. Taxis,
+if the end of a concert or a broken bus needs them.
+
 **Acceptance.**
 - A7-1 EV-1..EV-7.
 - A7-2 Scenarios 3, 4, 5 executable tests pass.
 - A7-3 30 canonical days: hazard counts in bands, response-time KPI met.
+- A7-4 Scenario 6 (bus breakdown) executable test passes (`ARCHITECTURE_VALIDATION.md` §6), formerly A5-2.
 
 ### Phase 8 — Economy
 

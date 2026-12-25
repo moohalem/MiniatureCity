@@ -22,11 +22,15 @@ const character = z.strictObject({
 export const charactersSchema = z.array(character).refine(unique, 'repeats an id');
 export type Character = z.output<typeof character>;
 
+/** From 0 to 1: from the west to the east of the city, and from the south to the north. */
+const place = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 /** The id is also the `sizePreset` of the config, which allows no "-". */
 const size = z.strictObject({
   id: z.string().regex(/^[a-z][A-Za-z0-9_]*$/, 'must be letters, digits and "_", starting with a lower-case letter'),
   width: metres,
   people: z.int().positive().multipleOf(1000),
+  /** The lines of public transport besides the bus along the main street, and the places that each one passes. A train stops at these, and only there. */
+  lines: z.array(z.strictObject({ kind: z.enum(['bus', 'train']), passes: z.array(place).min(2) })),
 });
 export const sizesSchema = z.array(size).refine(unique, 'repeats an id');
 export type CitySize = z.output<typeof size>;

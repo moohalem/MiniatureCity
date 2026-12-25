@@ -23,7 +23,7 @@ const world: WorldView = unwrap(
     nodes: NODES.map(([x, y]) => ({ x, y })),
     edges: [[0, 5], [5, 1], [1, 2], [2, 3], [3, 4], [4, 0]].map(([a, b]) => ({ a: a!, b: b! })),
     facilities: [],
-    route: { path: [0, 1, 2, 3].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] })), stops: [0, 1, 2, 3].map((n) => ({ at: n, node: n })) },
+    lines: [{ kind: 'bus', path: [0, 1, 2, 3].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] })), stops: [0, 1, 2, 3].map((n) => ({ at: n, node: n })) }],
   }),
 );
 const timetable = (data: Partial<BusData> = {}, start: DayOfWeek = 0, holidays: number[] = []) => {

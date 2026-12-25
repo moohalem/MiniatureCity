@@ -9,7 +9,7 @@ import type { FacilitiesPorts } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import type { QueryArgs } from '@cityscape/protocol';
-import { CAPACITY_ROLES } from '@cityscape/world';
+import { CAPACITY_ROLES, type LineKind } from '@cityscape/world';
 import { measureCity, type CityMeasurements } from '@cityscape/worldgen';
 import type { Simulation } from './simulation.js';
 import { unknownArguments } from './worker-host.js';
@@ -22,9 +22,8 @@ export type CityMap = {
   readonly footways: readonly (readonly [MapPoint, MapPoint])[];
   /** `type` is the id of the facility type in the `core` pack. */
   readonly facilities: readonly { readonly type: string; readonly footprint: readonly MapPoint[] }[];
-  /** Empty without a bus, and so is `stops`. */
-  readonly route: readonly MapPoint[];
-  readonly stops: readonly MapPoint[];
+  /** The lines of public transport, the way there and back. */
+  readonly lines: readonly { readonly kind: LineKind; readonly path: readonly MapPoint[]; readonly stops: readonly MapPoint[] }[];
   /** The outlines of the building lots. Only a generated city has them. */
   readonly lots: readonly (readonly MapPoint[])[];
   /** Only of a generated city. */
@@ -83,8 +82,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         type: pack.sections.facilityTypes[world.facilityType(f)]!.id,
         footprint: upTo(world.footprintPointCount(f)).map((i) => ({ x: world.footprintX(f, i), y: world.footprintY(f, i) })),
       })),
-      route: upTo(world.routePointCount).map((i) => ({ x: world.routeX(i), y: world.routeY(i) })),
-      stops: upTo(world.stopCount).map((stop) => node(world.stopNode(stop))),
+      lines: upTo(world.lineCount).map((line) => ({
+        kind: world.lineKind(line),
+        path: upTo(world.linePointCount(line)).map((i) => ({ x: world.lineX(line, i), y: world.lineY(line, i) })),
+        stops: upTo(world.stopCount(line)).map((stop) => node(world.stopNode(line, stop))),
+      })),
       lots: upTo(world.lotCount).map((lot) => upTo(world.lotPointCount(lot)).map((i) => ({ x: world.lotX(lot, i), y: world.lotY(lot, i) }))),
       ...(config.city === undefined ? {} : { measurements: measureCity(world, pack.sections.facilityTypes) }),
     };

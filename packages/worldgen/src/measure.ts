@@ -19,7 +19,7 @@ export type CityMeasurements = {
   readonly buildings: number;
   readonly beds: number;
   readonly apartmentBeds: number;
-  /** Offices, shops and cafés. Those on the main street have their entrance on the bus route. */
+  /** Offices, shops and cafés. Those on the main street have their entrance there. */
   readonly businesses: number;
   readonly mainStreetBusinesses: number;
 };
@@ -60,10 +60,8 @@ export function measureCity(world: WorldView, types: readonly { readonly id: str
 }
 
 function measureBuildings(world: WorldView, types: readonly { readonly id: string }[]) {
-  const onRoute = (node: number): boolean => {
-    for (let i = 0; i < world.routePointCount; i++) if (world.routeX(i) === world.nodeX(node) && world.routeY(i) === world.nodeY(node)) return true;
-    return false;
-  };
+  const onMain = Array.from({ length: world.nodeCount }, () => false);
+  for (let s = 0; s < world.streetCount; s++) if (world.isMainStreet(s)) for (let i = 0; i < world.streetNodeCount(s); i++) onMain[world.streetNode(s, i)] = true;
   let [beds, apartmentBeds, businesses, mainStreetBusinesses] = [0, 0, 0, 0];
   for (let f = 0; f < world.facilityCount; f++) {
     const resident = world.capacity(f, 'resident');
@@ -72,7 +70,7 @@ function measureBuildings(world: WorldView, types: readonly { readonly id: strin
     // A school has staff too, but also students.
     if (world.capacity(f, 'staff') === 0 || world.capacity(f, 'student') > 0) continue;
     businesses += 1;
-    if (onRoute(world.entrance(f, 0))) mainStreetBusinesses += 1;
+    if (onMain[world.entrance(f, 0)]) mainStreetBusinesses += 1;
   }
   return { buildings: world.facilityCount, beds, apartmentBeds, businesses, mainStreetBusinesses };
 }

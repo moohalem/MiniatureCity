@@ -26,8 +26,8 @@ const MARGIN = 16;
 const REACH = 10;
 
 /** The view in which the whole district is just as wide as the canvas. */
-export function fitMap({ footways, facilities, route }: CityMap, width: number): MapView {
-  const points = [...footways.flat(), ...facilities.flatMap((f) => f.footprint), ...route];
+export function fitMap({ footways, facilities, lines }: CityMap, width: number): MapView {
+  const points = [...footways.flat(), ...facilities.flatMap((f) => f.footprint), ...lines.flatMap((line) => line.path)];
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
   const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const scale = Math.max(1, width - 2 * MARGIN) / (right - left);
@@ -81,7 +81,9 @@ const COLOURS: Readonly<Record<string, string>> = {
   park: '#a9d18e',
   'swimming-pool': '#6db9e8',
 };
-const [LOT, LOT_EDGE, FOOTWAY, ROUTE, PERSON, BUS, CAR, WAITING_CAR, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#1d2430', '#d6006c'];
+/** One for each bus line. The first one drives along the main street. */
+const BUS_LINES = ['#f3c4b8', '#a9d3f0', '#f0d98a'];
+const [LOT, LOT_EDGE, FOOTWAY, TRAIN, PERSON, BUS, CAR, WAITING_CAR, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#7a4fb5', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#1d2430', '#d6006c'];
 
 /** The basic shapes, with points in metres. */
 function pen(ctx: CanvasRenderingContext2D, view: MapView) {
@@ -102,7 +104,7 @@ function pen(ctx: CanvasRenderingContext2D, view: MapView) {
   return { trace, dot };
 }
 
-/** Draws what never moves: the lots, the streets, the bus route and its stops. */
+/** Draws what never moves: the lots, the streets, the lines and their stops. */
 export function drawGround(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap): void {
   const { trace, dot } = pen(ctx, view);
   const line = (points: readonly MapPoint[], colour: string, width: number): void => {
@@ -113,11 +115,17 @@ export function drawGround(ctx: CanvasRenderingContext2D, view: MapView, map: Ci
   };
   ctx.lineJoin = 'round';
   drawLots(ctx, view, map.lots);
-  line(map.route, ROUTE, 9);
+  const buses = map.lines.filter(({ kind }) => kind === 'bus');
+  buses.forEach(({ path }, i) => line(path, BUS_LINES[i % BUS_LINES.length]!, 9));
   for (const ends of map.footways) line(ends, FOOTWAY, 3);
-  for (const stop of map.stops) {
-    dot(stop, 6, BUS);
-    dot(stop, 4, '#fff');
+  // Above the streets.
+  const trains = map.lines.filter(({ kind }) => kind === 'train');
+  for (const { path } of trains) line(path, TRAIN, 5);
+  for (const { kind, stops } of [...buses, ...trains]) {
+    for (const stop of stops) {
+      dot(stop, kind === 'train' ? 9 : 6, kind === 'train' ? TRAIN : BUS);
+      dot(stop, kind === 'train' ? 6 : 4, '#fff');
+    }
   }
 }
 

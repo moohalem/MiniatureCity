@@ -1,1 +1,1 @@
-export { CAPACITY_ROLES, createWorld, type CapacityRole, type WorldIssue, type WorldParts, type WorldView } from './world.js';
+export { CAPACITY_ROLES, createWorld, type CapacityRole, type LineKind, type WorldIssue, type WorldParts, type WorldView } from './world.js';

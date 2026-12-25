@@ -2,24 +2,24 @@ import { readFileSync } from 'node:fs';
 import { unwrap } from '@cityscape/kernel';
 import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
-import { buildingsSchema, charactersSchema, checkLots, checkStreets, generateCity, lotArea, measureCity, sizesSchema, type FacilityTypeCapacity } from '../src/index.js';
+import { buildingsSchema, charactersSchema, checkLots, checkStreets, generateCity, lotArea, measureCity, sizesSchema, type BuildingRules, type FacilityTypeCapacity } from '../src/index.js';
 
 const { sections } = JSON.parse(readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8')) as { sections: Record<string, unknown> };
 const characters = charactersSchema.parse(sections['characters']);
 const sizes = sizesSchema.parse(sections['sizes']);
-const { facilityTypes: types } = (JSON.parse(readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8')) as { sections: { facilityTypes: FacilityTypeCapacity[] } }).sections;
-const RULES = { buildings: buildingsSchema.parse(sections['buildings']), types };
+const { facilityTypes: types, traffic } = (JSON.parse(readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8')) as { sections: { facilityTypes: FacilityTypeCapacity[]; traffic: Pick<BuildingRules, 'speed'> } }).sections;
+const RULES = { buildings: buildingsSchema.parse(sections['buildings']), types, speed: traffic.speed };
 /** Every character in every size. */
 const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `${character.id} ${size.id}`, character, size })));
 
 /** The world hash of seed 1. It changes only with the generator or the pack; a new hash for an old choice needs a new `GENERATOR_VERSION`. */
 const GOLDEN: Readonly<Record<string, string>> = {
-  'grid-city town': '0a02183b',
-  'grid-city city': 'ed1d91bc',
-  'old-town town': '90713599',
-  'old-town city': 'd9ea3dcc',
-  'garden-suburb town': 'f1edeee7',
-  'garden-suburb city': '4787ae51',
+  'grid-city town': '3062003f',
+  'grid-city city': 'f4ca665e',
+  'old-town town': '19add230',
+  'old-town city': '760c2460',
+  'garden-suburb town': 'b62b564c',
+  'garden-suburb city': '0aab9220',
 };
 /** The blocks from west to east and from south to north. */
 const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {
@@ -40,7 +40,7 @@ const LOOSE = { grid: [0, 0], organic: [48, 48], curved: [44, 142] } as const;
 
 /**
  * Are the streets for cars those of the board? `createWorld` has checked that they cover the network. No entrance is on a
- * crossing, and the bus drives from one end of the main street to the other.
+ * crossing, and the first bus drives from one end of the main street to the other.
  */
 function rightStreets(world: WorldView, nx: number, ny: number, removed: number): boolean {
   const streets = Array.from({ length: world.streetCount }, (_, s) => Array.from({ length: world.streetNodeCount(s) }, (_, i) => world.streetNode(s, i)));
@@ -53,7 +53,7 @@ function rightStreets(world: WorldView, nx: number, ny: number, removed: number)
     crossings.size === (nx + 1) * (ny + 1) &&
     main.length === nx &&
     main.every((nodes, k) => k === 0 || nodes[0] === main[k - 1]!.at(-1)) &&
-    Array.from({ length: world.stopCount }, (_, s) => world.stopNode(s)).every((node) => onMain.has(node)) &&
+    Array.from({ length: world.linePointCount(0) }, (_, i) => world.lineNode(0, i)!).every((node) => onMain.has(node)) &&
     entrances.length > 0 &&
     !entrances.some((node) => crossings.has(node))
   );
@@ -245,7 +245,7 @@ describe('the cities pack', () => {
     expect(charactersSchema.safeParse([characters[0], characters[0]]).success).toBe(false);
     expect(sizesSchema.safeParse([sizes[0], sizes[0]]).success).toBe(false);
     expect(charactersSchema.safeParse([{ ...characters[0], block: [0, 80] }]).success).toBe(false);
-    expect(sizesSchema.safeParse([{ id: 'town', width: 0, people: 1000 }]).success).toBe(false);
-    for (const people of [0, 1500]) expect(sizesSchema.safeParse([{ id: 'town', width: 700, people }]).success).toBe(false);
+    expect(sizesSchema.safeParse([{ id: 'town', width: 0, people: 1000, lines: [] }]).success).toBe(false);
+    for (const people of [0, 1500]) expect(sizesSchema.safeParse([{ id: 'town', width: 700, people, lines: [] }]).success).toBe(false);
   });
 });

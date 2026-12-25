@@ -6,13 +6,14 @@
 import { createRng, dmath, err, type Result, type Rng } from '@cityscape/kernel';
 import { createWorld, type WorldIssue, type WorldParts, type WorldView } from '@cityscape/world';
 import { mainStreet, round, shuffle, type Board, type BoardLot, type Place, type Point, type Street } from './board.js';
-import { busRoute, placeBuildings, type NodeOn } from './buildings.js';
+import { placeBuildings, type NodeOn } from './buildings.js';
 import type { Buildings, Character, CitySize } from './characters.js';
 import { checkLots, checkStreets } from './checks.js';
 import type { FacilityTypeCapacity } from './district.js';
+import { createLines, type StreetSpeed } from './lines.js';
 
 /** Goes up when a change alters the world of a choice that existed before. It is part of the config (§3). */
-export const GENERATOR_VERSION = 5;
+export const GENERATOR_VERSION = 6;
 
 /** How much the distance between two lines varies. */
 const VARIATION = 0.15;
@@ -35,6 +36,8 @@ export interface BuildingRules {
   readonly buildings: Buildings;
   /** The facility types of the `core` pack. */
   readonly types: readonly FacilityTypeCapacity[];
+  /** From the `traffic` section of the `core` pack. */
+  readonly speed: StreetSpeed;
 }
 
 /** Makes a city, or returns every problem found. The same arguments always give the same world. */
@@ -55,7 +58,7 @@ export function generateCity(character: Character, size: CitySize, rules: Buildi
     nodes,
     edges,
     facilities: facilities.value,
-    route: busRoute(board, character.block[0], nodes, nodeOn),
+    lines: createLines(nodes, carStreets, rules.speed, size.lines),
     lots: lots.map(({ block, outline }) => ({ block, outline: outline.map(([s, t]) => place(s, t)) })),
     streets: carStreets,
   });
