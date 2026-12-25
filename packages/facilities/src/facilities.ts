@@ -60,6 +60,8 @@ export function createFacilities(): DomainModule {
     if (!open) messages.send('facilityClosed', { facility });
   };
 
+  /** For each activity that somebody asked about. The type of a facility never changes. Not saved. */
+  const places = Object.create(null) as Record<string, readonly number[]>;
   const read: FacilitiesPorts['read'] = {
     isOpen: (facility) => {
       typeOf(facility);
@@ -73,11 +75,7 @@ export function createFacilities(): DomainModule {
       const place = placeOf(traveller);
       return place < 0 ? undefined : place;
     },
-    placesFor: (activity) => {
-      const out: number[] = [];
-      for (let f = 0; f < world.facilityCount; f++) if (roleIn(typeOf(f), activity) === 'visitor') out.push(f);
-      return out;
-    },
+    placesFor: (activity) => (places[activity] ??= Object.freeze(Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => roleIn(typeOf(f), activity) === 'visitor'))),
   };
   const request: FacilitiesPorts['request'] = {
     requestEntry: (traveller, facility, activity) => {

@@ -357,13 +357,15 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | One wake-up of a citizen with all it causes at once, p95 | 40 µs (no gate) | 530 µs | 276 µs |
 | Save / load (24 KB) | reported | 1.2 ms / 2.9 ms | 0.63 ms / 1.6 ms |
 
-**A2 (Phase 2, generated cities, seed 1).** The slowest median of the three characters, from 3 samples each. The M1 Pro run decides. Details in
+**A2 (Phase 2, generated cities, seed 1).** The slowest median of the three characters, from 3 samples each. The M1 Pro run decides
+(`bench-results/reference-m1pro/2026-12-25-334bd98.json`), and meets every limit. Details in
 `docs/implementation/PHASE_2_REPORT.md` §6.
 
 | Measurement | Target [T] | Container [M] | M1 Pro [M] |
 | --- | --- | --- | --- |
-| One game day, 1,000 people | ≤ 3 s | 0.65 s | open |
-| One game day, 10,000 people | ≤ 30 s | 25.9 s (9 s in a fresh start) | open |
-| Creating the run, 10,000 people | ≤ 10 s | 4.8 s | open |
-| Save / load, 10,000 people (4.7 MB) | ≤ 1 s / ≤ 2 s | 0.05 s / 0.22 s | open |
-| Memory after the day, 10,000 people | ≤ 250 MB | 79 MB | open |
+| One game day, 1,000 people | ≤ 3 s | 0.65 s | 0.22 s |
+| One game day, 10,000 people | ≤ 30 s | 25.9 s (9 s in a fresh start) | 15.4 s |
+| Creating the run, 10,000 people | ≤ 10 s | 4.8 s | 2.4 s |
+| Save / load, 10,000 people (4.7 MB) | ≤ 1 s / ≤ 2 s | 0.05 s / 0.22 s | 0.02 s / 0.09 s |
+| Memory after the day, 10,000 people | ≤ 250 MB | 79 MB | 79 MB |
+| Browser at 600×: achieved speed, 10,000 people | ≥ 95% | 100% | open; 304× at the lowest between 07:00 and 08:00 before the last change |
