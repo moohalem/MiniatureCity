@@ -1,7 +1,9 @@
 import { unwrap } from '@cityscape/kernel';
 import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
-import { findRoute, pointAlong } from '../src/route.js';
+import { createRoutes, pointAlong, type Route } from '../src/route.js';
+
+const findRoute = (world: WorldView, starts: readonly number[], ends: readonly number[]): Route => createRoutes(world).find(starts, ends);
 
 /** A graph of paths, without buildings. */
 const graph = (nodes: [number, number][], edges: [number, number][]): WorldView =>
@@ -21,7 +23,7 @@ const graph = (nodes: [number, number][], edges: [number, number][]): WorldView 
  */
 const blocks = graph([[0, 0], [30, 0], [30, 40], [0, 40], [60, 0], [60, 40]], [[2, 3], [0, 3], [0, 1], [1, 2], [1, 4], [2, 5]]);
 
-describe('findRoute', () => {
+describe('the shortest route', () => {
   it('takes the shorter way, also when it has more corners', () => {
     const detour = graph([[0, 0], [40, 90], [20, 0], [80, 0], [60, 0]], [[0, 1], [1, 3], [0, 2], [2, 4], [4, 3]]);
     expect(findRoute(detour, [0], [3])).toEqual({ nodes: [0, 2, 4, 3], length: 80 });
@@ -45,6 +47,21 @@ describe('findRoute', () => {
     const route = findRoute(blocks, [0, 3], [4, 5]);
     expect(findRoute(blocks, [route.nodes[0]!], [route.nodes.at(-1)!])).toEqual(route);
   });
+});
+
+it('distances are calculated once for each start, until the limit makes room for a new one', () => {
+  let asked = 0;
+  const counted = { nodeCount: blocks.nodeCount, forEachNeighbour: (...args: Parameters<WorldView['forEachNeighbour']>) => ((asked += 1), blocks.forEachNeighbour(...args)) };
+  const routes = createRoutes(counted as unknown as WorldView, 2);
+  /** Does this start need a new calculation? Without one, a route to the start itself looks at no neighbours. */
+  const calculates = (start: number): boolean => {
+    asked = 0;
+    routes.find([start], [start]);
+    return asked > 0;
+  };
+  expect([0, 1, 0, 1].map(calculates)).toEqual([true, true, false, false]);
+  // 2 takes the place of 0, the oldest one, and then 0 that of 1.
+  expect([2, 1, 0, 2, 1].map(calculates)).toEqual([true, false, true, false, true]);
 });
 
 describe('pointAlong', () => {

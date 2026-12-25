@@ -1,5 +1,5 @@
 /** Shortest walks on the pedestrian graph. */
-import type { Duration } from '@cityscape/kernel';
+import { IntQueue, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 
 /** Metres per second, for everybody (SIMULATION_DESIGN.md). */
@@ -20,38 +20,85 @@ export interface Route {
   readonly length: number;
 }
 
+/** How much memory the remembered distances take at most, in bytes. */
+const MEMORY = 64 * 1024 * 1024;
+
+export interface Routes {
+  /**
+   * The shortest route from any of `starts` to any of `ends`. It depends only on the world and on these
+   * nodes. Of equally near ends, it takes the one with the lowest number, and of equally long ways, it
+   * comes to each node from the neighbour with the lowest number. So a search from the first node of a
+   * route to its last gives the same route.
+   */
+  find(starts: readonly number[], ends: readonly number[]): Route;
+}
+
 /**
- * The shortest route from any of `starts` to any of `ends` (Dijkstra). Equal choices always give the
- * same route: nodes are visited by distance, then by index, and a node reached by two equally long
- * ways keeps the one from the lower index. Searching again from the route's first to its last node
- * therefore gives the same route.
- *
- * Every node is looked at to find the next one: the district has 31, too few for a heap to pay off.
+ * Finds routes in a world, and remembers for each start how far it is to every node (PHASE_2_PLAN.md §6.1).
+ * With `limit` starts remembered, the oldest one is forgotten for a new one.
  */
-export function findRoute(world: WorldView, starts: readonly number[], ends: readonly number[]): Route {
+export function createRoutes(world: WorldView, limit = Math.max(1, Math.floor(MEMORY / (8 * world.nodeCount)))): Routes {
+  /** For each start, the distances to all nodes, if they are remembered. */
+  const rows = Array.from({ length: world.nodeCount }, (): Float64Array | undefined => undefined);
+  const remembered = new IntQueue();
+
+  const rowFrom = (start: number): Float64Array => {
+    let row = rows[start];
+    if (row === undefined) {
+      if (remembered.size === limit) rows[remembered.shift()] = undefined;
+      row = distancesFrom(world, start);
+      rows[start] = row;
+      remembered.push(start);
+    }
+    return row;
+  };
+
+  return {
+    find: (starts, ends) => {
+      const from = starts.map(rowFrom);
+      const distance = (node: number): number => from.reduce((least, row) => Math.min(least, row[node]!), Infinity);
+      let node = ends.reduce((best, end) => {
+        const [d, least] = [distance(end), distance(best)];
+        return d < least || (d === least && end < best) ? end : best;
+      });
+      const length = distance(node);
+      const nodes = [node];
+      // Backwards, along neighbours from which the distance fits exactly, until one of the starts.
+      for (let left = length; left > 0; left = distance(node)) {
+        let before = Infinity;
+        world.forEachNeighbour(node, (other, metres) => {
+          if (other < before && distance(other) + metres === left) before = other;
+        });
+        node = before;
+        nodes.push(node);
+      }
+      return { nodes: nodes.reverse(), length };
+    },
+  };
+}
+
+/**
+ * In metres. A node is looked at again whenever a shorter way to it is found, until there is none. The
+ * order does not matter for the result: it is the least sum of lengths, added from the start on.
+ */
+function distancesFrom(world: WorldView, start: number): Float64Array {
   const distance = new Float64Array(world.nodeCount).fill(Infinity);
-  const before = new Int32Array(world.nodeCount).fill(-1);
-  const visited = new Uint8Array(world.nodeCount);
-  for (const node of starts) distance[node] = 0;
-  for (;;) {
-    let node = -1;
-    for (let n = 0; n < world.nodeCount; n++) {
-      if (visited[n] === 0 && (node < 0 || distance[n]! < distance[node]!)) node = n;
-    }
-    if (ends.includes(node)) {
-      const nodes: number[] = [];
-      for (let n = node; n >= 0; n = before[n]!) nodes.unshift(n);
-      return { nodes, length: distance[node]! };
-    }
-    // Every world is connected, so an entrance is found before the nodes run out.
-    visited[node] = 1;
-    world.forEachNeighbour(node, (next, length) => {
-      const d = distance[node]! + length;
-      if (visited[next] === 1 || d > distance[next]! || (d === distance[next] && node > before[next]!)) return;
+  const waiting = new Uint8Array(world.nodeCount);
+  const queue = new IntQueue(world.nodeCount);
+  distance[start] = 0;
+  queue.push(start);
+  while (queue.size > 0) {
+    const node = queue.shift();
+    waiting[node] = 0;
+    world.forEachNeighbour(node, (next, metres) => {
+      const d = distance[node]! + metres;
+      if (d >= distance[next]!) return;
       distance[next] = d;
-      before[next] = node;
+      if (waiting[next] === 0) queue.push(next);
+      waiting[next] = 1;
     });
   }
+  return distance;
 }
 
 /** The point `metres` along the route. */

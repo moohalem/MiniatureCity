@@ -2,7 +2,7 @@
 import { DAY, HOUR, MINUTE, WEEK_DAYS, type DayOfWeek, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
-import { findRoute, pointOnLine, walkingTime, type Point } from './route.js';
+import { pointOnLine, walkingTime, type Point, type Routes } from './route.js';
 
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'must be a time from "00:00" to "23:59"');
 /** The first and the last departure from the first stop. Times compare as text. */
@@ -99,11 +99,11 @@ export interface Ride {
  * The best way by bus at `now`, with the walks before and after it; `undefined` if no trip comes any
  * more today. The earliest arrival wins, then the shorter walk, then the lower stop numbers.
  */
-export function bestRide(world: WorldView, timetable: Timetable, starts: readonly number[], ends: readonly number[], now: number): Ride | undefined {
+export function bestRide(world: WorldView, routes: Routes, timetable: Timetable, starts: readonly number[], ends: readonly number[], now: number): Ride | undefined {
   const day = Math.floor(now / DAY);
   const stops = Array.from({ length: world.stopCount }, (_, stop) => stop);
-  const toStop = stops.map((stop) => walkingTime(findRoute(world, starts, [world.stopNode(stop)]).length));
-  const fromStop = stops.map((stop) => walkingTime(findRoute(world, [world.stopNode(stop)], ends).length));
+  const toStop = stops.map((stop) => walkingTime(routes.find(starts, [world.stopNode(stop)]).length));
+  const fromStop = stops.map((stop) => walkingTime(routes.find([world.stopNode(stop)], ends).length));
   let best: (Ride & { walk: number }) | undefined;
   for (const board of stops) {
     const trip = timetable.nextTrip(day, board, now + toStop[board]!);
