@@ -54,16 +54,16 @@ export interface DayPlan {
 }
 
 /**
- * `duty` is today's work or school, if any: when it starts, and the walk to it in ms. Nobody gets up later for it than on a
+ * `duty` is today's work or school, if any: when it starts, and how long the way there takes in ms. Nobody gets up later for it than on a
  * free day. `random(slot)` is in [0, 1).
  */
-export function planDay(t: DayTemplates, day: number, stage: LifeStage, duty: { readonly starts: string; readonly walk: number } | undefined, random: (slot: number) => number): DayPlan {
+export function planDay(t: DayTemplates, day: number, stage: LifeStage, duty: { readonly starts: string; readonly way: number } | undefined, random: (slot: number) => number): DayPlan {
   /** A random 0 to `n` minutes, in whole seconds; both ends can occur. */
   const upTo = (n: number, slot: number): number => Math.floor(random(slot) * (60 * n + 1)) * 1000;
   const at = (hhmm: string): number => day * DAY + msOfDay(hhmm);
   const bedtime = at(t.bedtime[stage]) + upTo(t.spread, DRAWS.bedtime);
   const usual = at(t.getUp[stage]) + upTo(t.spread, DRAWS.getUp);
   if (duty === undefined) return { getUp: usual, leave: 0, bedtime };
-  const leave = at(duty.starts) - duty.walk - upTo(t.early, DRAWS.early);
+  const leave = at(duty.starts) - duty.way - upTo(t.early, DRAWS.early);
   return { getUp: Math.min(leave - t.morning * MINUTE, usual), leave, bedtime };
 }

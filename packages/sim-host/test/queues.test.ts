@@ -1,6 +1,6 @@
 /** Queues in front of full places, in a town (Phase 3 step 3, criterion 6). */
 import { ACTIVITIES } from '@cityscape/citizens';
-import { MINUTE, simTime, unwrap } from '@cityscape/kernel';
+import { HOUR, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
 import { restoreSimulation, type Simulation } from '../src/index.js';
 import { clock } from './city-support.js';
@@ -62,7 +62,8 @@ it('goes on after a save with people in a queue', async () => {
   untilQueue(sim, 5);
   const { config, modules, simulation } = load();
   const rest = unwrap(await restoreSimulation(await sim.save(), config, modules(), simulation));
-  for (const s of [sim, rest]) s.advanceTo(simTime(clock(0, 15)));
+  const later = simTime(sim.now + 3 * HOUR);
+  for (const s of [sim, rest]) s.advanceTo(later);
   expect(rest.stateHash()).toEqual(sim.stateHash());
 }, SLOW);
 

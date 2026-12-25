@@ -1,5 +1,5 @@
 /**
- * The week of Phase 3 (criteria 1 to 7 and 9 of its plan): seven days from Monday, with the holiday on Thursday, and 10,000 people
+ * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with cars since Phase 4: seven days from Monday, with the holiday on Thursday, and 10,000 people
  * in each of the three cities. It looks every minute.
  *
  * The invariants run every hour. They say that everybody is in exactly one place, that no place holds more people than it can, that a child
@@ -14,12 +14,12 @@ import { kindOfDay, loadCore, openMinutes } from './city-support.js';
 import { msOfDay } from './people-support.js';
 import { cells, citizensOf, facilitiesOf, SLOW, start } from './town-support.js';
 
-const { facilityTypes, dayTemplates, bus } = loadCore().sections;
+const { facilityTypes, dayTemplates, traffic } = loadCore().sections;
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 const [SLEEP, EAT, WORK, STUDY, WALK, QUEUE] = (['sleep', 'eat', 'work', 'study', 'walk', 'queue'] as const).map((a) => ACTIVITIES.indexOf(a)) as [number, number, number, number, number, number];
 const add = (counts: Map<number, number>, key: number, n = 1): void => void counts.set(key, (counts.get(key) ?? 0) + n);
 
-it.each([['grid-city', 'cb669c94', '4fc68f44'], ['old-town', 'e94176e7', '4ac42086'], ['garden-suburb', 'd27b2370', 'fc27ea5b']] as const)('10,000 people live a week in a %s', (character, monday, sunday) => {
+it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf2257'], ['garden-suburb', '697cce57', 'c41019ca']] as const)('10,000 people live a week in a %s', (character, monday, sunday) => {
   const sim = start(undefined, undefined, character, 1, 'city');
   const world = sim.world!;
   const hashOf = (): string => sim.stateHash().global.toString(16).padStart(8, '0');
@@ -154,8 +154,8 @@ it.each([['grid-city', 'cb669c94', '4fc68f44'], ['old-town', 'e94176e7', '4ac420
       if ((place === undefined) !== (street !== undefined)) problem(`citizen ${p.c} is in two places or nowhere`);
       if (place !== undefined && !isOpen(place) && doing !== WORK && p.stage !== 'child') problem(`citizen ${p.c} is in the closed facility ${place}`);
       const at = street ?? { x: world.nodeX(world.entrance(place!, 0)), y: world.nodeY(world.entrance(place!, 0)) };
-      // Nobody is faster than the bus.
-      if (p.at && Math.hypot(at.x - p.at.x, at.y - p.at.y) > (bus.speed * 1000) / 60 + 1) problem(`citizen ${p.c} is suddenly somewhere else`);
+      // Nobody is faster than a car on the main street, which can also change from one side of the street to the other.
+      if (p.at && Math.hypot(at.x - p.at.x, at.y - p.at.y) > (traffic.speed.mainStreet * 1000) / 60 + 5) problem(`citizen ${p.c} is suddenly somewhere else`);
       p.at = at;
     }
   }

@@ -57,7 +57,8 @@ describe.each([['grid-city', 1], ['old-town', 1], ['garden-suburb', 1], ['old-to
         const [a, b] = shifts.map((shift) => rank(shift.days === 'weekday' ? shift : undefined));
         return parents[b! < a! ? 1 : 0]!;
       });
-    expect(byPlan('fetch')).toEqual(chosen((shift) => shift?.hours[1] ?? ''));
+    // Of two shifts that end together, the one that started first.
+    expect(byPlan('fetch')).toEqual(chosen((shift) => shift?.hours.toReversed().join() ?? ''));
     expect(byPlan('take').length).toBe(150);
     const inSchool = (): number => families.flatMap(({ children, school }) => children.filter((c) => placeOf(c) === school)).length;
     for (let day = 0; day < 7; day++) {
