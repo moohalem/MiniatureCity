@@ -105,11 +105,11 @@ debug map. What each step takes from the full pipeline is in `WORLD_GENERATION.m
 
 | Step | Adds | Result |
 | --- | --- | --- |
-| 2.1 | Seeded streets and footpaths: grid and organic | Two clearly different street networks |
+| 2.1 | Seeded streets, on which people also walk: grid and organic | Two clearly different street networks |
 | 2.2 | Curvilinear streets | A third character |
 | 2.3 | Blocks and building lots | Land that can be built on |
 | 2.4 | Land use, buildings and facilities, one bus route | Citizens live in a generated city |
-| 2.5 | Population at city scale, travel-time estimates (skims) | The 1k and 10k scale gates |
+| 2.5 | Population at city scale; walking distances are exact and remembered, so no estimates (skims) | The 1k and 10k scale gates |
 
 **Not in Phase 2.** Radial, cul-de-sac and hybrid patterns; terrain, rivers and rail; car lanes,
 signals and parking; 3D buildings; city editing and growth.
