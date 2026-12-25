@@ -266,7 +266,7 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 
 | # | Criterion | Roadmap |
 | --- | --- | --- |
-| 1 | The week runs without a broken invariant, and all criteria of Phase 3 still hold | A4-1 |
+| 1 | The week runs without a broken invariant, and all criteria of Phase 3 still hold. *Trial: at least 99.5% of the small children were at school in time in each of 36 weeks, and all were there at 11:00* | A4-1 |
 | 2 | Every car is always in exactly one place: at a building, or on the road with its driver in it. Every drive ends where it should. At 03:00, every car is at home | A4-1 (MO-1, MO-3) |
 | 3 | At a crossing, there are always at least three seconds between two cars, and nobody is overtaken by somebody who came later | |
 | 4 | **Rush hour comes by itself.** On Tuesday, at least 2.5 times as many cars leave between 08:00 and 09:00 as between 12:00 and 13:00, and as between 03:00 and 04:00. Nothing in `mobility` depends on the time of day, except the bus. *Trial: at least 24 times as many as at noon in all 36 weeks, and none between 03:00 and 04:00* | A4-3 |
@@ -286,8 +286,8 @@ of gate G3 (§7).
    changes ADR-006, 013 and 016 for this phase. The price: Phase 6 becomes one size larger (XL instead of L). It has to give streets and crossings their real room before it can show
    cars close up, and only then we know how many the M1 Pro can show (§8).
    *Alternative:* build both models now. It is several times the work, and the map does not show the difference.
-2. **Simple crossings and drivers who do not know about jams** (S2, S7; the second one changes ADR-015). You will see some jams in the morning and a big one at 17:00,
-   because everybody leaves work in the same second (§1).
+2. **Simple crossings and drivers who do not know about jams** (S2, S7; the second one changes ADR-015). You will see jams in the morning and a bigger one at 17:00.
+   About half of the bigger one is there because everybody leaves work in the same second (§1).
    *Alternative:* streets that fill up and block each other, and drivers who avoid them. More real, but a city can then block itself completely, and that needs further rules.
 3. **People still walk along the middle of the street** (S3). It changes ADR-038, which promised pavements for this phase.
 4. **The bus has its own lane, car parks are never full, and taxis come later** (S4, S5).
@@ -306,7 +306,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | --- | --- | --- |
 | **1 Streets for cars** | §4.1. The remembered drive times in `mobility`, as a module of their own beside `route.ts`. ADR-040, the roadmap (§3 and §9), and a note in `MOBILITY_SYSTEM.md` §6 and `WORLD_GENERATION.md` | Streets are right for 100 seeds of each character, and each refusal of §4.1 has a broken example. Drive times equal those of a plain search, on random networks and with equally fast ways. New golden world hashes, equal in Node and Chromium |
 | **2 Traffic** | §5.1, `traffic` in the pack, the tables and ports of `mobility`. Nobody has a car yet, so life in the city does not change | Tests with a few cars: alone, two at one crossing, 100 at one crossing, with companions, a car that stands somewhere else, a goal on the same street. Criteria 2 and 3 on random drives. Saving and loading in a jam |
-| **3 People drive** | §5.2 and §5.3, `cars` in the characters, cars on the map and on a person's page | Criteria 2, 4, 6 and 10 for a weekday in a city of each character, and all criteria of Phase 3 in towns with several seeds. **Once, outside the test suite: a week in a city of each character with three seeds.** It checks criteria 1 to 4 and 6, and all of Phase 3, above all that no small child is alone A driver who walks to lunch and comes home with the car. A look at the page at 08:15 and 17:05 |
+| **3 People drive** | §5.2 and §5.3, `cars` in the characters, cars on the map and on a person's page | Criteria 2, 4, 6 and 10 for a weekday in a city of each character, and all criteria of Phase 3 in towns with several seeds. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The four weeks check criteria 1 to 4 and 6, and all of Phase 3, above all that no small child is alone. A driver who walks to lunch and comes home with the car. A look at the page at 08:15 and 17:05 |
 | **4 The week** | The test of the week with cars, the benches for §7, and the report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** No. Each step needs the one before.
