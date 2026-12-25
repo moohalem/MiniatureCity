@@ -1,7 +1,8 @@
 # Phase 3 report: families, friends and free time
 
 **Status:** all six steps are built, and every criterion of the plan is met, criterion 11 for the generated cities only partly (§4). All speed limits hold on the owner's M1 Pro,
-and the page holds 600× in Safari (§6). The phase is ready for the final review by the owner and ChatGPT. No work on Phase 4 code has started.
+and the page holds 600× in Safari (§6). **The owner accepted the phase on 2026-12-25, with the exceptions in §13,** after ChatGPT's
+[review](https://github.com/moohalem/MiniatureCity/pull/70#issuecomment-8069162318). No work on Phase 4 code has started.
 
 Steps are called "Phase 3 step 1" to "step 6" here. Each was one pull request: #64, #65, #66, #68, #69 and #70.
 "Container" is a shared cloud machine (Intel Xeon at 2.80 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -212,7 +213,8 @@ All are corrections of a rule in §5 of the plan, which the Builder may make. No
 
 ## 13. What the owner and ChatGPT should judge
 
-This report is also the audit of Phase 3, so there is no second document. Its pull request stays open until the owner has accepted the phase. The proposal is to accept it with these points:
+This report is also the audit of Phase 3, so there is no second document. The owner accepted Phase 3 on 2026-12-25 with these points as exceptions
+("Accept Phase 3 with its documented exceptions?"). They are accepted, not fulfilled. The 600× in Safari is one more: the owner saw it, and there is no recording.
 
 1. **Retired people have no money for food after 20 to 22 weeks,** and rarely a family has none (§8). Nobody dies or gets stuck. The proposal is to cure it in Phase 8, the economy, because it needs an income for
    retired people. The first 8 weeks, which the plan asks for, are fine.
@@ -223,4 +225,4 @@ This report is also the audit of Phase 3, so there is no second document. Its pu
 5. **The corrections of rules** (§7). The Builder and the Reviewer hold that none changes the architecture, the scope or a limit.
 6. **Does the city feel alive?** Only a person can judge that. On the page, choose a city, enter a person number, and follow a family for a day (§1).
 
-No Phase 4 code starts before the owner's explicit yes.
+For Phase 4, ChatGPT asks that delays in traffic are considered in the rules that keep small children from being alone. No Phase 4 code starts before the owner's explicit yes.
