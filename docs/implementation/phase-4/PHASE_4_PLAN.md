@@ -1,9 +1,9 @@
 # Phase 4 plan: cars and rush hour
 
-**Status:** draft. It is checked against steps 1 to 5 of Phase 3. It waits for step 6, and then for the owner's and ChatGPT's review. No code of Phase 4
+**Status:** draft. It is checked against all six steps of Phase 3. It waits for the numbers of the owner's M1 Pro (§7), and then for the owner's and ChatGPT's review. No code of Phase 4
 starts before the owner has said yes to this plan and has accepted Phase 3.
 
-**Written against** the code of Phase 3 with its steps 1 to 5.
+**Written against** the code of Phase 3 with all six steps, and [its report](../PHASE_3_REPORT.md).
 
 **Goal.** Today, everybody walks or takes the one bus, and the streets are empty lines. After Phase 4, people drive cars to work, to school
 and home. When many of them leave at the same time, the crossings are too narrow, and there is a traffic jam. Nobody tells the city when
@@ -11,7 +11,8 @@ rush hour is: it comes from the times at which people start and end work.
 
 **How sure is this?** I built a throwaway version of the whole phase, first on my trial of Phase 3 and then again on the real code of Phase 3, step 5. On the real code, 10,000 people lived for
 a week in each of the three cities with twelve seeds, that is 36 weeks, and for four weeks in one city of each character. 1,000 people lived for eight weeks in six towns. Numbers marked *trial* come from there, measured in the
-cloud container. None of that code is used.
+cloud container. None of that code is used. On the finished code of step 6, I ran nine of the weeks and the four weeks of each character once more: nothing broke, and the picture is the same.
+The tables here and in §7 are from there.
 
 | What a phase plan must have | Where |
 | --- | --- |
@@ -40,11 +41,11 @@ cloud container. None of that code is used.
 | | `grid-city` | `old-town` | `garden-suburb` |
 | --- | --- | --- | --- |
 | Cars | 1,964 | 1,546 | 2,792 |
-| Drives on an average day | 3,242 | 2,426 | 5,271 |
+| Drives on an average day | 3,291 | 2,468 | 5,324 |
 | Most cars on the road at once, always shortly after 17:00 | 691 | 519 | 967 |
-| **Morning:** average waiting on a drive that starts between 08:00 and 09:00 | 149 s | 7 s | 159 s |
-| **Evening:** the same between 17:00 and 18:00 | 448 s | 171 s | 385 s |
-| Longest waiting on one drive | 18 min | 8 min | 20 min |
+| **Morning:** average waiting on a drive that starts between 08:00 and 09:00 | 147 s | 8 s | 157 s |
+| **Evening:** the same between 17:00 and 18:00 | 448 s | 172 s | 386 s |
+| Longest waiting on one drive | 18 min | 9 min | 20 min |
 
 **What to look for on the map.** In the morning, many cars are on the way. In a grid city and a garden suburb the way to the offices jams, in an old town hardly at all,
 because it has fewer cars and more crossings. The big jam is in the evening, on the main street, where the offices are. A drive of four minutes then often takes ten. At noon, that street is empty.
@@ -197,13 +198,13 @@ lie on top of each other. This is only a picture, and changes nothing in the sim
 - **Plans at 03:00** use the time by car if somebody will drive: when to leave for work, for school with the children (`take`), to fetch them (`fetch`), and for an outing (`out`). A parent who fetches from
   work counts with the car only if they drove to work. The time is that for empty streets, so a jam can make people late.
 - **The rules that keep a small child from being alone** (`isBackFor` and `goOut` in `citizens`) keep counting with the time on foot, which is at least five minutes longer than the drive.
-- **One gap closes, if Phase 3 has not closed it:** while a small child is out with one parent, the other one at home may go shopping only if they are back before the first one has to leave again. *Trial: without
-  this, one child was alone at home for about 15 minutes in one of the first ten city weeks. With it, none in 36 weeks, and nobody was hungrier. It can happen without cars too, only more rarely.*
+- The gap that the trial found is closed in Phase 3 (step 5): nobody goes shopping while a child is out with the other parent, unless they are back before that one leaves again.
+  *Trial: no small child was alone at home in any of the weeks after that.*
 - Choosing a café, a shop or a place for an outing does not change: people look at the 12 nearest ones on foot.
 
 ## 6. Dependencies
 
-**Needs from Phase 3:** journeys with companions (step 4), the rules for parents (steps 1 and 4), outings (steps 2 and 5), and the test of the week (step 6). **Checked against steps 1 to 5:**
+**Needs from Phase 3:** journeys with companions (step 4), the rules for parents (steps 1 and 4), outings (steps 2 and 5), and the test of the week (step 6). **Checked against the code of all six:**
 
 | What this plan needs | In the code of Phase 3 |
 | --- | --- |
@@ -212,8 +213,10 @@ lie on top of each other. This is only a picture, and changes nothing in the sim
 | One place in `citizens` decides how somebody travels | Yes, `setOff`. The choice of §5.3 goes there |
 | All times for leaving are set at 03:00 | Yes, in `plan`, `planSchool` and `planOuting` |
 | Families with small children choose their jobs first | Yes. Drivers among them choose from all businesses that suit both parents |
+| A test that watches 10,000 people for a week | Yes, `week.test.ts`, a run of its own in CI. Step 4 adds the cars to it |
+| Room for more decisions in `citizens` | **No.** `citizens.ts` has almost 800 lines, and the report of Phase 3 asks to divide it first. Step 3 begins with that, and life in the city does not change by it |
 
-Still to come: step 6, with the test of the week and the numbers of the M1 Pro.
+Still to come: the numbers of the M1 Pro.
 
 **For later phases:**
 
@@ -230,16 +233,20 @@ Nothing is built in advance for these phases.
 All on the owner's M1 Pro, in a fresh process for each city, for all three characters with seed 1, as in Phase 3. **None gets weaker.** The roadmap allows 25 s for a day
 in Phase 4; the 10 s of Phase 3 stay.
 
-| 10,000 people with cars | Limit | *Trial, container* |
-| --- | --- | --- |
-| Creating the run | 10 s | not measured again, 0.7 to 0.8 s in the first trial |
-| One day, on average over the week | 10 s | 2.6 to 2.7 s with cars, and 1.8 to 2.1 s without |
-| Saving / loading | 1 s / 2 s | not tried |
-| Memory after a week | 250 MB | not measured. New: 4 MB at most for drive times |
-| One wake-up of a person with its decision, 95% of all | 0.04 ms | 0.035 to 0.039 ms with cars, and 0.030 to 0.031 ms without |
-| Planning the day at 03:00, 95% of all | 0.05 ms | 0.035 to 0.038 ms with cars, and 0.024 to 0.033 ms without |
-| Safari at 600× | at least 570× | not tried. The busiest hour is still the one after 07:00. It took 0.32 s with cars, and 0.29 s in a city without |
-| **New (MO-7):** asking for a drive, 95% of all | 2 ms | not measured alone |
+| 10,000 people with cars | Limit | Phase 3, without cars, container | *Trial: what cars change* |
+| --- | --- | --- | --- |
+| Creating the run | 10 s | 1.3 to 1.4 s | not measured |
+| One day, on average over the week | 10 s | 2.5 to 2.6 s | 8 to 14% longer |
+| Saving / loading | 1 s / 2 s | 0.06 s / 0.14 to 0.18 s | not tried |
+| Memory after a week | 250 MB | 64 to 93 MB | not measured. New: 4 MB at most for drive times |
+| **One wake-up of a person with its decision, 95% of all** | 0.04 ms | **0.048 to 0.050 ms, above the limit here** | up to 6% longer |
+| **Planning the day at 03:00, 95% of all** | 0.05 ms | 0.037 to **0.052 ms, above the limit here** | up to 11% longer |
+| Safari at 600× | at least 570× | not Safari, but Chromium: 600×, with one dip to 553× at 03:00 | not tried. The hour after 07:00 takes up to 11% longer, and the one after 03:00 up to 31%, each measured once |
+| **New (MO-7):** asking for a drive, 95% of all | 2 ms | | not measured alone |
+
+**The two bold lines are the tight ones.** They are above their limit in the container already without cars, and only the M1 Pro decides. It needed about half the time of the container in Phase 2.
+If that holds, a wake-up with cars takes less than 0.03 ms there. *Its column is empty in the report of Phase 3 until the owner has run it, and this section is checked again then.*
+The dip at 03:00 is the one to watch in Safari, because then all people plan their day at once.
 
 Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car again and again without remembering anything, so the real code probably needs less. Drawing up to about 1,000 more dots is the only new work for the page.
 
@@ -251,7 +258,7 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 
 | Risk | Answer |
 | --- | --- |
-| Phase 3 ends differently from its plan | The check of §6 before the owner's review. The rules of §5 use only what its plan promises |
+| The M1 Pro is slower than expected, and a wake-up of a person is near its limit before there are cars | Its numbers come before the owner's review of this plan (§7). Step 3 measures the wake-up once in the container, before and after. A limit that is missed goes to the owner |
 | **Phase 6 cannot simply add the close-up model on top.** Lines of cars are longer than their streets, and traffic lights let cars through in another rhythm than one every three seconds | Phase 6 first changes the events: streets with limited room, and crossings with lights. The jams will change with that. It is work that this plan moves and does not save, so Phase 6 grows (§10). Phase 5 does not need it |
 | Whether the M1 Pro can calculate 1,000 cars close up is known two phases later | Phase 6 starts with a short trial of exactly that, before its plan |
 | Jams grow until many come too late | The share of cars is a number in the data pack, and §9 has a limit. *Trial: with a car in every household of the grid city, a drive between 08:00 and 09:00 waits 10 minutes on average, and almost 10% of all workers come more than 15 minutes late. With every second household it is 1.0%, and 0.9% without cars* |
@@ -266,7 +273,7 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 
 | # | Criterion | Roadmap |
 | --- | --- | --- |
-| 1 | The week runs without a broken invariant, and all criteria of Phase 3 still hold. *Trial: at least 99.5% of the small children were at school in time in each of 36 weeks, and all were there at 11:00* | A4-1 |
+| 1 | The week runs without a broken invariant, and all criteria of Phase 3 still hold. *Trial: at least 99.5% of the small children were at school in time in each of 36 weeks, and 99.4% in each of three runs of four weeks. All were there at 11:00* | A4-1 |
 | 2 | Every car is always in exactly one place: at a building, or on the road with its driver in it. Every drive ends where it should. At 03:00, every car is at home | A4-1 (MO-1, MO-3) |
 | 3 | At a crossing, there are always at least three seconds between two cars, and nobody is overtaken by somebody who came later | |
 | 4 | **Rush hour comes by itself.** On Tuesday, at least 2.5 times as many cars leave between 08:00 and 09:00 as between 12:00 and 13:00, and as between 03:00 and 04:00. Nothing in `mobility` depends on the time of day, except the bus. *Trial: at least 24 times as many as at noon in all 36 weeks, and none between 03:00 and 04:00* | A4-3 |
@@ -306,7 +313,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | --- | --- | --- |
 | **1 Streets for cars** | §4.1. The remembered drive times in `mobility`, as a module of their own beside `route.ts`. ADR-040, the roadmap (§3 and §9), and a note in `MOBILITY_SYSTEM.md` §6 and `WORLD_GENERATION.md` | Streets are right for 100 seeds of each character, and each refusal of §4.1 has a broken example. Drive times equal those of a plain search, on random networks and with equally fast ways. New golden world hashes, equal in Node and Chromium |
 | **2 Traffic** | §5.1, `traffic` in the pack, the tables and ports of `mobility`. Nobody has a car yet, so life in the city does not change | Tests with a few cars: alone, two at one crossing, 100 at one crossing, with companions, a car that stands somewhere else, a goal on the same street. Criteria 2 and 3 on random drives. Saving and loading in a jam |
-| **3 People drive** | §5.2 and §5.3, `cars` in the characters, cars on the map and on a person's page | Criteria 2, 4, 6 and 10 for a weekday in a city of each character, and all criteria of Phase 3 in towns with several seeds. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The four weeks check criteria 1 to 4 and 6, and all of Phase 3, above all that no small child is alone. A driver who walks to lunch and comes home with the car. A look at the page at 08:15 and 17:05 |
+| **3 People drive** | First, `citizens.ts` is divided, with the same hashes as before. Then §5.2 and §5.3, `cars` in the characters, cars on the map and on a person's page | Criteria 2, 4, 6 and 10 for a weekday in a city of each character, and all criteria of Phase 3 in towns with several seeds. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The four weeks check criteria 1 to 4 and 6, and all of Phase 3, above all that no small child is alone. A driver who walks to lunch and comes home with the car. A look at the page at 08:15 and 17:05 |
 | **4 The week** | The test of the week with cars, the benches for §7, and the report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** No. Each step needs the one before.
