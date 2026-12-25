@@ -28,6 +28,7 @@ Things to know:
 - **Payday** is Friday at 12:00. A business pays from its own balance, and the external account pays what is
   missing. The school and the offices sell nothing, so it pays all of theirs.
 - **Wages are net,** because Phase 1 has no tax, rent or bills.
+- **A price of 0** means free: there is nothing to purchase.
 - **The reserve** limits only `discretionaryBudget`. A purchase may use the whole balance.
 - **This domain does not check** that the customer is in the shop. Facilities have already let them in.
 

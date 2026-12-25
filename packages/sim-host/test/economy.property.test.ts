@@ -12,6 +12,8 @@ const pack = editedCore(({ facilityTypes }) => {
   }
 });
 const { prices, wages, reserve } = pack.sections.economy;
+/** What is free is not bought. */
+const PAID = Object.keys(prices).filter((activity) => prices[activity]! > 0);
 const FACILITIES = pack.sections.district.facilities;
 const BUSINESSES = ['school', 'grocery-a', 'cafe'].map((id) => placeIn(pack, id));
 const CITIZENS = 8;
@@ -22,7 +24,7 @@ const at = fc.constantFrom(...BUSINESSES);
 const op: fc.Arbitrary<Op> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ k: fc.constant('open' as const), savings: fc.nat({ max: 20_000 }) }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('hire' as const), citizen: fc.nat({ max: CITIZENS - 1 }), household, at }) },
-  { weight: 5, arbitrary: fc.record({ k: fc.constant('buy' as const), household, at, activity: fc.constantFrom(...Object.keys(prices)) }) },
+  { weight: 5, arbitrary: fc.record({ k: fc.constant('buy' as const), household, at, activity: fc.constantFrom(...PAID) }) },
 );
 
 /** The rules again, on plain arrays. */

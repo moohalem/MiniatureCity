@@ -11,8 +11,8 @@ const amount = z.int().min(1);
 export const economySchema = z.strictObject({
   /** What a household keeps back when it decides how much it can spend freely. */
   reserve: z.int().min(0),
-  /** Per visit, by activity. */
-  prices: z.record(name, amount),
+  /** Per visit, by activity. 0 for what is free. */
+  prices: z.record(name, z.int().min(0)),
   /** Per week, by facility type. Net: Phase 1 has no tax, rent or bills. */
   wages: z.record(name, amount),
 });

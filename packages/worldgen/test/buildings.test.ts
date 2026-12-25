@@ -1,4 +1,4 @@
-/** The buildings and the bus route of generated cities (PR_5_PLAN.md §2 and §4, test 1). */
+/** The buildings and the bus route of generated cities (PR_5_PLAN.md of Phase 2, §2 and §4, test 1), with the pools and parks of Phase 3. */
 import { readFileSync } from 'node:fs';
 import { unwrap } from '@cityscape/kernel';
 import { CAPACITY_ROLES, type CapacityRole, type WorldView } from '@cityscape/world';
@@ -14,13 +14,15 @@ const types = sectionsOf('core')['facilityTypes'] as (FacilityTypeCapacity & { r
 const RULES = { buildings, types };
 const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `${character.id} ${size.id}`, character, size })));
 
-/** The numbers of PR_5_PLAN §2 for 1,000 people: buildings, and the capacity of each for its main purpose. */
+/** The numbers of PR_5_PLAN §2 and of PHASE_3_PLAN §4.1 for 1,000 people: buildings, and the capacity of each for its main purpose. */
 const PER_THOUSAND: Readonly<Record<string, readonly [count: number, role: CapacityRole, capacity: number]>> = {
   school: [1, 'student', 400],
   office: [5, 'staff', 76],
   grocery: [4, 'visitor', 125],
   'general-store': [5, 'visitor', 30],
   cafe: [5, 'visitor', 40],
+  'swimming-pool': [1, 'visitor', 120],
+  park: [4, 'visitor', 60],
 };
 /** Apartments and houses. For 1,000 people in a grid city: 80% of 1,400 beds in blocks of 16, and the rest in houses of 5. */
 const HOMES: Readonly<Record<string, readonly [number, number]>> = {
@@ -31,16 +33,17 @@ const HOMES: Readonly<Record<string, readonly [number, number]>> = {
   'garden-suburb town': [18, 223],
   'garden-suburb city': [175, 2240],
 };
-/** The businesses on the main street: offices, groceries, general stores and cafés. */
+/** The businesses on the main street: offices, groceries, general stores, cafés and pools. */
 const ON_MAIN: Readonly<Record<string, readonly number[]>> = {
-  'grid-city town': [3, 2, 3, 3],
-  'grid-city city': [30, 24, 30, 30],
-  'old-town town': [2, 1, 2, 2],
-  'old-town city': [15, 12, 15, 15],
-  'garden-suburb town': [3, 2, 3, 3],
-  'garden-suburb city': [30, 24, 30, 30],
+  'grid-city town': [3, 2, 3, 3, 1],
+  'grid-city city': [30, 24, 30, 30, 6],
+  'old-town town': [2, 1, 2, 2, 0],
+  'old-town city': [15, 12, 15, 15, 3],
+  'garden-suburb town': [3, 2, 3, 3, 1],
+  'garden-suburb city': [30, 24, 30, 30, 6],
 };
-const BUSINESSES = ['office', 'grocery', 'general-store', 'cafe'];
+const BUSINESSES = ['office', 'grocery', 'general-store', 'cafe', 'swimming-pool'];
+const OTHERS = ['school', 'park'];
 
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 const typeOf = (world: WorldView, f: number): string => types[world.facilityType(f)]!.id;
@@ -64,28 +67,28 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
     const thousands = size.people / 1000;
     const [apartments, houses] = HOMES[name]!;
     const onMain = ON_MAIN[name]!;
-    const wantedCounts = [...BUSINESSES, 'school'].map((id) => PER_THOUSAND[id]![0] * thousands).concat(apartments, houses);
+    const wantedCounts = [...BUSINESSES, ...OTHERS].map((id) => PER_THOUSAND[id]![0] * thousands).concat(apartments, houses);
     // Looking for the lots takes long in a city, so there only one seed in 20 does it.
     const withLots = size.people > 1000 ? 20 : 1;
     for (let seed = 0; seed < 100; seed++) {
       const world = unwrap(generateCity(character, size, RULES, seed));
       const all = upTo(world.facilityCount);
       const ids = all.map((f) => typeOf(world, f));
-      const counts = [...BUSINESSES, 'school', 'apartments', 'house'].map((id) => ids.filter((other) => other === id).length);
+      const counts = [...BUSINESSES, ...OTHERS, 'apartments', 'house'].map((id) => ids.filter((other) => other === id).length);
       expect(counts).toEqual(wantedCounts);
 
       const route = new Set(upTo(world.routePointCount).map((i) => `${world.routeX(i)},${world.routeY(i)}`));
       const isOnMain = all.map((f) => route.has(`${world.nodeX(world.entrance(f, 0))},${world.nodeY(world.entrance(f, 0))}`));
       expect(BUSINESSES.map((id) => all.filter((f) => ids[f] === id && isOnMain[f]).length)).toEqual(onMain);
-      expect(all.filter((f) => ids[f] === 'school' && isOnMain[f])).toEqual([]);
+      expect(all.filter((f) => OTHERS.includes(ids[f]!) && isOnMain[f])).toEqual([]);
       // The order in which they are placed.
       const mains = onMain.reduce((a, b) => a + b);
       const offMain = BUSINESSES.flatMap((id, i) => Array.from({ length: PER_THOUSAND[id]![0] * thousands - onMain[i]! }, () => id));
       expect(isOnMain.slice(0, mains)).not.toContain(false);
-      expect(ids.slice(mains)).toEqual([...offMain, ...Array.from({ length: thousands }, () => 'school'), ...Array.from({ length: apartments }, () => 'apartments'), ...Array.from({ length: houses }, () => 'house')]);
+      expect(ids.slice(mains)).toEqual([...offMain, ...OTHERS.flatMap((id) => Array.from({ length: PER_THOUSAND[id]![0] * thousands }, () => id)), ...Array.from({ length: apartments }, () => 'apartments'), ...Array.from({ length: houses }, () => 'house')]);
 
       const m = measureCity(world, types);
-      expect(m).toMatchObject({ buildings: all.length, beds: 16 * apartments + 5 * houses, apartmentBeds: 16 * apartments, businesses: 19 * thousands, mainStreetBusinesses: mains });
+      expect(m).toMatchObject({ buildings: all.length, beds: 16 * apartments + 5 * houses, apartmentBeds: 16 * apartments, businesses: 20 * thousands, mainStreetBusinesses: mains });
       expect(m.beds).toBeGreaterThanOrEqual(1.4 * size.people);
       expect(m.beds).toBeLessThan(1.4 * size.people + 5);
 
@@ -137,7 +140,7 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
     expect(Math.max(...distances)).toBeLessThan(mains / perMetre / 2 + 150);
     const orderOf = (world: WorldView): number[] => upTo(mains).map((f) => world.facilityType(f));
     expect(orderOf(one)).not.toEqual(orderOf(two));
-    const homes = (world: WorldView): number[] => upTo(world.facilityCount).slice(20 * (size.people / 1000)).map((f) => world.entrance(f, 0));
+    const homes = (world: WorldView): number[] => upTo(world.facilityCount).slice(25 * (size.people / 1000)).map((f) => world.entrance(f, 0));
     expect(homes(one)).not.toEqual(homes(two));
   });
 
@@ -171,8 +174,8 @@ describe('what does not fit is refused', () => {
   const problems = (rules: Partial<typeof RULES>, people = 1000): unknown => generateCity(grid!, { ...town!, people }, { ...RULES, ...rules }, 1);
 
   it('too many buildings for the lots, on the main street and elsewhere', () => {
-    expect(problems({}, 6000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 56 on the main street, but 68 buildings belong there' }] });
-    expect(problems({}, 4000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 392, which is not enough for 584 buildings' }] });
+    expect(problems({}, 6000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 56 on the main street, but 72 buildings belong there' }] });
+    expect(problems({}, 4000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 392, which is not enough for 604 buildings' }] });
   });
 
   it('a facility type that the core pack does not have', () => {
@@ -180,8 +183,8 @@ describe('what does not fit is refused', () => {
   });
 
   it('while the last lot can be used', () => {
-    // 392 lots: 20 for businesses and the school, and homes on all others.
-    const beds = 372 * 5;
+    // 392 lots: 25 for businesses, the school and parks, and homes on all others.
+    const beds = 367 * 5;
     const only = { ...grid!, apartments: 0 };
     const make = (more: number) => generateCity(only, town!, { ...RULES, buildings: { ...buildings, beds: beds + more } }, 1);
     expect(unwrap(make(0)).facilityCount).toBe(392);

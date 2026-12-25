@@ -13,7 +13,7 @@ import { msOfDay } from './people-support.js';
 const SLOW = 180_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 /** The state after Monday, with seed 1. A PR that changes it on purpose says so. */
-const TOWNS = [['grid-city', '4f771e98'], ['old-town', 'bb25b67d'], ['garden-suburb', 'ca47562f']] as const;
+const TOWNS = [['grid-city', 'a632b183'], ['old-town', '5ae08913'], ['garden-suburb', 'dd1d6d61']] as const;
 
 const run = (character: string) => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character, size: 'town' });
 const start = (character: string, more: SimulationOptions = {}): Simulation => {
@@ -57,8 +57,7 @@ describe.each(TOWNS)('a Monday in the town of a %s', (character, golden) => {
       }
       sim.advanceTo(simTime(hour * HOUR));
       const all = people(sim);
-      // Who starts late today also gets up later, and is hungry then. Phase 3 step 2 makes people less hungry at night, and the limit 1%.
-      expect(all.filter(({ activity, hunger }) => activity !== 'sleep' && hunger < 10).length).toBeLessThanOrEqual(20);
+      expect(all.filter(({ activity, hunger }) => activity !== 'sleep' && hunger < 10).length).toBeLessThanOrEqual(all.length / 100);
       if (hour === 11) expect(all.filter(({ hours, duty, place }) => onDuty(hours, 0, 11 * HOUR) && place !== duty)).toEqual([]);
     }
     expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe(golden);
@@ -87,6 +86,8 @@ it.each(TOWNS)('a week in the town of a %s: every business opens on each of its 
   /** `day,facility` for each day on which it was open, and `day,citizen` for each day of work or school. */
   const [opened, present] = [new Set<string>(), new Set<string>()];
   const wasOpen = businesses.map(() => false);
+  let [duties, late] = [0, 0];
+  const starts = new Set(all.flatMap((p) => (p.hours ? [msOfDay(p.hours.hours[0]) / MINUTE + 5] : [])));
   for (let minute = 0; minute < 7 * 1440; minute++) {
     sim.advanceTo(simTime(minute * MINUTE));
     const day = Math.floor(minute / 1440);
@@ -101,8 +102,17 @@ it.each(TOWNS)('a week in the town of a %s: every business opens on each of its 
       if (!open && before && within) throw new Error(`facility ${f} closed early at minute ${minute}`);
     });
     if (minute % 30 === 0) for (const { c, activity } of people(sim)) if (activity === 'work' || activity === 'study') present.add(`${day},${c}`);
+    if (minute % 60 === 0) expect(people(sim).filter(({ activity, hunger }) => activity !== 'sleep' && hunger < 10).length).toBeLessThanOrEqual(all.length / 100);
+    // Five minutes after the start of a shift, everybody is there.
+    if (starts.has(minute % 1440)) {
+      const expected = people(sim).filter(({ hours: h }) => h?.days === kindOfDay(day) && msOfDay(h.hours[0]) + 5 * MINUTE === (minute % 1440) * MINUTE);
+      duties += expected.length;
+      late += expected.filter(({ place, duty }) => place !== duty).length;
+    }
   }
   const days = [0, 1, 2, 3, 4, 5, 6];
+  // People go out only if they are back in time.
+  expect(late).toBeLessThan(duties / 50);
   const expected = days.flatMap((day) => businesses.filter((f) => hours[world!.facilityType(f)]!.slice(day * 1440, (day + 1) * 1440).includes(true)).map((f) => `${day},${f}`));
   expect([...opened].sort()).toEqual(expected.sort());
   // Offices and schools are closed on the holiday, on day 3.

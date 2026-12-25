@@ -2,12 +2,13 @@
 
 L2 domain for people (PHASE_1_ARCHITECTURE.md §5.2, §6). When a run starts, every household gets a home and its
 savings, every student a school seat and every adult a job. Then they live: they plan the day at 03:00, go to work
-and school, eat when they are hungry, buy groceries, relax at home and sleep.
+and school, eat when they are hungry, buy groceries, go out in their free time, relax at home and sleep.
 
 | File | Contents |
 | --- | --- |
 | `households.ts` | The schema of the `households` section of `packs/core`: kinds of household, and how many of each |
 | `day.ts` | The schemas of `needs`, `activities` and `dayTemplates`, and the plan of a day |
+| `leisure.ts` | The schema of the `leisure` section, when an outing starts, and who is free for it |
 | `hunger.ts` | The level of a need at some time, and when it reaches a limit |
 | `choice.ts` | The schemas of `portions` and `choice`, and the choice of a place for a meal or groceries |
 | `ports.ts` | What others may ask: how many citizens there are, and how one of them is doing |
@@ -22,11 +23,17 @@ Things to know:
   a place without staff does not open.
 - **People work on the days of their shift.** Weekend shifts are also for holidays. A late shift does not change when they get up.
 - **Homes take turns:** each household moves into the next home, in world order, that has room for all of it.
-- **Nearest** is a straight line between the first entrances. Ties go to the lower facility index.
+- **Nearest,** for school and work, is a straight line between the first entrances. Ties go to the lower facility index.
 - **The people are not random:** the same pack gives the same people for every seed. Their daily plans depend on it.
 - **One wake-up each.** After every change, a citizen's only event is set to the first thing that happens next.
 - **Hunger is calculated, not updated.** The table holds its level at `since`, when the current activity began.
 - **`decide` is the only place** that says what comes next. It either starts an activity that lasts, or a journey.
+- **At most one outing a day,** planned at 03:00 with the plan of the day. The row of `outing` counts only while `out` is not 0.
+  Somebody who cannot set off in time, is not let in or cannot pay stays without one that day.
+- **A new activity for free time is only data:** `activities`, `leisure`, and a facility type that offers it, with its price.
+  The numbers of the activities follow their order in the pack.
+- **People choose among the 12 nearest places** of where they belong now, on foot. They go out to eat or shop only if they are
+  back before they have to leave again, and they eat before they leave for a park or a pool.
 - **They take the bus** if it is faster than walking the whole way. If it is full, they compare again from the stop.
   The activity is `walk` during the whole journey, also while they wait and ride.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own
@@ -34,5 +41,5 @@ Things to know:
 - **If somebody does not fit,** the run does not start, and the error names the household.
 - **Stored elsewhere:** jobs and money in `economy`, and who is inside a building in `facilities`.
 
-The tests with the real host are in `packages/sim-host/test`, in `citizens.test.ts`, `daily-life.test.ts` and
-`living-day.test.ts`, because a domain may not import `sim-host`.
+The tests with the real host are in `packages/sim-host/test`, in `citizens.test.ts`, `daily-life.test.ts`,
+`living-day.test.ts` and `free-time.test.ts`, because a domain may not import `sim-host`.

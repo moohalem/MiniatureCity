@@ -14,10 +14,11 @@ This document describes the whole 3.0 design. The first part of it runs since Ph
 - **Works:** households with homes, savings, school seats and jobs; one plan a day, at 03:00; hunger; eating at home or
   out, shopping and free time; the choice of a place by its score and keyed chance; the faster way there, on foot or by
   bus; reactions to closed and full places, and to full buses.
-- **Simpler than below:** hunger is the only need, and nobody goes out for fun. The plan has fixed obligations only. The
+- **Simpler than below:** hunger is the only need. The plan has fixed obligations and at most one outing. The
   score of a place is made of straight lines, not curves. What people do is a short list of activities instead of a state
   machine (§8). Everybody is simulated in the same detail.
-- **Since Phase 3:** jobs with shifts, holidays, and places that open when the first of their staff is inside.
+- **Since Phase 3:** jobs with shifts, holidays, and places that open when the first of their staff is inside. In their
+  free time, people go to a park, a swimming pool or a café. The activities for this are data.
 - **Not yet:** relationships, shared plans, preferences, children under 11, weather, events and learned habits.
 
 Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-034 in

@@ -21,7 +21,7 @@ it('refuses a save of Phase 1 and says why', async () => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
     ok: false,
-    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.8.0: people live by other rules now, so older runs cannot go on" },
+    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.9.0: people live by other rules now, so older runs cannot go on" },
   });
 });
 
@@ -78,13 +78,13 @@ describe('a generated city', () => {
     const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
     const sim = start(1, OLD_TOWN);
     const { measurements, footways, lots, facilities, route, stops } = queries['city.map'](sim, {}) as CityMap;
-    expect(facilities).toHaveLength(184);
+    expect(facilities).toHaveLength(189);
     expect(facilities.at(-1)!.type).toBe('house');
     // Nine blocks with four points each, there and back. The bus ends where it began.
     expect(route).toHaveLength(2 * 9 * 4 + 1);
     expect(stops).toHaveLength(5);
     expect(stops[4]).toEqual(stops[0]);
-    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 184, beds: 1403, apartmentBeds: 848, businesses: 19, mainStreetBusinesses: 7 });
+    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 189, beds: 1403, apartmentBeds: 848, businesses: 20, mainStreetBusinesses: 7 });
     expect(lots.map((outline) => outline.length)).toEqual(lots.map(() => 4));
     expect(lots).toHaveLength(486);
     expect(lots[7]![1]).toEqual({ x: sim.world!.lotX(7, 1), y: sim.world!.lotY(7, 1) });

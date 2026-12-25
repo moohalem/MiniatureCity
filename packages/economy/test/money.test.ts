@@ -13,12 +13,16 @@ const problems = (data: unknown): string[] => {
 describe('economySchema', () => {
   it('accepts whole cents up to the largest exact integer, and converts nothing', () => {
     expect(economySchema.parse(good)).toEqual(good);
-    expect(problems({ reserve: MAX, prices: { eat: MAX }, wages: {} })).toEqual([]);
+    expect(problems({ reserve: MAX, prices: { eat: MAX, stroll: 0 }, wages: {} })).toEqual([]);
   });
 
-  it.each([0, -1, 1.5, MAX + 1, Number.NaN, '100'])('refuses %s as a price or a wage', (cents) => {
+  it.each([-1, 1.5, MAX + 1, Number.NaN, '100'])('refuses %s as a price or a wage', (cents) => {
     expect(problems({ ...good, prices: { shop: cents } })).toEqual(['prices.shop']);
     expect(problems({ ...good, wages: { cafe: cents } })).toEqual(['wages.cafe']);
+  });
+
+  it('refuses 0 as a wage', () => {
+    expect(problems({ ...good, wages: { cafe: 0 } })).toEqual(['wages.cafe']);
   });
 
   it.each([-1, 0.5, MAX + 1])('refuses %s as the reserve', (reserve) => {

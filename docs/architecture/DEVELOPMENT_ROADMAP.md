@@ -136,9 +136,10 @@ street-generation algorithms, the city sizes and the exact changes to `world`.
 
 ### Phase 3 — Citizens and facilities complete
 
-**Scope.** What the Phase 1 slice left out: social ties and commitments (escort, household outing,
-meetup; ADR-028, `CITIZEN_SYSTEM.md` §12), children under 11, all facility capabilities with staffed
-opening and queues, holidays and the calendar.
+**Scope.** What the Phase 1 slice left out: friends and shared plans in a simple form (the way to school, family
+outings, friends who meet; ADR-039), children under 11, staffed opening, shifts and queues, holidays and the
+calendar, and the facilities that people need in their daily life: parks and swimming pools are new. The other
+capabilities come with the phase that uses them ([PHASE_3_PLAN.md](../implementation/phase-3/PHASE_3_PLAN.md) §3).
 
 **Acceptance.**
 - A3-1 7 simulated days (10k, canonical): CS-2, CS-4, CS-6; occupancy conservation zero errors.
@@ -246,7 +247,7 @@ closures, policies), bicycles/trams, long-term targets (50k).
 | M0 | Phase 0 done | Headless deterministic toy sim; worker clock in browser |
 | M1 | Phase 1 | A district of about 100 citizens living their week on the 2D debug map, with an inspector |
 | M2 | Phase 2 | Cities with different characters, generated from a seed and lived in; 10k citizens headless |
-| M3 | Phase 3 | Families, escorts and shared plans; every facility type at work |
+| M3 | Phase 3 | Families, escorts and shared plans; every facility type of daily life at work |
 | M4 | Phase 4 | Cars and pedestrians commuting; rush hour emerges; follow a citizen |
 | M5 | Phase 5 | Multimodal commutes with buses and trains; crowding |
 | M6 | Phase 6 | Visual parity with V2 on V3 architecture (6a earlier: a generated city rendered statically) |

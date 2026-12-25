@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "cities", "version": "0.3.0", "title": "Generated cities" },
+  "manifest": { "format": 1, "id": "cities", "version": "0.4.0", "title": "Generated cities" },
   "sections": {
     "characters": [
       {"id": "grid-city", "pattern": "grid", "block": [100, 100], "fourWay": 90, "apartments": 80, "mainStreet": 60},
@@ -16,9 +16,11 @@
         {"type": "office", "count": 5, "times": 4},
         {"type": "grocery", "count": 4, "times": 5},
         {"type": "general-store", "count": 5, "times": 2},
-        {"type": "cafe", "count": 5, "times": 2}
+        {"type": "cafe", "count": 5, "times": 2},
+        {"type": "swimming-pool", "count": 1, "times": 2}
       ],
-      "schools": [{"type": "school", "count": 1, "times": 10}]
+      "schools": [{"type": "school", "count": 1, "times": 10}],
+      "parks": [{"type": "park", "count": 4, "times": 1}]
     }
   }
 }

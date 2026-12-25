@@ -9,7 +9,7 @@ export type PurchaseResult = 'paid' | 'insufficientFunds';
  */
 export type EconomyPorts = {
   read: {
-    /** What one visit for `activity` costs, wherever it is offered. */
+    /** What one visit for `activity` costs, wherever it is offered. 0 if it is free: then there is nothing to purchase. */
     price(activity: string): number;
     balance(household: number): number;
     /** What the household can spend freely: its balance above the reserve, never below 0. */

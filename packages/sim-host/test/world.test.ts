@@ -37,7 +37,7 @@ describe('the core district', () => {
 
   it('has the buildings of the plan', () => {
     const counts = facilityTypes.map((t, type) => [t.id, facilities.filter((f) => world.facilityType(f) === type).length]);
-    expect(Object.fromEntries(counts)).toEqual({ apartments: 6, house: 6, school: 1, office: 2, grocery: 2, 'general-store': 1, cafe: 1 });
+    expect(Object.fromEntries(counts)).toEqual({ apartments: 6, house: 6, school: 1, office: 2, grocery: 2, 'general-store': 1, cafe: 1, park: 0, 'swimming-pool': 0 });
   });
 
   it('has room for the people of the plan', () => {

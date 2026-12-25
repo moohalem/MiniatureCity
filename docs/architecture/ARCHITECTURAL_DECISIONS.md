@@ -23,7 +23,7 @@ a new ADR that references it.
 | 014 | Unified multimodal mobility: one Journey/Leg model, one owner | Proposed |
 | 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed |
 | 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed |
-| 017 | Facility capability model | Proposed |
+| 017 | Facility capability model | Proposed; until Phase 3, facility types are data (Phase 1 amendment, ADR-039) |
 | 018 | City events as entities that act through impositions | Proposed |
 | 019 | General planar road graph from day one | Proposed |
 | 020 | Semantic-first world generation; visuals derived | Proposed |
@@ -34,7 +34,7 @@ a new ADR that references it.
 | 025 | Data packs in JSON with runtime schemas | Proposed |
 | 026 | Testing strategy and tools | Proposed |
 | 027 | One simulation thread; parallelism only for pure queries | Proposed |
-| 028 | Shared plans as owned commitments | Proposed |
+| 028 | Shared plans as owned commitments | Proposed; in Phase 3, ADR-039 applies |
 | 029 | Economy as a double-entry domain with no outgoing domain dependencies | Proposed |
 | [030](../implementation/phase-1/PHASE_1_DECISIONS.md) | Phase 1 is a living-district vertical slice | Accepted (2026-12-24) |
 | [031](../implementation/phase-1/PHASE_1_DECISIONS.md) | World source: one authored district, deterministic builder, regenerate-and-verify | Accepted (2026-12-24) |
@@ -45,6 +45,7 @@ a new ADR that references it.
 | [036](../implementation/phase-1/PHASE_1_DECISIONS.md) | Simulation-to-client contract for Phase 1 | Accepted (2026-12-24) |
 | [037](../implementation/phase-1/PHASE_1_DECISIONS.md) | Economy core is part of Phase 1 | Accepted (2026-12-24) |
 | 038 | Generated cities: a bent chessboard, identified by the config | Accepted (2026-12-25) |
+| 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -472,3 +473,28 @@ versions that make the same city would differ).
 
 **Consequences.** Every city has a square outline and one pattern. Saves of generated cities end with a generator
 version; saves of the authored district are not affected.
+
+## ADR-039 Simple shared plans, buildings as data, and friendships that do not change yet
+
+**Status.** Accepted by the owner on 2026-12-25 (#62). Implemented in Phase 3. It replaces ADR-028 for this phase, and
+extends the Phase 1 amendment of ADR-017 to Phase 3.
+
+**Context.** ADR-028 gives shared plans invitations, answers, a smallest number of people, meeting points and bookings.
+ADR-017 makes every ability of a building a module of code. `CITIZEN_SYSTEM.md` §2.3 lets friendships grow and fade.
+Nothing in Phase 3 shows the difference between these and something much smaller.
+
+**Decision.** The details are in [PHASE_3_PLAN.md](../implementation/phase-3/PHASE_3_PLAN.md) §2.1, §4 and §5.
+- **S1, shared plans:** there are three fixed kinds: the way to school, a family outing, and friends who meet. Who comes is
+  settled at once, when the plan is made at 03:00. `citizens` has one row of the table `outing` for each person, which
+  is used again every day.
+- **S2, buildings stay data:** opening with staff and queues are the same for all types. A new type of building, also for a
+  new free-time activity, is only an addition to the data packs. The calendar is a list of holidays in the `core` pack,
+  and does not belong to an `environment` domain. Weather still belongs there.
+- **S3, friendships do not change in this phase:** they follow from the workplace, the school or the neighbourhood, and
+  are not saved. That they grow and fade stays the goal for a later phase.
+
+**Alternatives.** ADR-028 in full now (several times the work); a module for each ability (no building of this phase
+behaves in its own way); saved friendships that change (nothing depends on how strong they are).
+
+**Consequences.** Phase 7 can add what S1 leaves out if concerts need it. Until then, nobody can refuse, book or
+change a plan after 03:00.
