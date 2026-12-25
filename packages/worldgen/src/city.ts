@@ -3,7 +3,7 @@
  * streets run along the lines of the board, and each square is a block. A pattern says where the
  * points of the board are in the city; the rest is the same for all.
  */
-import { createRng, err, type Result, type Rng } from '@cityscape/kernel';
+import { createRng, dmath, err, type Result, type Rng } from '@cityscape/kernel';
 import { createWorld, type WorldIssue, type WorldView } from '@cityscape/world';
 import type { Character, CitySize } from './characters.js';
 import { checkStreets } from './checks.js';
@@ -29,6 +29,13 @@ type Place = (s: number, t: number) => Point;
 const VARIATION = 0.15;
 /** How far an organic city moves a crossing in each direction, as a part of the block. */
 const SHIFT = 0.3;
+/** The lengths of the waves that the lines of a curved city follow, in metres. */
+const [SHORTEST_WAVE, LONGEST_WAVE] = [700, 1100];
+/**
+ * How far these lines bend away from straight ones at most, in degrees: the streets from west to east,
+ * and the short cross streets. Together they leave 61° of a right angle.
+ */
+const [LONG_BEND, CROSS_BEND] = [22, 7];
 /** The cosine of the smallest angle between two streets: just above 60°, so that rounding cannot fail the check. */
 const SHARPEST = 0.4999;
 
@@ -38,8 +45,10 @@ export function generateCity(character: Character, size: CitySize, seed: number)
   const blocks = (block: number): number => Math.max(1, Math.floor(size.width / block + 0.5));
   const board: Board = { nx: blocks(character.block[0]), ny: blocks(character.block[1]) };
   const grid = gridPattern(board, character.block, rng);
-  const place = character.pattern === 'grid' ? grid : organicPattern(board, character.block, grid, rng);
-  const streets = removeStreets(board, character.fourWay / 100, rng);
+  let place = grid;
+  if (character.pattern === 'organic') place = organicPattern(board, character.block, grid, rng);
+  if (character.pattern === 'curved') place = curvedPattern(grid, rng);
+  const streets = removeStreets(board, character, rng);
   const world = createWorld({ ...network(board, streets, place), facilities: [] });
   if (!world.ok) return world;
   const issues = checkStreets(world.value);
@@ -99,6 +108,20 @@ function organicPattern({ nx, ny }: Board, [width, height]: Character['block'], 
   };
 }
 
+/** The grid with its lines bent: those from west to east follow one wave, and those from south to north another. */
+function curvedPattern(grid: Place, rng: Rng): Place {
+  const wave = (degrees: number): ((metres: number) => number) => {
+    const turn = (2 * Math.PI) / (SHORTEST_WAVE + (LONGEST_WAVE - SHORTEST_WAVE) * rng.next());
+    const [height, start] = [dmath.tan((degrees * Math.PI) / 180) / turn, 2 * Math.PI * rng.next()];
+    return (metres) => height * dmath.sin(turn * metres + start);
+  };
+  const [north, east] = [wave(LONG_BEND), wave(CROSS_BEND)];
+  return (s, t) => {
+    const { x, y } = grid(s, t);
+    return { x: x + east(y), y: y + north(x) };
+  };
+}
+
 const between = (a: Point, b: Point, part: number): Point => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
 
 /** The cosine of the angle at `at` between the directions to `a` and `b`. */
@@ -118,8 +141,9 @@ interface Street {
  * The streets of the board without those that are taken away, so that the share of four-way junctions
  * comes as near to `fourWay` as it can. The outer edge does not count, and always stays whole. A
  * junction loses one street at most, and so does a block, so nothing becomes a dead end or gets lost.
+ * In a curved city, the cross streets go first, so that the long curves carry on.
  */
-function removeStreets({ nx, ny }: Board, fourWay: number, rng: Rng): Street[] {
+function removeStreets({ nx, ny }: Board, { pattern, fourWay }: Character, rng: Rng): Street[] {
   const streets: Street[] = [];
   for (let j = 0; j <= ny; j++) {
     for (let i = 0; i <= nx; i++) {
@@ -134,7 +158,9 @@ function removeStreets({ nx, ny }: Board, fourWay: number, rng: Rng): Street[] {
     [order[k], order[other]] = [order[other]!, order[k]!];
   }
 
-  const wanted = fourWay * (nx - 1) * (ny - 1);
+  if (pattern === 'curved') order.sort((a, b) => Number(streets[a]!.east) - Number(streets[b]!.east));
+
+  const wanted = (fourWay / 100) * (nx - 1) * (ny - 1);
   let left = (nx - 1) * (ny - 1);
   const cutCrossing = Array.from({ length: (nx + 1) * (ny + 1) }, () => false);
   const cutBlock = Array.from({ length: nx * ny }, () => false);

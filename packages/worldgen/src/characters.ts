@@ -6,7 +6,7 @@ const metres = z.number().positive();
 
 const character = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'must be lower-case letters, digits and "-", starting with a letter'),
-  pattern: z.enum(['grid', 'organic']),
+  pattern: z.enum(['grid', 'organic', 'curved']),
   /** From west to east, and from south to north. */
   block: z.tuple([metres, metres]),
   /** The share of four-way junctions, in percent. */
