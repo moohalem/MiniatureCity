@@ -1,7 +1,7 @@
 # Phase 4 plan: cars and rush hour
 
-**Status:** ready for the owner's and ChatGPT's review. It is checked against all six steps of Phase 3 and its numbers from the owner's M1 Pro. No code of Phase 4
-starts before the owner has said yes to this plan and has accepted Phase 3.
+**Status:** approved by the owner on 2026-12-25 with the six points of §10, after the reviews of ChatGPT and the internal Reviewer. It is checked against the merged Phase 3, which the owner
+has accepted. The code starts with step 1.
 
 **Written against** the code of Phase 3 with all six steps, and [its report](../PHASE_3_REPORT.md).
 
@@ -283,7 +283,7 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 | 6 | At least 97% of all workers come to work at most 15 minutes after their shift starts. *Trial: at least 98.9% in each of 36 weeks* | A4-2 (CS-1) |
 | 7 | The three characters differ: the garden suburb has the most cars on the road at once, and the old town the fewest | |
 | 8 | The limits of §7 | A4-4, MO-7 |
-| 9 | The same choice gives the same state in Node and Chromium, and after saving and loading in the middle of a jam and of a walk to the car | |
+| 9 | The same choice gives the same state in Node and Chromium, for a day in a town with cars, because the district has none. The same holds after saving and loading in the middle of a jam and of a walk to the car | |
 | 10 | The district has no cars. People and the bus there do the same as at the end of Phase 3 | |
 | 11 | **No small child is alone because of a jam.** A test with fixed choices holds up the car of a parent who is out with a real line of cars at a crossing, so that they come later than even on foot, and after the time at which the other parent leaves for work. The child is never at home without a parent, the other parent leaves only when the first one is back, and the test fails without the rule of §5.3. A second one holds them up until the shift is over: the other parent stays at home. In the week, no small child is at home without a parent either | A4-1 |
 
