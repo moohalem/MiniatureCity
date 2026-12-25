@@ -37,9 +37,9 @@ export type CityNow = {
   readonly now: number;
   /** Is today a holiday? */
   readonly holiday: boolean;
-  /** `inside` is the number of people. */
-  readonly facilities: readonly { readonly open: boolean; readonly inside: number }[];
-  /** Everybody on a journey, riders included. */
+  /** `inside` is the number of people, and `waiting` how many stand in the queue in front of it. */
+  readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly waiting: number }[];
+  /** Everybody on a journey or in a queue, riders included. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number }[];
   /** Every bus on the road. `riders` are citizens. */
   readonly buses: readonly { readonly trip: number; readonly x: number; readonly y: number; readonly riders: readonly number[] }[];
@@ -47,8 +47,10 @@ export type CityNow = {
 
 /** The answer to `city.citizen {citizen}`. */
 export type CityCitizen = Omit<CitizenState, 'household'> & {
-  /** The facility they are in. Missing during a journey. */
+  /** The facility they are in. Missing during a journey and in a queue. */
   readonly place?: number;
+  /** The facility in front of which they wait. */
+  readonly waitsAt?: number;
   /** What the household has, in cents. */
   readonly money: number;
 };
@@ -92,6 +94,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       facilities: upTo(sim.world?.facilityCount ?? 0).map((f) => ({
         open: facilities.isOpen(f),
         inside: CAPACITY_ROLES.reduce((sum, role) => sum + facilities.occupancy(f, role), 0),
+        waiting: facilities.waiting(f),
       })),
       travellers: upTo(people).flatMap((citizen) => {
         const position = mobility.positionOf(citizen);
@@ -105,8 +108,9 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     const citizens = sim.readPorts<CitizensPorts['read']>('citizens');
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
     const { household, ...state } = citizens.describe(c);
-    const place = sim.readPorts<FacilitiesPorts['read']>('facilities').placeOf(c);
-    return { ...state, ...(place === undefined ? {} : { place }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household) };
+    const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
+    const [place, waitsAt] = [facilities.placeOf(c), facilities.waitsAt(c)];
+    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household) };
   };
 
   return {

@@ -6,15 +6,15 @@ import type { LifeStage } from './households.js';
 const percentage = z.int().min(0).max(100);
 export const needsSchema = z.strictObject({ hunger: z.strictObject({ start: percentage, urgent: percentage }) });
 
-/** The activities with rules of their own, in the order of their stored numbers. `walk` is every journey. The data can have more, which follow. */
-export const ACTIVITIES = Object.freeze(['sleep', 'relax', 'eat', 'work', 'study', 'shop', 'walk'] as const);
+/** The activities with rules of their own, in the order of their stored numbers. `walk` is every journey, and `queue` waiting in front of a full place. The data can have more, which follow. */
+export const ACTIVITIES = Object.freeze(['sleep', 'relax', 'eat', 'work', 'study', 'shop', 'walk', 'queue'] as const);
 /** The name of an activity in the data. */
 export type Activity = string;
 const minutes = z.int().min(0);
 /** `hunger` is the rate, in billionths per ms. */
 const activity = z.strictObject({ hunger: z.int() });
 const timedActivity = activity.extend({ minutes: minutes.min(1) });
-export const activitiesSchema = z.object({ sleep: activity, relax: activity, eat: timedActivity, work: activity, study: activity, shop: timedActivity, walk: activity }).catchall(activity);
+export const activitiesSchema = z.object({ sleep: activity, relax: activity, eat: timedActivity, work: activity, study: activity, shop: timedActivity, walk: activity, queue: activity }).catchall(activity);
 
 export const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'must be a time from "00:00" to "23:59"');
 const byStage = z.strictObject({ adult: time, student: time, retiree: time });

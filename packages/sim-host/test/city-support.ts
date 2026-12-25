@@ -112,6 +112,8 @@ export interface City {
 /** What the script does at given times, and how the people answer the domains. */
 interface Play {
   readonly steps: [number, () => void][];
+  /** For the first one in a queue who can go in. Whoever waits when the place closes leaves the queue. */
+  readonly onFree?: (traveller: number, facility: number) => void;
   /** For each person inside a place that closes. Without it, they leave. */
   readonly onClosed?: (traveller: number, facility: number) => void;
   readonly onArrived?: (traveller: number, facility: number) => void;
@@ -136,7 +138,7 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     economy = ctx.portsOf<EconomyPorts>('economy');
     mobility = ctx.portsOf<MobilityPorts>('mobility');
     const plan = play(facilities, economy, mobility);
-    const { steps, onClosed, onArrived, onDenied }: Play = Array.isArray(plan) ? { steps: plan } : plan;
+    const { steps, onFree, onClosed, onArrived, onDenied }: Play = Array.isArray(plan) ? { steps: plan } : plan;
     script.steps = steps;
     ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload }) => onArrived?.(payload.traveller, payload.facility));
     ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => {
@@ -144,14 +146,18 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
       const journey = (column: string): number => ctx.stores.table('journey').col(column as never).get(traveller);
       denied.push({ time: ctx.clock.now, traveller, start: journey('start'), byBus: journey('alight') > 0 });
     });
+    ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload }) => onFree?.(payload.traveller, payload.facility));
     ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
       closed.push([ctx.clock.now, facility]);
       const occupants = ctx.stores.table('occupant');
       const inside: number[] = [];
+      const waiting: number[] = [];
       occupants.forEachLive((i) => {
         if (occupants.col('place').get(i) === facility + 1) inside.push(i);
+        if (facilities.read.waitsAt(i) === facility) waiting.push(i);
       });
       inside.forEach((traveller) => (onClosed ? onClosed(traveller, facility) : facilities.request.leave(traveller)));
+      waiting.forEach((traveller) => facilities.request.leaveQueue(traveller));
     });
   });
   const opts: SimulationOptions = {

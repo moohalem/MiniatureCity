@@ -2,7 +2,7 @@
 import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
 import type { Selection } from './map.js';
 
-const DOING: Readonly<Record<string, string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way', stroll: 'strolling', swim: 'swimming' };
+const DOING: Readonly<Record<string, string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way', queue: 'waiting', stroll: 'strolling', swim: 'swimming' };
 
 /** The numbers that show the character of a generated city. Nothing for the authored district. */
 export function describeCity({ measurements }: CityMap): string {
@@ -19,8 +19,8 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   const building = (f: number): string => `building ${f} (${map.facilities[f]!.type})`;
 
   if (selection.kind === 'building') {
-    const { open, inside } = now.facilities[selection.facility]!;
-    return [`Building ${selection.facility}: ${map.facilities[selection.facility]!.type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`].join('\n');
+    const { open, inside, waiting } = now.facilities[selection.facility]!;
+    return [`Building ${selection.facility}: ${map.facilities[selection.facility]!.type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`, ...(waiting > 0 ? [`Waiting outside: ${waiting}`] : [])].join('\n');
   }
   if (selection.kind === 'bus') {
     const bus = now.buses.find((b) => b.trip === selection.trip);
@@ -29,8 +29,8 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   }
 
   if (person === undefined) return `There is no person ${selection.citizen}.`;
-  const { stage, activity, goal, hunger, home, duty, place, portions, money } = person;
-  const where = place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
+  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money } = person;
+  const where = waitsAt !== undefined ? `, in front of ${building(waitsAt)}` : place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
   const heading = goal === undefined ? '' : ` to ${goal}`;
   const riding = now.buses.some((b) => b.riders.includes(selection.citizen)) ? ', in a bus' : '';
   return [

@@ -4,7 +4,7 @@ import { DRAWS, planDay, type DayTemplates } from '../src/day.js';
 import { activitiesSchema, dayTemplatesSchema, needsSchema } from '../src/index.js';
 
 const needs = { hunger: { start: 50, urgent: 30 } };
-const activities = { sleep: { hunger: -15 }, relax: { hunger: -32 }, eat: { hunger: 500, minutes: 30 }, work: { hunger: -36 }, study: { hunger: -36 }, shop: { hunger: -36, minutes: 30 }, walk: { hunger: -36 } };
+const activities = { sleep: { hunger: -15 }, relax: { hunger: -32 }, eat: { hunger: 500, minutes: 30 }, work: { hunger: -36 }, study: { hunger: -36 }, shop: { hunger: -36, minutes: 30 }, walk: { hunger: -36 }, queue: { hunger: -36 } };
 const templates: DayTemplates = {
   getUp: { adult: '07:30', student: '07:30', retiree: '07:00' },
   bedtime: { adult: '22:30', student: '22:00', retiree: '22:00' },

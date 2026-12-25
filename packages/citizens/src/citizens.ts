@@ -32,7 +32,7 @@ const HOUSEHOLD = defineSchema({ name: 'household', version: 2, columns: { home:
  * `stage` is an index into `LIFE_STAGES`. `school` is 0 without a seat, or the facility's index + 1.
  * The members of a household stand next to each other.
  * They have done `activity`, by its stored number (`names`), since the time `since`, when their level was
- * `hunger`. Who is on the way (`walk`, also by bus) will do `goal` on arrival. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`).
+ * `hunger`. Who is on the way (`walk`, also by bus) or waits in front of a full place (`queue`) will do `goal` there. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`).
  * `out` is when they leave for today's outing, or 0 without one. `wake` is their event.
  */
 const CITIZEN = defineSchema({
@@ -63,8 +63,10 @@ const TRY_AGAIN = 30 * MINUTE;
 const HALF_HOUR = 30 * MINUTE;
 /** People choose among this many of the nearest places. */
 const NEAREST = 12;
-/** A visit to a café or shop: 15 minutes in a queue, and 30 inside. */
-const VISIT = 45 * MINUTE;
+/** Nobody waits longer in a queue. */
+const PATIENCE = 15 * MINUTE;
+/** A visit to a café or shop: the queue, and 30 minutes inside. */
+const VISIT = PATIENCE + 30 * MINUTE;
 /** An outing is dropped if somebody cannot set off within this time after its start. */
 const LATEST = 30 * MINUTE;
 /** This long before they leave for an outing without food, people eat at home if their hunger level is at `PECKISH` or below. */
@@ -142,6 +144,8 @@ export function createCitizens(): DomainModule {
       const shiftsAt = (facility: number): DayTemplates['work'][string] => templates.work[types[world.facilityType(facility)]!.id]!;
 
       const get = (citizen: number, column: 'household' | 'stage' | 'school' | 'activity' | 'since' | 'hunger' | 'goal' | 'out' | 'wake' | keyof DayPlan): number => citizens.view().col(column).get(citizen);
+      /** On the way, or in a queue. */
+      const isComing = (c: number): boolean => ['walk', 'queue'].includes(activityOf(c));
       const goalOf = (c: number): Activity => names[get(c, 'goal')]!;
       const homeOf = (c: number): number => households.view().col('home').get(get(c, 'household'));
       const portionsOf = (household: number): number => households.view().col('portions').get(household);
@@ -228,6 +232,7 @@ export function createCitizens(): DomainModule {
         if (isOuting(c, facilities.read.placeOf(c), activity, since)) times.activityEnd = outing(c, 'end');
         else if (activity === 'eat' || activity === 'shop') times.activityEnd = since + activities[activity].minutes * MINUTE;
         if (activity === 'work' || activity === 'study') times.activityEnd = dutyEnds(c);
+        if (activity === 'queue') times.activityEnd = since + PATIENCE;
         // An earlier `getUp` is from the plan of the day that is ending.
         if (activity === 'sleep' && get(c, 'getUp') > since) times.getUp = get(c, 'getUp');
         if (activity === 'relax') {
@@ -290,7 +295,7 @@ export function createCitizens(): DomainModule {
         if (budget >= price) {
           for (const place of placesNear(base, activity)) {
             // Somebody whose base is a café has their own food there.
-            if (place === base || place === facilities.read.placeOf(c)) continue;
+            if (place === base || place === at) continue;
             if (!facilities.read.isOpen(place) || facilities.read.occupancy(place, 'visitor') >= world.capacity(place, 'visitor')) continue;
             const walk = walkTime(at, place) + walkTime(place, base);
             if (walk + VISIT > timeLeft) continue;
@@ -310,15 +315,19 @@ export function createCitizens(): DomainModule {
         let members = 0;
         for (let c = first; c < citizens.count && get(c, 'household') === household; c++) {
           members += 1;
-          if (c !== self && (activityOf(c) === 'shop' || (activityOf(c) === 'walk' && goalOf(c) === 'shop'))) return false;
+          if (c !== self && (activityOf(c) === 'shop' || (isComing(c) && goalOf(c) === 'shop'))) return false;
         }
         return portionsOf(household) < portions.low * members;
       };
 
-      /** What to do next: the first of these that applies. `at` is the facility that the citizen is in, or at whose entrance they stand. */
+      /**
+       * What to do next: the first of these that applies. `at` is the facility that the citizen is in, or at whose entrance they stand.
+       * Whoever waits there gives up.
+       */
       const decide = (c: number, at: number, breakfast = false): void => {
         const { now } = ctx.clock;
         const bedtime = get(c, 'bedtime');
+        if (facilities.read.waitsAt(c) !== undefined) facilities.request.leaveQueue(c);
         // It is over, or it is too late to set off.
         if (get(c, 'out') > 0 && now > outing(c, 'start') + LATEST) dropOuting(c);
         const out = get(c, 'out');
@@ -336,14 +345,18 @@ export function createCitizens(): DomainModule {
         else if (student || !needsGroceries(c) || !goOut(c, 'shop', at)) go(c, homeOf(c), 'relax');
       };
 
-      /** Somebody stands at the entrance of `place`: they go in, and do what they came for. */
+      /** Somebody stands at the entrance of `place`: they go in and do what they came for, or join the queue. */
       const arrive = (c: number, place: number): void => {
         const [household, goal, home] = [get(c, 'household'), goalOf(c), homeOf(c)];
         const out = isOuting(c, place, goal, get(c, 'since'));
         if (out && ctx.clock.now >= outing(c, 'end')) return decide(c, place);
         const visiting = place !== (dutyNow(c) ?? home) && facilities.read.placesFor(goal).includes(place);
         const entry = visiting ? goal : place === home ? 'relax' : get(c, 'school') > 0 ? 'study' : 'work';
-        if (mobility.request.enter(c, entry) !== 'admitted') {
+        const result = mobility.request.enter(c, entry);
+        if (visiting && result === 'full') {
+          facilities.request.joinQueue(c, place);
+          begin(c, 'queue');
+        } else if (result !== 'admitted') {
           // Work or school is closed, so it is over for today.
           if (!visiting) citizens.col('leave')[c] = 0;
           decide(c, place);
@@ -361,7 +374,7 @@ export function createCitizens(): DomainModule {
         return {
           stage: LIFE_STAGES[get(c, 'stage')]!,
           activity,
-          ...(activity === 'walk' ? { goal: goalOf(c) } : {}),
+          ...(isComing(c) ? { goal: goalOf(c) } : {}),
           hunger: hungerNow(c) / percent(1),
           home: homeOf(c),
           ...(duty === undefined ? {} : { duty: duty.place }),
@@ -377,15 +390,19 @@ export function createCitizens(): DomainModule {
         if (reason === 'plan') {
           plan(target);
           setWake(target);
-        } else decide(target, facilities.read.placeOf(target)!, reason === 'getUp');
+        } else decide(target, facilities.read.placeOf(target) ?? facilities.read.waitsAt(target)!, reason === 'getUp');
       });
       ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, facility } }) => arrive(traveller, facility));
+      // If they gave up or went in in the same instant, it is somebody else's turn.
+      ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload: { traveller, facility } }) => {
+        if (facilities.read.waitsAt(traveller) === facility) arrive(traveller, facility);
+      });
       // The bus was full. They wait for the next one if that is still faster, and walk otherwise.
       ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => setOff(traveller, facility));
       ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
-        const inside: number[] = [];
-        for (let c = 0; c < citizens.count; c++) if (facilities.read.placeOf(c) === facility) inside.push(c);
-        for (const c of inside) {
+        const there: number[] = [];
+        for (let c = 0; c < citizens.count; c++) if (facilities.read.placeOf(c) === facility || facilities.read.waitsAt(c) === facility) there.push(c);
+        for (const c of there) {
           if (dutyOf(c)?.place === facility) citizens.col('leave')[c] = 0;
           decide(c, facility);
         }
@@ -454,7 +471,8 @@ export function createCitizens(): DomainModule {
       for (let c = 0; c < citizens.count; c++) {
         if (!scheduler.isPending(citizens.view().col('wake').get(c) as EventHandle)) problems.push(`citizen ${c} has no pending wake-up`);
         const place = facilities.read.placeOf(c);
-        if ((activityOf(c) === 'walk') !== (place === undefined)) problems.push(`citizen ${c} does '${activityOf(c)}' ${place === undefined ? 'inside no facility' : `in facility ${place}`}`);
+        if ((activityOf(c) === 'queue') !== (facilities.read.waitsAt(c) !== undefined)) problems.push(`citizen ${c} does '${activityOf(c)}', but their place in a queue is ${facilities.read.waitsAt(c)}`);
+        if (['walk', 'queue'].includes(activityOf(c)) !== (place === undefined)) problems.push(`citizen ${c} does '${activityOf(c)}' ${place === undefined ? 'inside no facility' : `in facility ${place}`}`);
         const level = citizens.view().col('hunger').get(c);
         if (level > FULL) problems.push(`citizen ${c} has a hunger level of ${level}`);
       }
