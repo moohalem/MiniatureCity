@@ -16,7 +16,7 @@ export function describeCity({ measurements }: CityMap): string {
 
 /** `person` is the answer about the selected person; it is missing if there is nobody with that number. */
 export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen): string {
-  if (selection === undefined) return 'Click on a person, a building or a bus.';
+  if (selection === undefined) return 'Click on a person, a building, a bus or a car.';
   const building = (f: number): string => `building ${f} (${map.facilities[f]!.type})`;
 
   if (selection.kind === 'building') {
@@ -32,16 +32,18 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   /** `14:30` */
   const time = (t: number): string => formatClock(t).slice(-8, -3);
   if (person === undefined) return `There is no person ${selection.citizen}.`;
-  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing } = person;
+  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing, car } = person;
   const where = waitsAt !== undefined ? `, in front of ${building(waitsAt)}` : place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
   const heading = goal === undefined ? '' : ` to ${goal}`;
-  const riding = now.buses.some((b) => b.riders.includes(selection.citizen)) ? ', in a bus' : '';
+  const inCar = now.cars.find((c) => c.people.includes(selection.citizen));
+  const riding = now.buses.some((b) => b.riders.includes(selection.citizen)) ? ', in a bus' : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
   return [
     `Person ${selection.citizen}: ${stage}`,
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,
     `Full: ${Math.round(hunger)}% (100% means not hungry)`,
     `Home: ${building(home)}`,
     `${stage === 'student' || stage === 'child' ? 'School' : 'Work'}: ${duty === undefined ? 'none' : building(duty)}`,
+    ...(car === undefined ? [] : [`Car: ${car === 'road' ? 'on the road' : car === home ? 'at home' : `at ${building(car)}`}`]),
     `Household: ${portions} meals and ${(money / 100).toFixed(2)} in money`,
     `Outing today: ${outing === undefined ? 'none' : `${DOING[outing.activity] ?? outing.activity} in ${building(outing.place)}, from ${time(outing.start)} to ${time(outing.end)}`}`,
   ].join('\n');

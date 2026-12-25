@@ -38,6 +38,8 @@ const HALF_HOUR = 30 * MINUTE;
 const PATIENCE = 15 * MINUTE;
 /** A visit to a café or shop: the queue, and 30 minutes inside. */
 const VISIT = PATIENCE + 30 * MINUTE;
+/** A parent who cannot leave the children alone looks again after this time. */
+const LOOK_AGAIN = 5 * MINUTE;
 /** An outing is dropped if somebody cannot set off within this time after its start. */
 const LATEST = 30 * MINUTE;
 
@@ -55,8 +57,8 @@ export function createCitizens(): DomainModule {
       people = createPeople(ctx);
       const {
         world, URGENT, activities, names, portions, weights, templates, households, citizens, facilities, economy, mobility, get, activityOf, isComing, goalOf, homeOf,
-        portionsOf, hungerNow, randomOf, stageOf, isAdult, familyOf, schoolOf, isNeeded, dutyOf, today, dutyEnds, dutyNow, placesNear, outing, outingActivity, dropOuting,
-        isOuting, partyAt, nextLeaving, friendsOf,
+        portionsOf, hungerNow, randomOf, stageOf, leaderOf, familyOf, schoolOf, isNeeded, dutyOf, today, dutyEnds, dutyNow, isWorthIt, travelTime, placesNear, outing,
+        outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
       } = people;
       const plan = createPlan(ctx, people);
 
@@ -104,10 +106,11 @@ export function createCitizens(): DomainModule {
         households.col('portions')[household] = portionsOf(household) - 1;
         begin(c, 'eat');
       };
-      /** Takes the bus if that is faster than walking the whole way. */
+      /** Drives if it saves enough time, and always to bring the car home. Otherwise takes the bus if that is faster than walking the whole way. */
       const setOff = (c: number, place: number, companions?: readonly number[]): void => {
-        const { walk, bus } = mobility.read.options(c, place);
-        mobility.request.start(c, place, bus !== undefined && bus < walk ? 'bus' : 'walk', companions);
+        const { walk, bus, drive } = mobility.read.options(c, place);
+        const isDriving = drive !== undefined && (place === homeOf(c) || isWorthIt(walk, drive));
+        mobility.request.start(c, place, isDriving ? 'drive' : bus !== undefined && bus < walk ? 'bus' : 'walk', companions);
       };
       const setGoal = (c: number, goal: Activity): void => {
         citizens.col('goal')[c] = names.indexOf(goal);
@@ -125,9 +128,9 @@ export function createCitizens(): DomainModule {
         setOff(c, place);
         begin(c, 'walk');
       };
-      /** Several people of a family set off together. A parent goes first. */
+      /** Several people of a family set off together. */
       const goTogether = (people: readonly number[], place: number, goalFor: (c: number) => Activity): void => {
-        const first = people.find(isAdult) ?? people[0]!;
+        const first = leaderOf(people);
         setOff(first, place, people.filter((m) => m !== first));
         for (const m of people) {
           setGoal(m, goalFor(m));
@@ -214,6 +217,15 @@ export function createCitizens(): DomainModule {
         return out > now && now >= out - SNACK && outingActivity(c) !== 'eat' && hungerNow(c) <= PECKISH && portionsOf(get(c, 'household')) > 0;
       };
 
+      /** At the time for work, a parent does not leave while a small child is at home without another parent who stays: that one may stand in a jam. They leave later, or not at all if the work is over by then. */
+      const waitForParent = (c: number, at: number): void => {
+        const work = dutyNow(c);
+        if (work === undefined || work === at || !isNeeded(c)) return;
+        // It has to move. If both parents only stayed, each would see that the other one is about to leave.
+        const later = ctx.clock.now + LOOK_AGAIN;
+        citizens.col('leave')[c] = later + travelTime(c, homeOf(c), work) < dutyEnds(c) ? later : 0;
+      };
+
       /** A small child stays where they are, until a parent takes them along. They eat what the family has. */
       const decideChild = (c: number, breakfast = false): void => {
         const { now, dayKind } = ctx.clock;
@@ -273,6 +285,7 @@ export function createCitizens(): DomainModule {
         // They were not let in, could not pay, or are there already: it is over.
         if (outingNow && at === outing(c, 'place')) dropOuting(c);
         else if (outingNow && outingActivity(c) === 'eat') return goOnOuting(c, at);
+        waitForParent(c, at);
         if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && goOut(c, 'eat', at)) return;
         const duty = dutyNow(c);
         const student = get(c, 'school') > 0;

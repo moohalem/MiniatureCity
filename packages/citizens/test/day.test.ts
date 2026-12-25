@@ -53,7 +53,7 @@ describe('the schemas', () => {
 describe('planDay', () => {
   const [smallest, largest] = [() => 0, () => 1 - 2 ** -32];
   const at = (hour: number, minute: number): number => 2 * DAY + hour * HOUR + minute * MINUTE;
-  const duty = { starts: '08:30', walk: 10 * MINUTE };
+  const duty = { starts: '08:30', way: 10 * MINUTE };
 
   it('works back from the start of work on a workday', () => {
     expect(planDay(templates, 2, 'adult', duty, smallest)).toEqual({ getUp: at(7, 20), leave: at(8, 20), bedtime: at(22, 30) });
@@ -61,7 +61,7 @@ describe('planDay', () => {
   });
 
   it('does not let a late shift change when somebody gets up', () => {
-    const late = { starts: '14:00', walk: 10 * MINUTE };
+    const late = { starts: '14:00', way: 10 * MINUTE };
     expect(planDay(templates, 2, 'adult', late, smallest)).toEqual({ getUp: at(7, 30), leave: at(13, 50), bedtime: at(22, 30) });
     expect(planDay(templates, 2, 'adult', late, largest)).toEqual({ getUp: at(8, 0), leave: at(13, 35), bedtime: at(23, 0) });
   });

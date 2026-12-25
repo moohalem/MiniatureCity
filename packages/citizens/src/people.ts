@@ -41,7 +41,8 @@ const CITIZEN = defineSchema({
  */
 const OUTING = defineSchema({ name: 'outing', version: 2, columns: { place: 'u32', activity: 'u8', start: 'f64', end: 'f64', host: 'u32' } } as const);
 
-const STREAMS = streamIds('citizens', { day: 5001 });
+/** `car` is by household, and `job` by citizen and business. */
+const STREAMS = streamIds('citizens', { day: 5001, car: 5002, job: 5003 });
 
 /** People choose among this many of the nearest places. */
 export const NEAREST = 12;
@@ -60,6 +61,7 @@ interface Family {
 
 /** Of the sections of other packages, only what citizens need. */
 const facilityTypeIds = z.array(z.object({ id: z.string() }));
+const drivingSchema = z.object({ mustSave: z.int() });
 
 export type People = ReturnType<typeof createPeople>;
 
@@ -67,7 +69,7 @@ export function createPeople(ctx: RegisterContext) {
   const { world } = ctx;
   const sections = ctx.packs.get(CORE_PACK_ID)?.sections;
   const kinds = householdsSchema.parse(sections?.['households']);
-  const { householdLists } = settingsSchema.parse(ctx.settings);
+  const { householdLists, cars } = settingsSchema.parse(ctx.settings);
   const types = facilityTypeIds.parse(sections?.['facilityTypes']);
   const { hunger } = needsSchema.parse(sections?.['needs']);
   const [hungerAtStart, URGENT] = [percent(hunger.start), percent(hunger.urgent)];
@@ -79,6 +81,7 @@ export function createPeople(ctx: RegisterContext) {
   const portions = portionsSchema.parse(sections?.['portions']);
   const weights = choiceSchema.parse(sections?.['choice']);
   const templates = dayTemplatesSchema.parse(sections?.['dayTemplates']);
+  const { mustSave } = drivingSchema.parse(sections?.['traffic']);
   const households = ctx.createTable(HOUSEHOLD);
   const citizens = ctx.createTable(CITIZEN);
   const outings = ctx.createTable(OUTING);
@@ -101,9 +104,14 @@ export function createPeople(ctx: RegisterContext) {
   const portionsOf = (household: number): number => households.view().col('portions').get(household);
   const hungerNow = (c: number): number => levelAfter(get(c, 'hunger'), activities[activityOf(c)]!.hunger, ctx.clock.now - get(c, 'since'));
   const randomOf = (c: number, slot: number): number => rand(ctx.config.seed, STREAMS.ids.day, c, dailyCounter(ctx.clock.day, slot));
+  /** For creating the city: has the household a car, and how early does a driver look for work at a business? */
+  const hasCar = (household: number): boolean => 100 * rand(ctx.config.seed, STREAMS.ids.car, household, 0) < cars;
+  const jobOrder = (citizen: number, business: number): number => rand(ctx.config.seed, STREAMS.ids.job, citizen, business);
 
   const stageOf = (c: number): LifeStage => LIFE_STAGES[get(c, 'stage')]!;
   const isAdult = (c: number): boolean => stageOf(c) === 'adult';
+  /** Of people who go somewhere together, who takes the others along: a parent goes first. The driver of a household is the first of all its members by this rule. */
+  const leaderOf = (people: readonly number[]): number => people.find(isAdult) ?? people.find((m) => stageOf(m) === 'retiree') ?? people[0]!;
   /** By household. They never change. Not saved. */
   let families: Family[] | undefined;
   const familyOf = (c: number): Family => {
@@ -148,6 +156,16 @@ export function createPeople(ctx: RegisterContext) {
   const dutyNow = (c: number): number | undefined => {
     const leave = get(c, 'leave');
     return leave > 0 && ctx.clock.now >= leave && ctx.clock.now < dutyEnds(c) ? dutyOf(c)!.place : undefined;
+  };
+
+  /** Does a drive of this length save enough time? The bus does not count, because at 03:00 nobody knows which one will come. */
+  const isWorthIt = (walk: number, drive: number): boolean => walk - drive >= mustSave * MINUTE;
+  /** The way between two facilities, on empty streets: by car if it stands at the first one and saves enough time, and on foot otherwise. */
+  const travelTime = (c: number, from: number, to: number, car = mobility.read.carOf(c)): number => {
+    const walk = mobility.read.walkTime(from, to);
+    if (car !== from) return walk;
+    const drive = mobility.read.driveTime(from, to);
+    return isWorthIt(walk, drive) ? drive : walk;
   };
 
   /** For each activity and building, the nearest places on foot, and all shops. Neither ever changes. Not saved. */
@@ -215,10 +233,10 @@ export function createPeople(ctx: RegisterContext) {
   };
 
   return {
-    world, kinds, householdLists, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates,
+    world, kinds, householdLists, hasCar, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates,
     households, citizens, outings, facilities, economy, mobility,
-    get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, familyOf,
+    get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, leaderOf, familyOf,
     schoolOf, whereIs, isNeeded, dutyOf, dutyToday, today, dutyEnds, dutyNow,
-    placesNear, outing, outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
+    isWorthIt, travelTime, placesNear, outing, outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
   };
 }

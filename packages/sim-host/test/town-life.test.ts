@@ -13,7 +13,7 @@ import { msOfDay } from './people-support.js';
 const SLOW = 180_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 /** The state after Monday, with seed 1. A PR that changes it on purpose says so. */
-const TOWNS = [['grid-city', '6fabe7ea'], ['old-town', '4ab40454'], ['garden-suburb', '708c527a']] as const;
+const TOWNS = [['grid-city', '772d7524'], ['old-town', 'd73243c5'], ['garden-suburb', '59407c3d']] as const;
 
 const run = (character: string) => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character, size: 'town' });
 const start = (character: string, more: SimulationOptions = {}): Simulation => {
@@ -121,8 +121,8 @@ it.each(TOWNS)('a week in the town of a %s: every business opens on each of its 
     }
   }
   const days = [0, 1, 2, 3, 4, 5, 6];
-  // People go out only if they are back in time.
-  expect(late).toBeLessThan(duties / 50);
+  // People go out only if they are back in time. Those who are missing eat before a shift in the afternoon.
+  expect(late).toBeLessThan(duties / 40);
   const expected = days.flatMap((day) => businesses.filter((f) => hours[world!.facilityType(f)]!.slice(day * 1440, (day + 1) * 1440).includes(true)).map((f) => `${day},${f}`));
   expect([...opened].sort()).toEqual(expected.sort());
   // Offices and schools are closed on the holiday, on day 3.

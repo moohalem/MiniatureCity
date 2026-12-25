@@ -21,7 +21,7 @@ it('refuses a save of Phase 1 and says why', async () => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
     ok: false,
-    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.13.0: people live by other rules now, so older runs cannot go on" },
+    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.14.0: people live by other rules now, so older runs cannot go on" },
   });
 });
 
@@ -58,7 +58,7 @@ it('the household list can be used several times, or not at all', () => {
     return sim.readPorts<{ count(): number }>('citizens').count();
   };
   expect([people(), people({ householdLists: 1 }), people({ householdLists: 3 }), people({ householdLists: 0 })]).toEqual([16, 16, 48, 0]);
-  for (const wrong of [{ householdLists: -1 }, { households: 1 }, 2]) expect(() => people(wrong)).toThrow();
+  for (const wrong of [{ householdLists: -1 }, { householdLists: 1, cars: 101 }, { households: 1 }, 2]) expect(() => people(wrong)).toThrow();
 });
 
 describe('a generated city', () => {
@@ -68,7 +68,7 @@ describe('a generated city', () => {
       format: 1,
       sizePreset: 'town',
       city: { character: 'old-town', generator: GENERATOR_VERSION },
-      domains: { citizens: { householdLists: 10 } },
+      domains: { citizens: { householdLists: 10, cars: 40 } },
       dataPacks: [{ id: 'cities' }, { id: 'core' }],
     });
     expect(start(2, OLD_TOWN).world!.hash).not.toBe(town.world!.hash);

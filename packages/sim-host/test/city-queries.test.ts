@@ -1,10 +1,12 @@
 /** What a page can ask about the city (Phase 1 PR 12), on the real district. */
 import { MINUTE, simTime } from '@cityscape/kernel';
+import type { MobilityPorts } from '@cityscape/mobility';
 import { PROTOCOL_VERSION } from '@cityscape/protocol';
 import { describe, expect, it } from 'vitest';
 import { cityQueries, loadCity, startWorker, WORKER_QUERY_KINDS, type CityCitizen, type CityMap, type CityNow } from '../src/index.js';
 import { clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, type City } from './city-support.js';
 import { cell, dutyOf, homeOf, legOf, PEOPLE, stageOf } from './people-support.js';
+import { citizensOf, facilitiesOf, start } from './town-support.js';
 import { ManualTimers, ManualWall, RecordingScope } from './worker.js';
 
 const SLOW = 60_000;
@@ -62,6 +64,32 @@ it('all questions pass the ownership audit, with people on the bus', () => {
   expect(riders).toBeGreaterThan(0);
   unasked.sim.advanceTo(city.sim.now);
   expect(city.minutes).toEqual(unasked.minutes);
+}, SLOW);
+
+it('shows cars and everybody in them, and says where the car of a driver is', () => {
+  const sim = start(undefined, undefined, 'garden-suburb');
+  const { carOf, positionOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+  const { placeOf } = facilitiesOf(sim);
+  const everybody = Array.from({ length: citizensOf(sim).count() }, (_, c) => c);
+  const person = (c: number): CityCitizen => ask['city.citizen'](sim, { citizen: c }) as CityCitizen;
+  let [families, most] = [0, 0];
+  for (let minute = 7 * 60; minute <= 9 * 60; minute += 2) {
+    sim.advanceTo(simTime(minute * MINUTE));
+    const { travellers, cars } = ask['city.now'](sim, {}) as CityNow;
+    expect(travellers.map((t) => t.citizen)).toEqual(everybody.filter((c) => placeOf(c) === undefined));
+    for (const { citizen: c, x, y } of travellers) expect({ x, y }).toEqual(positionOf(c));
+    expect(cars.map((car) => car.people[0]!).sort((a, b) => a - b)).toEqual(everybody.filter((c) => carOf(c) === 'road'));
+    for (const { people: [driver, ...others] } of cars) {
+      expect(person(driver!)).toMatchObject({ car: 'road', activity: 'walk', company: others });
+      for (const c of others) expect(person(c)).not.toHaveProperty('car');
+      families += others.length > 0 ? 1 : 0;
+    }
+    most = Math.max(most, cars.length);
+  }
+  expect(families).toBeGreaterThan(0);
+  expect(most).toBeGreaterThan(10);
+  const [driver, place] = everybody.map((c) => [c, carOf(c)] as const).find(([, car]) => typeof car === 'number')!;
+  expect(person(driver).car).toBe(place);
 }, SLOW);
 
 it('`city.map` is the district of the pack', () => {
