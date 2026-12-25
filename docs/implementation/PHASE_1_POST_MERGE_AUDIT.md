@@ -40,7 +40,8 @@ The CI run of the merge commit is green (run 51702836543). No test is skipped.
 - **AR9:** the new sections of the architecture docs say what the code does.
 
 **Would the tests notice?** I broke the city in eight ways, one at a time, and ran the tests of `sim-host` and the four
-domains. Each time tests failed, also without counting the committed state hash, which any change breaks:
+domains. Each time tests failed, also without counting the test of the committed state hash. That one alone misses
+four of the eight (the first four rows), because no bus or place is full on that Monday, and none closes on people at work:
 
 | Broken on purpose | Row | Failing tests besides the state hash |
 | --- | --- | --- |
@@ -57,16 +58,20 @@ domains. Each time tests failed, also without counting the committed state hash,
 
 - **Before the merge:** the run of 2026-12-24 on `f0f0330` (51685656342) is green in all jobs, macOS included. The code of the
   city and the kernel is the same as now, but the test with the committed state hash came with PR 14.
-- **On the merged commit:** open. The next run is scheduled for 2026-12-25 at 19:00 UTC; the last ones started up to five hours
-  later than that.
+- **On the merged commit:** open. The next run is scheduled for 2026-12-25 at 19:00 UTC; the last ones started up to six
+  hours and a quarter later than that.
 
 ## 4. What stays open, and does not block Phase 1
 
 - **The speed of the benchmark:** the city runs 2 to 3 times slower in it than alone, and the cause is not known (report §4).
   It is worth a look before the larger cities of Phase 2, because their limits are measured the same way.
 - **One wake-up of a citizen** misses its target of 40 µs (276 µs for 95% of them on the M1 Pro). It is no limit.
+- **`advance-sparse`** is 14% slower on the M1 Pro than in Phase 0, and far below its limit. The cause was not examined
+  (report §4).
+- **Larger cities:** nothing says yet how fast 1,000 or 10,000 people are (Q5).
 - **The nightly benchmark** compares with nothing, because no baseline is committed (open question Q4).
-- **The random number battery** failed once by chance on 2026-12-19 and is green in the latest run (Q3).
+- **The random number battery** failed once on 2026-12-19. The cause was never examined (D9, Q3 of the status page). It is
+  green in the latest run.
 - **ADR-001 to ADR-029** are still Proposed (Q1).
 
 ## 5. After the nightly run is green
