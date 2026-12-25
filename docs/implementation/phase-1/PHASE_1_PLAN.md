@@ -847,7 +847,7 @@ on the page. The M1 Pro follows in PR 14.
 
 ### 6.15 PR 14: checks, speed and the report (M9)
 
-**Status:** implemented, in review.
+**Status:** merged. PR #51 was merged into `v3-development` on 2026-12-25 (`bce05d2`).
 
 **Scope delivered.** As in [PR_14_PLAN.md](PR_14_PLAN.md) (#49). The city itself did not change: the golden district hash is
 still `59587ac4`, and the state after day 1 with seed 1 is `00ebf7ca`. The evidence for each requirement is in

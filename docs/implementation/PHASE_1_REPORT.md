@@ -1,7 +1,8 @@
 # Phase 1 report: the living district
 
-**Status:** in review (PR 14). Every requirement has its evidence on this branch, except one that is marked **open**: T2
-waits for the first nightly run on macOS after the merge.
+**Status:** merged with PR 14 (#51, `bce05d2`). Every requirement has its evidence, except one that is marked **open**: T2
+waits for the first nightly run on macOS after the merge. The audit is in
+[PHASE_1_POST_MERGE_AUDIT.md](PHASE_1_POST_MERGE_AUDIT.md).
 
 Phase 1 is complete when no row is open and the audit after the merge confirms it
 ([PR_14_PLAN.md](phase-1/PR_14_PLAN.md) §6). The requirements are those of

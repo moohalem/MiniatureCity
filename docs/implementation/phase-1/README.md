@@ -1,7 +1,9 @@
 # Cityscape 3.0 Phase 1 planning: the living district
 
 **Status:** The scope is decided: the owner accepted the scope reduction (D1–D12) on 2026-12-24.
-Implementation proceeds PR by PR, each after its plan is reviewed. PR 0 to PR 13 are merged.
+Implementation proceeds PR by PR, each after its plan is reviewed. PR 0 to PR 14 are merged.
+The evidence is in [PHASE_1_REPORT.md](../PHASE_1_REPORT.md), and the audit after the merge in
+[PHASE_1_POST_MERGE_AUDIT.md](../PHASE_1_POST_MERGE_AUDIT.md).
 **Baseline:** `v3-development` with Phase 0 and PR 0 merged.
 
 | Deliverable | Document |
