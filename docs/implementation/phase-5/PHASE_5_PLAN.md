@@ -10,6 +10,7 @@ stand in the same traffic jams as the cars and come late, and a full bus leaves 
 
 **How sure is this?** I built a throwaway version of the whole phase on the real code of Phase 3, with my trial of the cars of Phase 4. In it, 10,000 people lived for a week in each of the three cities with two
 seeds, and for four weeks in one more city of each. Nothing broke. Numbers marked *trial* come from there, measured in the cloud container. None of that code is used.
+The rule that an early vehicle waits with closed doors (§5.1) came from the review. I tried it for the week with seed 2, which is the week in §1, and the picture stayed the same.
 Not tried: saving and loading, memory, Safari, and the real cars of Phase 4 step 3.
 
 | What a phase plan must have | Where |
@@ -38,15 +39,16 @@ Not tried: saving and loading, memory, Safari, and the real cars of Phase 4 step
 
 | | `grid-city` | `old-town` | `garden-suburb` |
 | --- | --- | --- | --- |
-| Ways to work: on foot / by line / by car | 59 / 19 / 22% | 68 / 15 / 18% | 50 / 16 / 33% |
-| Journeys with a line on an average day | 1,771 | 1,338 | 1,566 |
-| of these with a change | 13% | 14% | 20% |
-| **On time** (at most 3 minutes late), all stops on Monday and Tuesday | 98.1% | 99.4% | 98.0% |
-| the same between 17:00 and 18:00, with the train | 83% | 91% | 80% |
+| Ways to work: on foot / by line / by car | 59 / 19 / 22% | 67 / 15 / 18% | 50 / 16 / 33% |
+| Journeys with a line on an average day | 1,762 | 1,361 | 1,620 |
+| as a part of all ways | 5% | 4% | 5% |
+| Journeys with a line that have a change | 13% | 14% | 18% |
+| **On time** (at most 3 minutes late), all stops on Monday and Tuesday | 98.1% | 99.5% | 98.0% |
+| the same between 17:00 and 18:00, with the train | 82% | 91% | 80% |
 | The latest bus | 13 min | 7 min | 16 min |
-| People left behind by a full bus or train, in the week | 540 | 80 | 311 |
+| People left behind by a full bus or train, in the week | 720 | 58 | 430 |
 
-**What to look for on the map.** At 08:15 buses are full, and at 17:15 they stand in the jam with the cars and are late, while the train passes above them. By 18:15 they are on time again.
+**What to look for on the map.** At 08:15 buses are full, and at 17:15 they stand in the jam with the cars and are late, while the train passes above the roofs. By 18:15 they are on time again.
 
 **An honest word about size.** A city is 2 km wide. The whole way across takes less than half an hour on foot, so for most ways walking is as fast as waiting for a bus. A line saves
 five minutes or more on only 13 to 24% of all ways between a home and a workplace. Here, a train is a faster bus that is never late, and nobody *needs* it. A train that people depend on
@@ -70,7 +72,7 @@ the same choice, everywhere.
 
 | # | The documents say | This plan | Why it is enough |
 | --- | --- | --- | --- |
-| S1 | Trains have their own network with signals, blocks, platforms and a depot (`MOBILITY_SYSTEM.md` §7, WG W3) | **A train is one more line**, on a track above the street. It is fast, never waits for cars, has more seats and few stations | It uses the code of the buses. With one train line and a train every ten minutes, two trains never need the same track |
+| S1 | Trains have their own network with signals, blocks, platforms and a depot (`MOBILITY_SYSTEM.md` §7, WG W3) | **A train is one more line**, on a straight track above the city, from station to station. It is fast, never waits for cars, has more seats and few stations | It uses the code of the buses. With one train line and a train every ten minutes, two trains never need the same track: the way there and back takes less than ten |
 | S2 | RAPTOR finds the way, with any number of changes and with the real delays (ADR-015) | **A plain function tries every line, and every pair of lines with one change.** It uses the timetable | Four lines have about 60 stops. *Trial: 0.011 to 0.015 ms for 95% of all questions, where RAPTOR may take 5 ms. Fewer than 1% of the journeys used a third line* |
 | S3 | A journey is a stored plan with all its legs | **Whoever gets off decides again:** walk, or take the next line | A missed connection needs no rule of its own. *Trial: 13 to 20% of the journeys have a change* |
 | S4 | Depots, drivers with shifts, spare vehicles; a bus that comes back late starts its next trip late (W11, MO-10) | **Every trip starts on time.** A trip is the way there and back, and then the bus is gone | Nothing in this phase shows who drives the bus. Delays still grow along the way |
@@ -104,17 +106,19 @@ What S1 to S7 leave out is not lost: §3 says where it comes. The roadmap gets t
 /** The lines of public transport. They take the place of `route`. */
 readonly lines?: readonly {
   readonly kind: 'bus' | 'train';
-  /** The way there and back, as in `route` today. */
-  readonly path: readonly { readonly x: number; readonly y: number }[];
+  /**
+   * The way there and back, as in `route` today, bends included. `node`: the point of the network at the same place.
+   * In a world with streets, every point of a bus line has one.
+   */
+  readonly path: readonly { readonly x: number; readonly y: number; readonly node?: number }[];
+  /** `at`: the place of the stop in `path`, and `node` as today. */
   readonly stops: readonly { readonly at: number; readonly node: number }[];
-  /** The crossing at each point of `path`. Only for a bus in a world with streets: there, it waits like a car. */
-  readonly crossings?: readonly number[];
 }[];
 ```
 
-- `createWorld` refuses what it refuses for a route today, and a line whose crossings are not joined by streets, one after the other.
-- **How the generator makes a line:** the pack lists the points that a line passes, as parts of the width and height of the city. Each one becomes the nearest crossing, and the line takes the fastest way by car between them. Stops
-  are at crossings, about 400 m apart. A train stops only at the points of its list.
+- `createWorld` refuses what it refuses for a route today, and a bus line whose nodes are not joined by the edges of streets, one after the other. Which nodes are crossings, `crossingAt` in `mobility` knows since Phase 4.
+- **How the generator makes a line:** the pack lists the points that a line passes, as parts of the width and height of the city. Each one becomes the nearest crossing. A bus takes the fastest way by car between them, and stops
+  at crossings, about 400 m apart. A train goes straight from one point of its list to the next, and stops only there.
 - The generator version goes up by one. World hashes change once.
 
 ### 4.2 Data packs
@@ -147,13 +151,14 @@ after 13 to 29 minutes by the timetable. Without the train, 10 to 13% of the jou
 | `vehicle` (new, `mobility`) | One row for each bus or train on the road: its line, when its trip started, the last point it passed, and when it leaves that point and reaches the next one. A row is used again when the trip is over, so there are never more than about 20 |
 | `journey` | The line. `trip` becomes the row of the vehicle |
 
-Who waits at a stop and who is aboard is a list in memory, made from `journey` when a run is loaded. Today, each stop of the bus looks at every traveller. With four lines and 60 stops, that is too slow.
+Who waits at a stop and who is aboard follows from `journey`, as today: a vehicle at a stop looks at all travellers. With 10,000 people this takes 0.12 ms in the container (measured by the Reviewer), so about 0.6 s for all
+5,000 stops of a day, and about half of that on the M1 Pro. So nothing more is kept in memory. What the map needs for all vehicles and all stops comes from one look at the table.
 
 ### 4.4 Ports
 
 | Domain | Change |
 | --- | --- |
-| `mobility`, questions | In `options`, `bus` becomes `ride`, the best way with one or more lines. It is missing if it does not save enough (§5.3). `buses()` becomes `vehicles()`: line, place, how late, who is aboard. New: `lineOf(traveller)` and `waitingAt(line, stop)` |
+| `mobility`, questions | In `options`, `bus` becomes `ride`, the best way with one or more lines. It is missing if it does not save enough (§5.3). `buses()` becomes `vehicles()`: line, place, how late, who is aboard. New: `lineOf(traveller)`, and `waiting()`: how many wait at each stop of each line |
 | `mobility`, requests | `start(…, 'ride', companions)` instead of `'bus'`. `boardingDenied` stays |
 | `city.map`, `city.now`, `city.citizen` | `lines` instead of `route` and `stops`; `vehicles` instead of `buses`; how many wait at each stop; the line of a person |
 
@@ -169,10 +174,11 @@ Packs, generator version and tables change, so **saves from Phase 4 no longer lo
 
 1. Every ten minutes, a trip of each line starts, always on time.
 2. **A bus drives like a car**: with the speed of the street, from crossing to crossing, one event for each. At a crossing it waits in the same line as the cars, and takes its three seconds
-   (Phase 4 plan §5.1). A train drives above the street at its own speed and waits for nobody.
-3. At a stop, people get off first. Then those who wait get on in the order in which they came, and those who came in the same moment in the order of their number. People who travel together get on together or not at all.
-4. It leaves after 20 seconds, but **never before the time in the timetable**. The timetable is slower than an empty street, so a late bus catches up on the way.
-5. How late it is: the time when it reaches a stop, compared with the timetable. On the map, a bus that is more than three minutes late shows its minutes.
+   (Phase 4 plan §5.1). A train drives at its own speed and waits for nobody.
+3. **At a crossing with a stop, the stop comes first**: the bus goes to it at once, past the cars that wait, and joins their line when it leaves the stop. The line on the map counts buses too.
+4. **A vehicle that comes early waits, and opens its doors at the time in the timetable.** So nobody who is there in time misses it. A late one opens them at once. People get off first. Then those who wait get on in the order in which they came, and those who came in the same moment in the order of their number. People who travel together get on together or not at all.
+5. It leaves 20 seconds after it has opened its doors, the train after 30. The timetable is slower than an empty street, so a late bus catches up on the way.
+6. How late it is: the time when it opens its doors, compared with the timetable. On the map, a bus that is more than three minutes late shows its minutes.
 
 ### 5.2 The best way
 
@@ -184,11 +190,12 @@ Packs, generator version and tables change, so **saves from Phase 4 no longer lo
 
 ### 5.3 When somebody takes a line
 
-- **If it saves at least five minutes** compared with walking. This is the rule for cars too. *Trial with "sooner than walking at all", the rule of today: many more people ride for a minute or two, buses are full, and in the garden suburb 2.9% of the small children come late to school,
+- **If it is sooner than walking, and by at least five minutes.** The five minutes are the rule for cars too. *Trial with "sooner than walking at all", the rule of today: many more people ride for a minute or two, buses are full, and in the garden suburb 2.9% of the small children come late to school,
   because their family waits for the next bus. With five minutes, it is at most 0.2%.*
 - In a town, no ride saves five minutes (*measured: 0 rides a week instead of about 600*). So the number belongs to the lines in the pack: 0 for towns and the district, where the bus stays as it is.
 - Cars come first, as in Phase 4: whoever may drive and saves five minutes compared with walking drives. The others look at the lines.
-- **Plans at 03:00 do not change.** People without a car leave at the time that they need on foot. So nobody comes late because they trusted a bus that is late, except after waiting for a full one.
+- **Plans at 03:00 do not change.** People without a car leave at the time that they need on foot. A line is planned to bring them at least five minutes early. So whoever takes a bus that is more than five minutes late, or is left behind by a full one, can come late (*trial: 0.8 to 1.0% of all workers
+  come more than 15 minutes late, as without lines*).
 - **No small child is alone because of a late bus.** The rule of Phase 4 §5.3 looks at who is at home, not at a planned time, so it covers buses too.
 
 ### 5.4 Jobs in the whole city
@@ -222,7 +229,7 @@ All on the owner's M1 Pro, in a fresh process for each city, for all three chara
 | Creating the run | 10 s | not measured |
 | One day, on average over the week | 10 s | 2.7 to 3.1 s. The lines make a working day about 10% longer |
 | Saving / loading | 1 s / 2 s | not tried |
-| Memory after a week | 250 MB | not measured. The new tables are tiny |
+| Memory after a week | 250 MB | not measured. The new table is tiny |
 | One wake-up of a person with its decision, 95% of all | 0.04 ms | 0.044 to 0.052 ms, and 0.040 ms without the lines |
 | Planning the day at 03:00, 95% of all | 0.05 ms | 0.028 to 0.040 ms |
 | Safari at 600× | at least 570× | not tried |
@@ -242,7 +249,7 @@ A day has about 25,000 questions for the best way, and 23,000 to 33,000 events o
 | The owner expects a train that people depend on | Said in §1. §10 has the alternatives |
 | Full buses make small children late | The five minutes of §5.3. *Trial: at most 12 of 6,000 in a week, and 32 of 28,500 in four weeks.* Criterion 1 |
 | Longer ways to work break meals, shopping or the plans of parents | *Trial: four weeks in each city: 0.8 to 1.0% of the workers come more than 15 minutes late, as without lines, no small child was alone, and hardly anybody missed a meal.* Step 3 repeats this on the real code with three seeds |
-| Lines in memory and the table `journey` do not agree after loading | The lists are never saved. A check compares them with the table after every hour in the tests |
+| Looking at all travellers at each stop is too slow after all | Step 4 measures the day. Lists of who waits can still come then, inside `mobility` |
 | Phase 4 step 3 turns out different from my trial | This plan is checked against the finished Phase 4 before the owner sees it |
 | Golden hashes change, and hide a mistake | As before: the checks of §9 look at what people and vehicles do, and all checks of the earlier phases keep running |
 
@@ -254,9 +261,9 @@ A day has about 25,000 questions for the best way, and 23,000 to 33,000 events o
 | --- | --- | --- |
 | 1 | The week runs without a broken invariant, and all criteria of Phases 3 and 4 still hold. Above all: at least 99% of the small children are at school in time, no small child is at home without a parent, and at least 97% of the workers come at most 15 minutes late | |
 | 2 | **One journey with everything:** a test with fixed choices follows one person who walks, takes a bus, changes to the train, and walks to work. All times are right to the millisecond | A5-1 (MO-2) |
-| 3 | Everybody on a journey is in exactly one place: on foot, in a car, at a stop or in a vehicle. No vehicle has more people than seats. Everybody who waits at a stop is picked up, or decides again | MO-3 |
+| 3 | Everybody on a journey is in exactly one place: on foot, in a car, at a stop or in a vehicle. No vehicle has more people than seats. Everybody who waits at a stop is picked up, or decides again, also after the last trip of the day | MO-3 |
 | 4 | **Punctual on the whole, late in the jam.** On Monday and Tuesday, at least 85% of all stops are reached at most 3 minutes late. In the grid city and the garden suburb, on Tuesday between 17:00 and 18:00, at least 5% of the stops of the buses are reached more than 3 minutes late, and none between 12:00 and 13:00. The train is always on time. *Trial: 97 to 99.5% in all, 17 to 27% late between 17:00 and 18:00 on both days (train included), none at noon* | A5-1 (MO-6) |
-| 5 | The report has these numbers for each line and day: on time, how full, how many were left behind, and how long people wait. *Trial: half wait at most 2 minutes, and 95% at most 10* | MO-6 |
+| 5 | The report has these numbers for each line and day: on time, how full, how many were left behind, and how long people wait, with the longest wait. *Trial: half wait at most 2 minutes, 95% at most 9 to 10, and the longest wait was 12 to 26* | MO-6 |
 | 6 | **People use them.** On working days, at least 10% of the ways to work are by line in each city, and at least 5% of the journeys by line have a change. Somebody rides the train and a bus on one journey every working day. *Trial: 15 to 19%, 13 to 20%, and about 75 or more a day* | replaces A5-3 |
 | 7 | At least 95% of the beds are within 600 m of a stop, for 100 seeds of each character | W11 (90%) |
 | 8 | The best way equals that of a plain search through all lines and trips, on random networks | |
@@ -269,15 +276,17 @@ too short for that, so criterion 6 takes its place. MO-8 (route workers) and MO-
 
 ## 10. What the owner decides
 
-1. **A city of 2 km with a small train** (§1). Lines carry 15 to 19% of the workers, and most people walk.
+1. **A city of 2 km with a small train** (§1). Lines carry 15 to 19% of the ways to work, but only **4 to 5% of all ways**, because school, shops and friends are near.
+   The roadmap wanted 20 to 35% of all ways (A5-3). That goal ends here, and criterion 6 takes its place.
    *Alternatives:* no train, only three buses: one kind of vehicle less to build and to draw, but the train is what you see best in 3D later. Or a second town some kilometres away, with a train that people really need: a new kind of map, so a phase of its own.
    Or a wider city with more people, which is Phase 9.
-2. **The train is a line like a bus**, on a track above the street, without signals and depots (S1, S4).
+2. **The train is a line like a bus**, on a straight track between its three stations, without signals and depots (S1, S4). The track passes **above buildings**. On the map it is a straight line; in 3D it will stand on tall pillars.
+   *Alternative:* a track above the streets. In a garden suburb it would turn sharply about 16 times on the way, so it would look wrong for a train.
 3. **No taxis** (S5). The Phase 4 plan said that they come in Phase 5. The trial shows that nobody would need one.
    *Alternative:* a few taxis for people without a car. They need waiting places, calls, empty drives and a price, for about ten rides a day.
 4. **Everybody can work anywhere in the city** (§5.4). Ways to work get longer, and without that nobody needs a bus.
 5. **People know the timetable, and not how late a bus is; at most one change is planned at a time** (S2, S3, S6). This changes ADR-015 for public transport.
-6. **Broken buses come with the other events in Phase 7**, tickets in Phase 8 (§3, §9).
+6. **Broken buses come with the other events in Phase 7**, tickets in Phase 8 (§3, §9). The checks for several route workers (MO-8), and for drivers and depots (MO-10) end, until a phase needs them.
 7. **Saves from Phase 4 end** (§4.5).
 
 These points become ADR-041. Changes to them, to §3, or to the limits of §7 come back to the owner.
@@ -289,7 +298,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | Step | Changes | Done when |
 | --- | --- | --- |
 | **1 Lines in the city** | §4.1 and §4.2, `lines` in `city.map`, and the lines on the map. `mobility` drives only the first line, as today. ADR-041, the roadmap (§3 and §9), and notes in `MOBILITY_SYSTEM.md` §7 and `WORLD_GENERATION.md` | Criterion 7, and each refusal of §4.1 has a broken example. New golden world hashes, equal in Node and Chromium |
-| **2 Buses and trains drive** | §5.1 to §5.3, the table, the ports and the lists of §4.3 and §4.4; vehicles with their delay on the map. The best way is a module of its own | Criteria 2, 3, 8, 10 and 11 with small worlds and in towns. A bus behind 100 cars, a full bus, a family that does not fit, the last trip of the day, a late bus that somebody still catches, saving and loading in each of these |
+| **2 Buses and trains drive** | §5.1 to §5.3, the table and the ports of §4.3 and §4.4; vehicles with their delay on the map. The best way is a module of its own | Criteria 2, 3, 8, 10 and 11 with small worlds and in towns. A bus behind 100 cars, a full bus, a family that does not fit, the last trip of the day, a late bus that somebody still catches, somebody who comes while an early bus stands at the stop (also the last one of the day), saving and loading in each of these |
 | **3 The whole city uses them** | §5.4, the line on a person's page, and how many wait at a stop | Criteria 1, 3, 4 and 6 for a weekday in a city of each character. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The speed of a wake-up before and after. A look at the page at 08:15 and 17:15 |
 | **4 The week** | The test of the week with the lines, the benches for §7, and the report of the phase | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
