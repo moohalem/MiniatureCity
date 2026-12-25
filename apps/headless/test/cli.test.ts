@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MINUTE, parseRunRecord, simTime } from '@cityscape/sim-host';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildRun, BENCH_SUITES, cliEntry, clock, compareTrails, hex, injectFault, main, median, parseFault, parseSpec, parseTimes, runNode, specArgs, specRun, UsageError, type Io } from '../src/index.js';
+import { buildRun, BENCH_SUITES, clock, compareTrails, hex, injectFault, main, median, parseFault, parseSpec, parseTimes, specArgs, specRun, UsageError, type Io } from '../src/index.js';
 
 const SLOW = 300_000;
 let dir: string;
@@ -120,14 +120,6 @@ describe('cityscape run', () => {
       expect(r.code).toBe(1);
       expect(r.errors).toContain(message);
     }
-  }, SLOW);
-
-  it('runs a Monday of a city of 10,000 people of each character', async () => {
-    // Without a home, and work or a school, for everybody, no run starts. The built program is much faster than this instrumented one.
-    const results = await Promise.all(
-      ['grid-city', 'old-town', 'garden-suburb'].map((character) => runNode(cliEntry(), ['run', '--city', '--seed', '1', '--character', character, '--size', 'city', '--hours', '24', '--invariants', '60'], { cwd: dir, timeoutMs: SLOW })),
-    );
-    expect(results.map(({ code, stdout, stderr }) => (code === 0 ? (json(stdout) as { stateHash: string }).stateHash : stderr))).toEqual(['22cb54df', '8ad827c7', 'b9f75032']);
   }, SLOW);
 
   it('reports simulation errors with exit code 1 (invariants broken by an injected fault)', async () => {

@@ -212,7 +212,7 @@ export function createCitizens(): DomainModule {
         return leave > 0 && ctx.clock.now >= leave && ctx.clock.now < dutyEnds(c) ? dutyOf(c)!.place : undefined;
       };
 
-      /** For each activity and building, the nearest places on foot. Neither ever changes. Not saved. */
+      /** For each activity and building, the nearest places on foot, and all shops. Neither ever changes. Not saved. */
       const nearest = Object.create(null) as Record<Activity, (readonly number[])[]>;
       const placesNear = (base: number, activity: Activity): readonly number[] => {
         const known = (nearest[activity] ??= []);
@@ -220,7 +220,7 @@ export function createCitizens(): DomainModule {
           .placesFor(activity)
           .map((place) => ({ place, walk: mobility.read.walkTime(base, place) }))
           .sort((a, b) => a.walk - b.walk || a.place - b.place)
-          .slice(0, NEAREST)
+          .slice(0, activity === 'shop' ? undefined : NEAREST)
           .map(({ place }) => place));
       };
 
@@ -456,10 +456,11 @@ export function createCitizens(): DomainModule {
         const candidates: Candidate[] = [];
         if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
         if (budget >= price && !staysIn) {
-          for (const place of placesNear(base, activity)) {
+          // If the nearest shops are closed, others are near enough: a family without food may have no other time to go.
+          for (const place of placesNear(base, activity).filter((p) => facilities.read.isOpen(p)).slice(0, NEAREST)) {
             // Somebody whose base is a café has their own food there.
             if (place === base || place === at) continue;
-            if (!facilities.read.isOpen(place) || facilities.read.occupancy(place, 'visitor') >= world.capacity(place, 'visitor')) continue;
+            if (facilities.read.occupancy(place, 'visitor') >= world.capacity(place, 'visitor')) continue;
             const walk = walkTime(at, place) + walkTime(place, base);
             if (walk + VISIT > timeLeft) continue;
             candidates.push({ place, walk, cost: activity === 'eat' ? (100 * price) / budget : 0 });

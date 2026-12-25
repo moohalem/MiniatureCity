@@ -369,3 +369,18 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | Save / load, 10,000 people (4.7 MB) | ≤ 1 s / ≤ 2 s | 0.05 s / 0.22 s | 0.02 s / 0.09 s |
 | Memory after the day, 10,000 people | ≤ 250 MB | 79 MB | 79 MB |
 | Browser at 600×: achieved speed, 10,000 people | ≥ 95% | 100% | 100% (600×, Safari) |
+
+**G2 (Phase 3, 10,000 people for a week, seed 1).** The slowest of the three characters, each once in a fresh process. The M1 Pro run decides, and is open. Details in
+`docs/implementation/PHASE_3_REPORT.md` §6.
+
+| Measurement | Target [T] | Container [M] | M1 Pro [M] |
+| --- | --- | --- | --- |
+| One game day, on average over the week | ≤ 10 s | 2.6 s | open |
+| Creating the run | ≤ 10 s | 1.4 s | open |
+| Save / load (6.7 MB) | ≤ 1 s / ≤ 2 s | 0.06 s / 0.18 s | open |
+| Memory after the week | ≤ 250 MB | 93 MB | open |
+| One person in all tables | ≤ 0.8 KB | 0.18 KB | 0.18 KB |
+| One wake-up of a citizen with all it causes at once, p95 | ≤ 40 µs | 50 µs | open |
+| Planning the day, p95 | ≤ 50 µs | 52 µs | open |
+| Browser at 600×: achieved speed | ≥ 95% | 92% at the lowest, at 03:00, otherwise 100% | open (Safari) |
+| One game day, 50,000 people | reported | 523 s (71 s with 1 GiB for the walking distances) | open |

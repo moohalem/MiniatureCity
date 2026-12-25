@@ -47,7 +47,7 @@ it('there is a job for everybody in 120 towns, also for the second parent', () =
   }
 }, SLOW);
 
-// Cities of 10,000 are in the tests of the command line, which run them without the slow coverage.
+// Cities of 10,000 are in `week.test.ts`.
 it.each(TOWNS)('everybody in the town of a %s has a home, and work or a school if they need it', (character) => {
   const all = people(start(character));
   expect(all).toHaveLength(1000);

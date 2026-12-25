@@ -42,6 +42,8 @@ jobs:
         run: pnpm deps
       - name: Unit and property tests with coverage thresholds
         run: pnpm test:coverage
+      - name: A week of 10,000 people in three cities (PHASE_3_PLAN §9; coverage makes it three times slower, so without)
+        run: pnpm test:week
       - name: Guard rails reject deliberate violations (A0-4)
         run: node tools/checks/dist/src/cli.js
       - name: Determinism (A0-1, SD-1/SD-3; 10k toy agents, 2 game hours, 2 processes, save/load)

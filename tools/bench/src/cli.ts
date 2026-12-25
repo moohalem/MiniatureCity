@@ -94,14 +94,40 @@ function onlyOpt(raw: string | undefined, s: SuiteName): string[] | undefined {
 
 const defaultMethod = (s: SuiteName): Method => (s === 'g0' ? { warmup: 3, iterations: 10 } : { warmup: 1, iterations: 3 });
 
-/** Runs a suite in this process and builds the result file (not written). */
-export async function runSuite(io: Io, s: SuiteName, machineId: string, method: Method, only?: readonly string[]): Promise<BenchFile> {
+/** Runs `run` in a new process, and gives its result, or its exit code if it fails. */
+function runApart(io: Io, dir: string, s: SuiteName, node: string[], extra: string[]): BenchFile | number | null {
+  const main = join(repoRoot(io.cwd), 'tools/bench/dist/src/main.js');
+  if (!existsSync(main)) throw new UsageError(`${main} is missing: run pnpm build first`);
+  const out = join(dir, 'result.json');
+  const r = spawnSync(process.execPath, [...node, main, 'run', '--suite', s, '--machine-id', 'apart', '--out', out, ...extra], { cwd: io.cwd, stdio: ['ignore', 'ignore', 'inherit'] });
+  return r.status === 0 ? parseBenchFile(readFileSync(out, 'utf8'), out) : r.status;
+}
+
+/** Calls `fn` with a directory for the results of other processes. */
+function withTemporary<T>(fn: (dir: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'cityscape-bench-'));
+  try {
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Runs a suite and builds the result file (not written). A bench with `fresh` gets a process of its own, unless this is that one (`apart`). */
+export async function runSuite(io: Io, s: SuiteName, machineId: string, method: Method, only?: readonly string[], apart = false): Promise<BenchFile> {
   const root = repoRoot(io.cwd);
   const machine = (io.machine ?? machineInfo)(machineId);
   const commit = (io.commit ?? commitInfo)(root);
   const benches: Record<string, BenchResult> = {};
   for (const b of suite(s)) {
     if (only !== undefined && !only.includes(b.name)) continue;
+    if (b.fresh === true && !apart) {
+      const r = withTemporary((dir) => runApart(io, dir, s, [], ['--apart', '--only', b.name, '--iterations', String(method.iterations), '--warmup', String(method.warmup)]));
+      const result = typeof r === 'object' ? r?.benches[b.name] : undefined;
+      if (result === undefined) throw new Error(`bench ${b.name} failed in its own process`);
+      benches[b.name] = result;
+      continue;
+    }
     benches[b.name] = await runBench(b, method, (name, phase, i, n) => io.err(`\r${name}: ${phase} ${i}/${n}        `));
     io.err(`\r${b.name}: done${' '.repeat(24)}\n`);
   }
@@ -143,7 +169,7 @@ function write(file: string, f: BenchFile): void {
 }
 
 async function cmdRun(args: string[], io: Io): Promise<number> {
-  const { values: v, positionals } = parseArgs({ args, options: { suite: { type: 'string' }, 'machine-id': { type: 'string' }, iterations: { type: 'string' }, warmup: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' }, 'out-dir': { type: 'string' } }, allowPositionals: true, strict: true });
+  const { values: v, positionals } = parseArgs({ args, options: { suite: { type: 'string' }, 'machine-id': { type: 'string' }, iterations: { type: 'string' }, warmup: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' }, 'out-dir': { type: 'string' }, apart: { type: 'boolean' } }, allowPositionals: true, strict: true });
   if (positionals.length > 0) throw new UsageError(`unexpected argument '${positionals[0] ?? ''}'`);
   if (v.out !== undefined && v['out-dir'] !== undefined) throw new UsageError('give --out or --out-dir, not both');
   const s = suiteOpt(v.suite, 'g0');
@@ -151,7 +177,7 @@ async function cmdRun(args: string[], io: Io): Promise<number> {
   const method = { warmup: intOpt(v.warmup, 'warmup', d.warmup, 0, 100), iterations: intOpt(v.iterations, 'iterations', d.iterations, 1, 1000) };
   const machineId = v['machine-id'] ?? 'local';
   if (machineId === REFERENCE_MACHINE_ID) throw new UsageError(`use 'cityscape-bench reference' for the ${REFERENCE_MACHINE_ID} run`);
-  const f = await runSuite(io, s, machineId, method, onlyOpt(v.only, s));
+  const f = await runSuite(io, s, machineId, method, onlyOpt(v.only, s), v.apart);
   const root = repoRoot(io.cwd);
   const file = v.out !== undefined ? resolve(io.cwd, v.out) : join(v['out-dir'] !== undefined ? resolve(io.cwd, v['out-dir']) : join(root, 'bench-results'), machineId, resultFileName(f));
   write(file, f);
@@ -241,25 +267,21 @@ function cmdStability(args: string[], io: Io): number {
   const runs = intOpt(v.runs, 'runs', 5, 2, 50);
   const tolerance = numOpt(v.tolerance, 'tolerance', 0.05);
   onlyOpt(v.only, s);
-  const main = join(repoRoot(io.cwd), 'tools/bench/dist/src/main.js');
-  if (!existsSync(main)) throw new UsageError(`${main} is missing: run pnpm build first`);
-  const dir = mkdtempSync(join(tmpdir(), 'cityscape-bench-'));
   const files: BenchFile[] = [];
-  try {
+  const failed = withTemporary((dir) => {
     for (let i = 0; i < runs; i++) {
       io.err(`stability: run ${i + 1}/${runs}\n`);
-      const out = join(dir, `run-${i}.json`);
       const extra = [...(v.only === undefined ? [] : ['--only', v.only]), ...(v.iterations === undefined ? [] : ['--iterations', v.iterations]), ...(v.warmup === undefined ? [] : ['--warmup', v.warmup])];
-      const r = spawnSync(process.execPath, ['--expose-gc', main, 'run', '--suite', s, '--machine-id', 'stability', '--out', out, ...extra], { cwd: io.cwd, encoding: 'utf8', stdio: ['ignore', 'ignore', 'inherit'] });
-      if (r.status !== 0) {
-        io.out(`stability: run ${i + 1} failed (exit ${String(r.status)})\n`);
-        return 1;
+      const r = runApart(io, dir, s, ['--expose-gc'], extra);
+      if (r === null || typeof r === 'number') {
+        io.out(`stability: run ${i + 1} failed (exit ${String(r)})\n`);
+        return true;
       }
-      files.push(parseBenchFile(readFileSync(out, 'utf8'), out));
+      files.push(r);
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+    return false;
+  });
+  if (failed) return 1;
   const r = stabilityReport(files, tolerance);
   io.out(r.text);
   return r.stable ? 0 : 1;

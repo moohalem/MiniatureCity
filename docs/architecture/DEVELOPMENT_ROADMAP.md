@@ -141,6 +141,8 @@ outings, friends who meet; ADR-039), children under 11, staffed opening, shifts 
 calendar, and the facilities that people need in their daily life: parks and swimming pools are new. The other
 capabilities come with the phase that uses them ([PHASE_3_PLAN.md](../implementation/phase-3/PHASE_3_PLAN.md) §3).
 
+**Built** in six steps. `../implementation/PHASE_3_REPORT.md` has the evidence for each criterion. The run on the M1 Pro is open.
+
 **Acceptance.**
 - A3-1 7 simulated days (10k, canonical): CS-2, CS-4, CS-6; occupancy conservation zero errors.
 - A3-2 Plausibility checklist passes for 100 sampled citizens.
