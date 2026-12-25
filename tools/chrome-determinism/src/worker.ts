@@ -4,6 +4,7 @@
  * uses, keeping every minute hash for `host.minuteHashes`.
  */
 import { loadCity, MINUTE, startWorker } from '@cityscape/sim-host';
+import citiesText from '../../../packs/cities/pack.json?raw';
 import packText from '../../../packs/core/pack.json?raw';
 import { checkParams, harnessConfig, harnessModules, type CityParams } from './params.js';
 
@@ -14,7 +15,7 @@ declare const self: { readonly name: string };
 const { poke, ...raw } = JSON.parse(self.name) as Record<string, unknown>;
 const params = 'city' in raw ? (raw as unknown as CityParams) : checkParams(raw);
 const host = startWorker({
-  ...('city' in params ? loadCity(packText, params.seed) : { config: harnessConfig(params), modules: () => harnessModules(params) }),
+  ...('city' in params ? loadCity(packText, params.seed, params.generated && { packText: citiesText, ...params.generated }) : { config: harnessConfig(params), modules: () => harnessModules(params) }),
   runUntil: params.minutes * MINUTE,
   minuteHistory: params.minutes,
   sliceBudgetMs: 50,
