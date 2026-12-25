@@ -1,9 +1,7 @@
 # Phase 1 post-merge audit
 
-**Status:** one row is open. Everything else is confirmed on the merged commit
-`bce05d20f9d5169d9e432876d09512993ce16f25` of `v3-development` (the merge of PR 14, #51). Date: 2026-12-25.
-
-**Open:** T2 needs the first nightly run on macOS on this commit (§3). Phase 1 is complete when it is green.
+**Status:** Phase 1 is complete. Every row of the report is confirmed on the merged commit
+`bce05d20f9d5169d9e432876d09512993ce16f25` of `v3-development` (the merge of PR 14, #51), and none is open. Date: 2026-12-25.
 
 The audit repeats the checks, goes through every row of [PHASE_1_REPORT.md](PHASE_1_REPORT.md), and tests whether the tests
 would notice a broken city. It was done by the planner of Phase 1, who wrote the plans but none of the code.
@@ -26,7 +24,7 @@ The CI run of the merge commit is green (run 51702836543). No test is skipped.
 
 ## 2. The rows of the report
 
-**Every row except T2 is confirmed.** How:
+**Every row is confirmed.** How:
 
 - **The tests exist** under the names that the report gives, and pass (§1).
 - **AR7:** no domain calls `free`.
@@ -37,6 +35,7 @@ The CI run of the merge commit is green (run 51702836543). No test is skipped.
   state at Monday 08:10:23.456 `ca9dd4bb` are the same in that file and in my run.
 - **PF2:** the 600× on the M1 Pro is what the owner read from the page. The audit cannot repeat it. The test A0-5 passes
   here with the city at 600×.
+- **T2 and the other half of D11:** the nightly run on macOS (§3).
 - **AR9:** the new sections of the architecture docs say what the code does.
 
 **Would the tests notice?** I broke the city in eight ways, one at a time, and ran the tests of `sim-host` and the four
@@ -58,8 +57,9 @@ four of the eight (the first four rows), because no bus or place is full on that
 
 - **Before the merge:** the run of 2026-12-24 on `f0f0330` (51685656342) is green in all jobs, macOS included. The code of the
   city and the kernel is the same as now, but the test with the committed state hash came with PR 14.
-- **On the merged commit:** open. The next run is scheduled for 2026-12-25 at 19:00 UTC; the last ones started up to six
-  hours and a quarter later than that.
+- **On the merged commit:** run 51706250078 of 2026-12-25 is green in all six jobs. It was started by hand, because the next
+  scheduled one was 17 hours away; it runs the same jobs. On macOS (ARM), all 790 unit tests and all 20 long property tests pass.
+  The unit tests include the one of the committed state after day 1, `00ebf7ca`.
 
 ## 4. What stays open, and does not block Phase 1
 
@@ -74,7 +74,7 @@ four of the eight (the first four rows), because no bus or place is full on that
   green in the latest run.
 - **ADR-001 to ADR-029** are still Proposed (Q1).
 
-## 5. After the nightly run is green
+## 5. The tag
 
 The roadmap cuts a tag at each milestone. The proposal is `v3.0.0-alpha.1` on the merge commit of this audit. The owner
 creates it, as for Phase 0, because cloud sessions may only push their own branches.

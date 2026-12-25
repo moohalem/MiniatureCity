@@ -88,8 +88,8 @@ breakdown is in `../implementation/PHASE_0_PLAN.md`.
 
 ### Phase 1 — Living district
 
-**Built** with PR 1 to PR 14. `../implementation/PHASE_1_REPORT.md` has the evidence for each requirement, and says what
-is still open.
+**Built** with PR 1 to PR 14. `../implementation/PHASE_1_REPORT.md` has the evidence for each requirement, and
+`../implementation/PHASE_1_POST_MERGE_AUDIT.md` confirms it.
 
 **Scope and acceptance.** `../implementation/phase-1/` is authoritative: scope in
 `PHASE_1_ARCHITECTURE.md` §3, completion criteria in `PHASE_1_COMPLETION.md`. This roadmap adds

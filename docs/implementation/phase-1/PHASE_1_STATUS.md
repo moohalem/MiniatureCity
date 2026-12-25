@@ -20,7 +20,7 @@ the Technical Director.
   PR 11 (citizens take the bus) is merged (#45). PR 12 (what the browser can ask) is
   merged (#48). PR 13 (the map in the browser) is merged
   (#50). PR 14 (checks, speed and the report) is merged (#51).
-- The audit after the merge is in review. One requirement is open: the first nightly run on macOS (T2).
+- The audit after the merge confirms every requirement. **Phase 1 is complete.**
 
 ## 1. Version and commit
 
@@ -98,9 +98,8 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review [the audit](../PHASE_1_POST_MERGE_AUDIT.md).
-2. **Planner:** add the first nightly run on the merged commit to the audit. If it is green, Phase 1 is complete.
-3. **Owner:** nothing is waiting. After that, the owner may tag the milestone (audit §5), and Phase 2 starts with a plan.
+1. **Owner:** may tag the milestone ([audit](../PHASE_1_POST_MERGE_AUDIT.md) §5).
+2. **Planner:** writes the Phase 2 plan, as the owner asked on 2026-12-25. Its code needs the owner's go.
 
 ## 5. Discrepancies between docs, code and CI
 

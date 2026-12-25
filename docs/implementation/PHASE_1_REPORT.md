@@ -1,10 +1,7 @@
 # Phase 1 report: the living district
 
-**Status:** merged with PR 14 (#51, `bce05d2`). Every requirement has its evidence, except one that is marked **open**: T2
-waits for the first nightly run on macOS after the merge. The audit is in
-[PHASE_1_POST_MERGE_AUDIT.md](PHASE_1_POST_MERGE_AUDIT.md).
-
-Phase 1 is complete when no row is open and the audit after the merge confirms it
+**Status:** merged with PR 14 (#51, `bce05d2`). Phase 1 is complete: every requirement has its evidence, and
+[the audit after the merge](PHASE_1_POST_MERGE_AUDIT.md) confirms it
 ([PR_14_PLAN.md](phase-1/PR_14_PLAN.md) §6). The requirements are those of
 [PHASE_1_COMPLETION.md](phase-1/PHASE_1_COMPLETION.md) §§1–4, shortened here.
 
@@ -55,7 +52,7 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | # | Requirement | Evidence | State |
 | --- | --- | --- | --- |
 | T1 | Unit and property tests; at least 90% of the lines of each new package | 810 of 810 tests pass. The properties of PHASE_1_VALIDATION §3: P1 `mobility.property.test.ts`, P2 `facilities.property.test.ts`, P3 `economy.property.test.ts`, P4 `bus.test.ts` ("many travellers"), P5 `packages/citizens/test/hunger.test.ts`, P6 the wake-up check of the week in `daily-life.test.ts`, P7 `packages/kernel/test/snapshot.property.test.ts`. Lines covered: `citizens`, `economy`, `mobility`, `world` and `worldgen` 100%, `facilities` 99.2% | Proven |
-| T2 | Determinism tests on every PR; the state after day 1 also on macOS each night | On every PR: see §3. macOS: the audited Monday runs there from the first nightly run after the merge | **Open** (macOS) |
+| T2 | Determinism tests on every PR; the state after day 1 also on macOS each night | On every PR: see §3. macOS: the audited Monday passes in nightly run 51706250078 | Proven |
 | T3 | The district day on 3 seeds; the week on every PR | `living-day.test.ts` with seeds 1, 2 and 3; `daily-life.test.ts` | Proven |
 | T4 | Saves and loads, also with riders aboard | `living-day.test.ts`: "also when it is saved and loaded with people on the bus (E13)"; the refusals in `world.test.ts` and in the snapshot tests of the kernel | Proven |
 | T5 | The browser tests pass | `pnpm test:e2e`: 10 of 10 | Proven |
@@ -79,7 +76,7 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | Replayed from its commands (D4) | `living-day.test.ts`, with the café closed at lunch |
 | With and without questions (D6) | `city-queries.test.ts` |
 | Chromium and Node, a day (D9) | `tools/chrome-determinism`: "have the same Monday in the city, minute by minute" |
-| Intel and ARM (D11) | The committed numbers: world `59587ac4`, state after day 1 with seed 1 `00ebf7ca`. The M1 Pro has reached both, and the same state after the week. **Open:** the nightly run on macOS |
+| Intel and ARM (D11) | The committed numbers: world `59587ac4`, state after day 1 with seed 1 `00ebf7ca`. The M1 Pro has reached both, and the same state after the week. So has the macOS machine of nightly run 51706250078, for the state after day 1 |
 
 ## 4. The numbers
 
