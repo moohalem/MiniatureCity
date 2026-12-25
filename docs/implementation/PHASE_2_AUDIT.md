@@ -1,7 +1,8 @@
 # Phase 2 audit: cities with a character
 
-**Status:** prepared for the owner and ChatGPT, who judge the phase. Phase 2 is **not** accepted yet. This pull request is merged only
-after the owner has accepted it, and no code of Phase 3 is written before the owner's explicit yes.
+**Status:** Phase 2 is **accepted** by the owner on 2026-12-25, with its known limits. The owner chose "Accept Phase 2" as the answer to "Accept Phase 2 with its known
+limits, as ChatGPT now recommends?" ([ChatGPT's review](https://github.com/moohalem/MiniatureCity/pull/63#issuecomment-8061902309)). The tests on macOS were still open then (§2).
+No code of Phase 3 is written before the owner's explicit yes to that phase.
 
 **What is audited:** commit `34e418c3d61521166a072cc5026e36f0e6039343` of `v3-development`, the merge of Phase 2 step 6 (#61). Date: 2026-12-25.
 
@@ -10,7 +11,7 @@ document against the code, repeated the main checks, and tried twelve mistakes o
 ([the review](https://github.com/moohalem/MiniatureCity/pull/63#issuecomment-8061116229)).
 
 **The result in short:** every acceptance criterion of Phase 2 has evidence, and nothing that was agreed is missing. All checks pass again in a fresh
-clone. §5 lists what only the owner can judge.
+clone. §5 lists what only the owner could judge.
 
 ## 1. Where to read
 
@@ -122,5 +123,6 @@ pnpm --filter @cityscape/web exec vite                                          
 
 ## 8. After the owner's yes
 
-The status in this document and in the report becomes "accepted", with the date and the owner's words, and this pull request is merged. The roadmap cuts a tag at each milestone, which only the
+The owner accepted the points of §5 as they are proposed there, so the families without money for food and the hungry mornings are work for Phase 3. This pull request is merged once
+the result of the macOS job is in §2. The roadmap cuts a tag at each milestone, which only the
 owner can create.
