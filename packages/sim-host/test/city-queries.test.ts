@@ -47,17 +47,17 @@ it('`city.now` says when it is a holiday', () => {
 }, SLOW);
 
 it('all questions pass the ownership audit, with people on the bus', () => {
-  // 26 people, two households of each kind. One of them rides a bus at 07:50.
+  // 48 people, three households of each kind. A parent and a child ride a bus at 07:58.
   const pack = editedCore(({ households }) => {
-    for (const h of households) h['count'] = 2;
+    for (const h of households) h['count'] = 3;
   });
   const [city, unasked] = [createDistrict(pack), createDistrict(pack)];
   let riders = 0;
-  for (let minute = 7 * 60 + 40; minute <= 7 * 60 + 55; minute++) {
+  for (let minute = 7 * 60 + 50; minute <= 8 * 60; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
     map(city);
     riders += now(city).buses.reduce((n, b) => n + b.riders.length, 0);
-    for (let c = 0; c < 26; c++) citizen(city, c);
+    for (let c = 0; c < 48; c++) citizen(city, c);
   }
   expect(riders).toBeGreaterThan(0);
   unasked.sim.advanceTo(city.sim.now);
@@ -81,7 +81,8 @@ it('`city.map` is the district of the pack', () => {
 
 it('`city.citizen` tells how somebody is doing: asleep, on the way and at work', () => {
   const city = createDistrict(core, { audit: 'off' });
-  const worker = PEOPLE.find((c) => city.economy.read.positionOf(c)?.facility === placeIn(core, 'west-office'))!;
+  // Without children, whom they would take to school first.
+  const worker = PEOPLE.find((c) => city.economy.read.positionOf(c)?.facility === placeIn(core, 'west-office') && !PEOPLE.some((m) => stageOf(city, m) === 'child' && cell(city, m, 'household') === cell(city, c, 'household')))!;
   const [home, duty] = [homeOf(city, worker), dutyOf(core, city, worker)!.place];
   const household = cell(city, worker, 'household');
   const money = (): number => city.economy.read.balance(household);

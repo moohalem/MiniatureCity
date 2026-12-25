@@ -26,7 +26,7 @@ Things to know:
 - **A place with staff** opens when its hours have begun and somebody of the staff is inside. Then it stays open until its
   hours end, also while the staff has lunch. Staff can go in from 30 minutes before the hours begin.
 - **When a place closes,** the domain that owns the people inside must subscribe to `facilityClosed` and call
-  `leave` for each of them, and `leaveQueue` for whoever waits there. Facilities never move anybody.
+  `leave` for each of them, and `leaveQueue` for whoever waits there. Only small children stay in a school until a parent comes. Facilities never move anybody.
 - **A queue** is for visitors, and whoever came first goes in first. When there is room, `placeFree` says so,
   and each `nextVisitor` enters in the same instant or leaves the queue. Until then, other visitors get `full`. How long people wait is up to them.
 - **`setFacilityOpen`** lasts until the place's hours next begin or end. Until then, staff cannot open a place that it closed. Places that are always open cannot be

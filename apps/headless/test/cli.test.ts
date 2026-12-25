@@ -100,7 +100,7 @@ describe('cityscape run', () => {
 
   it('runs the city (--city), where a fault changes the result', async () => {
     const day = json((await cli('run', '--city', '--seed', '1', '--hours', '24')).text);
-    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '84428967', telemetry: { microSteps: 0, minutes: 1440 } });
+    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '23e25097', telemetry: { microSteps: 0, minutes: 1440 } });
     expect(day).not.toHaveProperty('agents');
     // One more meal in a household's kitchen.
     const hurt = json((await cli('run', '--city', '--seed', '1', '--hours', '24', '--invariants', '60', '--inject', '36000000:household.portions@2')).text);
@@ -127,7 +127,7 @@ describe('cityscape run', () => {
     const results = await Promise.all(
       ['grid-city', 'old-town', 'garden-suburb'].map((character) => runNode(cliEntry(), ['run', '--city', '--seed', '1', '--character', character, '--size', 'city', '--hours', '24', '--invariants', '60'], { cwd: dir, timeoutMs: SLOW })),
     );
-    expect(results.map(({ code, stdout, stderr }) => (code === 0 ? (json(stdout) as { stateHash: string }).stateHash : stderr))).toEqual(['f711b0a7', '1b727d0c', '4cc59c79']);
+    expect(results.map(({ code, stdout, stderr }) => (code === 0 ? (json(stdout) as { stateHash: string }).stateHash : stderr))).toEqual(['b5d568be', 'a0c11257', '4217a89b']);
   }, SLOW);
 
   it('reports simulation errors with exit code 1 (invariants broken by an injected fault)', async () => {

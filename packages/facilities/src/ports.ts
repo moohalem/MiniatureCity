@@ -40,7 +40,7 @@ export type FacilitiesPorts = {
 };
 
 export type FacilitiesMessages = {
-  /** An open place closed, by its hours or by command. Whoever is inside must leave at once, and whoever waits must leave the queue. */
+  /** An open place closed, by its hours or by command. Whoever is inside must leave at once, except a small child who waits for a parent, and whoever waits must leave the queue. */
   facilityClosed: { readonly facility: number };
   /**
    * There is room for people in the queue. In the same instant, each `nextVisitor` enters or leaves the queue, until there is none.

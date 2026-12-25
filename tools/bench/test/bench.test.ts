@@ -373,7 +373,7 @@ describe('fixtures and suites', () => {
     for (const b of cityBenches as unknown as Bench[]) results[b.name] = await runBench(b, { warmup: 0, iterations: 1 });
     const { 'g1s-day-100': day, 'g1s-week-100': week, 'g1s-snapshot-100': snap, 'g1s-decision': decision } = results;
     // The state that `living-day.test.ts` expects. The week is the same with and without the stopwatch.
-    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: '84428967' });
+    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: '23e25097' });
     expect(decision!.facts).toMatchObject(week!.facts);
     expect(decision!.facts['wakeUps']).toBeGreaterThan(7 * 100);
     expect(decision!.timings['p95']!.median).toBeGreaterThan(decision!.timings['p50']!.median);
@@ -384,7 +384,7 @@ describe('fixtures and suites', () => {
   it('the benches of the generated towns run the Monday that the other tests know', async () => {
     const hashes: unknown[] = [];
     for (const b of townBenches as unknown as Bench[]) hashes.push((await runBench(b, { warmup: 0, iterations: 1 })).facts['stateHash']);
-    expect(hashes).toEqual(['c61640f0', '391c6117', '66f88c0d']);
+    expect(hashes).toEqual(['a3b90a1f', '53b674b6', '592c44a2']);
   }, 60_000);
 
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {
