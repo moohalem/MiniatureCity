@@ -114,8 +114,8 @@ debug map. What each step takes from the full pipeline is in `WORLD_GENERATION.m
 **Not in Phase 2.** Radial, cul-de-sac and hybrid patterns; terrain, rivers and rail; car lanes,
 signals and parking; 3D buildings; city editing and growth.
 
-**Before code.** A Phase 2 plan is reviewed first. It chooses the street-generation algorithms, the
-city sizes and the exact changes to `world`.
+**Before code.** The plan is reviewed first: `../implementation/phase-2/PHASE_2_PLAN.md`. It chooses the
+street-generation algorithms, the city sizes and the exact changes to `world`.
 
 **Acceptance.**
 - A2-1 The same city configuration, seed and generator version give the same world hash in Node and
