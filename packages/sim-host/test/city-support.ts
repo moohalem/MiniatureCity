@@ -17,7 +17,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, see
   unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number }; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number; low: number }; leisure: Record<string, unknown>; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -112,6 +112,8 @@ export interface City {
 /** What the script does at given times, and how the people answer the domains. */
 interface Play {
   readonly steps: [number, () => void][];
+  /** For the first one in a queue who can go in. Whoever waits when the place closes leaves the queue. */
+  readonly onFree?: (traveller: number, facility: number) => void;
   /** For each person inside a place that closes. Without it, they leave. */
   readonly onClosed?: (traveller: number, facility: number) => void;
   readonly onArrived?: (traveller: number, facility: number) => void;
@@ -136,7 +138,7 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     economy = ctx.portsOf<EconomyPorts>('economy');
     mobility = ctx.portsOf<MobilityPorts>('mobility');
     const plan = play(facilities, economy, mobility);
-    const { steps, onClosed, onArrived, onDenied }: Play = Array.isArray(plan) ? { steps: plan } : plan;
+    const { steps, onFree, onClosed, onArrived, onDenied }: Play = Array.isArray(plan) ? { steps: plan } : plan;
     script.steps = steps;
     ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload }) => onArrived?.(payload.traveller, payload.facility));
     ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => {
@@ -144,14 +146,20 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
       const journey = (column: string): number => ctx.stores.table('journey').col(column as never).get(traveller);
       denied.push({ time: ctx.clock.now, traveller, start: journey('start'), byBus: journey('alight') > 0 });
     });
+    ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload: { facility } }) => {
+      for (let who = facilities.read.nextVisitor(facility); who !== undefined && onFree; who = facilities.read.nextVisitor(facility)) onFree(who, facility);
+    });
     ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
       closed.push([ctx.clock.now, facility]);
       const occupants = ctx.stores.table('occupant');
       const inside: number[] = [];
+      const waiting: number[] = [];
       occupants.forEachLive((i) => {
         if (occupants.col('place').get(i) === facility + 1) inside.push(i);
+        if (facilities.read.waitsAt(i) === facility) waiting.push(i);
       });
       inside.forEach((traveller) => (onClosed ? onClosed(traveller, facility) : facilities.request.leave(traveller)));
+      waiting.forEach((traveller) => facilities.request.leaveQueue(traveller));
     });
   });
   const opts: SimulationOptions = {
@@ -183,8 +191,8 @@ export function createCity(pack: CorePack, play: Parameters<typeof build>[1] = (
   return { ...city, sim: city.sim as Simulation };
 }
 
-export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted()): Promise<City> {
-  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, opts)));
+export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted(), more: SimulationOptions = {}, startDayOfWeek = 0): Promise<City> {
+  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack, startDayOfWeek), modules, { ...opts, ...more })));
   return { ...city, sim: await city.sim };
 }
 
@@ -201,4 +209,5 @@ export function createDistrict(pack: CorePack, more: SimulationOptions = {}, sta
   const city = build(pack, nobodyLeft, createCityModules(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek, seed), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
-export const restoreDistrict = (bytes: Uint8Array, pack: CorePack): Promise<City> => restoreCity(bytes, pack, nobodyLeft, createCityModules());
+export const restoreDistrict = (bytes: Uint8Array, pack: CorePack, more: SimulationOptions = {}, startDayOfWeek = 0): Promise<City> =>
+  restoreCity(bytes, pack, nobodyLeft, createCityModules(), more, startDayOfWeek);

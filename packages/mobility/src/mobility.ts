@@ -15,10 +15,11 @@ import { createRoutes, pointAlong, walkingTime, type Routes } from './route.js';
 
 const NAME = 'mobility';
 
-const [NONE, WALK, ARRIVED, WAIT, RIDE] = [0, 1, 2, 3, 4];
+const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG] = [0, 1, 2, 3, 4, 5];
 /**
  * One row per traveller, at its index. `leg` is NONE off a journey. On the way to `facility` it is WALK,
- * WAIT at a stop, RIDE on a bus, or ARRIVED at the entrance.
+ * WAIT at a stop, RIDE on a bus, or ARRIVED at the entrance. It is ALONG for a companion until they arrive: then the row
+ * of their `leader` says where they are. `next` is 0 or the index + 1 of the next companion, in a list that begins at the leader.
  *
  * `start` and `end` are the times of the last walk, between the two nodes. Its path is not stored: the
  * world never changes, so the nodes always give the same one. Until somebody gets off a bus, `board` and
@@ -27,8 +28,8 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE] = [0, 1, 2, 3, 4];
  */
 const JOURNEY = defineSchema({
   name: 'journey',
-  version: 2,
-  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', trip: 'u32' },
+  version: 3,
+  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', trip: 'u32', leader: 'u32', next: 'u32' },
 } as const);
 
 /** `busStops`: the trip `arg` of the day reaches the stop `target`. */
@@ -54,6 +55,14 @@ export function createMobility(): DomainModule {
   const legOf = (traveller: number): number => (traveller < journeys.count ? get(traveller, 'leg') : NONE);
   const today = (): number => Math.floor(now() / DAY);
 
+  /** Who travels with them, in the order of `start`. */
+  const companionsOf = (leader: number): number[] => {
+    const out: number[] = [];
+    for (let t = get(leader, 'next') - 1; t >= 0; t = get(t, 'next') - 1) out.push(t);
+    return out;
+  };
+  const standsAt = (traveller: number): number | undefined => (legOf(traveller) === ARRIVED ? get(traveller, 'facility') : undefined);
+
   /** The nodes from which the traveller can set off to the facility. Throws if they cannot. */
   const startsOf = (traveller: number, to: number): number[] => {
     requireRange(Number.isInteger(to) && to >= 0 && to < world.facilityCount, `no facility ${to}`);
@@ -62,7 +71,7 @@ export function createMobility(): DomainModule {
     };
     const inside = facilities.read.placeOf(traveller);
     const leg = legOf(traveller);
-    if (leg === WALK || leg === RIDE) wrong('still on the way');
+    if (leg === WALK || leg === RIDE || leg === ALONG) wrong('still on the way');
     if (inside === undefined && leg === NONE) wrong('they are nowhere');
     if (to === inside || (leg === ARRIVED && to === get(traveller, 'facility'))) wrong('already there');
     return inside === undefined ? [get(traveller, 'toNode')] : entrances(inside);
@@ -96,15 +105,26 @@ export function createMobility(): DomainModule {
     // Who comes at the same time as the bus takes the next one.
     const queue = withLeg(WAIT).filter((t) => get(t, 'board') === stop && get(t, 'end') < now());
     queue.sort((a, b) => get(a, 'end') - get(b, 'end') || a - b);
-    const room = bus.capacity - (aboard.length - leaving.length);
-    queue.forEach((t, i) => {
-      if (i < room) {
+    const seats = (travellers: readonly number[]): number => travellers.reduce((sum, t) => sum + 1 + companionsOf(t).length, 0);
+    let room = bus.capacity - (seats(aboard) - seats(leaving));
+    queue.forEach((t) => {
+      if (seats([t]) <= room) {
+        room -= seats([t]);
         journeys.col('leg')[t] = RIDE;
         journeys.col('trip')[t] = trip;
       } else messages.send('boardingDenied', { traveller: t, facility: get(t, 'facility') });
     });
   };
 
+  const positionOf: MobilityPorts['read']['positionOf'] = (traveller) => {
+    const leg = legOf(traveller);
+    if (leg === NONE) return undefined;
+    if (leg === ALONG) return positionOf(get(traveller, 'leader'));
+    if (leg === RIDE) return positionOfBus(get(traveller, 'trip'));
+    const route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
+    const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
+    return pointAlong(world, route, route.length * Math.min(1, (now() - start) / (end - start)));
+  };
   const positionOfBus = (trip: number) => busPosition(world, timetable, bus.dwell, now() - timetable.timeAt(today(), trip, 0));
 
   const read: MobilityPorts['read'] = {
@@ -118,36 +138,51 @@ export function createMobility(): DomainModule {
       const ride = bestRide(world, routes, timetable, starts, ends, now());
       return ride === undefined ? { walk } : { walk, bus: ride.time };
     },
-    positionOf: (traveller) => {
-      const leg = legOf(traveller);
-      if (leg === NONE) return undefined;
-      if (leg === RIDE) return positionOfBus(get(traveller, 'trip'));
-      const route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
-      const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
-      return pointAlong(world, route, route.length * Math.min(1, (now() - start) / (end - start)));
-    },
+    positionOf,
+    standsAt,
+    leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),
     buses: () => {
       const riders = withLeg(RIDE);
-      return timetable.onRoad(now()).map((trip) => ({ trip, ...positionOfBus(trip), riders: riders.filter((t) => get(t, 'trip') === trip) }));
+      return timetable.onRoad(now()).map((trip) => ({ trip, ...positionOfBus(trip), riders: riders.filter((t) => get(t, 'trip') === trip).flatMap((t) => [t, ...companionsOf(t)]) }));
     },
   };
   const request: MobilityPorts['request'] = {
-    start: (traveller, to, by) => {
+    start: (traveller, to, by, companions = []) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
       const ride = by === 'bus' ? bestRide(world, routes, timetable, starts, ends, now()) : undefined;
       if (by === 'bus' && ride === undefined) throw new KernelError('state', `traveller ${traveller} cannot take a bus to facility ${to}: none comes any more today`);
 
-      if (facilities.read.placeOf(traveller) !== undefined) facilities.request.leave(traveller);
-      while (journeys.count <= traveller) journeys.alloc();
+      const at = (t: number): number | undefined => facilities.read.placeOf(t) ?? standsAt(t);
+      companions.forEach((t, i) => {
+        if (at(t) === undefined || at(t) !== at(traveller) || t === traveller || companions.indexOf(t) !== i) throw new KernelError('state', `traveller ${t} cannot come along with ${traveller}`);
+      });
+      for (const t of [traveller, ...companions]) {
+        if (facilities.read.placeOf(t) !== undefined) facilities.request.leave(t);
+        while (journeys.count <= t) journeys.alloc();
+      }
+      // From a stop, the companions stay the same.
+      if (get(traveller, 'leg') !== WAIT) {
+        let last = traveller;
+        for (const t of companions) {
+          journeys.col('next')[last] = t + 1;
+          journeys.col('leg')[t] = ALONG;
+          journeys.col('leader')[t] = traveller;
+          last = t;
+        }
+        journeys.col('next')[last] = 0;
+      }
       journeys.col('facility')[traveller] = to;
       journeys.col('board')[traveller] = ride?.board ?? 0;
       journeys.col('alight')[traveller] = ride?.alight ?? 0;
       walk(traveller, starts, ride ? [world.stopNode(ride.board)] : ends);
     },
-    enter: (traveller, activity) => {
-      if (legOf(traveller) !== ARRIVED) throw new KernelError('state', `traveller ${traveller} has not arrived anywhere`);
-      const result = facilities.request.requestEntry(traveller, get(traveller, 'facility'), activity);
-      if (result === 'admitted') journeys.col('leg')[traveller] = NONE;
+    enter: (traveller, activity, companions = []) => {
+      const people = [traveller, ...companions];
+      const facility = standsAt(traveller);
+      if (facility === undefined) throw new KernelError('state', `traveller ${traveller} has not arrived anywhere`);
+      for (const t of companions) if (standsAt(t) !== facility) throw new KernelError('state', `traveller ${t} does not stand where ${traveller} does`);
+      const result = facilities.request.requestEntry(traveller, facility, activity, companions);
+      if (result === 'admitted') for (const t of people) journeys.col('leg')[t] = NONE;
       return result;
     },
   };
@@ -179,8 +214,14 @@ export function createMobility(): DomainModule {
           stopAt(target, arg);
         } else if (get(target, 'alight') > 0) journeys.col('leg')[target] = WAIT;
         else {
-          journeys.col('leg')[target] = ARRIVED;
-          messages.send('journeyArrived', { traveller: target, facility: get(target, 'facility') });
+          // From here on, everybody is on their own.
+          const facility = get(target, 'facility');
+          for (const t of [...companionsOf(target), target]) {
+            for (const column of ['facility', 'fromNode', 'toNode', 'start', 'end'] as const) journeys.col(column)[t] = get(target, column);
+            journeys.col('leg')[t] = ARRIVED;
+            journeys.col('next')[t] = 0;
+            messages.send('journeyArrived', { traveller: t, facility });
+          }
         }
       });
       ctx.exposePorts<MobilityPorts['read'], MobilityPorts['request']>({ read, request });
@@ -196,11 +237,15 @@ export function createMobility(): DomainModule {
         if (leg === NONE) continue;
         const inside = facilities.read.placeOf(t);
         if (inside !== undefined) problems.push(`traveller ${t} is on a journey and inside facility ${inside}`);
+        if (leg === ALONG) {
+          const leader = get(t, 'leader');
+          if (![WALK, WAIT, RIDE].includes(legOf(leader)) || !companionsOf(leader).includes(t)) problems.push(`traveller ${t} is along with ${leader}, who does not take them`);
+        } else if (get(t, 'next') > 0 && legOf(get(t, 'next') - 1) !== ALONG) problems.push(`traveller ${t} takes ${get(t, 'next') - 1} along, who is not on the way`);
         if (leg === WALK && get(t, 'end') < ctx.now) problems.push(`the walk of traveller ${t} should have ended at ${get(t, 'end')}`);
         if (leg === WAIT && timetable.nextTrip(today(), get(t, 'board'), ctx.now) === undefined) problems.push(`traveller ${t} waits at stop ${get(t, 'board')}, but no bus comes any more today`);
         if (leg === RIDE && timetable.timeAt(today(), get(t, 'trip'), get(t, 'alight')) <= ctx.now) problems.push(`traveller ${t} rides past stop ${get(t, 'alight')}`);
       }
-      const riders = withLeg(RIDE).map((t) => get(t, 'trip'));
+      const riders = withLeg(RIDE).flatMap((t) => [t, ...companionsOf(t)].map(() => get(t, 'trip')));
       riders.forEach((trip, i) => {
         const n = riders.filter((other) => other === trip).length;
         if (n > bus.capacity && riders.indexOf(trip) === i) problems.push(`trip ${trip} has ${n} riders, more than ${bus.capacity}`);

@@ -3,7 +3,7 @@
  * E8 is in the week of `daily-life.test.ts`. The invariants of `mobility` check E6 every minute: no bus has more
  * riders than places, and nobody rides past their stop.
  */
-import type { Activity } from '@cityscape/citizens';
+import type { Activity, CitizensPorts } from '@cityscape/citizens';
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, loadCity } from '../src/index.js';
@@ -39,7 +39,7 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
   const city = createDistrict(core, FAST, 0, seed);
   const inside = (c: number): number | undefined => city.facilities.read.placeOf(c);
   const workers = PEOPLE.filter((c) => stageOf(city, c) === 'adult');
-  const students = PEOPLE.filter((c) => stageOf(city, c) === 'student');
+  const students = PEOPLE.filter((c) => ['student', 'child'].includes(stageOf(city, c)));
   const duties = PEOPLE.map((c) => dutyOf(core, city, c));
   /** Whose shift is today, and starts in the morning. */
   const early = workers.filter((c) => duties[c]!.days === 'weekday' && duties[c]!.starts < 9 * HOUR);
@@ -82,9 +82,9 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
   it('takes people to work in the morning, after they planned the day (E2, E12)', () => {
     const walks = done.map((life) => life.filter(({ activity }) => activity === 'walk'));
     expect(Math.min(...walks.flat().map(({ since }) => since))).toBeGreaterThan(clock(0, 3));
-    /** The time at work begins after a walk that set off at home. */
+    /** The time at work begins after a walk that set off at home, or two if a parent takes the children to school first. */
     const fromHome = (c: number): boolean =>
-      done[c]!.some((step, i) => step.activity === 'walk' && step.since >= clock(0, 5) && step.since < clock(0, 9) && done[c]![i - 1]?.place === homeOf(city, c) && done[c]![i + 1]?.place === duties[c]!.place);
+      done[c]!.some((step, i) => step.activity === 'walk' && step.since >= clock(0, 5) && step.since < clock(0, 9) && done[c]![i - 1]?.place === homeOf(city, c) && done[c]!.slice(i).find(({ activity }) => activity !== 'walk')?.place === duties[c]!.place);
     expect(early.length).toBeGreaterThan(40);
     expect(share(early, fromHome)).toBeGreaterThanOrEqual(0.9);
     for (const life of done) life.forEach(({ activity, since }, i) => activity === 'walk' && i + 1 < life.length && expect(life[i + 1]!.since - since).toBeLessThanOrEqual(HOUR));
@@ -117,7 +117,9 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
     // `follow` misses only visits that a closing place ended within a minute.
     const missed = paid.filter((p) => !visits.includes(p)).map((p) => p.split(',').map(Number));
     expect(missed.filter(([time, , place]) => !city.closed.some(([t, f]) => f === place && t > time! && t - time! < MINUTE))).toEqual([]);
-    expect(new Set(paid).size).toBe(paid.length);
+    // Nobody pays twice. Two of a family can come at the same time.
+    const times = (list: string[], p: string): number => list.filter((other) => other === p).length;
+    expect(paid.filter((p) => times(paid, p) > Math.max(1, times(visits, p)))).toEqual([]);
   });
 });
 
@@ -167,8 +169,12 @@ describe('a place closed by command', () => {
     const [comers, eaters] = [goingTo(city, cafe), guests()];
     close(city, cafe);
     expect(insideOf(city, cafe)).toEqual([]);
+    // Somebody who has eaten enough goes back to work.
+    const { describe: person } = city.sim.readPorts<CitizensPorts['read']>('citizens');
+    const hungry = [...comers, ...eaters].filter((c) => person(c).hunger <= core.sections.needs.hunger.urgent);
+    expect(hungry).toEqual(expect.arrayContaining(comers));
     const done = follow(city, minute + 120, () => expect(insideOf(city, cafe)).toEqual([]));
-    for (const c of [...comers, ...eaters]) expect(done[c]!.some(({ activity }) => activity === 'eat')).toBe(true);
+    for (const c of hungry) expect(done[c]!.some(({ activity }) => activity === 'eat')).toBe(true);
     const replay = createDistrict(core, { ...FAST, replay: city.sim.commandLog });
     replay.sim.advanceTo(city.sim.now);
     expect(replay.minutes).toEqual(city.minutes);
@@ -227,7 +233,7 @@ it('without food and money, people carry on', () => {
   const did = (activity: Activity): number[] => PEOPLE.filter((c) => done[c]!.some((step) => step.activity === activity));
   expect([...did('eat'), ...did('shop')]).toEqual([]);
   expect(did('work')).toEqual(PEOPLE.filter((c) => stageOf(city, c) === 'adult' && dutyOf(core, city, c)!.days === 'weekday'));
-  expect(did('study')).toEqual(PEOPLE.filter((c) => stageOf(city, c) === 'student'));
+  expect(did('study')).toEqual(PEOPLE.filter((c) => ['student', 'child'].includes(stageOf(city, c))));
 }, SLOW);
 
 it('continues after a save and load exactly like an uninterrupted run, while people walk, shop and eat out', async () => {
@@ -266,5 +272,5 @@ it('keeps to the ownership rules for a whole Monday, and ends it in the state th
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
   expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
-  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('aaea957f');
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('0d203c58');
 }, SLOW);

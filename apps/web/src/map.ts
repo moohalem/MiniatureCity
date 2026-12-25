@@ -165,9 +165,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     text(inside, { x: middle(corners.map((p) => p.x)), y: middle(corners.map((p) => p.y)) }, TEXT);
   });
 
-  for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, 3.5, PERSON);
+  for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, t.child ? 2.25 : 3.5, PERSON);
   // On top, because people at a stop share one point.
-  for (const t of walkers(now)) if (isSelected(t.citizen)) dot(t, 6, MARK);
+  for (const t of walkers(now)) if (isSelected(t.citizen)) dot(t, t.child ? 4 : 6, MARK);
 
   for (const bus of now.buses) {
     const { x, y } = toCanvas(view, bus);

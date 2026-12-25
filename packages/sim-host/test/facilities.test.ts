@@ -93,6 +93,82 @@ describe('entering a facility', () => {
   });
 });
 
+describe('a queue', () => {
+  // The café with room for one guest. Guest 0 is inside.
+  const small = editedCore(({ facilityTypes }) => ((facilityTypes.find((t) => t['id'] === 'cafe')!['capacity'] as Record<string, number>)['visitor'] = 1));
+  const noon = clock(0, 12);
+
+  it('goes on to the next one if the first does not go in', () => {
+    const called: number[] = [];
+    const { sim, facilities } = createCity(small, (f) => ({
+      onFree: (who) => {
+        called.push(who);
+        if (who === 1) f.request.leaveQueue(1);
+        else expect(enter(who, cafe, 'eat')(f)).toBe('admitted');
+      },
+      steps: [
+        [noon, () => {
+          staff(f, cafe);
+          expect(enter(0, cafe, 'eat')(f)).toBe('admitted');
+          for (const who of [1, 2, 3]) f.request.joinQueue(who, cafe);
+        }],
+        [noon + 1, () => {
+          f.request.leave(0);
+          // Somebody who comes now does not get the free place.
+          expect(enter(4, cafe, 'eat')(f)).toBe('full');
+        }],
+      ],
+    }));
+    sim.advanceTo(simTime(noon + 1));
+    expect(called).toEqual([1, 2]);
+    expect([0, 1, 2, 3].map((who) => [facilities.read.placeOf(who), facilities.read.waitsAt(who)])).toEqual([[undefined, undefined], [undefined, undefined], [cafe, undefined], [undefined, cafe]]);
+    expect(facilities.read.waiting(cafe)).toBe(1);
+  });
+
+  it('is served at once if many leave in the same instant, also if many do not go in', () => {
+    // Twelve guests eat, and 24 wait. The first twelve who are called go away.
+    const crowd = (from: number): number[] => Array.from({ length: 12 }, (_, i) => from + i);
+    const twelve = editedCore(({ facilityTypes }) => ((facilityTypes.find((t) => t['id'] === 'cafe')!['capacity'] as Record<string, number>)['visitor'] = 12));
+    const called: number[] = [];
+    const { sim, facilities } = createCity(twelve, (f) => ({
+      onFree: (who) => {
+        called.push(who);
+        if (who < 24) f.request.leaveQueue(who);
+        else expect(enter(who, cafe, 'eat')(f)).toBe('admitted');
+      },
+      steps: [
+        [noon, () => {
+          staff(f, cafe);
+          for (const who of crowd(0)) enter(who, cafe, 'eat')(f);
+          for (const who of [...crowd(12), ...crowd(24), 36]) f.request.joinQueue(who, cafe);
+        }],
+        [noon + 1, () => crowd(0).forEach((who) => f.request.leave(who))],
+      ],
+    }));
+    sim.advanceTo(simTime(noon + 1));
+    expect(called).toEqual([...crowd(12), ...crowd(24)]);
+    expect(crowd(24).map((who) => facilities.read.placeOf(who))).toEqual(crowd(24).map(() => cafe));
+    expect(facilities.read.waiting(cafe)).toBe(1);
+  });
+
+  it('is only for visitors who are outside, in front of an open and full place', () => {
+    const codes: string[] = [];
+    const { sim } = createCity(small, (f) => [
+      [noon, () => {
+        const attempt = (...fns: (() => unknown)[]): void => fns.forEach((fn) => codes.push(errorCode(fn)));
+        attempt(() => f.request.joinQueue(1, cafe)); // closed
+        staff(f, cafe);
+        attempt(() => f.request.joinQueue(1, cafe), () => f.request.joinQueue(1, home), () => f.request.leaveQueue(1)); // has room, has no visitors, waits nowhere
+        enter(0, cafe, 'eat')(f);
+        attempt(() => f.request.joinQueue(0, cafe), () => f.request.joinQueue(1, cafe)); // inside, and then a good one
+        attempt(() => f.request.joinQueue(1, cafe), () => enter(1, home, 'sleep')(f), () => f.request.joinQueue(1, 999));
+      }],
+    ]);
+    sim.advanceTo(simTime(noon));
+    expect(codes).toEqual(['state', 'state', 'state', 'state', 'state', 'no error', 'state', 'state', 'range']);
+  });
+});
+
 describe('a place with staff', () => {
   it('opens when its hours have begun and somebody of the staff is inside, and then stays open', () => {
     const answered: EntryResult[] = [];

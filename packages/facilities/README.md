@@ -7,11 +7,12 @@ enter. All types behave alike; what differs is data (`facilityTypes` in `packs/c
 const facilities = ctx.portsOf<FacilitiesPorts>('facilities');   // with requires: ['facilities']
 facilities.request.requestEntry(traveller, facility, 'eat');     // 'admitted' | 'closed' | 'full' | 'notEligible'
 facilities.request.leave(traveller);
+facilities.request.joinQueue(traveller, facility);               // in front of a full place
 ```
 
 | File | Contents |
 | --- | --- |
-| `ports.ts` | The ports and the `facilityClosed` message: all that other domains may import, from `@cityscape/facilities/ports` |
+| `ports.ts` | The ports, and the messages `facilityClosed` and `placeFree`: all that other domains may import, from `@cityscape/facilities/ports` |
 | `facility-types.ts`, `hours.ts` | The schema of `facilityTypes` (the host uses it to load the pack), and opening hours |
 | `facilities.ts` | The domain: state, opening and closing, entry, leaving, the `setFacilityOpen` command |
 
@@ -25,7 +26,9 @@ Things to know:
 - **A place with staff** opens when its hours have begun and somebody of the staff is inside. Then it stays open until its
   hours end, also while the staff has lunch. Staff can go in from 30 minutes before the hours begin.
 - **When a place closes,** the domain that owns the people inside must subscribe to `facilityClosed` and call
-  `leave` for each of them. Facilities never move anybody.
+  `leave` for each of them, and `leaveQueue` for whoever waits there. Only small children stay in a school until a parent comes. Facilities never move anybody.
+- **A queue** is for visitors, and whoever came first goes in first. When there is room, `placeFree` says so,
+  and each `nextVisitor` enters in the same instant or leaves the queue. Until then, other visitors get `full`. How long people wait is up to them.
 - **`setFacilityOpen`** lasts until the place's hours next begin or end. Until then, staff cannot open a place that it closed. Places that are always open cannot be
   closed.
 - **The schema converts nothing,** because the host checks a loaded pack against it a second time.

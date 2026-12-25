@@ -12,11 +12,11 @@ const TRAVELLERS = 6;
 const times = walkTimes(pack);
 const door = buildings.map(({ entrances }) => nodes.find((n) => n.id === entrances[0])!);
 
-type Op = { k: 'start'; who: number; to: number } | { k: 'enter'; who: number; activity: string } | { k: 'set'; place: number; open: boolean };
+type Op = { k: 'start'; who: number; to: number; along: number[] } | { k: 'enter'; who: number; activity: string } | { k: 'set'; place: number; open: boolean };
 const who = fc.nat({ max: TRAVELLERS - 1 });
 const place = fc.constantFrom(...PLACES);
 const op: fc.Arbitrary<Op> = fc.oneof(
-  { weight: 4, arbitrary: fc.record({ k: fc.constant('start' as const), who, to: place }) },
+  { weight: 4, arbitrary: fc.record({ k: fc.constant('start' as const), who, to: place, along: fc.oneof(fc.constant<number[]>([]), fc.array(who, { maxLength: 2 })) }) },
   { weight: 4, arbitrary: fc.record({ k: fc.constant('enter' as const), who, activity: fc.constantFrom('sleep', 'eat', 'study', 'work', 'shop') }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('set' as const), place, open: fc.boolean() }) },
 );
@@ -34,11 +34,15 @@ describe('everybody is where the rules say', () => {
         let minute = 9 * 60;
         const ops = timed.map(([gap, o]) => ({ time: (minute += gap) * MINUTE, op: o }));
         const { sim, facilities, mobility } = createCity(pack, (f, _, m) => {
-          const start = (who: number, to: number): void => {
-            const { place, arrival } = model[who]!;
-            const allowed = to !== place && (arrival === undefined || arrival <= sim.now);
-            expect(errorCode(() => m.request.start(who, to, 'walk'))).toBe(allowed ? 'no error' : 'state');
-            if (allowed) model[who] = { place: to, arrival: sim.now + times[place]![to]! };
+          const start = (who: number, to: number, along: number[] = []): void => {
+            const { place } = model[who]!;
+            const party = [who, ...along];
+            const ready = party.every((t) => model[t]!.place === place && (model[t]!.arrival === undefined || model[t]!.arrival! <= sim.now));
+            const allowed = to !== place && ready && new Set(party).size === party.length;
+            expect(errorCode(() => m.request.start(who, to, 'walk', along))).toBe(allowed ? 'no error' : 'state');
+            if (!allowed) return;
+            for (const t of party) model[t] = { place: to, arrival: sim.now + times[place]![to]! };
+            if (along.length > 0) seen.add('together');
           };
           return {
             steps: [
@@ -46,7 +50,7 @@ describe('everybody is where the rules say', () => {
               ...ops.map(({ time, op: o }): [number, () => void] => [
                 time,
                 () => {
-                  if (o.k === 'start') start(o.who, o.to);
+                  if (o.k === 'start') start(o.who, o.to, o.along);
                   if (o.k !== 'enter') return;
                   const { place, arrival } = model[o.who]!;
                   let answer = 'state';
@@ -83,7 +87,7 @@ describe('everybody is where the rules say', () => {
           [
             [
               [1, { k: 'set', place: PLACES[1]!, open: false }],
-              [1, { k: 'start', who: 0, to: PLACES[1]! }],
+              [1, { k: 'start', who: 0, to: PLACES[1]!, along: [1, 2] }],
               [1, { k: 'enter', who: 0, activity: 'eat' }],
               [9, { k: 'enter', who: 0, activity: 'eat' }],
               [1, { k: 'enter', who: 0, activity: 'study' }],
@@ -96,6 +100,6 @@ describe('everybody is where the rules say', () => {
         numRuns: Math.max(20, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)),
       },
     );
-    expect([...seen]).toEqual(expect.arrayContaining(['admitted', 'closed', 'notEligible', 'state']));
+    expect([...seen]).toEqual(expect.arrayContaining(['admitted', 'closed', 'notEligible', 'state', 'together']));
   }, 60_000);
 });

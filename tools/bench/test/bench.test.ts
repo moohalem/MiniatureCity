@@ -16,6 +16,7 @@ import {
   createChainDomain,
   createWideDomain,
   cityBenches,
+  generatedCityBench,
   townBenches,
   evaluateGates,
   findBaseline,
@@ -174,18 +175,21 @@ describe('gates and comparison', () => {
       ['G0-load', null, null, true],
       ['G1s-day', null, null, true],
       ['G1s-week', null, null, true],
-      ...Array.from({ length: 3 }, () => ['A2-town-day', 'A2-create', 'A2-day', 'A2-save', 'A2-load', 'A2-memory'].map((id) => [id, null, null, true])).flat(),
+      ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan'].map((id) => [id, null, null, true])).flat(),
     ]);
     expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4, 6).map((x) => x.pass)).toEqual([false, true]);
-    const city = result({ create: 10_001, advance: 30_001, save: 1001, load: 2000 }, { memory: { value: 250.1, better: 'lower' } });
-    expect(evaluateGates({ 'a2-city-old-town': city }, true).filter((x) => x.value !== null).map((x) => [x.id, x.bench, x.pass])).toEqual([
-      ['A2-create', 'a2-city-old-town', false],
-      ['A2-day', 'a2-city-old-town', false],
-      ['A2-save', 'a2-city-old-town', false],
-      ['A2-load', 'a2-city-old-town', true],
-      ['A2-memory', 'a2-city-old-town', false],
+    const city = result({ create: 10_001, day: 10_001, save: 1001, load: 2000, wakeUpP95: 0.041, planP95: 0.05 }, { memory: { value: 250.1, better: 'lower' }, perPerson: { value: 0.81, better: 'lower' } });
+    expect(evaluateGates({ 'g2-city-old-town': city }, true).filter((x) => x.value !== null).map((x) => [x.id, x.bench, x.pass])).toEqual([
+      ['G2-create', 'g2-city-old-town', false],
+      ['G2-day', 'g2-city-old-town', false],
+      ['G2-save', 'g2-city-old-town', false],
+      ['G2-load', 'g2-city-old-town', true],
+      ['G2-memory', 'g2-city-old-town', false],
+      ['G2-person', 'g2-city-old-town', false],
+      ['G2-wakeUp', 'g2-city-old-town', false],
+      ['G2-plan', 'g2-city-old-town', true],
     ]);
-    expect(GATES).toHaveLength(24);
+    expect(GATES).toHaveLength(33);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -373,7 +377,7 @@ describe('fixtures and suites', () => {
     for (const b of cityBenches as unknown as Bench[]) results[b.name] = await runBench(b, { warmup: 0, iterations: 1 });
     const { 'g1s-day-100': day, 'g1s-week-100': week, 'g1s-snapshot-100': snap, 'g1s-decision': decision } = results;
     // The state that `living-day.test.ts` expects. The week is the same with and without the stopwatch.
-    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: 'aaea957f' });
+    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: '0d203c58' });
     expect(decision!.facts).toMatchObject(week!.facts);
     expect(decision!.facts['wakeUps']).toBeGreaterThan(7 * 100);
     expect(decision!.timings['p95']!.median).toBeGreaterThan(decision!.timings['p50']!.median);
@@ -384,13 +388,24 @@ describe('fixtures and suites', () => {
   it('the benches of the generated towns run the Monday that the other tests know', async () => {
     const hashes: unknown[] = [];
     for (const b of townBenches as unknown as Bench[]) hashes.push((await runBench(b, { warmup: 0, iterations: 1 })).facts['stateHash']);
-    expect(hashes).toEqual(['a632b183', '5ae08913', 'dd1d6d61']);
+    expect(hashes).toEqual(['df2456ea', '43a7fef8', '16efe931']);
+  }, 60_000);
+
+  it('the bench of a city measures all that has a limit, here with a town for a day', async () => {
+    const name = 'g2-city-old-town';
+    const r = await runBench(generatedCityBench('old-town', 'town', 1), { warmup: 3, iterations: 10 });
+    expect(r.facts).toMatchObject({ stateHash: '43a7fef8' });
+    expect(r.facts['wakeUps']).toBeGreaterThan(3000);
+    expect(r.timings['create']!.samples).toHaveLength(1);
+    expect(r.timings['planP95']!.median).toBeGreaterThan(r.timings['planP50']!.median);
+    expect(r.derived['memory']!.value).toBeGreaterThan(1);
+    expect(evaluateGates({ [name]: r }, false).filter((g) => g.value !== null)).toHaveLength(8);
   }, 60_000);
 
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {
     const smoke = ['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision', 'a2-town-grid-city', 'a2-town-old-town', 'a2-town-garden-suburb'];
     expect(suite('smoke').map((b) => b.name)).toEqual(smoke);
-    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'a2-city-grid-city', 'a2-city-old-town', 'a2-city-garden-suburb']);
+    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'g2-city-grid-city', 'g2-city-old-town', 'g2-city-garden-suburb', 'g2-day-50000']);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeGreaterThan(25);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeLessThan(30);
     expect(() => createChainDomain(0, 1)).toThrow(RangeError);
@@ -441,6 +456,14 @@ describe('cli', () => {
     expect(await main(['reference', '--check-only'], ok)).toBe(0);
     expect(ok.o.join('')).toContain('preflight ok');
   });
+
+  it('gives a bench of a city a process of its own (needs pnpm build)', async () => {
+    const out = join(tmp, 'fresh.json');
+    expect(await main(['run', '--suite', 'smoke', '--only', 'hash-50k,a2-town-old-town', '--iterations', '1', '--warmup', '0', '--out', out], io())).toBe(0);
+    const { benches } = parseBenchFile(readFileSync(out, 'utf8'));
+    expect(Object.keys(benches)).toEqual(['hash-50k', 'a2-town-old-town']);
+    expect(benches['a2-town-old-town']!.facts['stateHash']).toBe('43a7fef8');
+  }, 120_000);
 
   it('stability: runs the suite in separate processes (needs pnpm build)', async () => {
     const x = io();

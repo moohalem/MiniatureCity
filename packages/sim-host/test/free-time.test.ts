@@ -1,27 +1,14 @@
 /** Free time in a town (Phase 3 step 2): outings, a new kind of place that is only data, and enough food for eight weeks. */
-import { readFileSync } from 'node:fs';
-import { ACTIVITIES, type CitizensPorts } from '@cityscape/citizens';
+import { ACTIVITIES } from '@cityscape/citizens';
 import type { EconomyPorts } from '@cityscape/economy';
-import type { FacilitiesPorts } from '@cityscape/facilities';
 import { DAY, HOUR, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
-import { createSimulation, loadCity, restoreSimulation, type Simulation } from '../src/index.js';
-import { clock, CORE_TEXT, kindOfDay, loadCore } from './city-support.js';
+import { restoreSimulation, type Simulation } from '../src/index.js';
+import { clock, CORE_TEXT, createDistrict, editedCore, kindOfDay, loadCore, placeIn } from './city-support.js';
 import { msOfDay } from './people-support.js';
+import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW, start } from './town-support.js';
 
-/** Generous: coverage instrumentation makes everything several times slower. */
-const SLOW = 240_000;
-const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
-const load = (core = CORE_TEXT, packText = CITIES_TEXT) => loadCity(core, 1, { packText, character: 'old-town', size: 'town' });
-const start = (...texts: Parameters<typeof load>): Simulation => {
-  const { config, modules, simulation } = load(...texts);
-  return createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } });
-};
 const { sections } = loadCore();
-const citizensOf = (sim: Simulation) => sim.readPorts<CitizensPorts['read']>('citizens');
-const facilitiesOf = (sim: Simulation) => sim.readPorts<FacilitiesPorts['read']>('facilities');
-const cells = (sim: Simulation, table: string, column: string) => sim.stores.table(table).col(column as never) as { get(row: number): number };
-
 /** The activities by their stored number: the fixed ones, and then the others of the pack. */
 const names = [...ACTIVITIES, ...Object.keys(sections.activities).filter((name) => !(ACTIVITIES as readonly string[]).includes(name))];
 
@@ -42,9 +29,9 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   const { placeOf } = facilitiesOf(sim);
   const typeOf = (f: number): string => sections.facilityTypes[sim.world!.facilityType(f)]!.id;
 
-  // 40% of all, except who works then.
-  expect(plans.length).toBeGreaterThan(300);
-  expect(plans.length).toBeLessThan(420);
+  // 40% of all who are not small children plan one, except who works then, and many bring family or friends.
+  expect(plans.length).toBeGreaterThan(500);
+  expect(plans.length).toBeLessThan(650);
   expect(new Set(plans.map(({ activity }) => activity))).toEqual(new Set(sections.leisure.activities));
   for (const { c, place, activity, start: from, end } of plans) {
     expect((from - clock(3, 0)) % (30 * MINUTE)).toBe(0);
@@ -79,7 +66,7 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   const visits = plans.flatMap((plan) => (arrived.has(plan.c) ? [{ ...plan, ...arrived.get(plan.c)! }] : []));
   expect(visits.filter(({ since, start: from }) => Math.abs(since - from) <= MINUTE).length).toBeGreaterThan(0.9 * visits.length);
   // They eat before they go to a park or a pool.
-  expect(visits.filter(({ activity, hunger }) => activity !== 'eat' && hunger < 30)).toEqual([]);
+  expect(visits.filter(({ activity, hunger }) => activity !== 'eat' && hunger < 38)).toEqual([]);
 
   // Everybody who swims pays for it, and nobody pays for a park.
   const [time, to, amount] = ['time', 'to', 'amount'].map((column) => cells(sim, 'posting', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];
@@ -156,6 +143,23 @@ it('a sauna is only data, and people go there (criterion 8)', () => {
   }
   expect(guests.size).toBeGreaterThan(5);
 }, SLOW);
+
+it('people without food go to an open shop, also if twelve closed ones are nearer', () => {
+  const pack = editedCore((edited) => {
+    const place = (id: string, type: string, node: string) => ({ id, type, footprint: [[0, 0], [10, 0], [10, 10]], entrances: [node] });
+    edited.district.facilities = [place('home', 'apartments', 'main-1'), ...Array.from({ length: 12 }, (_, i) => place(`store-${i}`, 'general-store', 'main-2')), place('grocery', 'grocery', 'main-9')];
+    // One worker for each. The grocery opens at 07:15, and the others at 10:15.
+    edited.dayTemplates.work['general-store'] = [{ days: 'weekend', hours: ['10:15', '18:00'] }];
+    edited.dayTemplates.work['grocery'] = [{ days: 'weekend', hours: ['07:15', '21:00'] }];
+    edited.households = [{ id: 'worker', count: 13, members: ['adult'], savings: 100_000 }];
+    edited.portions.start = 0;
+  });
+  const city = createDistrict(pack, { audit: 'off' }, 5);
+  city.sim.advanceTo(simTime(clock(0, 9, 30)));
+  const shops = city.postings().filter(({ reason }) => reason === 'purchase').map(({ to }) => to - 1);
+  expect(shops.length).toBeGreaterThan(0);
+  expect(new Set(shops)).toEqual(new Set([placeIn(pack, 'grocery')]));
+});
 
 it('everybody eats at least twice on each of 56 days (criterion 12)', () => {
   const sim = start();

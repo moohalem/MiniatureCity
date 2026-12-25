@@ -1,5 +1,5 @@
 /**
- * G0, G1s and A2 gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1; A2-5 and A2-6 of the roadmap). They are evaluated on every run
+ * G0, G1s, A2 and G2 gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1; A2-5 of the roadmap; PHASE_3_PLAN §7). They are evaluated on every run
  * for information but decide pass/fail only on the reference machine (`reference-m1pro`).
  */
 import type { BenchResult } from './harness.js';
@@ -23,14 +23,17 @@ export const GATES: readonly Gate[] = [
   { id: 'G1s-day', bench: 'g1s-day-100', metric: 'timings.advance.median', limit: 500, unit: 'ms', source: 'PF1: one day of the city ≤ 0.5 s' },
   { id: 'G1s-week', bench: 'g1s-week-100', metric: 'timings.advance.median', limit: 3000, unit: 'ms', source: 'PF1: one week of the city ≤ 3 s' },
   ...CHARACTERS.flatMap((character): Gate[] => {
-    const city = { bench: `a2-city-${character}`, unit: 'ms' };
+    const city = { bench: `g2-city-${character}`, unit: 'ms' };
     return [
       { id: 'A2-town-day', bench: `a2-town-${character}`, metric: 'timings.advance.median', limit: 3000, unit: 'ms', source: 'A2-5: one day with 1,000 people ≤ 3 s' },
-      { id: 'A2-create', ...city, metric: 'timings.create.median', limit: 10_000, source: 'A2-6: creating a run with 10,000 people ≤ 10 s' },
-      { id: 'A2-day', ...city, metric: 'timings.advance.median', limit: 30_000, source: 'A2-5: one day with 10,000 people ≤ 30 s' },
-      { id: 'A2-save', ...city, metric: 'timings.save.median', limit: 1000, source: 'A2-6: save ≤ 1 s' },
-      { id: 'A2-load', ...city, metric: 'timings.load.median', limit: 2000, source: 'A2-6: load ≤ 2 s' },
-      { id: 'A2-memory', ...city, metric: 'derived.memory', limit: 250, unit: 'MB', source: 'A2-5: memory after a day ≤ 250 MB' },
+      { id: 'G2-create', ...city, metric: 'timings.create.median', limit: 10_000, source: 'A2-6: creating a run with 10,000 people ≤ 10 s' },
+      { id: 'G2-day', ...city, metric: 'timings.day.median', limit: 10_000, source: 'G2: one day with 10,000 people, on average over a week ≤ 10 s' },
+      { id: 'G2-save', ...city, metric: 'timings.save.median', limit: 1000, source: 'A2-6: save ≤ 1 s' },
+      { id: 'G2-load', ...city, metric: 'timings.load.median', limit: 2000, source: 'A2-6: load ≤ 2 s' },
+      { id: 'G2-memory', ...city, metric: 'derived.memory', limit: 250, unit: 'MB', source: 'A2-5: memory after a week ≤ 250 MB' },
+      { id: 'G2-person', ...city, metric: 'derived.perPerson', limit: 0.8, unit: 'KB', source: 'G2: one person in the tables ≤ 0.8 KB' },
+      { id: 'G2-wakeUp', ...city, metric: 'timings.wakeUpP95.median', limit: 0.04, source: 'G2, CS-6: 95% of all wake-ups of a person ≤ 0.04 ms' },
+      { id: 'G2-plan', ...city, metric: 'timings.planP95.median', limit: 0.05, source: 'G2, CS-6: 95% of all plans of a day ≤ 0.05 ms' },
     ];
   }),
 ];

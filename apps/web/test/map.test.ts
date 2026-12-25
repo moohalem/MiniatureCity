@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createSimulation, HOUR, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 import { readChoice } from '../src/choice.js';
-import { describeCity, describeSelection } from '../src/inspector.js';
+import { describeCity, describeSelection, peopleAround } from '../src/inspector.js';
 import { drawMap, fitMap, pick, toCanvas, type Selection } from '../src/map.js';
 
 /** A district of 100 × 50 m: a school on the left, a house on the right, and a street below them. */
@@ -18,7 +18,7 @@ const map: CityMap = {
 const now: CityNow = {
   now: 0,
   holiday: false,
-  facilities: [{ open: false, inside: 0 }, { open: true, inside: 5 }],
+  facilities: [{ open: false, inside: 0, waiting: 0 }, { open: true, inside: 5, waiting: 2 }],
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }],
   buses: [{ trip: 7, x: 60, y: 0, riders: [2, 3] }, { trip: 8, x: 100, y: 0, riders: [] }],
 };
@@ -126,7 +126,7 @@ it('readChoice reads the address, and is the district with seed 1 without one', 
 
 describe('describeSelection', () => {
   const text = (selection: Selection | undefined, person?: CityCitizen): string[] => describeSelection(selection, map, now, person).split('\n');
-  const student: CityCitizen = { stage: 'student', activity: 'walk', goal: 'study', hunger: 63.6, home: 1, duty: 0, portions: 7, money: 12345 };
+  const student: CityCitizen = { stage: 'student', activity: 'walk', goal: 'study', hunger: 63.6, home: 1, duty: 0, portions: 7, money: 12345, family: [2, 5], friends: [], company: [2] };
 
   it('describes a person on foot, in a bus and inside', () => {
     expect(text({ kind: 'person', citizen: 1 }, student)).toEqual([
@@ -136,22 +136,27 @@ describe('describeSelection', () => {
       'Home: building 1 (house)',
       'School: building 0 (school)',
       'Household: 7 meals and 123.45 in money',
+      'Outing today: none',
     ]);
+    const outing = { activity: 'swim', place: 0, start: 14.5 * HOUR, end: 16 * HOUR, with: [5] };
+    expect(text({ kind: 'person', citizen: 1 }, { ...student, outing }).at(-1)).toBe('Outing today: swimming in building 0 (school), from 14:30 to 16:00');
+    expect(peopleAround({ ...student, outing })).toEqual([{ title: 'Family', people: [2, 5] }, { title: 'On the way with', people: [2] }, { title: 'Outing with', people: [5] }]);
     expect(text({ kind: 'person', citizen: 3 }, student)[1]).toBe('Now: on the way to study, in a bus');
+    expect(text({ kind: 'person', citizen: 5 }, { ...student, activity: 'queue', goal: 'eat', waitsAt: 0 })[1]).toBe('Now: waiting to eat, in front of building 0 (school)');
     const { goal: _, ...inside } = student;
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'study', place: 0 })[1]).toBe('Now: studying in building 0 (school)');
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'sleep', place: 1 })[1]).toBe('Now: sleeping at home');
   });
 
   it('describes somebody without work, and nobody', () => {
-    expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0 })[4]).toBe('Work: none');
+    expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0, family: [], friends: [], company: [] })[4]).toBe('Work: none');
     expect(text({ kind: 'person', citizen: 100 })).toEqual(['There is no person 100.']);
     expect(text(undefined)).toEqual(['Click on a person, a building or a bus.']);
   });
 
   it('describes a building and a bus', () => {
     expect(text({ kind: 'building', facility: 0 })).toEqual(['Building 0: school', 'Closed', 'People inside: 0']);
-    expect(text({ kind: 'building', facility: 1 })).toEqual(['Building 1: house', 'Open', 'People inside: 5']);
+    expect(text({ kind: 'building', facility: 1 })).toEqual(['Building 1: house', 'Open', 'People inside: 5', 'Waiting outside: 2']);
     expect(text({ kind: 'bus', trip: 7 })).toEqual(['Bus, trip 7', 'Riders: person 2, person 3']);
     expect(text({ kind: 'bus', trip: 8 })).toEqual(['Bus, trip 8', 'Riders: none']);
     expect(text({ kind: 'bus', trip: 9 })).toEqual(['Bus, trip 9', 'Not on the road']);

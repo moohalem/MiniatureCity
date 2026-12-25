@@ -15,6 +15,10 @@ export const leisureSchema = z.strictObject({
   /** The chance that somebody plans an outing for the day, in percent. */
   chance: byDayKind(z.int().min(0).max(100)),
   starts: byDayKind(starts),
+  /** On days off, the chance that somebody asks the family and not friends, in percent. */
+  family: z.int().min(0).max(100),
+  /** The chance that a friend says yes, in percent. */
+  friend: z.int().min(0).max(100),
   /** How long an outing lasts. Not less than people may set off late. */
   minutes: z.int().min(30),
 });

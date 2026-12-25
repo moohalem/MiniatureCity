@@ -142,14 +142,14 @@ export function createEconomy(): DomainModule {
       accounts.alloc();
       if (savings > 0) post(EXTERNAL, account, savings, 'savings');
     },
-    hire: (citizen, household, facility) => {
+    hire: (citizen, household, facility, shifts) => {
       if (positionOf(citizen) >= 0) throw new KernelError('state', `citizen ${citizen} already has a job`);
       householdAccount(household);
       businessAccount(facility);
       const { citizen: holder } = positionColumns();
       const first = firstPosition[facility]!;
       for (let p = first; p < first + world.capacity(facility, 'staff'); p++) {
-        if (holder.get(p) !== 0) continue;
+        if (holder.get(p) !== 0 || (shifts && !shifts.includes(shiftOf(facility, p)))) continue;
         jobsNow()[citizen] = p;
         positions.col('citizen')[p] = citizen + 1;
         positions.col('household')[p] = household;

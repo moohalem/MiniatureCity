@@ -30,8 +30,8 @@ describe('the core pack', () => {
 
 describe('a week', () => {
   let done: Step[][] = [];
-  /** `[day, household]` for those with too little food at 16:00. */
-  const short: [number, number][] = [];
+  /** `[day, household, portions]` for those with too little food at 16:00. */
+  const short: [number, number, number][] = [];
   const city = createDistrict(core, FAST);
 
   it('has everybody asleep at 05:00 on Monday, and always with exactly one wake-up', () => {
@@ -47,14 +47,15 @@ describe('a week', () => {
       if (minute === 5 * 60) expect(PEOPLE.filter((c) => activityOf(city, c) !== 'sleep' || city.facilities.read.placeOf(c) !== homeOf(city, c))).toEqual([]);
       if (minute % (24 * 60) === 16 * 60) {
         members.forEach((n, h) => {
-          if (city.stores.table('household').col('portions' as never).get(h) < core.sections.portions.low * n) short.push([Math.floor(minute / (24 * 60)), h]);
+          const portions = city.stores.table('household').col('portions' as never).get(h);
+          if (portions < core.sections.portions.low * n) short.push([Math.floor(minute / (24 * 60)), h, portions]);
         });
       }
       // At most one member of a household gets groceries.
       const shoppers = PEOPLE.filter((c) => activityOf(city, c) === 'shop' || (activityOf(city, c) === 'walk' && goalOf(city, c) === 'shop')).map((c) => cell(city, c, 'household'));
       if (new Set(shoppers).size < shoppers.length) throw new Error(`two members of a household shop at minute ${minute}`);
-      // The run checks the invariants every minute, so each stored wake-up is pending. Walks and buses have events too, but nobody who waits or rides.
-      const walking = PEOPLE.filter((c) => legOf(city, c) === 1).length;
+      // The run checks the invariants every minute, so each stored wake-up is pending. Walks and buses have events too, but nobody who waits, rides or comes along.
+      const walking = PEOPLE.filter((c) => legOf(city, c) === 1 && city.mobility.read.leaderOf(c) === undefined).length;
       const expected = events + walking + busesAt(minute);
       if (city.sim.pendingEvents !== expected) expect([minute, city.sim.pendingEvents]).toEqual([minute, expected]);
     });
@@ -72,7 +73,11 @@ describe('a week', () => {
     const firstHousehold = 1 + core.sections.district.facilities.length;
     const bought = city.postings().filter(({ reason, amount }) => reason === 'purchase' && amount === core.sections.economy.prices['shop']);
     expect(short.length).toBeGreaterThan(3);
-    expect(short.filter(([day, h]) => !bought.some(({ time, from }) => from === firstHousehold + h && time >= clock(day, 16) && time < clock(day, 20)))).toEqual([]);
+    const late = short.filter(([day, h]) => !bought.some(({ time, from }) => from === firstHousehold + h && time >= clock(day, 16) && time < clock(day, 20)));
+    // While one parent works, the other stays at home with a small child. They still have a meal for everybody.
+    const members = (h: number): number[] => PEOPLE.filter((c) => cell(city, c, 'household') === h);
+    expect(late.filter(([, h, portions]) => !members(h).some((c) => stageOf(city, c) === 'child') || portions < members(h).length)).toEqual([]);
+    expect(late.length).toBeLessThanOrEqual(2);
   });
 
   it('leaves every household with a job between half and twice its savings', () => {
@@ -106,8 +111,12 @@ describe('a week', () => {
       mornings.forEach((up, day) => {
         const usual = msOfDay(dayTemplates.getUp[stageOf(city, c)]);
         const forDuty = duty?.days === kindOfDay(day) ? duty.starts - duty.walk - dayTemplates.morning * MINUTE : Infinity;
+        // A parent can get up earlier, to take the children to school.
+        const child = PEOPLE.find((m) => stageOf(city, c) === 'adult' && stageOf(city, m) === 'child' && cell(city, m, 'household') === cell(city, c, 'household'));
+        const school = child !== undefined && kindOfDay(day) === 'weekday' ? dutyOf(core, city, child)! : undefined;
+        const forSchool = school === undefined ? Infinity : school.starts - school.walk - dayTemplates.morning * MINUTE;
         expect(up - day * DAY).toBeLessThanOrEqual(Math.min(forDuty, usual + dayTemplates.spread * MINUTE));
-        expect(up - day * DAY).toBeGreaterThanOrEqual(Math.min(forDuty - dayTemplates.early * MINUTE, usual));
+        expect(up - day * DAY).toBeGreaterThanOrEqual(Math.min(forDuty - dayTemplates.early * MINUTE, forSchool - dayTemplates.early * MINUTE, usual));
       });
     }
   });
@@ -120,7 +129,7 @@ describe('the plan of the day', () => {
   it('has work and school on the days of each shift, also when the run starts on another day', () => {
     const friday = createDistrict(core, FAST, 4);
     const saturday = createDistrict(core, FAST, 5);
-    expect(leaving(friday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => dutyOf(core, friday, c)?.days === 'weekday'));
+    expect(leaving(friday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => stageOf(friday, c) !== 'child' && dutyOf(core, friday, c)?.days === 'weekday'));
     expect(leaving(saturday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => dutyOf(core, saturday, c)?.days === 'weekend'));
   });
 

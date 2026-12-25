@@ -21,7 +21,7 @@ it('refuses a save of Phase 1 and says why', async () => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
     ok: false,
-    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.9.0: people live by other rules now, so older runs cannot go on" },
+    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.12.0: people live by other rules now, so older runs cannot go on" },
   });
 });
 
@@ -41,13 +41,13 @@ it('people live a whole day without a bus, also after a save', async () => {
   expect(journeys).toBeGreaterThan(100);
 
   first.sim.advanceTo(simTime(clock(0, 8, 10)));
-  const rest = await restoreDistrict(await first.sim.save(), pack);
+  const rest = await restoreDistrict(await first.sim.save(), pack, { audit: 'off' });
   rest.sim.advanceTo(simTime(DAY));
   expect(rest.sim.stateHash()).toEqual(city.sim.stateHash());
 }, SLOW);
 
 it('the household list can be used several times, or not at all', () => {
-  // One household of each kind: 13 people.
+  // One household of each kind: 16 people.
   const pack = editedCore(({ households }) => {
     for (const h of households) h['count'] = 1;
   });
@@ -57,7 +57,7 @@ it('the household list can be used several times, or not at all', () => {
     const sim = createSimulation({ ...pinned(pack), domains }, modules(), { packs: [pack] });
     return sim.readPorts<{ count(): number }>('citizens').count();
   };
-  expect([people(), people({ householdLists: 1 }), people({ householdLists: 3 }), people({ householdLists: 0 })]).toEqual([13, 13, 39, 0]);
+  expect([people(), people({ householdLists: 1 }), people({ householdLists: 3 }), people({ householdLists: 0 })]).toEqual([16, 16, 48, 0]);
   for (const wrong of [{ householdLists: -1 }, { households: 1 }, 2]) expect(() => people(wrong)).toThrow();
 });
 

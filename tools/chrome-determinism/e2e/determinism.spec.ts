@@ -123,11 +123,11 @@ test('self-test: a deliberate browser-only divergence is reported with time, dom
   expect(c.errors).toEqual([]);
 });
 
-test('Chromium worker and Node have the same Monday in the city, minute by minute', async ({ page }, info) => {
+test('Chromium worker and Node have the same four days in the city, up to the end of the holiday, minute by minute', async ({ page }, info) => {
   test.setTimeout(120_000);
-  const c = await compare(page, info, { city: true, seed: 1, minutes: 24 * 60 });
+  const c = await compare(page, info, { city: true, seed: 1, minutes: 4 * 24 * 60 });
   if (c.status !== 0) throw new Error(c.report);
-  expect(c.minutes).toBe(24 * 60);
+  expect(c.minutes).toBe(4 * 24 * 60);
   expect(c.errors).toEqual([]);
 });
 
