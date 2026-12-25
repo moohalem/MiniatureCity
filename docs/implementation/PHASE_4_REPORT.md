@@ -1,7 +1,7 @@
 # Phase 4 report: cars and rush hour
 
-**Status:** all four steps are built. All criteria of the plan are met except criterion 8, the speed limits, which only the owner's M1 Pro can decide (§6.2). **The owner has not accepted the phase yet.**
-No work on Phase 5 code has started.
+**Status:** all four steps are built. All criteria of the plan are met except criterion 8, the speed limits, which only the owner's M1 Pro can decide (§6.2). **The owner accepted the phase on 2026-12-25, before that run,** after ChatGPT's
+[review](https://github.com/moohalem/MiniatureCity/pull/75#issuecomment-8078486009). Criterion 8 stays open, and its numbers are added to §6 when they are there. No work on Phase 5 code has started.
 
 Steps are called "Phase 4 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #71, #72 and #74, and this report comes with step 4.
 "Container" is a shared cloud machine (Intel Xeon at 2.10 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -202,7 +202,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 
 ## 13. What the owner and ChatGPT should judge
 
-This report is also the audit of Phase 4.
+This report is also the audit of Phase 4. The owner accepted Phase 4 on 2026-12-25 with these points. That does not say that point 1 is fulfilled: the run on the M1 Pro is still to come.
 
 1. **The speed on the M1 Pro** (§6.2). It is the only open criterion. If a limit is missed, the owner decides.
 2. **Planning the day costs more than the plan expected** (§6.1): 20% instead of 11%. No limit was changed.
