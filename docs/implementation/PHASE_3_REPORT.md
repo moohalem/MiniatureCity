@@ -16,7 +16,7 @@ Steps are called "Phase 3 step 1" to "step 6" here. Each was one pull request: #
 | Shops open when their staff arrives, and a full place has a queue | Done. All 210 businesses open on each of their days. 82 to 92% of those who wait get in |
 | Days off and holidays | Done. On a holiday, there is no school, and shops, buses and shifts are those of a weekend |
 | The page shows who is with whom, and what somebody has planned | Done |
-| Speed for 10,000 people | Within all limits in the container except for one wake-up of a person. The M1 Pro, which decides, is open (§6) |
+| Speed for 10,000 people | Two times are above their limit in the container: one wake-up of a person (in all three cities), and planning the day in the garden suburb. All others are within. The M1 Pro, which decides, is open (§6) |
 
 To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`. Choose a city, enter a person number, and click the buttons of the family.
 
@@ -65,7 +65,7 @@ invariants every game hour.
 | 8 | A sauna only with data | `free-time.test.ts`, "a sauna is only data, and people go there" | Met |
 | 9 | At every full hour, at most 1% awake with a hunger level below 10% | The week: at most 8 of 10,000 (0.08%) | Met |
 | 10 | The limits of §7 of the plan | §6 | **Open: needs the M1 Pro** |
-| 11 | The same state in Node and Chromium, and after saving in the middle | `pnpm test:e2e`: four days of the district with its holiday, equal after every minute. Saves on the way to school (`children.test.ts`), in a queue (`queues.test.ts`) and in an outing (`outings.test.ts`) | Met. The generated cities are compared between Node and Chromium only as they are built, not as people live in them |
+| 11 | The same state in Node and Chromium, and after saving in the middle | `pnpm test:e2e`: four days of the district with its holiday, equal after every minute. Saves on the way to school (`children.test.ts`), in a queue (`queues.test.ts`) and in an outing (`outings.test.ts`) | Met for the district. For the generated cities, only partly: between Node and Chromium they are compared as they are built, not as people live in them |
 | 12 | A town lives for 56 days, and everybody eats twice on every day | `free-time.test.ts`, "everybody eats at least twice on each of 56 days", for an old town. By hand for the two other characters, and by the Reviewer for nine towns | Met |
 
 **The list for a person.** All 100 people of each city pass it, 300 in all:
@@ -166,10 +166,11 @@ All are corrections of a rule in §5 of the plan, which the Builder may make. No
 - **Money still runs out for some, much later than in Phase 2.** Retired people have no income, and have no money for food after 20 to 22 weeks. In one old town of 1,000, a family of four with a small child had
   no food for one day after 15 weeks: 5 days of one person of 112,000. In Phase 2, 309 to 438 such days came within 8 weeks, and now there are none in the first 8. A cure would fit
   Phase 8, the economy.
-- **Some cities have more late children.** In the garden suburb of 10,000 with seed 4, 0.9% of the arrivals at school are late in four weeks, the last one by 45 minutes. The limit is 1%, and all other cities tried have at most 0.2%.
+- **Some cities have more late children.** In the garden suburb of 10,000 with seed 4, 0.9% of the arrivals at school are late on average over four weeks, the last one by 45 minutes. The limit of 1% is for each day, and this city misses it on 5 of 19 school days, with at most 1.3%. The criterion asks for seed 1, which meets it. All other cities tried have at most 0.2% on average.
 - **In a queue,** 82 to 92% get in, and 73 to 86% did in step 3, before there were outings with others. The plan's trial had 88 to 95%.
 - **A family goes home if its café is full.** It does not look for another one, as agreed (§5.4). About 1% of the families are sent home.
-- **While one parent works, the other one cannot go shopping,** because a small child is not left alone, and is not taken along. A family can get its groceries a day later than it wants to, but still has a meal for everybody.
+- **While one parent works, the other one cannot go shopping,** because a small child is not left alone, and is not taken along. A family can get its groceries a day later than it wants to, and nearly always still has a meal for everybody.
+- **Very rarely, a small child eats nothing until the evening.** In nine cities of 10,000 for 28 days, the Reviewer found three children, each on one Friday (grid city, seed 4 and seed 7). The food at home was used up while the parents were at work, and there was money. That is 3 of 378,000 days of one child.
 - **Friends never change,** and nobody chooses an activity because they like it, as agreed (S3, S4).
 - **Every calendar year is the same:** four holidays, each on a Thursday.
 - The known limits of Phase 2 about the outline of cities, the single bus route and the map without a zoom are still there. Its hungry mornings and its families without food are solved for the first 8 weeks.
@@ -194,7 +195,7 @@ All are corrections of a rule in §5 of the plan, which the Builder may make. No
 | --- | --- |
 | Works offline | No new request and no new dependency. The data packs are part of the built page |
 | Safari on an M1 Pro with 16 GB | Open (§6.2). The memory of the city is 93 MB at most |
-| Safe for a child of 8 | Small children are always looked after, and nothing frightening happens to anybody. The page has no text from outside, no links and no accounts |
+| Safe for a child of 8 | Small children are never alone, and nothing frightening happens to anybody. In two rare cases a child misses meals (§8): one day in a family without money after 15 weeks, and three Fridays until the evening. The page has no text from outside, no links and no accounts |
 | No unnecessary complexity | No new package or domain. The plan's simple forms S1 to S5 are built, and nothing more |
 | What worked still works | All tests of the phases before run. Where life in the city changed, they were adapted, and each pull request says which |
 
