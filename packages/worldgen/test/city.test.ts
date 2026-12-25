@@ -16,9 +16,23 @@ const GOLDEN: Readonly<Record<string, string>> = {
   'grid-city city': '2447f750',
   'old-town town': '4b1590e8',
   'old-town city': 'c0c4133d',
+  'garden-suburb town': '076be7a8',
+  'garden-suburb city': '3aec2810',
 };
-/** The blocks from west to east and from south to north. All blocks of these characters are squares. */
-const BLOCKS: Readonly<Record<string, number>> = { 'grid-city town': 7, 'grid-city city': 20, 'old-town town': 9, 'old-town city': 25 };
+/** The blocks from west to east and from south to north. */
+const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {
+  'grid-city town': [7, 7],
+  'grid-city city': [20, 20],
+  'old-town town': [9, 9],
+  'old-town city': [25, 25],
+  'garden-suburb town': [6, 9],
+  'garden-suburb city': [17, 25],
+};
+/**
+ * How much wider and higher than its blocks a city can be, in metres. An organic city moves the crossings on
+ * its edge by up to 30% of a block to each side. A curved one has waves of at most 1,100 metres that bend by 7° and 22°.
+ */
+const LOOSE = { grid: [0, 0], organic: [48, 48], curved: [44, 142] } as const;
 
 describe.each(choices)('$name', ({ name, character, size }) => {
   it('keeps its golden hash, and another seed gives another city', () => {
@@ -28,24 +42,45 @@ describe.each(choices)('$name', ({ name, character, size }) => {
   });
 
   it('passes the checks for 100 seeds, with the size and the junctions of its character', () => {
-    const blocks = BLOCKS[name]!;
-    const nominal = blocks * character.block[0];
-    // An organic city moves the crossings on its edge by up to 30% of a block to each side.
-    const loose = character.pattern === 'grid' ? 0 : 2 * 0.3 * character.block[0];
+    const [nx, ny] = BLOCKS[name]!;
+    const [looseX, looseY] = LOOSE[character.pattern];
     for (let seed = 0; seed < 100; seed++) {
       const m = measureCity(unwrap(generateCity(character, size, seed)));
-      const removed = blocks * blocks - m.blocks;
+      const removed = nx * ny - m.blocks;
       const wrong = [
-        m.junctions !== (blocks - 1) ** 2,
+        m.junctions !== (nx - 1) * (ny - 1),
         // Every removed street makes one block of two, and T-junctions of its two ends.
         m.fourWayJunctions !== m.junctions - 2 * removed,
         Math.abs(m.fourWayJunctions - (character.fourWay / 100) * m.junctions) > 2,
-        Math.abs(m.width - nominal) > loose,
-        Math.abs(m.height - nominal) > loose,
+        Math.abs(m.width - nx * character.block[0]) > looseX,
+        Math.abs(m.height - ny * character.block[1]) > looseY,
       ];
       if (wrong.includes(true)) expect([seed, wrong, m]).toEqual([seed, wrong.map(() => false), m]);
     }
   }, 30_000);
+});
+
+it('a garden suburb has long curves that carry on, and ends only cross streets', () => {
+  const character = characters.find(({ id }) => id === 'garden-suburb')!;
+  for (const size of sizes) {
+    const [nx, ny] = BLOCKS[`garden-suburb ${size.id}`]!;
+    const world = unwrap(generateCity(character, size, 1));
+    /** How far each piece of a street to the east bends away from it, in degrees. */
+    const bends: number[] = [];
+    for (let n = 0; n < world.nodeCount; n++) {
+      world.forEachNeighbour(n, (other) => {
+        const bend = (Math.atan2(world.nodeY(other) - world.nodeY(n), world.nodeX(other) - world.nodeX(n)) * 180) / Math.PI;
+        if (Math.abs(bend) < 45) bends.push(bend);
+      });
+    }
+    // All of them are there, in four pieces each.
+    expect(bends).toHaveLength(4 * nx * (ny + 1));
+    // They bend to both sides, by almost 22° but not more.
+    for (const most of [Math.max(...bends), -Math.min(...bends)]) {
+      expect(most).toBeGreaterThan(18);
+      expect(most).toBeLessThanOrEqual(22);
+    }
+  }
 });
 
 describe('checkStreets', () => {

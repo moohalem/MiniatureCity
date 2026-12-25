@@ -127,6 +127,12 @@ test('the map shows the district, and the inspector a person and a building', as
 test('the form opens a generated city, and the address keeps the choice', async ({ page }) => {
   const problems = await open(page);
   await expect(page.locator('#city')).toHaveText('');
+  // The form offers what the pack has.
+  const { sections } = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/cities/pack.json', import.meta.url)), 'utf8')) as { sections: Record<'characters' | 'sizes', { id: string }[]> };
+  const offered = (id: string): Promise<string[]> => page.locator(`${id} option`).evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
+  expect(await offered('#character')).toEqual(['', ...sections.characters.map((c) => c.id)]);
+  expect(await offered('#size')).toEqual(sections.sizes.map((s) => s.id));
+
   await page.locator('#character').selectOption('old-town');
   await page.locator('#seed').fill('7');
   await page.getByRole('button', { name: 'Open' }).click();
