@@ -175,10 +175,10 @@ describe('gates and comparison', () => {
       ['G0-load', null, null, true],
       ['G1s-day', null, null, true],
       ['G1s-week', null, null, true],
-      ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan'].map((id) => [id, null, null, true])).flat(),
+      ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan', 'G3-drive'].map((id) => [id, null, null, true])).flat(),
     ]);
     expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4, 6).map((x) => x.pass)).toEqual([false, true]);
-    const city = result({ create: 10_001, day: 10_001, save: 1001, load: 2000, wakeUpP95: 0.041, planP95: 0.05 }, { memory: { value: 250.1, better: 'lower' }, perPerson: { value: 0.81, better: 'lower' } });
+    const city = result({ create: 10_001, day: 10_001, save: 1001, load: 2000, wakeUpP95: 0.041, planP95: 0.05, driveP95: 2.1 }, { memory: { value: 250.1, better: 'lower' }, perPerson: { value: 0.81, better: 'lower' } });
     expect(evaluateGates({ 'g2-city-old-town': city }, true).filter((x) => x.value !== null).map((x) => [x.id, x.bench, x.pass])).toEqual([
       ['G2-create', 'g2-city-old-town', false],
       ['G2-day', 'g2-city-old-town', false],
@@ -188,8 +188,9 @@ describe('gates and comparison', () => {
       ['G2-person', 'g2-city-old-town', false],
       ['G2-wakeUp', 'g2-city-old-town', false],
       ['G2-plan', 'g2-city-old-town', true],
+      ['G3-drive', 'g2-city-old-town', false],
     ]);
-    expect(GATES).toHaveLength(33);
+    expect(GATES).toHaveLength(36);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -399,7 +400,7 @@ describe('fixtures and suites', () => {
     expect(r.timings['create']!.samples).toHaveLength(1);
     expect(r.timings['planP95']!.median).toBeGreaterThan(r.timings['planP50']!.median);
     expect(r.derived['memory']!.value).toBeGreaterThan(1);
-    expect(evaluateGates({ [name]: r }, false).filter((g) => g.value !== null)).toHaveLength(8);
+    expect(evaluateGates({ [name]: r }, false).filter((g) => g.value !== null)).toHaveLength(9);
   }, 60_000);
 
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {

@@ -1,6 +1,6 @@
 /**
  * The benches of the city, with its 100 people (gate G1s, PHASE_1_COMPLETION PF1 and PF3), and of generated
- * cities with 1,000 (A2-5 of the roadmap), 10,000 and 50,000 people (gate G2, PHASE_3_PLAN §7). They use seed 1, so the
+ * cities with 1,000 (A2-5 of the roadmap), 10,000 and 50,000 people (gates G2 and G3, PHASE_3_PLAN §7 and PHASE_4_PLAN §7). They use seed 1, so the
  * state after a day or a week is the one that the tests of sim-host expect.
  */
 import { readFileSync } from 'node:fs';
@@ -129,7 +129,7 @@ async function memoryInUse(): Promise<number> {
 /** What one person takes in the tables with a row for each citizen, and in that of the jobs, in KB. */
 function perPerson(sim: Simulation): number {
   const bytes = { u8: 1, u16: 2, u32: 4, i32: 4, handle: 4, f64: 8 };
-  const columns = ['citizen', 'outing', 'occupant', 'journey', 'position'].flatMap((name) => Object.values(sim.stores.table(name).schema.columns));
+  const columns = ['citizen', 'outing', 'occupant', 'journey', 'car', 'position'].flatMap((name) => Object.values(sim.stores.table(name).schema.columns));
   return columns.reduce((sum, type) => sum + bytes[type], 0) / 1000;
 }
 
@@ -139,7 +139,7 @@ const ONCE = { warmup: 0, iterations: 1 };
 /** `size` and `days` are smaller in the tests. */
 export const generatedCityBench = (character: Character, size = 'city', days = 7): Bench<null> => ({
   name: `g2-city-${character}`,
-  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load`,
+  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, and how long it takes to ask for a drive`,
   atMost: ONCE,
   fresh: true,
   setup: () => null,
@@ -171,6 +171,16 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
     const loaded = await t.timeAsync('load', () => restoreSimulation(bytes, config, modules(), simulation));
     if (!loaded.ok) throw new Error(`g2-city-${character}: restore failed: ${loaded.error.message}`);
     if (loaded.value.stateHash().global !== sim.stateHash().global) throw new Error(`g2-city-${character}: restored state hash differs`);
+    // The loaded run remembers no way yet, so this is the slow case.
+    const { driveTime } = loaded.value.readPorts<{ driveTime(from: number, to: number): number }>('mobility');
+    const places = sim.world!.facilityCount;
+    const drives = Array.from({ length: 2000 }, (_, i) => {
+      const t0 = performance.now();
+      driveTime((i * 7919) % places, (i * 104_729 + 1) % places);
+      return performance.now() - t0;
+    }).sort((a, b) => a - b);
+    t.record('driveP50', quantile(drives, 0.5));
+    t.record('driveP95', quantile(drives, 0.95));
     return { facts: { ...facts(sim), wakeUps: count, kbPerPerson: perPerson(sim) }, info: { bytes: bytes.length }, memory };
   },
   derive: (_m, f) => ({ perPerson: { value: f['kbPerPerson'] as number, unit: 'KB', better: 'lower' } }),

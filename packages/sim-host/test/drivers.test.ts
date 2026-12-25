@@ -1,18 +1,15 @@
-/** People who drive (Phase 4 step 3): who has a car, rush hour in whole cities, and parents in a jam. */
+/** People who drive (Phase 4 step 3): who has a car, and parents in a jam. The week with its rush hours is in `week.test.ts`. */
 import type { EconomyPorts } from '@cityscape/economy';
-import type { MobilityPorts } from '@cityscape/mobility';
 import { HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import type { Simulation } from '../src/index.js';
+import { average, mobilityOf, upTo } from './cars-support.js';
 import { clock, createTown, loadCore, withStrangers, type City } from './city-support.js';
 import { msOfDay } from './people-support.js';
-import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW, start } from './town-support.js';
+import { CITIES_TEXT, citizensOf, load, SLOW, start } from './town-support.js';
 
 const { facilityTypes, dayTemplates, traffic } = loadCore().sections;
 const CHARACTERS = [['grid-city', 50], ['old-town', 40], ['garden-suburb', 70]] as const;
-const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
-const average = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
-const mobilityOf = (sim: Simulation) => sim.readPorts<MobilityPorts['read']>('mobility');
 const peopleOf = (sim: Simulation) => upTo(citizensOf(sim).count()).map((c) => ({ c, ...citizensOf(sim).describe(c) }));
 /** The hours of somebody's job. */
 const shiftOf = (sim: Simulation, c: number) => {
@@ -20,84 +17,23 @@ const shiftOf = (sim: Simulation, c: number) => {
   return job && dayTemplates.work[facilityTypes[sim.world!.facilityType(job.facility)]!.id]![job.shift]!;
 };
 
-describe.each(CHARACTERS)('10,000 people in a %s, where %i of 100 households have a car', (character, share) => {
-  it('have a normal Monday with a rush hour', () => {
-    const sim = start(undefined, undefined, character, 1, 'city');
-    const { carOf, cars, driveTime, walkTime } = mobilityOf(sim);
-    const { placeOf } = facilitiesOf(sim);
-    const people = peopleOf(sim);
-    const households = people.at(-1)!.household + 1;
-    const drivers = people.filter(({ c }) => carOf(c) !== undefined);
-    expect(Math.abs(drivers.length / households - share / 100)).toBeLessThan(0.03);
-    for (const { c, stage, home, family } of drivers) {
-      expect(carOf(c)).toBe(home);
-      // The first grown-up, and nobody else in the household.
-      expect(['adult', 'retiree']).toContain(stage);
-      expect(family.filter((m) => m < c && people[m]!.stage === stage)).toEqual([]);
-      expect(family.map(carOf)).toEqual(family.map(() => undefined));
-    }
-    // Drivers work anywhere in the city.
-    const walk = (some: typeof people): number => average(some.filter(({ stage }) => stage === 'adult').map(({ home, duty }) => walkTime(home, duty!)));
-    expect(walk(drivers)).toBeGreaterThan(2 * walk(people.filter(({ c }) => carOf(c) === undefined)));
-
-    const problems: string[] = [];
-    /** Where the car was in the minute before, and for those on the road, when they left, how long the drive takes on empty streets, and to where. */
-    const before = drivers.map(({ home }): number | 'road' => home);
-    /** Were they in the building where the car stood? Otherwise they first walk to it. */
-    const wasThere = drivers.map(() => true);
-    const trips = drivers.map(() => ({ left: 0, free: 0, to: 0, walks: false }));
-    const departures = upTo(27).map(() => 0);
-    /** By the hour in which they left, how long each drive had to wait. */
-    const waits = upTo(27).map((): number[] => []);
-    /** The drivers who had lunch while the car stood at work. */
-    const lunches = new Set<number>();
-    const workers = people.flatMap(({ c, duty }) => {
-      const shift = shiftOf(sim, c);
-      return shift?.days === 'weekday' ? [{ c, duty, latest: msOfDay(shift.hours[0]) / MINUTE + 15, came: false }] : [];
-    });
-    for (let minute = 1; minute <= 27 * 60; minute++) {
-      sim.advanceTo(simTime(minute * MINUTE));
-      const [since, facility] = [cells(sim, 'citizen', 'since'), cells(sim, 'journey', 'facility')];
-      const onRoad = new Set(cars().map((car) => car.people[0]!));
-      drivers.forEach(({ c, duty }, i) => {
-        const [was, is] = [before[i]!, carOf(c)!];
-        // Criterion 2: at a building, or on the road with the driver in it.
-        if ((is === 'road') !== onRoad.has(c) || (is === 'road' && placeOf(c) !== undefined)) problems.push(`the car of ${c} is in two places at minute ${minute}`);
-        if (is === duty && was === duty && placeOf(c) !== undefined && placeOf(c) !== duty && facilityTypes[sim.world!.facilityType(placeOf(c)!)]!.id === 'cafe') lunches.add(c);
-        const trip = trips[i]!;
-        const now = since.get(c);
-        // Whoever brings a child to school can park there and drive on within a minute.
-        if (was === 'road' && now !== trip.left) {
-          if (is !== 'road' && is !== trip.to) problems.push(`the drive of ${c} ended at ${is} and not at ${trip.to}`);
-          const waited = now - trip.left - trip.free;
-          if (waited < 0) problems.push(`the drive of ${c} took ${-waited} ms less than on empty streets`);
-          if (!trip.walks) waits[Math.floor(trip.left / HOUR)]!.push(waited);
-        }
-        if (is === 'road' && now !== trip.left) {
-          const from = was === 'road' ? trip.to : was;
-          trips[i] = { left: now, free: driveTime(from, facility.get(c)), to: facility.get(c), walks: was !== 'road' && !wasThere[i]! };
-          departures[Math.floor(now / HOUR)]! += 1;
-        }
-        [before[i], wasThere[i]] = [is, placeOf(c) === is];
-      });
-      for (const w of workers) if (minute <= w.latest && placeOf(w.c) === w.duty) w.came = true;
-    }
-    expect(problems).toEqual([]);
-    expect(drivers.filter(({ c, home }) => carOf(c) !== home)).toEqual([]);
-    // Criterion 6: they come at most 15 minutes after their shift starts.
-    expect(workers.length).toBeGreaterThan(5000);
-    expect(workers.filter((w) => !w.came).length).toBeLessThan(0.03 * workers.length);
-    // They walked from work to a café, and brought the car home later.
-    expect(lunches.size).toBeGreaterThan(10);
-    // Criterion 4: nothing in `mobility` depends on the time of day, except the bus.
-    expect(departures[8]!).toBeGreaterThan(500);
-    expect(departures[8]!).toBeGreaterThan(2.5 * departures[12]!);
-    expect(departures[3]!).toBe(0);
-    // The morning of criterion 5.
-    if (character !== 'old-town') expect(average(waits[8]!)).toBeGreaterThan(60_000);
-    expect(average(waits[12]!)).toBeLessThan(10_000);
-  }, SLOW);
-});
+it.each(CHARACTERS)('in a %s with 10,000 people, %i of 100 households have a car', (character, share) => {
+  const sim = start(undefined, undefined, character, 1, 'city');
+  const { carOf, walkTime } = mobilityOf(sim);
+  const people = peopleOf(sim);
+  const drivers = people.filter(({ c }) => carOf(c) !== undefined);
+  expect(Math.abs(drivers.length / (people.at(-1)!.household + 1) - share / 100)).toBeLessThan(0.03);
+  for (const { c, stage, home, family } of drivers) {
+    expect(carOf(c)).toBe(home);
+    // The first grown-up, and nobody else in the household.
+    expect(['adult', 'retiree']).toContain(stage);
+    expect(family.filter((m) => m < c && people[m]!.stage === stage)).toEqual([]);
+    expect(family.map(carOf)).toEqual(family.map(() => undefined));
+  }
+  // Drivers work anywhere in the city.
+  const walk = (some: typeof people): number => average(some.filter(({ stage }) => stage === 'adult').map(({ home, duty }) => walkTime(home, duty!)));
+  expect(walk(drivers)).toBeGreaterThan(2 * walk(people.filter(({ c }) => carOf(c) === undefined)));
+}, SLOW);
 
 describe('a parent who is out with the car while the other one has to go to work soon', () => {
   const PEOPLE = 1000;

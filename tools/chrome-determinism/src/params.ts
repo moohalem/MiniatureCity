@@ -6,9 +6,10 @@
 import { toyConfig, toyModules, type ToyRunOptions } from '@cityscape/testkit';
 import type { DomainModule, SimConfig } from '@cityscape/sim-host';
 
-/** A run of the city. */
+/** A run of the city, or of a generated one. */
 export interface CityParams {
   readonly city: true;
+  readonly generated?: { readonly character: string; readonly size: string };
   readonly seed: number;
   readonly minutes: number;
 }
@@ -65,6 +66,6 @@ export const harnessModules = (p: HarnessParams): DomainModule[] => toyModules(t
 
 /** `cityscape run` arguments for the same run (the Node side of the comparison). */
 export function cliRunArgs(p: HarnessParams | CityParams): string[] {
-  if ('city' in p) return ['--city', '--seed', String(p.seed), '--minutes', String(p.minutes)];
+  if ('city' in p) return ['--city', '--seed', String(p.seed), ...(p.generated ? ['--character', p.generated.character, '--size', p.generated.size] : []), '--minutes', String(p.minutes)];
   return ['--seed', String(p.seed), '--agents', String(p.agents), ...(p.micro ? [] : ['--no-micro']), '--minutes', String(p.minutes)];
 }

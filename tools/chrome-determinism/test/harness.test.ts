@@ -27,6 +27,7 @@ describe('harness parameters', () => {
     expect(cliRunArgs({ seed: 3, agents: 10, minutes: 60, micro: true })).toEqual(['--seed', '3', '--agents', '10', '--minutes', '60']);
     expect(cliRunArgs({ seed: 3, agents: 10, minutes: 60, micro: false })).toEqual(['--seed', '3', '--agents', '10', '--no-micro', '--minutes', '60']);
     expect(cliRunArgs({ city: true, seed: 3, minutes: 60 })).toEqual(['--city', '--seed', '3', '--minutes', '60']);
+    expect(cliRunArgs({ city: true, generated: { character: 'old-town', size: 'town' }, seed: 3, minutes: 60 })).toEqual(['--city', '--seed', '3', '--character', 'old-town', '--size', 'town', '--minutes', '60']);
     const p = { seed: 3, agents: 10, minutes: 2, micro: false };
     const sim = createSimulation(harnessConfig(p), harnessModules(p));
     sim.advanceTo(simTime(120_000));
