@@ -21,6 +21,7 @@
     "@cityscape/mobility": "workspace:*",
     "@cityscape/protocol": "workspace:*",
     "@cityscape/world": "workspace:*",
-    "@cityscape/worldgen": "workspace:*"
+    "@cityscape/worldgen": "workspace:*",
+    "zod": "4.6.7"
   }
 }

@@ -17,6 +17,7 @@ const map: CityMap = {
 /** Person 1 walks, and 2 and 3 ride. */
 const now: CityNow = {
   now: 0,
+  holiday: false,
   facilities: [{ open: false, inside: 0 }, { open: true, inside: 5 }],
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }],
   buses: [{ trip: 7, x: 60, y: 0, riders: [2, 3] }, { trip: 8, x: 100, y: 0, riders: [] }],

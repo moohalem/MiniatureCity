@@ -8,7 +8,7 @@ const activities = { sleep: { hunger: -15 }, relax: { hunger: -32 }, eat: { hung
 const templates: DayTemplates = {
   getUp: { adult: '07:30', student: '07:30', retiree: '07:00' },
   bedtime: { adult: '22:30', student: '22:00', retiree: '22:00' },
-  work: { office: ['08:30', '17:00'] },
+  work: { office: [{ days: 'weekday', hours: ['08:30', '17:00'] }] },
   study: ['08:15', '15:15'],
   morning: 60,
   early: 15,
@@ -44,7 +44,9 @@ describe('the schemas', () => {
   it('refuse a wrong time, and hours that do not end after they start', () => {
     expect(problems(dayTemplatesSchema, { ...templates, getUp: { ...templates.getUp, adult: '7:30' } })).toEqual(['getUp.adult']);
     expect(problems(dayTemplatesSchema, { ...templates, study: ['08:15', '08:15'] })).toEqual(['study']);
-    expect(problems(dayTemplatesSchema, { ...templates, work: { office: ['22:00', '06:00'] } })).toEqual(['work.office']);
+    expect(problems(dayTemplatesSchema, { ...templates, work: { office: [{ days: 'weekday', hours: ['22:00', '06:00'] }] } })).toEqual(['work.office.0.hours']);
+    expect(problems(dayTemplatesSchema, { ...templates, work: { office: [] } })).toEqual(['work.office']);
+    expect(problems(dayTemplatesSchema, { ...templates, work: { office: [{ days: 'holiday', hours: ['08:30', '17:00'] }] } })).toEqual(['work.office.0.days']);
   });
 });
 
@@ -56,6 +58,12 @@ describe('planDay', () => {
   it('works back from the start of work on a workday', () => {
     expect(planDay(templates, 2, 'adult', duty, smallest)).toEqual({ getUp: at(7, 20), leave: at(8, 20), bedtime: at(22, 30) });
     expect(planDay(templates, 2, 'adult', duty, largest)).toEqual({ getUp: at(7, 5), leave: at(8, 5), bedtime: at(23, 0) });
+  });
+
+  it('does not let a late shift change when somebody gets up', () => {
+    const late = { starts: '14:00', walk: 10 * MINUTE };
+    expect(planDay(templates, 2, 'adult', late, smallest)).toEqual({ getUp: at(7, 30), leave: at(13, 50), bedtime: at(22, 30) });
+    expect(planDay(templates, 2, 'adult', late, largest)).toEqual({ getUp: at(8, 0), leave: at(13, 35), bedtime: at(23, 0) });
   });
 
   it('follows the template on a free day', () => {

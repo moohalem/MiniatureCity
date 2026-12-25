@@ -28,6 +28,8 @@ const PAY_TIME = 12 * HOUR;
 
 /** The economy needs only the ids: a facility's type number is a position in this list. */
 const facilityTypeIds = z.array(z.object({ id: z.string() }));
+/** Of the shifts of each facility type, it needs only how many there are. */
+const shiftLists = z.object({ work: z.record(z.string(), z.array(z.unknown())) });
 
 export function createEconomy(): DomainModule {
   let world!: WorldView;
@@ -36,6 +38,8 @@ export function createEconomy(): DomainModule {
   let postings!: Table<typeof POSTING, string>;
   let positions!: Table<typeof POSITION, string>;
   let now!: () => number;
+  /** The number of shifts at a facility. Job `n` of a place has shift `n` modulo this number. */
+  let shiftsAt!: (facility: number) => number;
   let start!: () => void;
   /** The first row in `positions` of each facility. */
   let firstPosition!: readonly number[];
@@ -71,6 +75,8 @@ export function createEconomy(): DomainModule {
     }
     return jobs;
   };
+
+  const shiftOf = (facility: number, p: number): number => (p - firstPosition[facility]!) % shiftsAt(facility);
 
   /** `cents`, if it is small enough to be exact. */
   const exact = (cents: number): number => {
@@ -122,7 +128,8 @@ export function createEconomy(): DomainModule {
       const p = positionOf(citizen);
       if (p < 0) return undefined;
       const { facility, wage } = positionColumns();
-      return { facility: facility.get(p), wage: wage.get(p) };
+      const at = facility.get(p);
+      return { facility: at, wage: wage.get(p), shift: shiftOf(at, p) };
     },
   };
   const request: EconomyPorts['request'] = {
@@ -169,14 +176,25 @@ export function createEconomy(): DomainModule {
       const sections = ctx.packs.get(CORE_PACK_ID)?.sections;
       data = economySchema.parse(sections?.[NAME]);
       const types = facilityTypeIds.parse(sections?.['facilityTypes']);
+      const { work } = shiftLists.parse(sections?.['dayTemplates']);
+      shiftsAt = (facility) => {
+        const { id } = types[world.facilityType(facility)] as { id: string };
+        const shifts = Object.hasOwn(work, id) ? work[id]!.length : 0;
+        if (shifts === 0) throw new KernelError('range', `the facility type '${id}' has staff, but no working hours`);
+        return shifts;
+      };
       const wageAt = (facility: number): number => {
         const { id } = types[world.facilityType(facility)] as { id: string };
         const wage = Object.hasOwn(data.wages, id) ? data.wages[id] : undefined;
         if (wage === undefined) throw new KernelError('range', `the facility type '${id}' has staff, but no wage`);
         return wage;
       };
-      // Also when a run is restored, so that a pack without a wage never gets as far as a run.
-      for (let f = 0; f < world.facilityCount; f++) if (world.capacity(f, 'staff') > 0) wageAt(f);
+      // Also when a run is restored, so that a pack without a wage or working hours never gets as far as a run.
+      for (let f = 0; f < world.facilityCount; f++) {
+        if (world.capacity(f, 'staff') === 0) continue;
+        wageAt(f);
+        shiftsAt(f);
+      }
       let places = 0;
       firstPosition = Array.from({ length: world.facilityCount }, (_, f) => (places += world.capacity(f, 'staff')) - world.capacity(f, 'staff'));
       accounts = ctx.createTable(ACCOUNT);

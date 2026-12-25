@@ -23,6 +23,8 @@ Things to know:
 - **Accounts:** 0 is the external account, `1 + f` belongs to facility `f`, and households follow. All balances
   add up to 0, so the external account is below 0 by the amount of money in the city.
 - **A business** is a facility with staff places. Every type with staff needs a wage in the data.
+- **Each job has a shift:** job `n` of a place has shift `n` modulo the number of shifts of its type (`dayTemplates.work`).
+  The economy knows only this number. The citizens know the hours.
 - **Payday** is Friday at 12:00. A business pays from its own balance, and the external account pays what is
   missing. The school and the offices sell nothing, so it pays all of theirs.
 - **Wages are net,** because Phase 1 has no tax, rent or bills.

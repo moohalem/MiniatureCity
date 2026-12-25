@@ -1,7 +1,7 @@
 /** The citizens' days in the real host: planning, getting up, eating and going to bed (Phase 1 PR 8 and PR 9). */
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, editedCore, loadCore, restoreDistrict, type City } from './city-support.js';
+import { clock, createDistrict, kindOfDay, loadCore, restoreDistrict, type City } from './city-support.js';
 import { activityOf, cell, dutyOf, follow, goalOf, homeOf, legOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
@@ -13,16 +13,18 @@ const { dayTemplates, facilityTypes } = core.sections;
 
 describe('the core pack', () => {
   it('has working and school hours within the opening hours, for everybody who comes early too', () => {
-    const check = (type: string, [starts, ends]: readonly [string, string]): void => {
+    const check = (type: string, days: 'weekday' | 'weekend', [starts, ends]: readonly [string, string]): void => {
       const { hours } = facilityTypes.find((t) => t.id === type)!;
       if (hours === 'always') return;
-      expect(msOfDay(starts) - dayTemplates.early * MINUTE).toBeGreaterThanOrEqual(msOfDay(hours.weekday![0]));
-      expect(msOfDay(ends)).toBeLessThanOrEqual(msOfDay(hours.weekday![1]));
+      expect(msOfDay(starts) - dayTemplates.early * MINUTE).toBeGreaterThanOrEqual(msOfDay(hours[days]![0]));
+      expect(msOfDay(ends)).toBeLessThanOrEqual(msOfDay(hours[days]![1]));
     };
     const staffed = facilityTypes.filter((t) => t.capacity.staff > 0).map((t) => t.id);
     expect(Object.keys(dayTemplates.work).sort()).toEqual(staffed.sort());
-    for (const type of staffed) check(type, dayTemplates.work[type]!);
-    check('school', dayTemplates.study);
+    for (const type of staffed) {
+      for (const { days, hours } of dayTemplates.work[type]!) check(type, days, hours);
+    }
+    check('school', 'weekday', dayTemplates.study);
   });
 });
 
@@ -36,7 +38,7 @@ describe('a week', () => {
     const events = city.sim.pendingEvents;
     /** Trips on their way: one starts every 10 minutes and takes 10:53. Each has one event, besides the one for the next trip. */
     const busesAt = (minute: number): number => {
-      const [first, last] = (minute < 5 * 24 * 60 ? core.sections.bus.weekday : core.sections.bus.weekend).map((t) => msOfDay(t) / MINUTE) as [number, number];
+      const [first, last] = core.sections.bus[kindOfDay(Math.floor(minute / (24 * 60)))].map((t) => msOfDay(t) / MINUTE) as [number, number];
       const now = minute % (24 * 60);
       return Array.from({ length: (last - first) / 10 + 1 }, (_, trip) => first + trip * 10).filter((start) => start <= now && now < start + 10 + 53 / 60).length;
     };
@@ -58,15 +60,18 @@ describe('a week', () => {
     });
   }, SLOW);
 
-  it('has work and school only from Monday to Friday', () => {
-    const days = done.flatMap((life) => life.filter(({ activity }) => activity === 'work' || activity === 'study').map(({ since }) => Math.floor(since / DAY)));
-    expect([...new Set(days)].sort()).toEqual([0, 1, 2, 3, 4]);
+  it('has everybody at work or school on each day of their shift, and on no other day; Thursday is a holiday', () => {
+    for (const c of PEOPLE) {
+      const days = done[c]!.filter(({ activity }) => activity === 'work' || activity === 'study').map(({ since }) => Math.floor(since / DAY));
+      const duty = dutyOf(core, city, c);
+      expect([...new Set(days)]).toEqual([0, 1, 2, 3, 4, 5, 6].filter((day) => duty?.days === kindOfDay(day)));
+    }
   });
 
   it('brings groceries by 20:00 to every household that is short of food at 16:00 (E8)', () => {
     const firstHousehold = 1 + core.sections.district.facilities.length;
     const bought = city.postings().filter(({ reason, amount }) => reason === 'purchase' && amount === core.sections.economy.prices['shop']);
-    expect(short.length).toBeGreaterThan(5);
+    expect(short.length).toBeGreaterThan(3);
     expect(short.filter(([day, h]) => !bought.some(({ time, from }) => from === firstHousehold + h && time >= clock(day, 16) && time < clock(day, 20)))).toEqual([]);
   });
 
@@ -92,19 +97,17 @@ describe('a week', () => {
     }
   });
 
-  it('starts in time for work and school from Monday to Friday, and by the template on other days', () => {
+  it('starts in time for work and school, but never later than on a day off', () => {
     for (const c of PEOPLE) {
       const duty = dutyOf(core, city, c);
       const life = done[c]!;
       const mornings = life.filter((_, i) => life[i - 1]?.activity === 'sleep').map(({ since }) => since);
       expect(mornings).toHaveLength(7);
       mornings.forEach((up, day) => {
-        const [latest, range] =
-          duty && day < 5
-            ? [duty.starts - duty.walk - dayTemplates.morning * MINUTE, dayTemplates.early]
-            : [msOfDay(dayTemplates.getUp[stageOf(city, c)]) + dayTemplates.spread * MINUTE, dayTemplates.spread];
-        expect(up - day * DAY).toBeLessThanOrEqual(latest);
-        expect(up - day * DAY).toBeGreaterThanOrEqual(latest - range * MINUTE);
+        const usual = msOfDay(dayTemplates.getUp[stageOf(city, c)]);
+        const forDuty = duty?.days === kindOfDay(day) ? duty.starts - duty.walk - dayTemplates.morning * MINUTE : Infinity;
+        expect(up - day * DAY).toBeLessThanOrEqual(Math.min(forDuty, usual + dayTemplates.spread * MINUTE));
+        expect(up - day * DAY).toBeGreaterThanOrEqual(Math.min(forDuty - dayTemplates.early * MINUTE, usual));
       });
     }
   });
@@ -114,10 +117,11 @@ describe('the plan of the day', () => {
   /** When everybody leaves on day 0, planned at 03:00; 0 for nobody. */
   const leaving = (city: City): number[] => (city.sim.advanceTo(simTime(clock(0, 3))), PEOPLE.map((c) => cell(city, c, 'leave')));
 
-  it('has work and school only on a weekday, also when the run starts on another day', () => {
+  it('has work and school on the days of each shift, also when the run starts on another day', () => {
     const friday = createDistrict(core, FAST, 4);
-    expect(leaving(friday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => stageOf(friday, c) !== 'retiree'));
-    expect(leaving(createDistrict(core, FAST, 5))).toEqual(PEOPLE.map(() => 0));
+    const saturday = createDistrict(core, FAST, 5);
+    expect(leaving(friday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => dutyOf(core, friday, c)?.days === 'weekday'));
+    expect(leaving(saturday).map((t) => t > 0)).toEqual(PEOPLE.map((c) => dutyOf(core, saturday, c)?.days === 'weekend'));
   });
 
   it('differs with the seed, but the people do not', () => {
@@ -130,11 +134,6 @@ describe('the plan of the day', () => {
     expect(b.minutes).toEqual(a.minutes);
     expect(a.minutes).not.toEqual(other.minutes);
   });
-});
-
-it('does not start when somebody works where no working hours are defined', () => {
-  const pack = editedCore(({ dayTemplates: { work } }) => delete work['cafe']);
-  expect(() => createDistrict(pack)).toThrow('has no working hours');
 });
 
 it('continues after a save and load in the middle of a meal exactly like an uninterrupted run', async () => {

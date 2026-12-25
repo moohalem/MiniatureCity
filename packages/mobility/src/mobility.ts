@@ -164,7 +164,7 @@ export function createMobility(): DomainModule {
       now = () => ctx.clock.now;
       scheduler = ctx.scheduler;
       bus = busSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['bus']);
-      timetable = createTimetable(bus, world, ctx.config.startDayOfWeek);
+      timetable = createTimetable(bus, world, (day) => ctx.clock.dayKindOf(day));
       if (!timetable.endsBeforeMidnight) throw new KernelError('range', 'the last bus does not reach the last stop before midnight');
       journeys = ctx.createTable(JOURNEY);
       facilities = ctx.portsOf<FacilitiesPorts>('facilities');

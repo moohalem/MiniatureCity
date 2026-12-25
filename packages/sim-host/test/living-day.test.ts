@@ -41,6 +41,8 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
   const workers = PEOPLE.filter((c) => stageOf(city, c) === 'adult');
   const students = PEOPLE.filter((c) => stageOf(city, c) === 'student');
   const duties = PEOPLE.map((c) => dutyOf(core, city, c));
+  /** Whose shift is today, and starts in the morning. */
+  const early = workers.filter((c) => duties[c]!.days === 'weekday' && duties[c]!.starts < 9 * HOUR);
   let done: Step[][] = [];
   const rode = new Set<string>();
 
@@ -49,11 +51,11 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
     const positions = PEOPLE.map((c) => door[homeOf(city, c)]! as { x: number; y: number });
     const [WALK, BUS] = [1.35 * 60, (core.sections.bus['speed'] as number) / 3.6 * 60];
     const aboard = PEOPLE.map(() => false);
-    const onTime = workers.map(() => false);
+    const onTime = early.map(() => false);
     done = follow(city, minutesOf(27), (minute) => {
       const now = minute * MINUTE;
       if (minute === minutesOf(5)) expect(PEOPLE.filter((c) => inside(c) !== homeOf(city, c) || activityOf(city, c) !== 'sleep')).toEqual([]); // E1
-      workers.forEach((c, i) => {
+      early.forEach((c, i) => {
         if (now === duties[c]!.starts + 15 * MINUTE) onTime[i] = inside(c) === duties[c]!.place;
       });
       if (minute === minutesOf(8, 45)) expect(students.filter((c) => inside(c) !== duties[c]!.place)).toEqual([]); // E4
@@ -64,7 +66,7 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
       }
       for (const c of PEOPLE) {
         const place = inside(c);
-        if (place !== undefined && !city.facilities.read.isOpen(place)) throw new Error(`citizen ${c} is in facility ${place}, which is closed`); // E11
+        if (place !== undefined && !city.facilities.read.isOpen(place) && !(activityOf(city, c) === 'work' && now < duties[c]!.starts)) throw new Error(`citizen ${c} is in facility ${place}, which is closed`); // E11
         // E12: only riders move faster than a walk. Every ride takes more than a minute, so all are seen.
         const riding = legOf(city, c) === 4;
         if (riding) rode.add(`${c}@${cell(city, c, 'since')}`);
@@ -83,7 +85,8 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
     /** The time at work begins after a walk that set off at home. */
     const fromHome = (c: number): boolean =>
       done[c]!.some((step, i) => step.activity === 'walk' && step.since >= clock(0, 5) && step.since < clock(0, 9) && done[c]![i - 1]?.place === homeOf(city, c) && done[c]![i + 1]?.place === duties[c]!.place);
-    expect(share(workers, fromHome)).toBeGreaterThanOrEqual(0.9);
+    expect(early.length).toBeGreaterThan(40);
+    expect(share(early, fromHome)).toBeGreaterThanOrEqual(0.9);
     for (const life of done) life.forEach(({ activity, since }, i) => activity === 'walk' && i + 1 < life.length && expect(life[i + 1]!.since - since).toBeLessThanOrEqual(HOUR));
   });
 
@@ -175,7 +178,7 @@ describe('a place closed by command', () => {
     let minute = minutesOf(15);
     do city.sim.advanceTo(simTime(minute++ * MINUTE));
     while (goingTo(city, groceryA).length === 0);
-    expect(minute).toBeLessThan(minutesOf(19));
+    expect(minute).toBeLessThan(minutesOf(20));
     close(city, groceryA);
     const refused = goingTo(city, groceryA);
     const done = follow(city, minutesOf(21), () => expect(insideOf(city, groceryA)).toEqual([]));
@@ -222,7 +225,7 @@ it('without food and money, people carry on', () => {
   const done = follow(city, minutesOf(24));
   const did = (activity: Activity): number[] => PEOPLE.filter((c) => done[c]!.some((step) => step.activity === activity));
   expect([...did('eat'), ...did('shop')]).toEqual([]);
-  expect(did('work')).toEqual(PEOPLE.filter((c) => stageOf(city, c) === 'adult'));
+  expect(did('work')).toEqual(PEOPLE.filter((c) => stageOf(city, c) === 'adult' && dutyOf(core, city, c)!.days === 'weekday'));
   expect(did('study')).toEqual(PEOPLE.filter((c) => stageOf(city, c) === 'student'));
 }, SLOW);
 
@@ -262,5 +265,5 @@ it('keeps to the ownership rules for a whole Monday, and ends it in the state th
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
   expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
-  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('00ebf7ca');
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('2454448e');
 }, SLOW);

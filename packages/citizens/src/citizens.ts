@@ -2,7 +2,7 @@
  * The citizens domain (PHASE_1_ARCHITECTURE.md §5.2, §6).
  *
  * When a run starts, it creates the people: every household gets a home and its savings, every student
- * a school seat and every adult a job. Nothing here is random, so a pack always gives the same people.
+ * a school seat and every adult a job with a shift. Nothing here is random, so a pack always gives the same people.
  *
  * Then they live. At 03:00 each of them plans the day. They go to work and school, eat when they are
  * hungry, buy groceries, relax and sleep. `decide` says what comes next. Each citizen has one pending
@@ -14,11 +14,11 @@ import { CORE_PACK_ID, DOMAIN_ORDER, eventKinds, streamIds, type DomainModule, t
 import type { EconomyPorts } from '@cityscape/economy/ports';
 import type { FacilitiesMessages, FacilitiesPorts } from '@cityscape/facilities/ports';
 import type { MobilityMessages, MobilityPorts } from '@cityscape/mobility/ports';
-import { DAY, dailyCounter, defineSchema, HOUR, KernelError, MINUTE, rand, simTime, type EventHandle, type Table } from '@cityscape/kernel';
+import { DAY, dailyCounter, defineSchema, HOUR, KernelError, MINUTE, rand, simTime, type DayKind, type EventHandle, type Table } from '@cityscape/kernel';
 import type { CapacityRole, WorldView } from '@cityscape/world';
 import { z } from 'zod';
 import { choiceSchema, choose, portionsSchema, type Candidate } from './choice.js';
-import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, DRAWS, msOfDay, needsSchema, planDay, type Activity, type DayPlan } from './day.js';
+import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, DRAWS, msOfDay, needsSchema, planDay, type Activity, type DayPlan, type DayTemplates } from './day.js';
 import { FULL, levelAfter, percent, timeUntil } from './hunger.js';
 import { householdsSchema, LIFE_STAGES, settingsSchema } from './households.js';
 import type { CitizensPorts } from './ports.js';
@@ -117,11 +117,8 @@ export function createCitizens(): DomainModule {
       const economy = ctx.portsOf<EconomyPorts>('economy');
       const mobility = ctx.portsOf<MobilityPorts>('mobility');
 
-      /** The working hours at the facility, if its type has any. */
-      const workHours = (facility: number): readonly [string, string] | undefined => {
-        const { id } = types[world.facilityType(facility)] as { id: string };
-        return Object.hasOwn(templates.work, id) ? templates.work[id] : undefined;
-      };
+      /** The shifts at a business. `economy` refuses one without any. */
+      const shiftsAt = (facility: number): DayTemplates['work'][string] => templates.work[types[world.facilityType(facility)]!.id]!;
 
       const get = (citizen: number, column: 'household' | 'stage' | 'school' | 'activity' | 'since' | 'hunger' | 'goal' | 'wake' | keyof DayPlan): number => citizens.view().col(column).get(citizen);
       const goalOf = (c: number): Activity => ACTIVITIES[get(c, 'goal')]!;
@@ -130,12 +127,12 @@ export function createCitizens(): DomainModule {
       const hungerNow = (c: number): number => levelAfter(get(c, 'hunger'), activities[activityOf(c)].hunger, ctx.clock.now - get(c, 'since'));
       const randomOf = (c: number, slot: number): number => rand(ctx.config.seed, STREAMS.ids.day, c, dailyCounter(ctx.clock.day, slot));
 
-      /** Where the citizen works or studies, and from when to when. */
-      const dutyOf = (c: number): { place: number; hours: readonly [string, string] } | undefined => {
+      /** Where the citizen works or studies, on which days, and from when to when. */
+      const dutyOf = (c: number): { place: number; days: DayKind; hours: readonly [string, string] } | undefined => {
         const school = get(c, 'school');
-        if (school > 0) return { place: school - 1, hours: templates.study };
+        if (school > 0) return { place: school - 1, days: 'weekday', hours: templates.study };
         const job = economy.read.positionOf(c);
-        return job && { place: job.facility, hours: workHours(job.facility)! };
+        return job && { place: job.facility, ...shiftsAt(job.facility)[job.shift]! };
       };
       /** When work or school ends on the day of `leave`. */
       const dutyEnds = (c: number): number => Math.floor(get(c, 'leave') / DAY) * DAY + msOfDay(dutyOf(c)!.hours[1]);
@@ -146,8 +143,8 @@ export function createCitizens(): DomainModule {
       };
       const plan = (c: number): void => {
         const { day, dayKind } = ctx.clock;
-        const duty = dayKind === 'weekday' ? dutyOf(c) : undefined;
-        const today = planDay(templates, day, LIFE_STAGES[get(c, 'stage')]!, duty && { starts: duty.hours[0], walk: mobility.read.walkTime(homeOf(c), duty.place) }, (slot) => randomOf(c, slot));
+        const duty = dutyOf(c);
+        const today = planDay(templates, day, LIFE_STAGES[get(c, 'stage')]!, duty?.days === dayKind ? { starts: duty.hours[0], walk: mobility.read.walkTime(homeOf(c), duty.place) } : undefined, (slot) => randomOf(c, slot));
         for (const column of ['getUp', 'leave', 'bedtime'] as const) citizens.col(column)[c] = today[column];
       };
 
@@ -307,6 +304,8 @@ export function createCitizens(): DomainModule {
       createPeople = () => {
         const [homes, schools, businesses] = [placesWith('resident'), placesWith('student'), placesWith('staff')];
         const [beds, seats] = [room('resident'), room('student')];
+        /** The shifts of each facility that nobody has yet. With fewer jobs than shifts, the last ones stay unused. */
+        const empty = room('staff').map((jobs, f) => (jobs > 0 ? shiftsAt(f).slice(0, jobs).map((_, shift) => shift) : []));
         /** The home at which the next household starts to look, so that homes take turns. */
         let turn = 0;
         for (const { id, count, members, savings } of Array.from({ length: householdLists }, () => kinds).flat()) {
@@ -336,9 +335,14 @@ export function createCitizens(): DomainModule {
               }
               citizens.col('activity')[citizen] = ACTIVITIES.indexOf('sleep');
               citizens.col('hunger')[citizen] = percent(hunger.start);
-              if (stage === 'adult' && !nearestFirst(home, businesses).some((f) => economy.request.hire(citizen, household, f) === 'hired')) fail('no business has a vacancy');
-              const job = economy.read.positionOf(citizen);
-              if (job && workHours(job.facility) === undefined) fail(`facility ${job.facility} has no working hours`);
+              if (stage === 'adult') {
+                // First, one person for each shift: a place without staff does not open.
+                const waiting = businesses.filter((f) => empty[f]!.length > 0);
+                const hired = nearestFirst(home, waiting.length > 0 ? waiting : businesses).some((f) => economy.request.hire(citizen, household, f) === 'hired');
+                if (!hired) fail('no business has a vacancy');
+                const { facility, shift } = economy.read.positionOf(citizen)!;
+                empty[facility] = empty[facility]!.filter((s) => s !== shift);
+              }
               const entry = facilities.request.requestEntry(citizen, home, 'sleep');
               if (entry !== 'admitted') fail(`citizen ${citizen} cannot sleep at home (${entry})`);
               setWake(citizen);

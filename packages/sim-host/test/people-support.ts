@@ -14,13 +14,14 @@ export const stageOf = (city: City, citizen: number): LifeStage => LIFE_STAGES[c
 export const homeOf = (city: City, citizen: number): number => city.stores.table('household').col('home' as never).get(cell(city, citizen, 'household'));
 /** The part of a journey that a citizen is on: 1 on foot, 3 waiting for a bus, 4 aboard. 0 in a facility. */
 export const legOf = (city: City, citizen: number): number => (city.facilities.read.placeOf(citizen) === undefined ? city.stores.table('journey').col('leg' as never).get(citizen) : 0);
-/** Work or school: the walk to it, and when it starts. */
-export function dutyOf(pack: CorePack, city: City, citizen: number): { place: number; walk: number; starts: number } | undefined {
-  const work = city.economy.read.positionOf(citizen)?.facility;
-  const place = work ?? cell(city, citizen, 'school') - 1;
+/** Work or school: the walk to it, on which days, and when it starts. */
+export function dutyOf(pack: CorePack, city: City, citizen: number): { place: number; walk: number; days: 'weekday' | 'weekend'; starts: number } | undefined {
+  const job = city.economy.read.positionOf(citizen);
+  const place = job?.facility ?? cell(city, citizen, 'school') - 1;
   if (place < 0) return undefined;
   const { dayTemplates, district } = pack.sections;
-  return { place, walk: walkTimes(pack)[homeOf(city, citizen)]![place]!, starts: msOfDay(work === undefined ? dayTemplates.study[0] : dayTemplates.work[district.facilities[place]!.type]![0]) };
+  const { days, hours } = job === undefined ? { days: 'weekday' as const, hours: dayTemplates.study } : dayTemplates.work[district.facilities[place]!.type]![job.shift]!;
+  return { place, walk: walkTimes(pack)[homeOf(city, citizen)]![place]!, days, starts: msOfDay(hours[0]) };
 }
 
 /** Something that a citizen did, from `since` to the next step. */

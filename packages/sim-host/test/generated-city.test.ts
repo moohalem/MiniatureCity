@@ -1,31 +1,29 @@
-/** Generated cities in the real host, a world without a bus, and a save of Phase 1 (Phase 2 PR 1). */
+/** Generated cities in the real host, a world without a bus, and a save of Phase 1 (Phase 2 step 1). */
 import { readFileSync } from 'node:fs';
-import { createSnapshotWriter, DAY, HOUR, readSnapshot, simTime, unwrap, type JsonValue } from '@cityscape/kernel';
+import { createSnapshotWriter, DAY, readSnapshot, simTime, unwrap, type JsonValue } from '@cityscape/kernel';
 import { GENERATOR_VERSION } from '@cityscape/worldgen';
 import { describe, expect, it } from 'vitest';
-import { createSimulation, loadCity, restoreSimulation, simConfigIdentity, type CityChoice, type CityMap, type CityNow, type Simulation } from '../src/index.js';
+import { createSimulation, loadCity, restoreSimulation, type CityChoice, type CityMap, type CityNow, type Simulation } from '../src/index.js';
 import { clock, CORE_TEXT, createDistrict, editedCore, pinned, restoreDistrict } from './city-support.js';
 import { PEOPLE } from './people-support.js';
 
 const SLOW = 120_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 const OLD_TOWN: CityChoice = { packText: CITIES_TEXT, character: 'old-town', size: 'town' };
-const hex = (sim: Simulation): string => sim.stateHash().global.toString(16).padStart(8, '0');
 const start = (seed: number, choice?: CityChoice, more: object = {}): Simulation => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, seed, choice);
   return createSimulation({ ...config, ...more }, modules(), simulation);
 };
 
-it('a save made by the Phase 1 code loads, and ends the day as Phase 1 did', async () => {
-  // Seed 1, Monday at 17:15, saved with commit 9768900: before generated cities, and before the bus was optional.
+it('refuses a save of Phase 1 and says why', async () => {
+  // Seed 1, Monday at 17:15, saved with commit 9768900. Since Phase 3, people live by other rules.
   const bytes = new Uint8Array(readFileSync(new URL('./fixtures/phase-1-monday.save', import.meta.url)));
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
-  expect(simConfigIdentity(config)).toBe(1268145840);
-  const sim = unwrap(await restoreSimulation(bytes, config, modules(), simulation));
-  expect(sim.now).toBe(17.25 * HOUR);
-  sim.advanceTo(simTime(DAY));
-  expect(hex(sim)).toBe('00ebf7ca');
-}, SLOW);
+  expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
+    ok: false,
+    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.8.0: people live by other rules now, so older runs cannot go on" },
+  });
+});
 
 it('people live a whole day without a bus, also after a save', async () => {
   const pack = editedCore((sections) => ((sections.district as unknown as { route: unknown[] }).route = []));
@@ -127,6 +125,7 @@ describe('a generated city', () => {
     };
     const refusal = (message: string) => ({ ok: false, error: { code: 'incompatible', message } });
     expect(await load({ ...saved, city: { character: 'old-town', generator: 1 } })).toMatchObject(refusal(`the city of the snapshot was made by version 1 of the generator, and this build has version ${GENERATOR_VERSION}`));
+    expect(await load({ ...saved, dataPacks: [null] })).toMatchObject(refusal('the snapshot was taken with a different SimConfig'));
     expect(await load(null)).toMatchObject(refusal('the snapshot was taken with a different SimConfig'));
   });
 });

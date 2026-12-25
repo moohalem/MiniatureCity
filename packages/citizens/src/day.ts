@@ -23,9 +23,9 @@ export const dayTemplatesSchema = z.strictObject({
   /** On a day without work or school. */
   getUp: byStage,
   bedtime: byStage,
-  /** Working hours by facility type, from Monday to Friday. */
-  work: z.record(z.string(), window),
-  /** School hours, from Monday to Friday. */
+  /** The shifts of each facility type. A weekend shift is also for holidays. */
+  work: z.record(z.string(), z.array(z.strictObject({ days: z.enum(['weekday', 'weekend']), hours: window })).min(1)),
+  /** School hours, on weekdays. */
   study: window,
   /** Minutes from getting up to leaving. */
   morning: minutes,
@@ -52,13 +52,17 @@ export interface DayPlan {
   readonly bedtime: number;
 }
 
-/** `duty` is today's work or school, if any: when it starts, and the walk to it in ms. `random(slot)` is in [0, 1). */
+/**
+ * `duty` is today's work or school, if any: when it starts, and the walk to it in ms. Nobody gets up later for it than on a
+ * free day. `random(slot)` is in [0, 1).
+ */
 export function planDay(t: DayTemplates, day: number, stage: LifeStage, duty: { readonly starts: string; readonly walk: number } | undefined, random: (slot: number) => number): DayPlan {
   /** A random 0 to `n` minutes, in whole seconds; both ends can occur. */
   const upTo = (n: number, slot: number): number => Math.floor(random(slot) * (60 * n + 1)) * 1000;
   const at = (hhmm: string): number => day * DAY + msOfDay(hhmm);
   const bedtime = at(t.bedtime[stage]) + upTo(t.spread, DRAWS.bedtime);
-  if (duty === undefined) return { getUp: at(t.getUp[stage]) + upTo(t.spread, DRAWS.getUp), leave: 0, bedtime };
+  const usual = at(t.getUp[stage]) + upTo(t.spread, DRAWS.getUp);
+  if (duty === undefined) return { getUp: usual, leave: 0, bedtime };
   const leave = at(duty.starts) - duty.walk - upTo(t.early, DRAWS.early);
-  return { getUp: leave - t.morning * MINUTE, leave, bedtime };
+  return { getUp: Math.min(leave - t.morning * MINUTE, usual), leave, bedtime };
 }

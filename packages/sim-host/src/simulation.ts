@@ -92,7 +92,7 @@ import type { LoadedPack, SectionSchemas } from '@cityscape/data';
 import type { WorldView } from '@cityscape/world';
 import { HOST_COMMAND_KINDS } from '@cityscape/protocol';
 import { packRefs, simConfigText, validateSimConfig, type SimConfig } from './config.js';
-import { buildWorld } from './world.js';
+import { buildWorld, holidaysOf } from './world.js';
 
 /** Same-time passes per loop iteration before the rest of the instant continues (SIMULATION §3.3). */
 export const MAX_SAME_TIME_PASSES = 8;
@@ -261,7 +261,7 @@ export class Simulation {
     checkPacks(this.config, opts.packs ?? []);
     this.world = buildWorld(this.config, opts.packs ?? []);
     this.log = new LogRing({ capacity: opts.logCapacity ?? 1024 });
-    this.#clock = new SimClock(0 as SimTime, this.config.startDayOfWeek);
+    this.#clock = new SimClock(0 as SimTime, this.config.startDayOfWeek, holidaysOf(opts.packs ?? []));
     this.#registry = new StoreRegistry();
     this.#scheduler = createScheduler(this.#clock, opts.farBucket === undefined ? {} : { farBucket: opts.farBucket });
     this.#bus = new MessageBus<PayloadMap>(this.#clock);
@@ -322,10 +322,18 @@ export class Simulation {
     if (!read.ok) return read;
     const reader = read.value;
     const h = reader.header;
-    const saved = (h.config as Partial<SimConfig> | null)?.city?.generator;
+    const savedConfig = h.config as Partial<SimConfig> | null;
+    const saved = savedConfig?.city?.generator;
     const current = sim.config.city?.generator;
     if (saved !== undefined && current !== undefined && saved !== current) {
       return err({ code: 'incompatible', message: `the city of the snapshot was made by version ${saved} of the generator, and this build has version ${current}` });
+    }
+    // The data of the city changes together with the way people live, so there is no way to go on.
+    for (const now of sim.config.dataPacks) {
+      const then = Array.isArray(savedConfig?.dataPacks) ? savedConfig.dataPacks.find((p) => p?.id === now.id) : undefined;
+      if (then !== undefined && then.version !== now.version) {
+        return err({ code: 'incompatible', message: `the snapshot was made with version ${then.version} of the '${now.id}' data pack, and this build has version ${now.version}: people live by other rules now, so older runs cannot go on` });
+      }
     }
     if (canonicalJson(h.config) !== simConfigText(sim.config)) return err({ code: 'incompatible', message: 'the snapshot was taken with a different SimConfig' });
     if (canonicalJson(h.dataPacks as unknown as JsonValue) !== canonicalJson(packRefs(sim.config) as unknown as JsonValue)) {

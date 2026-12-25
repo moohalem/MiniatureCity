@@ -8,16 +8,18 @@ import { CORE_PACK_ID, type SimConfig } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { economySchema } from '@cityscape/economy';
 import { facilityTypesSchema } from '@cityscape/facilities';
-import { KernelError } from '@cityscape/kernel';
+import { KernelError, YEAR_DAYS } from '@cityscape/kernel';
 import { busSchema } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import { buildDistrict, buildingsSchema, charactersSchema, districtSchema, generateCity, GENERATOR_VERSION, sizesSchema } from '@cityscape/worldgen';
+import { z } from 'zod';
 
-/**
- * Load the `core` pack with this schema. Each section's schema belongs to the package that uses it.
- * The type is written out because the inferred one names zod, which this package does not depend on.
- */
+/** The `calendar` section of the `core` pack: the holidays, as numbers of days in a year of 364 days, counted from 0. */
+const calendarSchema = z.strictObject({ holidays: z.array(z.int().min(0).max(YEAR_DAYS - 1)) });
+
+/** Load the `core` pack with this schema. Each section's schema belongs to the package that uses it. */
 export const corePackSchema: PackSchema<{
+  readonly calendar: typeof calendarSchema;
   readonly facilityTypes: typeof facilityTypesSchema;
   readonly economy: typeof economySchema;
   readonly households: typeof householdsSchema;
@@ -29,6 +31,7 @@ export const corePackSchema: PackSchema<{
   readonly bus: typeof busSchema;
   readonly district: typeof districtSchema;
 }> = definePackSchema({
+  calendar: calendarSchema,
   facilityTypes: facilityTypesSchema,
   economy: economySchema,
   households: householdsSchema,
@@ -51,6 +54,9 @@ export const citiesPackSchema: PackSchema<{ readonly characters: typeof characte
 });
 
 type Packs = readonly LoadedPack<SectionSchemas>[];
+
+/** The holidays of a run. Without the `core` pack there are none. */
+export const holidaysOf = (packs: Packs): readonly number[] => coreSections(packs)?.calendar.holidays ?? [];
 
 /** Builds the world of a run. One without a `city` and without the `core` pack has none. Throws `KernelError` if it is invalid. */
 export function buildWorld(config: SimConfig, packs: Packs): WorldView | undefined {

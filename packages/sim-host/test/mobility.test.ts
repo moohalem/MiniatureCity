@@ -3,7 +3,7 @@ import type { EntryResult, FacilitiesPorts } from '@cityscape/facilities';
 import { MINUTE, simTime } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import { describe, expect, it } from 'vitest';
-import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, walkTimes, type City } from './city-support.js';
+import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, staff, walkTimes, type City } from './city-support.js';
 
 /** Generous: coverage instrumentation makes a day several times slower. */
 const SLOW = 60_000;
@@ -62,7 +62,7 @@ describe('a walk', () => {
 function visit(arrival: number, activity: string): { result: EntryResult | undefined; city: City } {
   let result: EntryResult | undefined;
   const city = createCity(core, (f, _, m) => ({
-    steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [arrival - HOME_TO_CAFE, () => m.request.start(0, cafe, 'walk')]],
+    steps: [[0, () => f.request.requestEntry(0, home, 'sleep')], [clock(0, 6, 50), () => staff(f, cafe)], [arrival - HOME_TO_CAFE, () => m.request.start(0, cafe, 'walk')]],
     onArrived: (who) => (result = m.request.enter(who, activity)),
   }));
   city.sim.advanceTo(simTime(arrival));
@@ -89,7 +89,7 @@ describe('entering', () => {
     const { sim, facilities } = createCity(core, (f, _, m) => ({
       steps: [
         [NOON, () => [1, 2, 3].forEach((i) => f.request.requestEntry(i, shop, 'work'))],
-        [NOON, () => (f.request.requestEntry(0, cafe, 'eat'), m.request.start(0, shop, 'walk'))],
+        [NOON, () => (staff(f, cafe), f.request.requestEntry(0, cafe, 'eat'), m.request.start(0, shop, 'walk'))],
         [NOON + 10 * MINUTE, () => m.request.start(2, cafe, 'walk')],
         [NOON + 10 * MINUTE, () => results.push(m.request.enter(0, 'work'))],
       ],
@@ -125,8 +125,8 @@ describe('setting off', () => {
   it('sends everybody home in the instant their place closes', () => {
     const inside: number[] = [];
     const { sim, facilities, mobility } = createCity(core, (f, _, m) => ({
-      steps: [[NOON, () => [0, 1, 2].forEach((i) => f.request.requestEntry(i, cafe, 'eat'))]],
-      onClosed: (who) => m.request.start(who, home, 'walk'),
+      steps: [[NOON - 1, () => staff(f, cafe)], [NOON, () => [0, 1, 2].forEach((i) => f.request.requestEntry(i, cafe, 'eat'))]],
+      onClosed: (who) => (who < 3 ? m.request.start(who, home, 'walk') : f.request.leave(who)),
       onArrived: (who) => (m.request.enter(who, 'sleep'), inside.push(sim.now)),
     }));
     const closing = clock(0, 21);
@@ -145,6 +145,7 @@ it('throws when the caller is wrong, and changes nothing', () => {
   const { sim, facilities } = createCity(core, (f, _, m) => ({
     steps: [
       [NOON, () => {
+        staff(f, cafe);
         attempt(() => m.request.start(0, cafe, 'walk'), () => m.request.enter(0, 'eat')); // nowhere
         f.request.requestEntry(0, home, 'sleep');
         attempt(() => m.request.start(0, 999, 'walk'), () => m.request.start(0, home, 'walk'), () => m.request.enter(0, 'eat')); // at home

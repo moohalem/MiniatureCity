@@ -46,7 +46,9 @@ interface ClockView {                // read-only, allocation-free
   readonly day: number;              // floor(now / DAY)
   readonly timeOfDay: Duration;      // now mod DAY
   readonly dayOfWeek: 0|1|2|3|4|5|6; // 0 = Monday, offset by config.startDayOfWeek
-  readonly dayKind: 'weekday'|'weekend'|'holiday';
+  readonly dayKind: 'weekday'|'weekend';  // today; a holiday counts as 'weekend'
+  dayKindOf(day: number): 'weekday'|'weekend';
+  isHoliday(day: number): boolean;   // from the `calendar` section of the core data pack
 }
 ```
 

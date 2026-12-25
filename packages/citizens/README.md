@@ -18,6 +18,9 @@ Things to know:
 - **Order matters.** Households choose in the order of the data, so earlier ones get nearer schools and jobs.
 - **`config.domains.citizens.householdLists`** says how many times the household list is used, one after the other. Without it,
   once. 0 means that nobody lives in the city.
+- **Every shift gets somebody first.** As long as a business has a shift without anybody, only such businesses count, because
+  a place without staff does not open.
+- **People work on the days of their shift.** Weekend shifts are also for holidays. A late shift does not change when they get up.
 - **Homes take turns:** each household moves into the next home, in world order, that has room for all of it.
 - **Nearest** is a straight line between the first entrances. Ties go to the lower facility index.
 - **The people are not random:** the same pack gives the same people for every seed. Their daily plans depend on it.

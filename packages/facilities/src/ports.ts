@@ -3,7 +3,7 @@ import type { CapacityRole } from '@cityscape/world';
 
 /**
  * - `notEligible`: the place does not offer this activity.
- * - `closed`: it does, but not now.
+ * - `closed`: it does, but not now. Staff may go in from 30 minutes before the hours begin, and then open the place.
  * - `full`: it is open, but has no room left for the activity's role.
  */
 export type EntryResult = 'admitted' | 'closed' | 'full' | 'notEligible';

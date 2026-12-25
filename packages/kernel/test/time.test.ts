@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DAY, HOUR, KernelError, MINUTE, SimClock, TICK, addDuration, calendarOf, duration, elapsed, isGridInstant,
+  DAY, HOUR, KernelError, MINUTE, SimClock, TICK, addDuration, duration, elapsed, isGridInstant,
   nextGrid, simTime,
 } from '../src/index.js';
 
@@ -34,13 +34,6 @@ describe('SimTime and Duration (SIMULATION §2.1, ADR-007)', () => {
     expect(isGridInstant(simTime(301))).toBe(false);
   });
 
-  it('calendarOf derives day, time of day, day of week and day kind', () => {
-    const t = simTime(2 * DAY + 7 * HOUR + 30 * MINUTE);
-    expect(calendarOf(t)).toEqual({ day: 2, timeOfDay: 7 * HOUR + 30 * MINUTE, dayOfWeek: 2, dayKind: 'weekday' });
-    expect(calendarOf(simTime(5 * DAY)).dayKind).toBe('weekend'); // Saturday
-    expect(calendarOf(simTime(0), 6)).toMatchObject({ dayOfWeek: 6, dayKind: 'weekend' });
-    expect(calendarOf(simTime(DAY), 6)).toMatchObject({ dayOfWeek: 0, dayKind: 'weekday' });
-  });
 });
 
 describe('SimClock', () => {
@@ -50,6 +43,18 @@ describe('SimClock', () => {
     expect([c.now, c.day, c.timeOfDay, c.dayOfWeek, c.dayKind, c.startDayOfWeek]).toEqual([DAY + HOUR, 1, HOUR, 5, 'weekend', 4]);
     c.advanceTo(simTime(DAY + HOUR)); // same instant is allowed
     expect(() => c.advanceTo(simTime(DAY))).toThrow(/backwards/);
+  });
+
+  it('knows what kind of day every day is, with the holidays of each year', () => {
+    const c = new SimClock(simTime(0), 0, [3, 94]);
+    const days = (test: (day: number) => boolean) => Array.from({ length: 10 }, (_, day) => day).filter(test);
+    expect(days((day) => c.dayKindOf(day) === 'weekend')).toEqual([3, 5, 6]);
+    expect(days((day) => c.isHoliday(day))).toEqual([3]);
+    // The same Thursday after a year of 52 weeks, and the Sunday before the run.
+    expect([c.isHoliday(364 + 3), c.isHoliday(365 + 3), c.dayKindOf(-1), c.dayKindOf(364 * 2 + 94)]).toEqual([true, false, 'weekend', 'weekend']);
+    c.advanceTo(simTime(3 * DAY + HOUR));
+    expect([c.dayOfWeek, c.dayKind]).toEqual([3, 'weekend']);
+    expect(new SimClock(simTime(0), 6).dayKindOf(1)).toBe('weekday');
   });
 
   it('counts micro steps and restores from a snapshot', () => {

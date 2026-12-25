@@ -2,11 +2,14 @@
  * The facilities domain (PHASE_1_ARCHITECTURE.md §5.2): which buildings are open, and who is inside.
  * All types behave alike; what differs is data (ADR-017, Phase 1 amendment).
  *
+ * A place with staff opens when its hours have begun and somebody of the staff is inside, and stays open
+ * until its hours end. Every other place opens with its hours.
+ *
  * It never moves anybody. When a place closes, it sends `facilityClosed`, and the domain that owns the
  * people inside calls `leave` for them in the same instant.
  */
 import { commandKinds, CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type MessageSender } from '@cityscape/contracts';
-import { defineSchema, KernelError, MAX_INDEX, requireRange, type SimTime, type Table } from '@cityscape/kernel';
+import { defineSchema, KernelError, MAX_INDEX, MINUTE, requireRange, simTime, type Table } from '@cityscape/kernel';
 import { CAPACITY_ROLES, type CapacityRole, type WorldView } from '@cityscape/world';
 import { facilityTypesSchema, type FacilityType } from './facility-types.js';
 import { isOpenAt, nextChange } from './hours.js';
@@ -14,7 +17,10 @@ import type { FacilitiesMessages, FacilitiesPorts } from './ports.js';
 
 const NAME = 'facilities';
 
-/** One row per facility, at its world index. `staff` to `student` count the people inside per role. */
+/**
+ * One row per facility, at its world index. `staff` to `student` count the people inside per role.
+ * `open` is `CLOSED`, `OPEN`, or `SHUT`: closed by command, so that staff cannot open it before the next `hoursChange`.
+ */
 const FACILITY_STATE = defineSchema({
   name: 'facilityState',
   version: 1,
@@ -23,7 +29,11 @@ const FACILITY_STATE = defineSchema({
 /** One row per traveller, at its index. `place` is 0 outside, or the facility's index + 1. */
 const OCCUPANT = defineSchema({ name: 'occupant', version: 1, columns: { place: 'u32', role: 'u8' } } as const);
 
-/** `hoursChange`: the facility opens or closes by its hours. Each one has a single such event pending. */
+const CLOSED = 0, OPEN = 1, SHUT = 2;
+/** Staff can go in this long before the hours begin. */
+const STAFF_EARLY = 30 * MINUTE;
+
+/** `hoursChange`: the facility's hours begin or end. Each one has a single such event pending. */
 const EVENTS = eventKinds(NAME, { hoursChange: 3001 });
 const MESSAGES = messageKinds<FacilitiesMessages>()(NAME, ['facilityClosed']);
 /** Lasts until the facility's next `hoursChange`. */
@@ -36,6 +46,8 @@ export function createFacilities(): DomainModule {
   let states!: Table<typeof FACILITY_STATE, string>;
   let occupants!: Table<typeof OCCUPANT, string>;
   let messages!: MessageSender<FacilitiesMessages>;
+  let now!: () => number;
+  let withinHours!: (facility: number, time: number) => boolean;
   let start!: () => void;
 
   const isFacility = (f: unknown): f is number => Number.isInteger(f) && (f as number) >= 0 && (f as number) < world.facilityCount;
@@ -43,7 +55,7 @@ export function createFacilities(): DomainModule {
     requireRange(isFacility(facility), `no facility ${facility}`);
     return types[world.facilityType(facility)] as FacilityType;
   };
-  const isOpen = (facility: number): boolean => states.view().col('open').get(facility) === 1;
+  const isOpen = (facility: number): boolean => states.view().col('open').get(facility) === OPEN;
   const occupancy = (facility: number, role: CapacityRole): number => states.view().col(role).get(facility);
   /** The facility the traveller is in, or -1. */
   const placeOf = (traveller: number): number => {
@@ -54,11 +66,17 @@ export function createFacilities(): DomainModule {
     states.col(role)[facility] = occupancy(facility, role) + by;
   };
   /** Every opening and closing goes through here, whatever caused it. */
-  const setOpen = (facility: number, open: boolean): void => {
-    if (isOpen(facility) === open) return;
-    states.col('open')[facility] = open ? 1 : 0;
-    if (!open) messages.send('facilityClosed', { facility });
+  const setState = (facility: number, state: number): void => {
+    const wasOpen = isOpen(facility);
+    states.col('open')[facility] = state;
+    if (wasOpen && state !== OPEN) messages.send('facilityClosed', { facility });
   };
+  /** Opens it during its hours, if it needs no staff or has some. */
+  const openIfReady = (facility: number): void => {
+    if (withinHours(facility, now()) && (world.capacity(facility, 'staff') === 0 || occupancy(facility, 'staff') > 0)) setState(facility, OPEN);
+  };
+  const staffMayEnter = (facility: number): boolean =>
+    states.view().col('open').get(facility) !== SHUT && (withinHours(facility, now()) || withinHours(facility, now() + STAFF_EARLY));
 
   /** For each activity that somebody asked about. The type of a facility never changes. Not saved. */
   const places = Object.create(null) as Record<string, readonly number[]>;
@@ -84,12 +102,13 @@ export function createFacilities(): DomainModule {
       if (place >= 0) throw new KernelError('state', `traveller ${traveller} cannot enter facility ${facility}: still inside ${place}`);
       const role = roleIn(type, activity);
       if (role === undefined) return 'notEligible';
-      if (!isOpen(facility)) return 'closed';
+      if (!isOpen(facility) && !(role === 'staff' && staffMayEnter(facility))) return 'closed';
       if (occupancy(facility, role) >= world.capacity(facility, role)) return 'full';
       while (occupants.count <= traveller) occupants.alloc();
       occupants.col('place')[traveller] = facility + 1;
       occupants.col('role')[traveller] = CAPACITY_ROLES.indexOf(role);
       count(facility, role, 1);
+      if (!isOpen(facility)) openIfReady(facility);
       return 'admitted';
     },
     leave: (traveller) => {
@@ -110,28 +129,31 @@ export function createFacilities(): DomainModule {
       states = ctx.createTable(FACILITY_STATE, { initialCapacity: world.facilityCount });
       occupants = ctx.createTable(OCCUPANT);
       messages = ctx.messages(MESSAGES);
-      const { startDayOfWeek } = ctx.config;
-      const scheduleNext = (facility: number, now: SimTime): void => {
-        const t = nextChange(typeOf(facility).hours, now, startDayOfWeek);
+      now = () => ctx.clock.now;
+      const dayKindOf = (day: number) => ctx.clock.dayKindOf(day);
+      withinHours = (facility, time) => isOpenAt(typeOf(facility).hours, simTime(time), dayKindOf);
+      const scheduleNext = (facility: number): void => {
+        const t = nextChange(typeOf(facility).hours, ctx.clock.now, dayKindOf);
         if (t !== undefined) ctx.scheduler.schedule(t, EVENTS.ids.hoursChange, facility);
       };
-      ctx.events(EVENTS, ({ target, time }) => {
-        setOpen(target, isOpenAt(typeOf(target).hours, time, startDayOfWeek));
-        scheduleNext(target, time);
+      ctx.events(EVENTS, ({ target }) => {
+        // A place that a command opened earlier stays open when its hours begin.
+        if (!isOpen(target) || !withinHours(target, now())) setState(target, CLOSED);
+        openIfReady(target);
+        scheduleNext(target);
       });
       ctx.commands<SetFacilityOpen>(COMMANDS, ({ facility, open }) => {
         // Commands come from a client, so a bad one is ignored. So is closing a place that is always
         // open: nothing would open it again, and residents would have nowhere to go.
         if (!isFacility(facility) || typeof open !== 'boolean' || typeOf(facility).hours === 'always') return;
-        setOpen(facility, open);
+        setState(facility, open ? OPEN : SHUT);
       });
       ctx.exposePorts<FacilitiesPorts['read'], FacilitiesPorts['request']>({ read, request });
       start = () => {
-        const { now } = ctx.clock;
         for (let f = 0; f < world.facilityCount; f++) {
           states.alloc();
-          states.col('open')[f] = isOpenAt(typeOf(f).hours, now, startDayOfWeek) ? 1 : 0;
-          scheduleNext(f, now);
+          openIfReady(f);
+          scheduleNext(f);
         }
       };
     },

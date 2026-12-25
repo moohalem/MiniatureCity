@@ -4,7 +4,7 @@ import { MINUTE, simTime } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, type CorePack } from './city-support.js';
+import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, staff, type CorePack } from './city-support.js';
 
 const SLOW = 60_000;
 const core = loadCore();
@@ -52,7 +52,7 @@ describe('a ride', () => {
     let time = 0;
     const { sim, facilities } = createCity(core, (f, _, m) => ({
       steps: [
-        [NOON - 10 * MINUTE, () => f.request.requestEntry(0, from, activity)],
+        [NOON - 10 * MINUTE, () => (staff(f, grocery), f.request.requestEntry(0, from, activity))],
         [start, () => ((time = m.read.options(0, office).bus!), m.request.start(0, office, 'bus'))],
       ],
       onArrived: () => arrivals.push(sim.now),
@@ -91,7 +91,7 @@ describe('a full bus', () => {
     const arrivals: [number, number][] = [];
     const { sim } = createCity(withCapacity(1), (f, _, m) => ({
       steps: [
-        [NOON, () => (f.request.requestEntry(0, school, 'study'), f.request.requestEntry(1, grocery, 'shop'))],
+        [NOON, () => (staff(f, school, grocery), f.request.requestEntry(0, school, 'study'), f.request.requestEntry(1, grocery, 'shop'))],
         [NOON + 5 * MINUTE, () => [grocery, office].forEach((to, who) => m.request.start(who, to, 'bus'))],
       ],
       onDenied: () => expect.unreachable('there is room'),
@@ -106,7 +106,7 @@ describe('a full bus', () => {
     const arrivals: [number, number][] = [];
     const { sim } = createCity(withCapacity(2), (f, _, m) => ({
       steps: [
-        [NOON, () => [0, 1, 2, 3].forEach((who) => f.request.requestEntry(who, school, 'study'))],
+        [NOON, () => (staff(f, school), [0, 1, 2, 3].forEach((who) => f.request.requestEntry(who, school, 'study')))],
         // 3 comes first, then 1, then 0 and 2 together. The bus is there at 12:11:18.
         [NOON + 3 * MINUTE, () => m.request.start(3, office, 'bus')],
         [NOON + 4 * MINUTE, () => m.request.start(1, office, 'bus')],

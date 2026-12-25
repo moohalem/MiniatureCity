@@ -21,10 +21,12 @@ Things to know:
 - **A traveller** is a citizen's row index.
 - **The activity decides the role,** and the role decides which capacity counts.
 - **Hours:** open from the opening time up to, but not including, the closing time. A closing time at or before
-  the opening time is on the next day.
+  the opening time is on the next day. On a holiday, the hours are those of the weekend.
+- **A place with staff** opens when its hours have begun and somebody of the staff is inside. Then it stays open until its
+  hours end, also while the staff has lunch. Staff can go in from 30 minutes before the hours begin.
 - **When a place closes,** the domain that owns the people inside must subscribe to `facilityClosed` and call
   `leave` for each of them. Facilities never move anybody.
-- **`setFacilityOpen`** lasts until the next scheduled opening or closing. Places that are always open cannot be
+- **`setFacilityOpen`** lasts until the place's hours next begin or end. Until then, staff cannot open a place that it closed. Places that are always open cannot be
   closed.
 - **The schema converts nothing,** because the host checks a loaded pack against it a second time.
 

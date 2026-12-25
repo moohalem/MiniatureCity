@@ -2,7 +2,7 @@
 import type { EntryResult, FacilitiesPorts } from '@cityscape/facilities';
 import { CommandLog, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createCity, editedCore, errorCode, loadCore, openMinutes, placeIn, restoreCity, type CorePack } from './city-support.js';
+import { clock, createCity, editedCore, errorCode, loadCore, openMinutes, placeIn, restoreCity, staff, type CorePack } from './city-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
@@ -26,8 +26,9 @@ describe('entering a facility', () => {
     const { sim, facilities } = createCity(core, (f) => [
       [t, () => {
         expect(enter(0, home, 'sleep')(f)).toBe('admitted');
-        expect(enter(1, school, 'study')(f)).toBe('admitted');
         expect(enter(2, school, 'work')(f)).toBe('admitted');
+        expect(enter(1, school, 'study')(f)).toBe('admitted');
+        staff(f, cafe);
         expect(enter(7, cafe, 'eat')(f)).toBe('admitted');
       }],
       [t + 1, () => {
@@ -45,13 +46,14 @@ describe('entering a facility', () => {
   it('is refused while the place is closed: from closing time on, and until opening time', () => {
     expect(
       answers([
+        [clock(0, 7) - 2, enter(9, cafe, 'work')],
         [clock(0, 7) - 1, enter(0, cafe, 'eat')],
         [clock(0, 7), enter(0, cafe, 'eat')],
         [clock(0, 21) - 1, enter(1, cafe, 'eat')],
         [clock(0, 21), enter(2, cafe, 'eat')],
         [clock(5, 12), enter(2, school, 'study')],
       ]),
-    ).toEqual(['closed', 'admitted', 'admitted', 'closed', 'closed']);
+    ).toEqual(['admitted', 'closed', 'admitted', 'admitted', 'closed', 'closed']);
   });
 
   it('is refused when the role is full, while other roles still have room', () => {
@@ -75,6 +77,7 @@ describe('entering a facility', () => {
     const attempt = (fn: () => unknown): void => void codes.push(errorCode(fn));
     const { sim } = createCity(core, (f) => [
       [clock(0, 12), () => {
+        staff(f, cafe);
         attempt(() => f.request.leave(0));
         attempt(() => f.request.requestEntry(0, 999, 'eat'));
         attempt(() => f.request.requestEntry(-1, cafe, 'eat'));
@@ -90,6 +93,35 @@ describe('entering a facility', () => {
   });
 });
 
+describe('a place with staff', () => {
+  it('opens when its hours have begun and somebody of the staff is inside, and then stays open', () => {
+    const answered: EntryResult[] = [];
+    const { sim, facilities, closed } = createCity(core, (f) => [
+      [clock(0, 6, 30) - 1, () => answered.push(enter(0, cafe, 'work')(f))],
+      [clock(0, 6, 30), () => answered.push(enter(0, cafe, 'work')(f))],
+      [clock(0, 6, 40), () => f.request.leave(0)],
+      [clock(0, 7, 5), () => answered.push(enter(1, cafe, 'eat')(f), enter(0, cafe, 'work')(f), enter(1, cafe, 'eat')(f))],
+      [clock(0, 12), () => f.request.leave(0)],
+      [clock(0, 12, 30), () => answered.push(enter(2, cafe, 'eat')(f))],
+    ]);
+    const openAt = (t: number): boolean => (sim.advanceTo(simTime(t)), facilities.read.isOpen(cafe));
+    expect([clock(0, 6, 30), clock(0, 7), clock(0, 7, 5) - 1, clock(0, 7, 5), clock(0, 12, 30), clock(0, 21) - 1, clock(0, 21)].map(openAt)).toEqual([false, false, false, true, true, true, false]);
+    expect(answered).toEqual(['closed', 'admitted', 'closed', 'admitted', 'admitted', 'admitted']);
+    // The other businesses had no staff, so they never opened, and had nothing to close.
+    expect(closed).toEqual([[clock(0, 21), cafe]]);
+  });
+
+  it('has the hours of the weekend on a holiday', () => {
+    const [thursday, friday] = [clock(3, 0), clock(4, 0)];
+    expect(answers([
+      [thursday + clock(0, 7, 15), enter(0, cafe, 'work')],
+      [thursday + clock(0, 7, 30), enter(0, cafe, 'work')],
+      [thursday + clock(0, 9), enter(1, school, 'work')],
+      [friday + clock(0, 9), enter(1, school, 'work')],
+    ])).toEqual(['closed', 'admitted', 'closed', 'admitted']);
+  }, SLOW);
+});
+
 describe('places for an activity', () => {
   it('are those that offer it to visitors, open or not', () => {
     const { facilities } = createCity(core);
@@ -99,14 +131,15 @@ describe('places for an activity', () => {
   });
 
   it('come from the data alone: a new type needs no code (AR6)', () => {
-    const pack = editedCore(({ facilityTypes, economy, district }) => {
+    const pack = editedCore(({ facilityTypes, economy, dayTemplates, district }) => {
       economy.wages['bakery'] = 12000;
+      dayTemplates.work['bakery'] = [{ days: 'weekday', hours: ['04:00', '12:00'] }];
       facilityTypes.push({ id: 'bakery', hours: { weekday: ['22:00', '13:00'], weekend: null }, activities: { shop: 'visitor', work: 'staff' }, capacity: { staff: 2, visitor: 6, resident: 0, student: 0 } });
       district.facilities.push({ id: 'corner-bakery', type: 'bakery', footprint: [[400, 210], [410, 210], [410, 220]], entrances: ['main-3'] });
     });
     const bakery = place('corner-bakery', pack);
     let answer: EntryResult | undefined;
-    const { sim, facilities } = createCity(pack, (f) => [[clock(1, 5), () => (answer = f.request.requestEntry(0, bakery, 'shop'))]]);
+    const { sim, facilities } = createCity(pack, (f) => [[clock(1, 5), () => (staff(f, bakery), (answer = f.request.requestEntry(0, bakery, 'shop')))]]);
     sim.advanceTo(simTime(clock(1, 5)));
     expect(facilities.read.placesFor('shop')).toContain(bakery);
     expect(answer).toBe('admitted');
@@ -134,7 +167,12 @@ describe('closing with people inside', () => {
   it('by command: the same, and it stays closed until its next opening', () => {
     const log: unknown[] = [];
     const t = clock(0, 15);
-    const { sim, facilities, closed } = createCity(core, lunch(t, log));
+    const later: EntryResult[] = [];
+    const { sim, facilities, closed } = createCity(core, (f) => [
+      ...lunch(t, log)(f),
+      [clock(0, 16), () => later.push(enter(0, cafe, 'work')(f))],
+      [clock(1, 7) - 1, () => later.push(enter(0, cafe, 'work')(f))],
+    ]);
     sim.advanceTo(simTime(t - 1));
     sim.submit({ k: 'setFacilityOpen', facility: cafe, open: false });
     sim.advanceTo(simTime(t));
@@ -147,6 +185,8 @@ describe('closing with people inside', () => {
     expect(facilities.read.isOpen(cafe)).toBe(false);
     sim.advanceTo(simTime(clock(1, 7)));
     expect(facilities.read.isOpen(cafe)).toBe(true);
+    // Its own staff could not open it again on the same day.
+    expect(later).toEqual(['closed', 'admitted']);
   });
 });
 
@@ -163,7 +203,7 @@ describe('setFacilityOpen', () => {
   });
 
   it('is ignored for a home, an unknown facility and a malformed command', () => {
-    const { sim, facilities, closed } = createCity(core);
+    const { sim, facilities, closed } = createCity(core, (f) => [[clock(0, 11), () => staff(f, cafe)]]);
     sim.advanceTo(simTime(clock(0, 12)));
     for (const bad of [{ facility: home, open: false }, { facility: 999, open: false }, { facility: 'cafe', open: false }, { facility: cafe, open: 0 }, { facility: cafe }]) sim.submit({ k: 'setFacilityOpen', ...bad });
     sim.advanceTo(simTime(clock(0, 12, 1)));
@@ -192,10 +232,14 @@ describe('setFacilityOpen', () => {
 });
 
 describe('the district', () => {
-  it('opens and closes every facility by its hours for 7 days', () => {
+  it('opens and closes every facility by its hours for 7 days, when staff is there in time', () => {
     const { facilityTypes, district } = core.sections;
+    const businesses = district.facilities.flatMap(({ type }, f) => (facilityTypes.find((t) => t.id === type)!.capacity.staff > 0 ? [f] : []));
     const expected = district.facilities.map((f) => openMinutes(facilityTypes.find((t) => t.id === f.type)!.hours));
-    const { sim, facilities } = createCity(core);
+    // One person for each business tries every half hour. The first time that works is 30 minutes before the hours begin.
+    const { sim, facilities } = createCity(core, (f) =>
+      Array.from({ length: 7 * 48 }, (_, n) => [n * 30 * MINUTE, () => businesses.forEach((b, i) => f.read.placeOf(i) === undefined && f.request.requestEntry(i, b, 'work'))]),
+    { audit: 'off' });
     const wrong: string[] = [];
     for (let m = 0; m < 7 * 24 * 60; m++) {
       sim.advanceTo(simTime(m * MINUTE));
@@ -208,6 +252,7 @@ describe('the district', () => {
 
   it('continues after a save and load exactly like an uninterrupted run, with people inside', async () => {
     const steps = (f: FacilitiesPorts): [number, () => void][] => [
+      [clock(0, 8), () => staff(f, school, cafe, office, shop)],
       [clock(0, 9), () => [0, 1, 2, 3].forEach((i) => f.request.requestEntry(i, [home, school, cafe, office][i]!, ['sleep', 'study', 'eat', 'work'][i]!))],
       [clock(0, 13), () => f.request.leave(0)],
       [clock(0, 14), () => f.request.requestEntry(0, shop, 'shop')],
