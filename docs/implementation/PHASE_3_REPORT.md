@@ -1,7 +1,7 @@
 # Phase 3 report: families, friends and free time
 
-**Status:** all six steps are built, and every criterion of the plan that this machine can check is met. **Open:** the speed limits need a run on the owner's M1 Pro,
-and the page needs a look in Safari (§6.2 says how). Then the phase is ready for the final review by the owner and ChatGPT. No work on Phase 4 code has started.
+**Status:** all six steps are built, and every criterion of the plan is met, criterion 11 for the generated cities only partly (§4). All speed limits hold on the owner's M1 Pro,
+and the page holds 600× in Safari (§6). The phase is ready for the final review by the owner and ChatGPT. No work on Phase 4 code has started.
 
 Steps are called "Phase 3 step 1" to "step 6" here. Each was one pull request: #64, #65, #66, #68, #69 and #70.
 "Container" is a shared cloud machine (Intel Xeon at 2.80 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -16,7 +16,7 @@ Steps are called "Phase 3 step 1" to "step 6" here. Each was one pull request: #
 | Shops open when their staff arrives, and a full place has a queue | Done. All 210 businesses open on each of their days. 82 to 92% of those who wait get in |
 | Days off and holidays | Done. On a holiday, there is no school, and shops, buses and shifts are those of a weekend |
 | The page shows who is with whom, and what somebody has planned | Done |
-| Speed for 10,000 people | Two times are above their limit in the container: one wake-up of a person (in all three cities), and planning the day in the garden suburb. All others are within. The M1 Pro, which decides, is open (§6) |
+| Speed for 10,000 people | Done. All limits hold on the M1 Pro, and Safari holds 600× (§6) |
 
 To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`. Choose a city, enter a person number, and click the buttons of the family.
 
@@ -64,7 +64,7 @@ invariants every game hour.
 | 7 | Shared plans: there, sent home, or too late. A family goes in as a whole or not at all | The same test, and `outings.test.ts`: exactly enough places, one too few, money for one too few, closed, closing while they are inside | Met |
 | 8 | A sauna only with data | `free-time.test.ts`, "a sauna is only data, and people go there" | Met |
 | 9 | At every full hour, at most 1% awake with a hunger level below 10% | The week: at most 8 of 10,000 (0.08%) | Met |
-| 10 | The limits of §7 of the plan | §6 | **Open: needs the M1 Pro** |
+| 10 | The limits of §7 of the plan | §6.1: the owner's run on the M1 Pro, all 33 limits of the benchmark pass. For Safari, what the owner saw, without a recording | Met |
 | 11 | The same state in Node and Chromium, and after saving in the middle | `pnpm test:e2e`: four days of the district with its holiday, equal after every minute. Saves on the way to school (`children.test.ts`), in a queue (`queues.test.ts`) and in an outing (`outings.test.ts`) | Met for the district. For the generated cities, only partly: between Node and Chromium they are compared as they are built, not as people live in them |
 | 12 | A town lives for 56 days, and everybody eats twice on every day | `free-time.test.ts`, "everybody eats at least twice on each of 56 days", for an old town. By hand for the two other characters, and by the Reviewer for nine towns | Met |
 
@@ -117,29 +117,29 @@ Each city runs once, in a fresh process, as on the page. The times for a wake-up
 
 | For grid city / old town / garden suburb, 10,000 people | Limit | Container | M1 Pro |
 | --- | --- | --- | --- |
-| Creating the run | 10 s | 1.3 / 1.4 / 1.4 s | open |
-| One day, on average over the week | 10 s | 2.5 / 2.6 / 2.5 s | open |
-| Saving after it (6.5 to 6.7 MB) | 1 s | 0.06 / 0.06 / 0.06 s | open |
-| Loading it | 2 s | 0.14 / 0.18 / 0.17 s | open |
-| Memory after it | 250 MB | 64 / 93 / 70 MB | open |
-| One person, in all tables | 0.8 KB | 0.18 KB | the same, it is calculated |
-| **One wake-up with its decision, 95% of all** | 0.04 ms | **0.048 / 0.050 / 0.048 ms, above the limit here** | open |
-| **Planning the day, 95% of all** | 0.05 ms | 0.037 / 0.048 / **0.052 ms, above the limit here** | open |
-| Page at 600× | 570× | 600×, with one dip to 553× at 03:00 (Chromium) | open (Safari) |
+| Creating the run | 10 s | 1.3 / 1.4 / 1.4 s | 0.8 / 0.8 / 0.8 s |
+| One day, on average over the week | 10 s | 2.5 / 2.6 / 2.5 s | 1.2 / 1.2 / 1.2 s |
+| Saving after it (6.5 to 6.7 MB) | 1 s | 0.06 / 0.06 / 0.06 s | 0.04 / 0.04 / 0.04 s |
+| Loading it | 2 s | 0.14 / 0.18 / 0.17 s | 0.09 / 0.11 / 0.10 s |
+| Memory after it | 250 MB | 64 / 93 / 70 MB | 64 / 93 / 70 MB |
+| One person, in all tables | 0.8 KB | 0.18 KB | 0.18 KB |
+| **One wake-up with its decision, 95% of all** | 0.04 ms | **0.048 / 0.050 / 0.048 ms, above the limit here** | **0.021 / 0.021 / 0.021 ms** |
+| **Planning the day, 95% of all** | 0.05 ms | 0.037 / 0.048 / **0.052 ms, above the limit here** | **0.015 / 0.017 / 0.019 ms** |
+| Page at 600× | 570× | 600×, with one dip to 553× at 03:00 (Chromium) | 600× all the time (Safari, garden suburb) |
 
-- **The two times above their limit** are from the slower machine. In Phase 2, the M1 Pro needed about half the time of the container, so 0.02 to 0.03 ms is likely. Nobody has measured it. If a
-  limit is missed there, the owner decides (plan §7).
-- **Not measured yet on the M1 Pro:** everything in its column. The two that matter most are one wake-up of a person, and Safari from 07:00 to 08:00.
+- **The M1 Pro decides, and all limits hold there.** The file is [2026-12-25-b844b76.json](../../bench-results/reference-m1pro/2026-12-25-b844b76.json). Its cities end in the same state as on Linux.
+- **The two times above their limit** are from the slower machine. On the M1 Pro, one wake-up takes about half of its limit, and planning the day less than half.
+- **Safari** is what the owner saw on the M1 Pro: "Achieved is 600x all the time". There is no recording.
 - **The dip at 03:00** is when all 10,000 people plan their day at once. In Phase 2 the slowest hour was 07:00 to 08:00, and that one now holds 600×.
 - **Compared with Phase 2,** a day is faster although people do more: people look at the 12 nearest places instead of all, and the week was measured in a fresh process.
 
-**50,000 people, for information.** No city of the data packs has that size, so the bench makes an old town of 4.5 km. In the container, creating it takes 35 s, and a day takes **523 s**. The
+**50,000 people, for information.** No city of the data packs has that size, so the bench makes an old town of 4.5 km. In the container, creating it takes 35 s, and a day takes **523 s**. On the M1 Pro, it is 21 s and **237 s**. The
 reason is the memory for walking distances, which may use 64 MiB: with 1 GiB, the same day takes 71 s and ends in the same state. The trial of the plan had 177 s and 40 s, and nobody looked
 for the reason of the difference. The limit for 50,000 people belongs to Phase 9 (gate G8).
 
-### 6.2 What the owner runs
+### 6.2 What the owner ran
 
-On the M1 Pro, on mains power, in a fresh clone of the commit that the pull request names, with other programs closed:
+The steps as they were asked for. On the M1 Pro, on mains power, in a fresh clone of the commit that the pull request names, with other programs closed:
 
 1. `pnpm install --frozen-lockfile`, then `pnpm bench:reference`. It writes one file to `bench-results/reference-m1pro/` and prints PASS or FAIL for each limit. Please attach the
    file to the pull request. It takes some minutes, and most of them are the day with 50,000 people.
@@ -194,7 +194,7 @@ All are corrections of a rule in §5 of the plan, which the Builder may make. No
 | Rule | Evidence |
 | --- | --- |
 | Works offline | No new request and no new dependency. The data packs are part of the built page |
-| Safari on an M1 Pro with 16 GB | Open (§6.2). The memory of the city is 93 MB at most |
+| Safari on an M1 Pro with 16 GB | 600× in Safari, and all limits hold (§6.1). The memory of the city is 93 MB at most |
 | Safe for a child of 8 | Small children are never alone, and nothing frightening happens to anybody. In two rare cases a child misses meals (§8): one day in a family without money after 15 weeks, and three Fridays until the evening. The page has no text from outside, no links and no accounts |
 | No unnecessary complexity | No new package or domain. The plan's simple forms S1 to S5 are built, and nothing more |
 | What worked still works | All tests of the phases before run. Where life in the city changed, they were adapted, and each pull request says which |
