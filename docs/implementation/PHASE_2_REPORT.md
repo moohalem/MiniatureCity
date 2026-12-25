@@ -1,7 +1,7 @@
 # Phase 2 report: cities with a character
 
 **Status:** all six steps are built. Every limit of A2-5 and A2-6 is met on the owner's M1 Pro, and the page holds 600× in Safari there (§6).
-Next is the audit by the owner, who decides whether Phase 2 is complete. No work on the code of Phase 3 has started.
+Next is [the audit](PHASE_2_AUDIT.md) by the owner, who decides whether Phase 2 is complete. No work on the code of Phase 3 has started.
 
 Steps are called "Phase 2 step 1" to "step 6" here. Each was one pull request: #54, #56, #57, #58, #59 and #61.
 "Container" is a shared cloud machine (Intel Xeon at 2.80 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
