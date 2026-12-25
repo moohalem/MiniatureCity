@@ -1,7 +1,7 @@
 # Phase 2 plan: cities with a character
 
-**Status:** in review. Its code starts only on the owner's go. **Written against:** `v3-development` with Phase 1 complete
-(#52).
+**Status:** accepted by the owner on 2026-12-25, together with ADR-038 (§9). **The code waits for the owner's go.**
+**Written against:** `v3-development` with Phase 1 complete (#52).
 
 **Goal.** You pick a character and a seed, and get a city that fits it, with people living in it. The scope is the one agreed
 on 2026-12-24 (`WORLD_GENERATION.md` §1.1, `DEVELOPMENT_ROADMAP.md` Phase 2). This plan chooses the algorithms, the city
@@ -26,7 +26,7 @@ The authored district stays, and is what you get without a choice.
 
 ## 2. Simpler than the documents say
 
-Each of these is enough for Phase 2. The first three change something that was agreed, so they need the owner's yes (§9).
+Each of these is enough for Phase 2. The first three change something that was agreed, so the owner decided on them (§9).
 
 | # | The documents say | This plan | Why it is enough |
 | --- | --- | --- | --- |
@@ -183,13 +183,14 @@ this plan.
 | The numbers in §6 come from a trial, and only for its first day | PR 4 and PR 6 measure the real code. PR 6 can still replace more searches |
 | A later change to the generator makes old saves unreadable | Known and agreed (`WORLD_GENERATION.md` §5): the save is refused with both version numbers |
 
-## 9. For the owner
+## 9. The owner's decision
 
-**ADR-038 (proposed): Generated cities.** A city is a bent chessboard (§4), identified by its character, size, seed and
-generator version (§3). The world has one network for streets and walking (S1), lots with a block number instead of blocks
-and land use (S2), and walking distances are looked up exactly instead of estimated (S3). Of ADR-019's limits for the
-angles at a junction (60° to 120°), Phase 2 keeps only the lower one: every T-junction has an angle of about 180°, and
-nothing needs the upper one before the junctions of Phase 4. It adds a second source of worlds to ADR-031. PR 1 records it
-in `ARCHITECTURAL_DECISIONS.md` once the owner has accepted it.
+**ADR-038: Generated cities** (accepted by the owner on 2026-12-25). A city is a bent chessboard (§4), identified by its
+character, size, seed and generator version (§3). The world has one network for streets and walking (S1), lots with a
+block number instead of blocks and land use (S2), and walking distances are looked up exactly instead of estimated (S3).
+Of ADR-019's limits for the angles at a junction (60° to 120°), Phase 2 keeps only the lower one: every T-junction has an
+angle of about 180°, and nothing needs the upper one before the junctions of Phase 4. It adds a second source of worlds to
+ADR-031. PR 1 records it in `ARCHITECTURAL_DECISIONS.md`.
 
-The code of Phase 2 needs the owner's go as well; the one for Phase 1 does not cover it.
+The owner approved this plan and ADR-038 on a decision card, and chose to wait with building. No Phase 2 code starts until
+the owner says so.
