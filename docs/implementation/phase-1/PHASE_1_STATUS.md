@@ -97,8 +97,9 @@ listed here; GitHub is the source for them.
 
 ## 4. Next step
 
-1. **Technical Director:** review the code of PR 14 and [the Phase 1 report](../PHASE_1_REPORT.md).
-2. **Owner:** after that review, the run on the M1 Pro; PR 14 gives the commands. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
+1. **Technical Director:** check the numbers of the M1 Pro in [the Phase 1 report](../PHASE_1_REPORT.md), then PR 14 is
+   merged. After the merge comes the audit (PR_14_PLAN §6).
+2. **Owner:** nothing is waiting. The run on the M1 Pro is done, and all limits are met. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
    after its plan is reviewed and merged. Changes of design or scope still go to the owner.
 
 ## 5. Discrepancies between docs, code and CI

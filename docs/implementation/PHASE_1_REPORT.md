@@ -1,7 +1,7 @@
 # Phase 1 report: the living district
 
-**Status:** in review (PR 14). Every requirement has its evidence on this branch, except the rows marked **open**: they
-wait for the speed of the page on the M1 Pro (PF2) and for the first nightly run after the merge (T2).
+**Status:** in review (PR 14). Every requirement has its evidence on this branch, except one that is marked **open**: T2
+waits for the first nightly run on macOS after the merge.
 
 Phase 1 is complete when no row is open and the audit after the merge confirms it
 ([PR_14_PLAN.md](phase-1/PR_14_PLAN.md) §6). The requirements are those of
@@ -65,7 +65,7 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | # | Requirement | Evidence | State |
 | --- | --- | --- | --- |
 | PF1 | A day within 0.5 s and a week within 3 s, on the M1 Pro | M1 Pro: 0.10 s and 0.49 s (§4) | Proven |
-| PF2 | At 600×, the browser reaches at least 95% of the speed | Container, headless Chromium: 100.0% (§4) | **Open** (M1 Pro) |
+| PF2 | At 600×, the browser reaches at least 95% of the speed | M1 Pro, Safari: 600× of 600×. Container, headless Chromium: 100.0% (§4) | Proven |
 | PF3 | Reported: decisions, saving and loading, long tasks on the page | M1 Pro and container: §4. The long tasks are reported from the container only, because the page does not show them | Proven |
 
 ## 3. The same city everywhere
@@ -96,7 +96,7 @@ in it too.
 | Loading the same | none | 2.9 ms (3.4 ms) | 1.6 ms (1.7 ms) |
 | One wake-up of a citizen, with all it causes at once (`g1s-decision`): half of them within | none | 0.019 ms | 0.010 ms |
 | The same: 95% of them within | target 0.04 ms | 0.53 ms | 0.28 ms |
-| Browser at 600×, for one minute | 95% | 100.0% | open |
+| Browser at 600×: achieved speed, after at least one minute | 95% | 100.0% (Chromium) | **600×**, so 100% (Safari, read from the page by the owner at 22:24 of day 1) |
 | The page meanwhile | none | 60 drawings a second, no task of 50 ms or more | not measured |
 
 What the runs did, the same on every sample and on both machines: 3,578 events on Monday, 23,589 in the week with 6,567 wake-ups, 0 to 2 garbage

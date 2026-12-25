@@ -352,6 +352,6 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | --- | --- | --- | --- |
 | One game day | ≤ 0.5 s | 0.176 s | 0.099 s |
 | Seven game days | ≤ 3 s | 0.854 s | 0.489 s |
-| Browser at 600×: achieved speed | ≥ 95% | 100.0% | still to come |
+| Browser at 600×: achieved speed | ≥ 95% | 100.0% | 100% (600×, Safari) |
 | One wake-up of a citizen with all it causes at once, p95 | 40 µs (no gate) | 530 µs | 276 µs |
 | Save / load (24 KB) | reported | 1.2 ms / 2.9 ms | 0.63 ms / 1.6 ms |
