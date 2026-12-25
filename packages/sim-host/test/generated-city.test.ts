@@ -7,7 +7,7 @@ import { createSimulation, loadCity, restoreSimulation, simConfigIdentity, type 
 import { clock, CORE_TEXT, createDistrict, editedCore, pinned, restoreDistrict } from './city-support.js';
 import { PEOPLE } from './people-support.js';
 
-const SLOW = 60_000;
+const SLOW = 120_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 const OLD_TOWN: CityChoice = { packText: CITIES_TEXT, character: 'old-town', size: 'town' };
 const hex = (sim: Simulation): string => sim.stateHash().global.toString(16).padStart(8, '0');

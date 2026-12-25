@@ -7,7 +7,7 @@ import { createScheduler, DAY, eventKind, hash4, rand, rand53, SimClock, simTime
 import { createSimulation, defaultSimConfig, restoreSimulation, type Simulation } from '@cityscape/sim-host';
 import { createToyRun } from '@cityscape/testkit';
 import type { Bench, Derived, Facts } from '../harness.js';
-import { cityBenches } from './city.js';
+import { cityBenches, generatedCityBenches, townBenches } from './city.js';
 import { createChainDomain, createWideDomain, wideRawBytes } from './fixtures.js';
 
 export interface G0Sizes {
@@ -185,6 +185,9 @@ export function suite(name: SuiteName): Bench<never>[] {
     rngBench(z.draws),
     toyBench(z.toyAgents, z.toyMinutes),
     ...cityBenches,
+    ...townBenches,
+    // Too long for every PR.
+    ...(name === 'g0' ? generatedCityBenches : []),
   ] as unknown as Bench<never>[];
 }
 

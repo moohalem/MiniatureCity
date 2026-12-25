@@ -18,7 +18,7 @@ const EXTERNAL = 0;
 /** One row per movement of money. `reason` is an index into `POSTING_REASONS`. */
 const POSTING = defineSchema({ name: 'posting', version: 1, columns: { time: 'f64', from: 'u32', to: 'u32', amount: 'f64', reason: 'u8' } } as const);
 export const POSTING_REASONS = Object.freeze(['savings', 'funding', 'wage', 'purchase'] as const);
-/** One row per staff place, by facility. `citizen` is 0 if it is vacant, or the citizen's index + 1. */
+/** One row per staff place; those of a facility stand next to each other. `citizen` is 0 if it is vacant, or the citizen's index + 1. */
 const POSITION = defineSchema({ name: 'position', version: 1, columns: { facility: 'u32', wage: 'f64', citizen: 'u32', household: 'u32' } } as const);
 
 const EVENTS = eventKinds(NAME, { payday: 4001 });
@@ -37,6 +37,10 @@ export function createEconomy(): DomainModule {
   let positions!: Table<typeof POSITION, string>;
   let now!: () => number;
   let start!: () => void;
+  /** The first row in `positions` of each facility. */
+  let firstPosition!: readonly number[];
+  /** The row in `positions` of each citizen with a job. Made from the table when it is first needed, and not saved. */
+  let jobs: number[] | undefined;
 
   const balanceOf = (account: number): number => accounts.view().col('balance').get(account);
   /** A business is a facility with staff places. */
@@ -57,9 +61,15 @@ export function createEconomy(): DomainModule {
   /** The citizen's row in `positions`, or -1. */
   const positionOf = (citizen: number): number => {
     requireRange(Number.isInteger(citizen) && citizen >= 0 && citizen <= MAX_INDEX, `not a citizen: ${citizen}`);
-    const holder = positions.view().col('citizen');
-    for (let p = 0; p < positions.count; p++) if (holder.get(p) === citizen + 1) return p;
-    return -1;
+    return jobsNow()[citizen] ?? -1;
+  };
+  const jobsNow = (): number[] => {
+    if (jobs === undefined) {
+      jobs = [];
+      const holder = positions.view().col('citizen');
+      for (let p = 0; p < positions.count; p++) if (holder.get(p) > 0) jobs[holder.get(p) - 1] = p;
+    }
+    return jobs;
   };
 
   /** `cents`, if it is small enough to be exact. */
@@ -129,9 +139,11 @@ export function createEconomy(): DomainModule {
       if (positionOf(citizen) >= 0) throw new KernelError('state', `citizen ${citizen} already has a job`);
       householdAccount(household);
       businessAccount(facility);
-      const { facility: at, citizen: holder } = positionColumns();
-      for (let p = 0; p < positions.count; p++) {
-        if (at.get(p) !== facility || holder.get(p) !== 0) continue;
+      const { citizen: holder } = positionColumns();
+      const first = firstPosition[facility]!;
+      for (let p = first; p < first + world.capacity(facility, 'staff'); p++) {
+        if (holder.get(p) !== 0) continue;
+        jobsNow()[citizen] = p;
         positions.col('citizen')[p] = citizen + 1;
         positions.col('household')[p] = household;
         return 'hired';
@@ -165,6 +177,8 @@ export function createEconomy(): DomainModule {
       };
       // Also when a run is restored, so that a pack without a wage never gets as far as a run.
       for (let f = 0; f < world.facilityCount; f++) if (world.capacity(f, 'staff') > 0) wageAt(f);
+      let places = 0;
+      firstPosition = Array.from({ length: world.facilityCount }, (_, f) => (places += world.capacity(f, 'staff')) - world.capacity(f, 'staff'));
       accounts = ctx.createTable(ACCOUNT);
       postings = ctx.createTable(POSTING);
       positions = ctx.createTable(POSITION);

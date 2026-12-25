@@ -1,8 +1,9 @@
 /**
- * G0 and G1s gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1). They are evaluated on every run
+ * G0, G1s and A2 gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1; A2-5 and A2-6 of the roadmap). They are evaluated on every run
  * for information but decide pass/fail only on the reference machine (`reference-m1pro`).
  */
 import type { BenchResult } from './harness.js';
+import { CHARACTERS } from './suites/city.js';
 
 export interface Gate {
   readonly id: string;
@@ -21,6 +22,17 @@ export const GATES: readonly Gate[] = [
   { id: 'G0-load', bench: 'snapshot-50k', metric: 'timings.load.median', limit: 3000, unit: 'ms', source: 'P0-8, SD-7: load ≤ 3 s (deflate)' },
   { id: 'G1s-day', bench: 'g1s-day-100', metric: 'timings.advance.median', limit: 500, unit: 'ms', source: 'PF1: one day of the city ≤ 0.5 s' },
   { id: 'G1s-week', bench: 'g1s-week-100', metric: 'timings.advance.median', limit: 3000, unit: 'ms', source: 'PF1: one week of the city ≤ 3 s' },
+  ...CHARACTERS.flatMap((character): Gate[] => {
+    const city = { bench: `a2-city-${character}`, unit: 'ms' };
+    return [
+      { id: 'A2-town-day', bench: `a2-town-${character}`, metric: 'timings.advance.median', limit: 3000, unit: 'ms', source: 'A2-5: one day with 1,000 people ≤ 3 s' },
+      { id: 'A2-create', ...city, metric: 'timings.create.median', limit: 10_000, source: 'A2-6: creating a run with 10,000 people ≤ 10 s' },
+      { id: 'A2-day', ...city, metric: 'timings.advance.median', limit: 30_000, source: 'A2-5: one day with 10,000 people ≤ 30 s' },
+      { id: 'A2-save', ...city, metric: 'timings.save.median', limit: 1000, source: 'A2-6: save ≤ 1 s' },
+      { id: 'A2-load', ...city, metric: 'timings.load.median', limit: 2000, source: 'A2-6: load ≤ 2 s' },
+      { id: 'A2-memory', ...city, metric: 'derived.memory', limit: 250, unit: 'MB', source: 'A2-5: memory after a day ≤ 250 MB' },
+    ];
+  }),
 ];
 
 export const REFERENCE_MACHINE_ID = 'reference-m1pro';

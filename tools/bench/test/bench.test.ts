@@ -16,6 +16,7 @@ import {
   createChainDomain,
   createWideDomain,
   cityBenches,
+  townBenches,
   evaluateGates,
   findBaseline,
   formatComparison,
@@ -102,6 +103,16 @@ describe('harness', () => {
     expect(r.gc.countMedian).toBeGreaterThanOrEqual(0);
   });
 
+  it('takes fewer samples of a long bench, and keeps the median of the memory', async () => {
+    const memory = [900, 30, 10, 20];
+    const long: Bench<null> = { name: 'l', description: '', atMost: { warmup: 1, iterations: 3 }, setup: () => null, sample: (_s, t) => (t.record('work', 1), { facts: {}, memory: memory.shift()! }) };
+    const r = await runBench(long, { warmup: 3, iterations: 10 });
+    expect(r.timings['work']?.samples).toHaveLength(3);
+    expect(r.derived).toEqual({ memory: { value: 20, unit: 'MB', better: 'lower' } });
+    memory.push(5);
+    expect((await runBench(long, { warmup: 0, iterations: 1 })).derived['memory']?.value).toBe(5);
+  });
+
   it('refuses nondeterministic facts, double labels, empty samples and bad methods', async () => {
     let i = 0;
     await expect(runBench(counter(() => ({ k: i++ })), { warmup: 0, iterations: 2 })).rejects.toBeInstanceOf(NondeterministicBench);
@@ -163,9 +174,18 @@ describe('gates and comparison', () => {
       ['G0-load', null, null, true],
       ['G1s-day', null, null, true],
       ['G1s-week', null, null, true],
+      ...Array.from({ length: 3 }, () => ['A2-town-day', 'A2-create', 'A2-day', 'A2-save', 'A2-load', 'A2-memory'].map((id) => [id, null, null, true])).flat(),
     ]);
-    expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4).map((x) => x.pass)).toEqual([false, true]);
-    expect(GATES).toHaveLength(6);
+    expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4, 6).map((x) => x.pass)).toEqual([false, true]);
+    const city = result({ create: 10_001, advance: 30_001, save: 1001, load: 2000 }, { memory: { value: 250.1, better: 'lower' } });
+    expect(evaluateGates({ 'a2-city-old-town': city }, true).filter((x) => x.value !== null).map((x) => [x.id, x.bench, x.pass])).toEqual([
+      ['A2-create', 'a2-city-old-town', false],
+      ['A2-day', 'a2-city-old-town', false],
+      ['A2-save', 'a2-city-old-town', false],
+      ['A2-load', 'a2-city-old-town', true],
+      ['A2-memory', 'a2-city-old-town', false],
+    ]);
+    expect(GATES).toHaveLength(24);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -361,9 +381,16 @@ describe('fixtures and suites', () => {
     expect(evaluateGates(results, false).filter((g) => g.value !== null).map((g) => g.id)).toEqual(['G1s-day', 'G1s-week']);
   }, 60_000);
 
-  it('defines the G0 and smoke suites with the same benches', () => {
-    expect(suite('g0').map((b) => b.name)).toEqual(['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision']);
-    expect(suite('smoke').map((b) => b.name)).toEqual(suite('g0').map((b) => b.name));
+  it('the benches of the generated towns run the Monday that the other tests know', async () => {
+    const hashes: unknown[] = [];
+    for (const b of townBenches as unknown as Bench[]) hashes.push((await runBench(b, { warmup: 0, iterations: 1 })).facts['stateHash']);
+    expect(hashes).toEqual(['da850fe0', 'c0fd5d75', 'f41911dc']);
+  }, 60_000);
+
+  it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {
+    const smoke = ['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision', 'a2-town-grid-city', 'a2-town-old-town', 'a2-town-garden-suburb'];
+    expect(suite('smoke').map((b) => b.name)).toEqual(smoke);
+    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'a2-city-grid-city', 'a2-city-old-town', 'a2-city-garden-suburb']);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeGreaterThan(25);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeLessThan(30);
     expect(() => createChainDomain(0, 1)).toThrow(RangeError);
