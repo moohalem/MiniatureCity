@@ -147,7 +147,7 @@ crossings, so this takes 4 MB at most.
 
 | Domain | Change |
 | --- | --- |
-| `mobility`, questions | `options` also gives `drive`: the walk to the car, getting in, the drive on empty streets, and parking. It is missing for somebody without a car, and if the car is there already. `driveTime(from, to)` for plans. `carOf(traveller)`. `cars()`: every car on the road, where it is, whether it waits, and who is in it |
+| `mobility`, questions | `options` also gives `drive`: the walk to the car, getting in, the drive on empty streets, and parking. It is missing for somebody without a car, and if the car already stands at the building they want to go to. A car at the building where they are now is the normal case, and can be used. `driveTime(from, to)` for plans. `carOf(traveller)`. `cars()`: every car on the road, where it is, whether it waits, and who is in it |
 | `mobility`, requests | `start(…, 'drive', companions)`, and `giveCar(traveller, facility)` when the city is created |
 | `city.now`, `city.citizen`, `city.map` | The cars on the road. Where somebody's car is, and that they drive. The map stays as it is |
 
@@ -197,10 +197,14 @@ lie on top of each other. This is only a picture, and changes nothing in the sim
 - Companions of Phase 3 ride along: the children on the way to school, and the family on an outing. A family has at most four people, so there is always a seat.
 - **Plans at 03:00** use the time by car if somebody will drive: when to leave for work, for school with the children (`take`), to fetch them (`fetch`), and for an outing (`out`). A parent who fetches from
   work counts with the car only if they drove to work. The time is that for empty streets, so a jam can make people late.
-- **The rules that keep a small child from being alone** (`isBackFor` and `goOut` in `citizens`) keep counting with the time on foot, which is at least five minutes longer than the drive.
-- The gap that the trial found is closed in Phase 3 (step 5): nobody goes shopping while a child is out with the other parent, unless they are back before that one leaves again.
-  *Trial: no small child was alone at home in any of the weeks after that.*
-- Choosing a café, a shop or a place for an outing does not change: people look at the 12 nearest ones on foot.
+- **A small child is never left alone, also if a parent stands in a jam.** Phase 3 only plans for this: a parent goes out if they will be back before the other one leaves (`isBackFor` and `goOut` in `citizens`).
+  A jam can break such a plan. So a new rule looks at what is true at that moment: **when it is time for work, a parent does not leave home while a small child is there without another parent who stays.**
+  They look again every five minutes, and go as soon as the other one is back. If that is too late for the shift, they stay at home that day. A parent who is somewhere else goes home first. For outings and shopping, Phase 3 has this rule already (`isNeeded`).
+  *Trial: every drive was made 45 minutes longer, every household had a car, and people drove whenever it saves any time at all. Without the rule, small children were alone 185 and 207 times in the weeks of two garden suburbs, up to 75 minutes.
+  With it, never. In the normal week of the grid city, nobody ever had to wait, and the week was the same with and without the rule.*
+- The planned times of Phase 3 stay as they are, with the time on foot. They make such a wait rare, and the new rule makes it safe.
+- At school, a child stays inside until a parent comes, also after school has closed. That is so since Phase 3.
+- Choosing a place does not change. For groceries, these are the 12 nearest shops **that are open**. For a café or an outing, people look at the 12 nearest places. Near always means on foot.
 
 ## 6. Dependencies
 
@@ -262,6 +266,7 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 | The evening jam is as strong as it is because of the sharp end of work (§1) | Known, and said to the owner. A later phase that lets people leave at different times gets about half of it. The morning does not depend on it, but on all offices starting at 08:30 |
 | Towns with 1,000 people show little traffic | True, and right for a town of 700 m: *trial, 9 to 30 cars at once.* The city is the place to look at rush hour. So step 3 also tests whole cities, with three seeds |
 | A child waits at school, because the parent stands in a jam | School staff is there until 15:45. *Trial: at 15:25, at most 3 of 6,000 children were still there, the last one until 15:40.* Schools end long before the evening jam |
+| **A parent is late because of a jam, and the other one leaves a small child alone** | The new rule of §5.3 looks at who is at home, not at a planned time. Criterion 11 tests it with a jam that is made on purpose |
 | Golden hashes change, and hide a mistake | As in Phase 3: the checks of §9 look at what people and cars do, and all checks of Phase 3 keep running |
 
 ## 9. Acceptance
@@ -274,12 +279,13 @@ Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car ag
 | 2 | Every car is always in exactly one place: at a building, or on the road with its driver in it. Every drive ends where it should. At 03:00, every car is at home | A4-1 (MO-1, MO-3) |
 | 3 | At a crossing, there are always at least three seconds between two cars, and nobody is overtaken by somebody who came later | |
 | 4 | **Rush hour comes by itself.** On Tuesday, at least 2.5 times as many cars leave between 08:00 and 09:00 as between 12:00 and 13:00, and as between 03:00 and 04:00. Nothing in `mobility` depends on the time of day, except the bus. *Trial: at least 24 times as many as at noon in all 36 weeks, and none between 03:00 and 04:00* | A4-3 |
-| 5 | **Jams are real.** In the grid city with a car in every household instead of every second one, a car that leaves between 17:00 and 18:00 waits at least 1.5 times as long on average. *Trial, Monday and Tuesday: 863 s instead of 448 s* | |
+| 5 | **Jams are real.** On Tuesday, in the grid city and in the garden suburb, a drive that starts between 08:00 and 09:00 waits at least 60 s on average, and at most 10 s between 12:00 and 13:00. *Trial, Monday and Tuesday: 147 s and 157 s in the morning, at least 75 s with each of twelve seeds, and 0 s at noon.* In the grid city with a car in every household instead of every second one, a car that leaves between 17:00 and 18:00 waits at least 1.5 times as long on average. *Trial: 863 s instead of 448 s* | A4-3 |
 | 6 | At least 97% of all workers come to work at most 15 minutes after their shift starts. *Trial: at least 98.9% in each of 36 weeks* | A4-2 (CS-1) |
 | 7 | The three characters differ: the garden suburb has the most cars on the road at once, and the old town the fewest | |
 | 8 | The limits of §7 | A4-4, MO-7 |
 | 9 | The same choice gives the same state in Node and Chromium, and after saving and loading in the middle of a jam and of a walk to the car | |
 | 10 | The district has no cars. People and the bus there do the same as at the end of Phase 3 | |
+| 11 | **No small child is alone because of a jam.** A test with fixed choices holds up the car of a parent who is out, so that they come later than even on foot, and after the time at which the other parent leaves for work. The child is never at home without a parent, the other parent leaves only when the first one is back, and the test fails without the rule of §5.3. A second one holds them up until the shift is over: the other parent stays at home. In the week, no small child is at home without a parent either | A4-1 |
 
 **What moves with S1 to Phase 6:** the part of MO-3 about the border between the two models, MO-4 and CS-7 (both models agree), A4-5 (the shapes of crossings, WG-6), and the close-up part
 of gate G3 (§7).
@@ -310,7 +316,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | --- | --- | --- |
 | **1 Streets for cars** | §4.1. The remembered drive times in `mobility`, as a module of their own beside `route.ts`. ADR-040, the roadmap (§3 and §9), and a note in `MOBILITY_SYSTEM.md` §6 and `WORLD_GENERATION.md` | Streets are right for 100 seeds of each character, and each refusal of §4.1 has a broken example. Drive times equal those of a plain search, on random networks and with equally fast ways. New golden world hashes, equal in Node and Chromium |
 | **2 Traffic** | §5.1, `traffic` in the pack, the tables and ports of `mobility`. Nobody has a car yet, so life in the city does not change | Tests with a few cars: alone, two at one crossing, 100 at one crossing, with companions, a car that stands somewhere else, a goal on the same street. Criteria 2 and 3 on random drives. Saving and loading in a jam |
-| **3 People drive** | First, `citizens.ts` is divided, with the same hashes as before. Then §5.2 and §5.3, `cars` in the characters, cars on the map and on a person's page | Criteria 2, 4, 6 and 10 for a weekday in a city of each character, and all criteria of Phase 3 in towns with several seeds. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The four weeks check criteria 1 to 4 and 6, and all of Phase 3, above all that no small child is alone. A driver who walks to lunch and comes home with the car. A look at the page at 08:15 and 17:05 |
+| **3 People drive** | First, `citizens.ts` is divided, with the same hashes as before. Then §5.2 and §5.3, `cars` in the characters, cars on the map and on a person's page | Criteria 2, 4, 6, 10 and 11, and the morning of criterion 5, for a weekday in a city of each character, and all criteria of Phase 3 in towns with several seeds. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The four weeks check criteria 1 to 4 and 6, and all of Phase 3, above all that no small child is alone. A driver who walks to lunch and comes home with the car. A look at the page at 08:15 and 17:05 |
 | **4 The week** | The test of the week with cars, the benches for §7, and the report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** No. Each step needs the one before.
