@@ -123,6 +123,6 @@ pnpm --filter @cityscape/web exec vite                                          
 
 ## 8. After the owner's yes
 
-The owner accepted the points of §5 as they are proposed there, so the families without money for food and the hungry mornings are work for Phase 3. This pull request is merged once
-the result of the macOS job is in §2. The roadmap cuts a tag at each milestone, which only the
+The owner accepted the points of §5 as they are proposed there, so the families without money for food and the hungry mornings are work for Phase 3. The owner decided on
+2026-12-25 to merge this pull request before the macOS job has run ("yes, then merge it now"). The job is still open, and its result is added to §2 when it is there. The roadmap cuts a tag at each milestone, which only the
 owner can create.
