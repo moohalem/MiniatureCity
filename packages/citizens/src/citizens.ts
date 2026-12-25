@@ -292,11 +292,6 @@ export function createCitizens(): DomainModule {
           return duty === undefined || isFree(start, end, today(duty.hours[0]), today(duty.hours[1]));
         };
         const canCome = (p: number): boolean => !isPlanned(p) && hasTime(p);
-        /** The other parent stays with the children, so it depends on their day too. */
-        const canLeaveFamily = (p: number): boolean => {
-          const { parents } = familyOf(p);
-          return !parents.includes(p) || parents.every((o) => o === p || (hasTime(o) && (!isPlanned(o) || isFree(start, end, outing(o, 'start'), outing(o, 'end')))));
-        };
         if (!canCome(c)) return;
         const activity = leisure.activities[Math.floor(randomOf(c, DRAWS.outingActivity) * leisure.activities.length)]!;
         const canPay = (p: number, people: number): boolean => economy.read.discretionaryBudget(get(p, 'household')) >= people * economy.read.price(activity);
@@ -304,6 +299,18 @@ export function createCitizens(): DomainModule {
         const home = homeOf(c);
         const choice = choose(placesNear(home, activity).map((place) => ({ place, walk: 2 * mobility.read.walkTime(home, place), cost: 0 })), weights, randomOf(c, DRAWS.outingPlace));
         if (choice === undefined) return;
+
+        /** Is `p` back before the other parent leaves for work, however early that is? Nobody waits at home when it is time for work. */
+        const isBackFor = (p: number, other: number): boolean => {
+          const duty = dutyToday(other);
+          if (duty === undefined || today(duty.hours[0]) < start) return true;
+          return end + mobility.read.walkTime(choice.place, homeOf(p)) <= today(duty.hours[0]) - mobility.read.walkTime(homeOf(p), duty.place) - templates.early * MINUTE;
+        };
+        /** The other parent stays with the children, so it depends on their day too. */
+        const canLeaveFamily = (p: number): boolean => {
+          const { parents } = familyOf(p);
+          return !parents.includes(p) || parents.every((o) => o === p || (hasTime(o) && isBackFor(p, o) && (!isPlanned(o) || isFree(start, end, outing(o, 'start'), outing(o, 'end')))));
+        };
 
         const family = familyOf(c).members.filter((m) => m === c || canCome(m));
         const party = family.some(isAdult) ? family : family.filter((m) => stageOf(m) !== 'child');

@@ -180,6 +180,33 @@ describe('nobody is asked who cannot pay', () => {
   });
 });
 
+it('a parent is back before the other one leaves for work, also if both ways are long', () => {
+  // The home is in the middle, and the park and the shop are more than 2 km away. The shop needs staff from 14:00 on Saturday.
+  const pack = family((sections) => {
+    const { district, households, dayTemplates, leisure } = sections as typeof sections & { district: { nodes: { x: number; y: number }[] } };
+    for (const node of district.nodes) Object.assign(node, { x: 8 * node.x, y: 8 * node.y });
+    district.facilities = district.facilities.filter(({ id }) => id !== 'cafe').map((f) => (f['id'] === 'office' ? { ...f, type: 'park', entrances: ['main-7'] } : f));
+    dayTemplates.work['grocery'] = [{ days: 'weekend', hours: ['14:00', '21:00'] }];
+    households.splice(0, 2, { id: 'family', count: 1, members: ['adult', 'adult', 'child'], savings: 100_000 });
+    Object.assign(leisure, { family: 0, activities: ['stroll'] });
+  });
+  const park = placeIn(pack, 'office');
+  let outings = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const { sim, facilities } = createDistrict(pack, { audit: 'off' }, 5, seed);
+    const { home } = citizensOf(sim).describe(0);
+    const isOut = new Set<number>();
+    for (let time = 9 * HOUR; time <= 15 * HOUR; time += MINUTE) {
+      sim.advanceTo(simTime(time));
+      const [a, b, child] = [0, 1, 2].map((c) => facilities.read.placeOf(c));
+      if (child === home && a !== home && b !== home) throw new Error(`the child is alone at minute ${time / MINUTE} with seed ${seed}`);
+      [a, b].forEach((place, c) => place === park && isOut.add(c));
+    }
+    outings += isOut.size;
+  }
+  expect(outings).toBeGreaterThan(20);
+}, SLOW);
+
 it('goes on after a save in the middle of the outings of a town', async () => {
   const run = (sim: Simulation, time: number): void => void sim.advanceTo(simTime(time));
   const sim = start();
