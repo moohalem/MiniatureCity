@@ -1,9 +1,9 @@
 # Phase 5 plan: public transport
 
-**Status:** draft for review. Nothing is built from it. When Phase 4 is finished, this plan is checked against it once more. Then the owner and ChatGPT review it, and the
-code starts only after the owner's yes to this plan and to the finished Phase 4.
+**Status:** for review by the owner and ChatGPT. The internal Reviewer has cleared it, and it is checked against the finished code of Phase 4 with all four steps. Nothing is built from it. The code
+starts only after the owner's yes to this plan, and the owner's acceptance of Phase 4.
 
-**Written against** the code of `v3-development` with Phase 4 steps 1 to 3, and [the Phase 4 plan](../phase-4/PHASE_4_PLAN.md) for step 4.
+**Written against** the code of Phase 4, and its report (`docs/implementation/PHASE_4_REPORT.md`, which comes with Phase 4 step 4).
 
 **Goal.** Today, a city has one bus, which has its own lane and is never late. After Phase 5, a city of 10,000 people has three bus lines and a train. People change between them, buses
 stand in the same traffic jams as the cars and come late, and a full bus leaves people behind.
@@ -213,7 +213,7 @@ Longer ways also make a few more people late: 1.0 to 1.2% of all workers come mo
 | Drivers choose a job in the whole city | Yes, `inOrder` in `settle.ts`. §5.4 uses it for everybody |
 | One place decides how somebody travels | Yes, `setOff` in `citizens.ts` |
 | A parent stays while a small child is at home | Yes, `waitForParent`. *Trial on this code: no small child was alone in any run* |
-| The week with cars | Step 4 is under review. Checked when it is merged |
+| A test that watches 10,000 people and all cars every minute for a week | Yes, `week.test.ts`. Step 4 of this phase adds the lines to it. Phase 4 step 4 changes only tests, benches and the report, so the trial still fits |
 
 | Phase | What this phase leaves for it |
 | --- | --- |
@@ -239,7 +239,7 @@ All on the owner's M1 Pro, in a fresh process for each city, for all three chara
 | **New (MO-7):** asking for the best way, 95% of all | 5 ms | 0.011 to 0.015 ms |
 
 **A wake-up is the time to watch.** The lines make it about a third longer. On the M1 Pro, it took 0.021 ms in Phase 3, so with cars and lines it should take about 0.03 ms there, under the limit of 0.04 ms. That is an estimate. The run of Phase 4 on
-the M1 Pro will make it better, and the real code can ask less often than the trial does.
+the M1 Pro, which is still open, will make it better, and the real code can ask less often than the trial does.
 
 A day has about 25,000 questions for the best way, and 27,000 to 33,000 events of buses and trains. Phase 4 has 40,000 to 70,000 events of cars.
 
