@@ -7,7 +7,7 @@ import { activityOf, cell, dutyOf, follow, goalOf, homeOf, legOf, msOfDay, PEOPL
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
 const core = loadCore();
-/** Without the ownership audit, which is too slow for 100 people in CI. A restored run and the small district of `living-day.test.ts` keep it on. */
+/** Without the ownership audit, which is too slow for 100 people in CI. A restored run and one Monday of `living-day.test.ts` keep it on. */
 const FAST = { audit: 'off' } as const;
 const { dayTemplates, facilityTypes } = core.sections;
 
@@ -68,6 +68,16 @@ describe('a week', () => {
     const bought = city.postings().filter(({ reason, amount }) => reason === 'purchase' && amount === core.sections.economy.prices['shop']);
     expect(short.length).toBeGreaterThan(5);
     expect(short.filter(([day, h]) => !bought.some(({ time, from }) => from === firstHousehold + h && time >= clock(day, 16) && time < clock(day, 20)))).toEqual([]);
+  });
+
+  it('leaves every household with a job between half and twice its savings', () => {
+    const firstHousehold = 1 + core.sections.district.facilities.length;
+    const households = new Set(PEOPLE.filter((c) => city.economy.read.positionOf(c) !== undefined).map((c) => cell(city, c, 'household')));
+    expect(households.size).toBeGreaterThan(20);
+    const savings = new Map(city.postings().flatMap(({ reason, to, amount }) => (reason === 'savings' ? [[to, amount] as const] : [])));
+    const ratios = [...households].map((h) => city.balances()[firstHousehold + h]! / savings.get(firstHousehold + h)!);
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(0.5);
+    expect(Math.max(...ratios)).toBeLessThanOrEqual(2);
   });
 
   it('has at least two meals a day, and nights of 6 to 10 hours', () => {

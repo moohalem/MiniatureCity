@@ -1,11 +1,13 @@
 /**
  * The G0 suite (PHASE_0_PLAN §7.1, PERFORMANCE §12 G0) and its CI smoke subset. Sizes are
- * parameters so the smoke suite runs the same code on smaller inputs.
+ * parameters so the smoke suite runs the same code on smaller inputs. The benches of the city come
+ * after them, and are the same in both suites.
  */
 import { createScheduler, DAY, eventKind, hash4, rand, rand53, SimClock, simTime, streamId, type SimTime } from '@cityscape/kernel';
 import { createSimulation, defaultSimConfig, restoreSimulation, type Simulation } from '@cityscape/sim-host';
 import { createToyRun } from '@cityscape/testkit';
 import type { Bench, Derived, Facts } from '../harness.js';
+import { cityBenches } from './city.js';
 import { createChainDomain, createWideDomain, wideRawBytes } from './fixtures.js';
 
 export interface G0Sizes {
@@ -182,6 +184,7 @@ export function suite(name: SuiteName): Bench<never>[] {
     hashBench(z.rows),
     rngBench(z.draws),
     toyBench(z.toyAgents, z.toyMinutes),
+    ...cityBenches,
   ] as unknown as Bench<never>[];
 }
 

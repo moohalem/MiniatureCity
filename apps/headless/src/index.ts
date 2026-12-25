@@ -12,4 +12,4 @@ export { UsageError } from './errors.js';
 export { injectFault, parseFault, type Fault, type FaultSpec } from './fault.js';
 export type { Io } from './io.js';
 export { clock, compareTrails, hex, PRODUCER, recordHeader, recordText, TrailRecorder, type TrailDivergence } from './record.js';
-export { buildRun, DEFAULT_SEED, parseSpec, specArgs, specConfig, specModules, type BuiltRun, type RunSpec } from './spec.js';
+export { buildRun, DEFAULT_SEED, parseSpec, specArgs, specRun, type BuiltRun, type RunSpec } from './spec.js';

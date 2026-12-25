@@ -7,6 +7,23 @@ social relationships and shared commitments, the household economy and citizen f
 
 ---
 
+## 0. What Phase 1 built
+
+This document describes the whole 3.0 design. The first part of it runs since Phase 1, with 100 people in one district:
+
+- **Works:** households with homes, savings, school seats and jobs; one plan a day, at 03:00; hunger; eating at home or
+  out, shopping and free time; the choice of a place by its score and keyed chance; the faster way there, on foot or by
+  bus; reactions to closed and full places, and to full buses.
+- **Simpler than below:** hunger is the only need, and nobody goes out for fun. The plan has fixed obligations only. The
+  score of a place is made of straight lines, not curves. What people do is a short list of activities instead of a state
+  machine (§8). Everybody is simulated in the same detail.
+- **Not yet:** relationships, shared plans, preferences, children under 11, holidays, weather, events and learned habits.
+
+Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-034 in
+`../implementation/phase-1/PHASE_1_DECISIONS.md`, and the plans of PR 6, 8, 9 and 11 there.
+
+---
+
 ## 1. Requirements
 
 | ID | Requirement |

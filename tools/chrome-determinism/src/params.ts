@@ -1,10 +1,19 @@
 /**
  * Run parameters of the Chrome determinism harness. They name the same toy run as the headless
- * CLI's `--seed --agents [--no-micro]` options, so both sides build an identical `SimConfig`.
+ * CLI's `--seed --agents [--no-micro]` options, or the same city as `--city --seed`, so both sides
+ * build an identical `SimConfig`.
  */
 import { toyConfig, toyModules, type ToyRunOptions } from '@cityscape/testkit';
 import type { DomainModule, SimConfig } from '@cityscape/sim-host';
 
+/** A run of the city. */
+export interface CityParams {
+  readonly city: true;
+  readonly seed: number;
+  readonly minutes: number;
+}
+
+/** A run of the toy. */
 export interface HarnessParams {
   readonly seed: number;
   readonly agents: number;
@@ -55,6 +64,7 @@ export const harnessConfig = (p: HarnessParams): SimConfig => toyConfig(toyOptio
 export const harnessModules = (p: HarnessParams): DomainModule[] => toyModules(toyOptions(p));
 
 /** `cityscape run` arguments for the same run (the Node side of the comparison). */
-export function cliRunArgs(p: HarnessParams): string[] {
+export function cliRunArgs(p: HarnessParams | CityParams): string[] {
+  if ('city' in p) return ['--city', '--seed', String(p.seed), '--minutes', String(p.minutes)];
   return ['--seed', String(p.seed), '--agents', String(p.agents), ...(p.micro ? [] : ['--no-micro']), '--minutes', String(p.minutes)];
 }

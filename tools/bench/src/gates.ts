@@ -1,5 +1,5 @@
 /**
- * G0 gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2). They are evaluated on every run
+ * G0 and G1s gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1). They are evaluated on every run
  * for information but decide pass/fail only on the reference machine (`reference-m1pro`).
  */
 import type { BenchResult } from './harness.js';
@@ -14,11 +14,13 @@ export interface Gate {
   readonly source: string;
 }
 
-export const G0_GATES: readonly Gate[] = [
+export const GATES: readonly Gate[] = [
   { id: 'G0-sched', bench: 'sched-1e6', metric: 'timings.total.median', limit: 1500, unit: 'ms', source: 'A0-2, SD-6: 10⁶ events drain ≤ 1.5 s' },
   { id: 'G0-instant', bench: 'advance-sparse', metric: 'derived.perInstantUs', limit: 2, unit: 'µs', source: 'P0-8: per-instant loop overhead ≤ 2 µs' },
   { id: 'G0-save', bench: 'snapshot-50k', metric: 'timings.save.median', limit: 1500, unit: 'ms', source: 'P0-8, SD-7: save ≤ 1.5 s (deflate)' },
   { id: 'G0-load', bench: 'snapshot-50k', metric: 'timings.load.median', limit: 3000, unit: 'ms', source: 'P0-8, SD-7: load ≤ 3 s (deflate)' },
+  { id: 'G1s-day', bench: 'g1s-day-100', metric: 'timings.advance.median', limit: 500, unit: 'ms', source: 'PF1: one day of the city ≤ 0.5 s' },
+  { id: 'G1s-week', bench: 'g1s-week-100', metric: 'timings.advance.median', limit: 3000, unit: 'ms', source: 'PF1: one week of the city ≤ 3 s' },
 ];
 
 export const REFERENCE_MACHINE_ID = 'reference-m1pro';
@@ -48,7 +50,7 @@ export function metricValue(b: BenchResult | undefined, metric: string): number 
   return undefined;
 }
 
-export function evaluateGates(benches: Readonly<Record<string, BenchResult>>, decisive: boolean, gates: readonly Gate[] = G0_GATES): GateResult[] {
+export function evaluateGates(benches: Readonly<Record<string, BenchResult>>, decisive: boolean, gates: readonly Gate[] = GATES): GateResult[] {
   return gates.map((g) => {
     const value = metricValue(benches[g.bench], g.metric) ?? null;
     return { id: g.id, bench: g.bench, metric: g.metric, limit: g.limit, unit: g.unit, value, pass: value === null ? null : value <= g.limit, decisive };

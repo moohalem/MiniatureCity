@@ -16,6 +16,8 @@ export interface SampleTimer {
   /** Times `fn` under `label` (ms). A label may be timed once per sample. */
   time<T>(label: string, fn: () => T): T;
   timeAsync<T>(label: string, fn: () => Promise<T>): Promise<T>;
+  /** Records a time that the bench measured itself (ms), such as a percentile of many short calls. */
+  record(label: string, ms: number): void;
 }
 
 /** A derived metric, computed from the median timings and the deterministic facts. */
@@ -75,6 +77,10 @@ class Timer implements SampleTimer {
   readonly laps: Record<string, number> = {};
   #check(label: string): void {
     if (Object.hasOwn(this.laps, label)) throw new RangeError(`label '${label}' timed twice in one sample`);
+  }
+  record(label: string, ms: number): void {
+    this.#check(label);
+    this.laps[label] = ms;
   }
   time<T>(label: string, fn: () => T): T {
     this.#check(label);

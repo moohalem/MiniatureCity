@@ -15,7 +15,8 @@ pnpm bench:reference                    # the owner's M1 Pro reference run (§7.
 
 - Node 24, started with `--expose-gc` (the scripts do it); a full GC before every sample.
 - Per bench: one unmeasured `setup`, then 3 warm-up and 10 measured samples (smoke: 1 + 3).
-- A sample times only what the bench wraps in `t.time(label, …)`; building fixtures is not timed.
+- A sample times only what the bench wraps in `t.time(label, …)`, or measures itself and gives to
+  `t.record(label, ms)`; building fixtures is not timed.
 - Per label: min, median, nearest-rank p95, max, mean, coefficient of variation, raw samples (ms).
 - Per sample: GC events (`PerformanceObserver` `gc` entries that started inside the sample) and
   heap delta; the medians are reported.
@@ -34,6 +35,16 @@ pnpm bench:reference                    # the owner's M1 Pro reference run (§7.
 | `hash-50k` | Global state hash of the same stores | reported |
 | `rng-throughput` | 10⁷ `rand` and 10⁷ `rand53` draws | reported |
 | `toy-day` | 10k toy agents, one game day headless | reported |
+
+The suite also has four benches of the city with 100 people (gate G1s, PHASE_1_PLAN §5). They use seed 1, and are
+the same in the smoke suite.
+
+| Bench | Measures | Gate [T] |
+| --- | --- | --- |
+| `g1s-day-100` | One game day | `advance` ≤ 500 ms |
+| `g1s-week-100` | Seven game days | `advance` ≤ 3000 ms |
+| `g1s-snapshot-100` | Saving and loading on Monday at 08:10:23.456, with people on the bus | reported |
+| `g1s-decision` | Every wake-up of a citizen in a week, with all that it causes at once: `p50` and `p95` in ms | reported; target for `p95` 0.04 ms |
 
 Gates are evaluated in every G0 result file and are **decisive only on the reference machine**
 (`reference-m1pro`). The smoke suite runs the same benches at small sizes and has no gates.
@@ -66,8 +77,9 @@ user or host names, or environment variables.
 | `src/stats.ts` | min, median, p95, mean, cv |
 | `src/machine.ts` | Machine fingerprint, power source (`pmset`), commit and dirty flag |
 | `src/suites/g0.ts` | The G0 and smoke suites |
+| `src/suites/city.ts` | The benches of the city |
 | `src/suites/fixtures.ts` | Bench-only domain modules: sparse event chain, 50k-row wide stores |
-| `src/gates.ts` | G0 gates [T] |
+| `src/gates.ts` | G0 and G1s gates [T] |
 | `src/compare.ts` | Relative comparison |
 | `src/result.ts` | Result file format and parser |
 | `src/cli.ts`, `src/main.ts` | The command line |

@@ -14,7 +14,6 @@
     "bundle": "vite build"
   },
   "dependencies": {
-    "@cityscape/data": "workspace:*",
     "@cityscape/sim-host": "workspace:*",
     "@cityscape/testkit": "workspace:*"
   },

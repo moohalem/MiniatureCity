@@ -168,6 +168,10 @@ apps/
 tools/            bench harnesses, determinism diff, verify-dist, profiling helpers
 ```
 
+**After Phase 1** these packages exist: `kernel`, `data`, `contracts`, `world`, `worldgen`, `facilities`, `citizens`,
+`mobility`, `economy`, `sim-host`, `protocol` and `testkit`, and both apps. The map of the district is part of `apps/web`.
+`environment`, `cityevents`, `emergency`, `presentation` and `ui` come with later phases.
+
 ### 5.1 Layering
 
 ```mermaid

@@ -11,7 +11,7 @@ import { cmdVerify, VERIFY_HELP } from './cmd-verify.js';
 import { UsageError } from './errors.js';
 import type { Io } from './io.js';
 
-export const HELP = `cityscape <command> [options]   (Phase 0: toy domain only)
+export const HELP = `cityscape <command> [options]   (the toy domain, or the city with --city)
 
 Commands:
   run      run the simulation headless; prints a deterministic JSON summary, optional run record

@@ -15,10 +15,11 @@ import {
   compareResults,
   createChainDomain,
   createWideDomain,
+  cityBenches,
   evaluateGates,
   findBaseline,
   formatComparison,
-  G0_GATES,
+  GATES,
   machineInfo,
   main,
   median,
@@ -152,7 +153,7 @@ describe('machine', () => {
 });
 
 describe('gates and comparison', () => {
-  it('evaluates the G0 gates', () => {
+  it('evaluates the gates', () => {
     const benches = { 'sched-1e6': result({ total: 1400 }), 'advance-sparse': result({ advance: 1 }, { perInstantUs: { value: 2.5, better: 'lower' } }) };
     const g = evaluateGates(benches, true);
     expect(g.map((x) => [x.id, x.value, x.pass, x.decisive])).toEqual([
@@ -160,8 +161,11 @@ describe('gates and comparison', () => {
       ['G0-instant', 2.5, false, true],
       ['G0-save', null, null, true],
       ['G0-load', null, null, true],
+      ['G1s-day', null, null, true],
+      ['G1s-week', null, null, true],
     ]);
-    expect(G0_GATES).toHaveLength(4);
+    expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4).map((x) => x.pass)).toEqual([false, true]);
+    expect(GATES).toHaveLength(6);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -320,7 +324,7 @@ describe('result files', () => {
     const mac: MachineInfo = { ...MACHINE, platform: 'darwin', arch: 'arm64', power: 'ac' };
     expect(referencePreflight(mac, { sha: 'a', dirty: false }, true)).toEqual([]);
     expect(referencePreflight(MACHINE, { sha: 'unknown', dirty: true }, false)).toHaveLength(4);
-    expect(referencePreflight({ ...mac, power: 'battery' }, { sha: 'a', dirty: true }, true)).toEqual(['running on battery: connect mains power', 'the working tree has uncommitted changes: use a fresh clone at the PR J head commit']);
+    expect(referencePreflight({ ...mac, power: 'battery' }, { sha: 'a', dirty: true }, true)).toEqual(['running on battery: connect mains power', 'the working tree has uncommitted changes: use a fresh clone at the commit to measure']);
   });
 });
 
@@ -344,9 +348,21 @@ describe('fixtures and suites', () => {
     expect(toy.facts['stateHash']).toMatch(/^[0-9a-f]{8}$/);
   }, 60_000);
 
+  it('the benches of the city run the same days, and measure each wake-up', async () => {
+    const results: Record<string, BenchResult> = {};
+    for (const b of cityBenches as unknown as Bench[]) results[b.name] = await runBench(b, { warmup: 0, iterations: 1 });
+    const { 'g1s-day-100': day, 'g1s-week-100': week, 'g1s-snapshot-100': snap, 'g1s-decision': decision } = results;
+    // The state that `living-day.test.ts` expects. The week is the same with and without the stopwatch.
+    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: '00ebf7ca' });
+    expect(decision!.facts).toMatchObject(week!.facts);
+    expect(decision!.facts['wakeUps']).toBeGreaterThan(7 * 100);
+    expect(decision!.timings['p95']!.median).toBeGreaterThan(decision!.timings['p50']!.median);
+    expect(Object.keys(snap!.timings)).toEqual(['save', 'load']);
+    expect(evaluateGates(results, false).filter((g) => g.value !== null).map((g) => g.id)).toEqual(['G1s-day', 'G1s-week']);
+  }, 60_000);
 
   it('defines the G0 and smoke suites with the same benches', () => {
-    expect(suite('g0').map((b) => b.name)).toEqual(['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day']);
+    expect(suite('g0').map((b) => b.name)).toEqual(['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision']);
     expect(suite('smoke').map((b) => b.name)).toEqual(suite('g0').map((b) => b.name));
     expect(wideRawBytes(50_000) / 2 ** 20).toBeGreaterThan(25);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeLessThan(30);
@@ -364,7 +380,7 @@ describe('cli', () => {
     expect(Object.keys(f.benches)).toEqual(['hash-50k', 'rng-throughput']);
     expect(f.gates).toEqual([]);
     expect(f.machine.machineId).toBe('local');
-    expect(x.o.join('')).toContain('G0 gates: not evaluated (smoke sizes)');
+    expect(x.o.join('')).toContain('gates: not evaluated (smoke sizes)');
 
     const g = io();
     const dir = join(tmp, 'out');

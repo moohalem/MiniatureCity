@@ -1,6 +1,6 @@
 # Phase 1 implementation status
 
-**As of:** 2026-12-24, `v3-development` at `5e23949`. This file replaces the issue-based report
+**As of:** 2026-12-24, `v3-development` at `f0f0330`. This file replaces the issue-based report
 (#16). It is updated by pull request whenever the status changes. It records facts checked in the
 repository, on GitHub and in CI. Decisions belong to the owner, and technical acceptance belongs to
 the Technical Director.
@@ -19,13 +19,13 @@ the Technical Director.
   PR 9 (the first living day on foot) is merged (#42). PR 10 (one bus route) is merged (#44).
   PR 11 (citizens take the bus) is merged (#45). PR 12 (what the browser can ask) is
   merged (#48). PR 13 (the map in the browser) is merged
-  (#50). The PR 14 plan (checks, speed and the report) is in review (#49).
+  (#50). The PR 14 plan (checks, speed and the report) is merged (#49), and its code is implemented and in review.
 
 ## 1. Version and commit
 
 | Ref | Commit | Holds |
 | --- | --- | --- |
-| `v3-development` (default branch) | `5e23949` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34), PR 6 (#36), the PR 7 plan (#35), PR 7 (#38), the PR 8 plan (#37), PR 8 (#40), the PR 9 plan (#39), PR 9 (#42), the PR 10 plan (#41), PR 10 (#44), the PR 11 plan (#43), PR 11 (#45), the PR 12 plan (#46), PR 12 (#48), the PR 13 plan (#47) and PR 13 (#50) |
+| `v3-development` (default branch) | `f0f0330` (2026-12-24) | Phase 0, the Phase 1 planning docs (#14), PR 0 (#15), this status file (#17), the ADR-032 acceptance (#18), the ADR review and scope reduction (#20), the docs sync (#21), the PR 1 plan (#22), PR 1 (#23), a snapshot test fix (#24), the PR 2 plan (#25), PR 2 (#26), the PR 3 plan (#27), PR 3 (#28), the PR 4 plan (#29), PR 4 (#30), the PR 5 plan (#31), the Phase 2 roadmap update (#32), PR 5 (#33), the PR 6 plan (#34), PR 6 (#36), the PR 7 plan (#35), PR 7 (#38), the PR 8 plan (#37), PR 8 (#40), the PR 9 plan (#39), PR 9 (#42), the PR 10 plan (#41), PR 10 (#44), the PR 11 plan (#43), PR 11 (#45), the PR 12 plan (#46), PR 12 (#48), the PR 13 plan (#47), PR 13 (#50) and the PR 14 plan (#49) |
 | Tag `v3.0.0-alpha.0` | `e5be25c` | Phase 0 and its post-merge audit (#13) |
 | Tag `v2.0-final`, branch `archive/v2` | `dec6385` | Version 2, archived |
 
@@ -56,6 +56,7 @@ listed here; GitHub is the source for them.
 | PR 11: citizens take the bus | `packages/citizens`, `packages/sim-host` | Implemented, tested and merged (#45) |
 | PR 12: questions for the map and the inspector | `packages/sim-host`, `packages/mobility`, `packages/citizens` | Implemented, tested and merged (#48) |
 | PR 13: the city in the browser: map and inspector | `apps/web`, `packages/sim-host` | Implemented, tested and merged (#50) |
+| PR 14: `--city`, a day in Chromium, the benches of the city, the report | `apps/headless`, `tools/bench`, `tools/chrome-determinism`, `docs` | Implemented and tested; in review |
 | `environment` and `presentation` | not created | Not built in Phase 1 (D1, D11; ADR-036) |
 | ADR-001 to ADR-037 | `docs/architecture`, `docs/implementation/phase-1` | ADR-032 Accepted; ADR-030, 031, 034–037 Accepted (revised, D1–D12); ADR-033 withdrawn for Phase 1; ADR-017 amended for Phase 1; ADR-001…029 Proposed |
 
@@ -92,12 +93,13 @@ listed here; GitHub is the source for them.
 | 11 | M7 Bus | `citizens`: mode choice; E2E district day | 10 | Merged (#45) |
 | 12 | M8 Visibility | Questions for the map and the inspector | 10 | Merged (#48) |
 | 13 | M8 Visibility | The city in the browser: map, inspector, follow | 12 | Merged (#50) |
-| 14 | M9 Validation | District determinism CI, `g1s`, Phase 1 report | 11, 13 | Plan in review ([PR_14_PLAN.md](PR_14_PLAN.md)) |
+| 14 | M9 Validation | District determinism CI, `g1s`, Phase 1 report | 11, 13 | Implemented, in review ([PR_14_PLAN.md](PR_14_PLAN.md)) |
 
 ## 4. Next step
 
-1. **Technical Director:** review the PR 14 plan (#49).
-2. **Owner:** nothing is waiting. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
+1. **Technical Director:** check the numbers of the M1 Pro in [the Phase 1 report](../PHASE_1_REPORT.md), then PR 14 is
+   merged. After the merge comes the audit (PR_14_PLAN §6).
+2. **Owner:** nothing is waiting. The run on the M1 Pro is done, and all limits are met. On 2026-12-24 the owner gave the go for the code of the remaining Phase 1 PRs, each
    after its plan is reviewed and merged. Changes of design or scope still go to the owner.
 
 ## 5. Discrepancies between docs, code and CI

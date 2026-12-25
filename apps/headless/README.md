@@ -1,8 +1,8 @@
 # @cityscape/headless
 
 The `cityscape` command line (SIMULATION_DESIGN.md §10; PHASE_0_PLAN.md T7.1). Runs the simulation
-without a renderer, browser or UI. In Phase 0 the only domain is the test-only toy domain from
-`@cityscape/testkit` (D5); city domains replace it in later phases without changing the commands.
+without a renderer, browser or UI: the test-only toy domain from `@cityscape/testkit` (D5), or with
+`--city` the city of `packs/core/pack.json`.
 Imports only `@cityscape/sim-host` and `@cityscape/testkit` (ARCHITECTURE.md §5.1).
 
 Build first (`pnpm build`), then `node apps/headless/dist/src/main.js <command>`.
@@ -14,7 +14,8 @@ Build first (`pnpm build`), then `node apps/headless/dist/src/main.js <command>`
 | `bench` | Benchmark entry point: suites `toy-smoke`, `toy-hour`, `toy-meso-hour`, `toy-day`; JSON with `deterministic` (hashes, counts; checked equal per iteration) apart from `timing` (wall ms) and `machine`. The G0 suite is `tools/bench` (`cityscape-bench`, plan §9.8 K1) |
 | `probe` | Re-runs a spec and prints hash detail at given game ms as a run record: the probe contract `determinism-diff --bisect` uses |
 
-Run options (shared): `--seed <u32>` (42), `--agents <n>` (10,000), `--no-micro`,
+Run options (shared): `--seed <u32>` (42), `--city` (the city instead of the toy; it refuses `--agents`,
+`--no-micro`, `--synthetic-rows` and `--log`), `--agents <n>` (10,000), `--no-micro`,
 `--synthetic-rows <n>`, `--log <ndjson>` (replay a command log), `--invariants <minutes>`,
 `--inject <t>:<store>.<column>[@<row>]` (debug: add 1 to one cell at the owning domain's first event
 at or after game ms `t`, to create a known divergence). Durations: `--hours` or `--minutes`.
@@ -26,6 +27,8 @@ cityscape run --seed 7 --hours 2 --record a.ndjson --detail columns --detail-eve
 cityscape run --minutes 30 --speed 600          # paced; same hashes as unpaced
 cityscape verify --determinism                  # 10k agents, 2 game hours (PR tier)
 cityscape verify --determinism --hours 72 --save-at 2160   # nightly: 3 days, save day 2 12:00
+cityscape run --city --seed 1 --hours 24        # one Monday of the city
+cityscape verify --determinism --city --hours 168   # a week, saved on Thursday at noon (PR tier)
 cityscape bench --suite toy-day --iterations 5
 cityscape probe --seed 7 --at 1200000,1234598 --detail columns
 ```

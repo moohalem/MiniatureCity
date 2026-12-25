@@ -62,6 +62,15 @@ describe('determinism-diff CLI', () => {
     expect(text.text).toContain('earliest divergent checkpoint: d1 00:21:00.000');
   }, SLOW);
 
+  it('names the column of a fault in the city, whose probes run with --city', async () => {
+    const city = ['--city', '--seed', '1', '--hours', '10'];
+    headless('run', ...city, '--record', 'city-a.ndjson');
+    headless('run', ...city, '--record', 'city-b.ndjson', '--inject', '25200000:citizen.hunger@7');
+    const o = io();
+    expect(await main(['city-a.ndjson', 'city-b.ndjson', '--bisect', '--cli', CLI], o)).toBe(1);
+    expect(o.text).toMatch(/column +hunger/);
+  }, SLOW);
+
   it('stays at the domain without column data, and says what to record', async () => {
     const o = io();
     expect(await main(['a.ndjson', 'd.ndjson'], o)).toBe(1);

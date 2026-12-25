@@ -1,6 +1,7 @@
 # PR 14 implementation plan: checks, speed and the report (M9)
 
-**Status:** in review. The code starts when this plan is reviewed and merged.
+**Status:** approved. PR #49 was merged into `v3-development` on 2026-12-24 (`f0f0330`). The code is covered by the
+owner's go of the same day for the remaining Phase 1 PRs.
 
 **Spec:** PHASE_1_PLAN M9, §5 and PR table row 14; PHASE_1_VALIDATION §4 and §7; PHASE_1_COMPLETION.
 

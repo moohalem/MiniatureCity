@@ -11,6 +11,22 @@ buses, trains and cars cannot drift into independent systems that cannot talk to
 
 ---
 
+## 0. What Phase 1 built
+
+This document describes the whole 3.0 design. The first part of it runs since Phase 1, in one district:
+
+- **Works:** journeys with legs (walk, wait, ride, walk) that end with the two-phase hand-over to a facility; the shortest
+  walk on the paths; one bus route with a timetable, boarding in the order of arrival, a capacity, and people left behind
+  who decide again; the position of everybody at any moment, for the map.
+- **Simpler than below:** all movement is meso. A bus is not stored: the timetable says where it is, and it is never late. A
+  traveller has two options, walking and the best ride, and takes the faster.
+- **Not yet:** cars, parking, taxis, trains, freight, transfers, traffic, delays, disruptions and the micro model.
+
+Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-035 in
+`../implementation/phase-1/PHASE_1_DECISIONS.md`, and the plans of PR 7, 10 and 11 there.
+
+---
+
 ## 1. Requirements
 
 | ID | Requirement |

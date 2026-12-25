@@ -1,5 +1,5 @@
 /**
- * The harness page (T8.2). `window.cityscapeRun(params)` starts the toy worker, waits until it has
+ * The harness page (T8.2). `window.cityscapeRun(params)` starts the worker, waits until it has
  * simulated to the end (paused at exactly `minutes × 60 000` ms), then returns what the Node side
  * needs to compare: the worker's SimConfig and id, every minute checkpoint and the final hash
  * detail (columns), plus wall-clock timing for the log. `window.cityscapeDistrictHashes(packText)`
@@ -7,7 +7,7 @@
  */
 import { MINUTE, WorkerClient, type QueryResponse } from '@cityscape/sim-host';
 import { districtHashes } from './district.js';
-import type { HarnessParams } from './params.js';
+import type { CityParams, HarnessParams } from './params.js';
 
 export interface BrowserRun {
   readonly config: unknown;
@@ -29,7 +29,7 @@ const result = (r: QueryResponse): Record<string, unknown> => {
  * `poke` (self-test only): the worker submits one toy `poke` command before its first slice, so
  * the browser run diverges from the Node run on purpose and the failure report can be checked.
  */
-async function run(params: HarnessParams, opts: { readonly poke?: boolean } = {}): Promise<BrowserRun> {
+async function run(params: HarnessParams | CityParams, opts: { readonly poke?: boolean } = {}): Promise<BrowserRun> {
   const t0 = performance.now();
   const until = params.minutes * MINUTE;
   let done!: () => void;
@@ -38,7 +38,7 @@ async function run(params: HarnessParams, opts: { readonly poke?: boolean } = {}
     done = res;
     failed = rej;
   });
-  const worker = new Worker(new URL('./toy-worker.ts', import.meta.url), { type: 'module', name: JSON.stringify(opts.poke === true ? { ...params, poke: true } : params) });
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: JSON.stringify(opts.poke === true ? { ...params, poke: true } : params) });
   const client = new WorkerClient(worker, {
     onFrame: (h) => {
       if (h.now === until && h.speed === 0) done();

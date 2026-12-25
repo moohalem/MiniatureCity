@@ -844,3 +844,20 @@ on the page. The M1 Pro follows in PR 14.
 | --- | --- | --- | --- | --- |
 | P13-1 | What `sim-host` exports for the worker | `loadPack` | `loadCity(packText, seed)`, with the config, modules, packs and questions of a city run | One call for the page. PR 14 needs the same run in three more places |
 | P13-2 | The size of the map | The whole district always fits | It is as wide as the page, and its height follows from the district | Nothing is distorted. On a low window the page scrolls |
+
+### 6.15 PR 14: checks, speed and the report (M9)
+
+**Status:** implemented, in review.
+
+**Scope delivered.** As in [PR_14_PLAN.md](PR_14_PLAN.md) (#49). The city itself did not change: the golden district hash is
+still `59587ac4`, and the state after day 1 with seed 1 is `00ebf7ca`. The evidence for each requirement is in
+[PHASE_1_REPORT.md](../PHASE_1_REPORT.md).
+
+**Clarifications.**
+
+| # | Topic | Plan said | Done | Why |
+| --- | --- | --- | --- | --- |
+| P14-1 | The p95 of a wake-up | Within about 0.1 ms in the container | 0.13 ms when measured alone, and about 0.5 ms in the benchmark | The benchmark often runs the city slower than it can, for a reason that is not known (the report, §4). It is no gate |
+| P14-2 | How a bench reports percentiles of many short calls | Not said | The benches can record a time that they measured themselves (`record`) | The harness only timed whole functions |
+| P14-3 | The worker of the Chromium harness | Not said | `toy-worker.ts` is now `worker.ts`, because it runs the toy or the city | One worker for both |
+| P14-4 | The first check of `--inject` with the city | It makes `run` differ | The test changes the food of a household. A small change of somebody's hunger is gone after the next meal | The state at the end of the day must differ |

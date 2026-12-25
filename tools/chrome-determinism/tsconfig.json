@@ -8,5 +8,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "references": [{ "path": "../../packages/data" }, { "path": "../../packages/sim-host" }, { "path": "../../packages/testkit" }]
+  "references": [{ "path": "../../packages/sim-host" }, { "path": "../../packages/testkit" }]
 }

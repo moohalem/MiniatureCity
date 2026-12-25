@@ -34,7 +34,7 @@ flowchart LR
 | Phase | Theme | Depends on | Indicative size |
 | --- | --- | --- | --- |
 | 0 | Foundations: repo, tooling, kernel, host, protocol, headless | — | M |
-| 1 | Living district: one authored district, about 100 citizens, walking and one bus route, economy core, 2D debug map | 0 | L |
+| 1 (built) | Living district: one authored district, about 100 citizens, walking and one bus route, economy core, 2D debug map | 0 | L |
 | 2 | Character-driven city generation in small steps, population at city scale, 1k/10k scale gates | 1 | L |
 | 3 | Citizens and facilities complete: commitments, children and escort, all capabilities, holidays and calendar | 2 | L |
 | 4 | Mobility core: cars, parking, taxis, road traffic, micro pedestrians, bus delays | 3 | XL |
@@ -87,6 +87,9 @@ breakdown is in `../implementation/PHASE_0_PLAN.md`.
 - A0-5 Worker host runs at 1×/5×/600× with correct achieved-speed telemetry; pause/resume works.
 
 ### Phase 1 — Living district
+
+**Built** with PR 1 to PR 14. `../implementation/PHASE_1_REPORT.md` has the evidence for each requirement, and says what
+is still open.
 
 **Scope and acceptance.** `../implementation/phase-1/` is authoritative: scope in
 `PHASE_1_ARCHITECTURE.md` §3, completion criteria in `PHASE_1_COMPLETION.md`. This roadmap adds

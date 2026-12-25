@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { parseRunRecord, type Checkpoint } from '@cityscape/sim-host';
-import { browserRecordText, cliRunArgs, detailDifferences, districtHashes, paramsFromEnv, type DistrictHashes, type HarnessParams } from '../src/index.js';
+import { browserRecordText, cliRunArgs, detailDifferences, districtHashes, paramsFromEnv, type CityParams, type DistrictHashes, type HarnessParams } from '../src/index.js';
 
 /**
  * T8.2 / SD-2 / P0-9: the toy simulation run in a headless Chromium Web Worker (through the same
@@ -54,7 +54,7 @@ async function openHarness(page: Page): Promise<void> {
   await page.waitForFunction(() => 'cityscapeRun' in window);
 }
 
-async function compare(page: Page, info: TestInfo, p: HarnessParams, opts: { poke?: boolean } = {}): Promise<Comparison> {
+async function compare(page: Page, info: TestInfo, p: HarnessParams | CityParams, opts: { poke?: boolean } = {}): Promise<Comparison> {
   for (const f of [join(app, 'index.html'), cli, diffCli]) if (!existsSync(f)) throw new Error(`${f} is missing: run \`pnpm build\` first`);
 
   // Node side: the headless CLI writes its run record.
@@ -78,7 +78,7 @@ async function compare(page: Page, info: TestInfo, p: HarnessParams, opts: { pok
   );
   const browserFile = info.outputPath('chrome.ndjson');
   writeFileSync(browserFile, browserRecordText(nodeRecord.value.header, run as never));
-  console.log(`chrome worker: ${String(run['userAgent'])}; ${p.minutes} game minutes, ${p.agents} agents in ${(Number(run['wallMs']) / 1000).toFixed(1)} s wall`);
+  console.log(`chrome worker: ${String(run['userAgent'])}; ${p.minutes} game minutes, ${'city' in p ? 'the city' : `${p.agents} agents`} in ${(Number(run['wallMs']) / 1000).toFixed(1)} s wall`);
 
   // Compare.
   const d = node([diffCli, nodeFile, browserFile]);
@@ -96,7 +96,7 @@ async function compare(page: Page, info: TestInfo, p: HarnessParams, opts: { pok
   }
   const reproduce = [
     `Node:   node apps/headless/dist/src/main.js run ${runArgs.join(' ')} --record node.ndjson`,
-    `Chrome: CHROME_DETERMINISM_SEED=${p.seed} CHROME_DETERMINISM_AGENTS=${p.agents} CHROME_DETERMINISM_MINUTES=${p.minutes} CHROME_DETERMINISM_MICRO=${p.micro ? 1 : 0} pnpm exec playwright test --project chrome-determinism`,
+    `Chrome: ${'city' in p ? '' : `CHROME_DETERMINISM_SEED=${p.seed} CHROME_DETERMINISM_AGENTS=${p.agents} CHROME_DETERMINISM_MINUTES=${p.minutes} CHROME_DETERMINISM_MICRO=${p.micro ? 1 : 0} `}pnpm exec playwright test --project chrome-determinism`,
     `Diff:   node tools/determinism-diff/dist/src/main.js ${nodeFile} ${browserFile}`,
   ].join('\n');
   const report = `Chromium and Node runs differ (determinism-diff exit ${d.status}).\n\n${d.stdout}${d.stderr}\n${stores}\n\nRecords kept in ${info.outputDir}\n${reproduce}`;
@@ -120,6 +120,14 @@ test('self-test: a deliberate browser-only divergence is reported with time, dom
   expect(c.report).toMatch(/domain +toy /);
   expect(c.report).toContain('toy/toyAgent#energy');
   expect(c.report).toContain('Records kept in');
+  expect(c.errors).toEqual([]);
+});
+
+test('Chromium worker and Node have the same Monday in the city, minute by minute', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const c = await compare(page, info, { city: true, seed: 1, minutes: 24 * 60 });
+  if (c.status !== 0) throw new Error(c.report);
+  expect(c.minutes).toBe(24 * 60);
   expect(c.errors).toEqual([]);
 });
 

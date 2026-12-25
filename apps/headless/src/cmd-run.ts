@@ -1,5 +1,5 @@
 /**
- * `cityscape run`: one headless run of the toy domain. Stdout carries a deterministic JSON summary
+ * `cityscape run`: one headless run of the toy domain or the city. Stdout carries a deterministic JSON summary
  * (same spec and duration ⇒ byte-identical output); wall-clock timing goes to stderr, so it can
  * never be mistaken for simulation state.
  */
@@ -11,11 +11,11 @@ import { DETAIL_LEVELS, PacedHost, simTime, SYSTEM_WALL_CLOCK, type DetailLevel,
 import { UsageError } from './errors.js';
 import type { Io } from './io.js';
 import { recordHeader, recordText, TrailRecorder, hex } from './record.js';
-import { buildRun, DURATION_OPTIONS, intOption, parseDuration, parseSpec, SPEC_HELP, SPEC_OPTIONS, specArgs, specModules, type BuiltRun, type RunSpec } from './spec.js';
+import { buildRun, DURATION_OPTIONS, intOption, parseDuration, parseSpec, SPEC_HELP, SPEC_OPTIONS, specArgs, specRun, type BuiltRun, type RunSpec } from './spec.js';
 
 export const RUN_HELP = `cityscape run [run options] [--hours <n> | --minutes <n>] [output options]
 
-Runs the toy simulation headless from game time 0 and prints a deterministic JSON summary.
+Runs the toy or the city headless from game time 0 and prints a deterministic JSON summary.
 
 ${SPEC_HELP}
 Duration:
@@ -54,7 +54,7 @@ export function runSummary(spec: RunSpec, run: BuiltRun, until: number): Record<
   for (const [d, v] of h.perDomain.entries()) perDomain[d] = hex(v);
   return {
     seed: spec.seed,
-    agents: spec.agents,
+    ...(spec.city ? { city: true } : { agents: spec.agents }),
     configId: hex(run.configId),
     until,
     now: sim.now,
@@ -69,7 +69,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 
 /** Paces `sim` against the wall clock until it is within one backlog of `until`, then finishes exactly at `until`. */
 async function paced(sim: Simulation, spec: RunSpec, speed: Speed, until: number): Promise<{ achievedSpeed: number; speedLimited: boolean }> {
-  const host = new PacedHost(sim, { wall: SYSTEM_WALL_CLOCK, modules: () => specModules(spec), speed });
+  const host = new PacedHost(sim, { wall: SYSTEM_WALL_CLOCK, modules: specRun(spec).modules, speed });
   let achieved = 0;
   let limited = false;
   while (until - sim.now > host.pacer.maxBacklog) {

@@ -20,11 +20,11 @@ import { cliEntry, runNode, type ChildResult } from './children.js';
 import { UsageError } from './errors.js';
 import type { Io } from './io.js';
 import { clock, compareTrails, hex, TrailRecorder, type TrailDivergence } from './record.js';
-import { buildRun, DURATION_OPTIONS, intOption, parseDuration, parseSpec, SPEC_HELP, SPEC_OPTIONS, specArgs, specConfig, specModulesWithFault, type RunSpec } from './spec.js';
+import { buildRun, DURATION_OPTIONS, intOption, parseDuration, parseSpec, SPEC_HELP, SPEC_OPTIONS, specArgs, specRun, withFault, type RunSpec } from './spec.js';
 
 export const VERIFY_HELP = `cityscape verify --determinism [run options] [--hours <n> | --minutes <n>] [options]
 
-Checks determinism (A0-1) on the toy domain: same process, separate Node processes, save/load.
+Checks determinism (A0-1) on the toy domain or the city: same process, separate Node processes, save/load.
 Exit code 0 when every check passes, 1 when one fails.
 
 ${SPEC_HELP}
@@ -68,7 +68,8 @@ export interface VerifyReport {
   readonly verify: 'determinism';
   readonly pass: boolean;
   readonly seed: number;
-  readonly agents: number;
+  /** Of the toy; the city has its own people. */
+  readonly agents?: number;
   readonly configId: string;
   readonly config: unknown;
   readonly durationMinutes: number;
@@ -170,10 +171,11 @@ async function saveLoad(o: VerifyOptions, reference: readonly Checkpoint[]): Pro
   run.sim.advanceTo(simTime(o.saveAt));
   const bytes = await run.sim.save({ includeLog: true });
   const variant = o.restoreVariant ?? o.spec;
-  const { modules } = specModulesWithFault(variant, run.fault?.firedAt);
+  const { config, modules: fresh, simulation } = specRun(variant);
+  const { modules } = withFault(fresh(), variant, run.fault?.firedAt);
   const restoredRec = new TrailRecorder();
   const holder: { sim?: Simulation } = {};
-  const restored = await restoreSimulation(bytes, specConfig(variant), modules, { onMinute: (r: MinuteRecord) => restoredRec.onMinute(r, holder.sim as Simulation) });
+  const restored = await restoreSimulation(bytes, config, modules, { ...simulation, onMinute: (r: MinuteRecord) => restoredRec.onMinute(r, holder.sim as Simulation) });
   if (!restored.ok) return { name: 'save-load', pass: false, description, compared: 0, error: `restore failed: ${restored.error.code}: ${restored.error.message}` };
   holder.sim = restored.value;
   if (restored.value.stateHash().global !== run.sim.stateHash().global) {
@@ -208,13 +210,13 @@ export async function verifyDeterminism(o: VerifyOptions): Promise<VerifyReport>
   const cross = await crossProcess(o, a.checkpoints);
   const sl = await saveLoad(o, a.checkpoints);
   const checks = [same, cross, sl];
-  const config = specConfig(o.spec);
+  const { config } = a.sim;
   const h = a.sim.stateHash();
   return {
     verify: 'determinism',
     pass: checks.every((c) => c.pass),
     seed: o.spec.seed,
-    agents: o.spec.agents,
+    ...(o.spec.city ? {} : { agents: o.spec.agents }),
     configId: hex(simConfigIdentity(config)),
     config,
     durationMinutes: o.until / MINUTE,
@@ -228,7 +230,7 @@ export async function verifyDeterminism(o: VerifyOptions): Promise<VerifyReport>
 export function formatReport(r: VerifyReport): string {
   const lines = [
     `determinism verification: ${r.pass ? 'PASS' : 'FAIL'}`,
-    `  seed ${r.seed}, ${r.agents} toy agents, config ${r.configId}, ${r.durationMinutes} game minutes, save in minute ${r.saveAtMinute}`,
+    `  seed ${r.seed}, ${r.agents === undefined ? 'the city' : `${r.agents} toy agents`}, config ${r.configId}, ${r.durationMinutes} game minutes, save in minute ${r.saveAtMinute}`,
     `  final state (run A) at ${clock(r.final.t)}: ${r.final.stateHash}`,
   ];
   for (const c of r.checks) {
