@@ -86,10 +86,9 @@ export function createFacilities(): DomainModule {
     states.col('open')[facility] = state;
     if (wasOpen && state !== OPEN) messages.send('facilityClosed', { facility });
   };
-  /** Tells the first one in the queue if they can go in. Called after each change that can make it so. */
-  const callFirst = (facility: number): void => {
+  const nextVisitor = (facility: number): number | undefined => {
     const first = endOf(facility, 'first');
-    if (first >= 0 && isOpen(facility) && hasRoom(facility, 'visitor')) messages.send('placeFree', { traveller: first, facility });
+    return first >= 0 && isOpen(facility) && hasRoom(facility, 'visitor') ? first : undefined;
   };
   const removeFromQueue = (traveller: number, facility: number): void => {
     const next = occupants.col('next');
@@ -132,6 +131,10 @@ export function createFacilities(): DomainModule {
       typeOf(facility);
       return states.view().col('waiting').get(facility);
     },
+    nextVisitor: (facility) => {
+      typeOf(facility);
+      return nextVisitor(facility);
+    },
     placesFor: (activity) => (places[activity] ??= Object.freeze(Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => roleIn(typeOf(f), activity) === 'visitor'))),
   };
   const request: FacilitiesPorts['request'] = {
@@ -151,7 +154,6 @@ export function createFacilities(): DomainModule {
       occupants.col('role')[traveller] = CAPACITY_ROLES.indexOf(role);
       count(facility, role, 1);
       if (!isOpen(facility)) openIfReady(facility);
-      callFirst(facility);
       return 'admitted';
     },
     leave: (traveller) => {
@@ -160,7 +162,7 @@ export function createFacilities(): DomainModule {
       count(place, CAPACITY_ROLES[occupants.view().col('role').get(traveller)] as CapacityRole, -1);
       occupants.col('place')[traveller] = 0;
       occupants.col('role')[traveller] = 0;
-      callFirst(place);
+      if (nextVisitor(place) !== undefined) messages.send('placeFree', { facility: place });
     },
     joinQueue: (traveller, facility) => {
       typeOf(facility);
@@ -178,7 +180,6 @@ export function createFacilities(): DomainModule {
       const place = waitsAt(traveller);
       if (place < 0) throw new KernelError('state', `traveller ${traveller} waits nowhere`);
       removeFromQueue(traveller, place);
-      callFirst(place);
     },
   };
 

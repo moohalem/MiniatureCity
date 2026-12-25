@@ -393,15 +393,15 @@ export function createCitizens(): DomainModule {
         } else decide(target, facilities.read.placeOf(target) ?? facilities.read.waitsAt(target)!, reason === 'getUp');
       });
       ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, facility } }) => arrive(traveller, facility));
-      // If they gave up or went in in the same instant, it is somebody else's turn.
-      ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload: { traveller, facility } }) => {
-        if (facilities.read.waitsAt(traveller) === facility) arrive(traveller, facility);
+      ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload: { facility } }) => {
+        // Everybody goes in or leaves the queue, so it ends.
+        for (let c = facilities.read.nextVisitor(facility); c !== undefined; c = facilities.read.nextVisitor(facility)) arrive(c, facility);
       });
       // The bus was full. They wait for the next one if that is still faster, and walk otherwise.
       ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => setOff(traveller, facility));
       ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
         const there: number[] = [];
-        for (let c = 0; c < citizens.count; c++) if (facilities.read.placeOf(c) === facility || facilities.read.waitsAt(c) === facility) there.push(c);
+        for (let c = 0; c < citizens.count; c++) if ((facilities.read.placeOf(c) ?? facilities.read.waitsAt(c)) === facility) there.push(c);
         for (const c of there) {
           if (dutyOf(c)?.place === facility) citizens.col('leave')[c] = 0;
           decide(c, facility);
@@ -471,7 +471,9 @@ export function createCitizens(): DomainModule {
       for (let c = 0; c < citizens.count; c++) {
         if (!scheduler.isPending(citizens.view().col('wake').get(c) as EventHandle)) problems.push(`citizen ${c} has no pending wake-up`);
         const place = facilities.read.placeOf(c);
-        if ((activityOf(c) === 'queue') !== (facilities.read.waitsAt(c) !== undefined)) problems.push(`citizen ${c} does '${activityOf(c)}', but their place in a queue is ${facilities.read.waitsAt(c)}`);
+        // Nobody waits inside a facility, which `facilities` checks.
+        const waitsAt = place === undefined ? facilities.read.waitsAt(c) : undefined;
+        if ((activityOf(c) === 'queue') !== (waitsAt !== undefined)) problems.push(`citizen ${c} does '${activityOf(c)}', but their place in a queue is ${waitsAt}`);
         if (['walk', 'queue'].includes(activityOf(c)) !== (place === undefined)) problems.push(`citizen ${c} does '${activityOf(c)}' ${place === undefined ? 'inside no facility' : `in facility ${place}`}`);
         const level = citizens.view().col('hunger').get(c);
         if (level > FULL) problems.push(`citizen ${c} has a hunger level of ${level}`);

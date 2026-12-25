@@ -384,7 +384,7 @@ describe('fixtures and suites', () => {
   it('the benches of the generated towns run the Monday that the other tests know', async () => {
     const hashes: unknown[] = [];
     for (const b of townBenches as unknown as Bench[]) hashes.push((await runBench(b, { warmup: 0, iterations: 1 })).facts['stateHash']);
-    expect(hashes).toEqual(['619eede2', '268d417f', '9e15ef32']);
+    expect(hashes).toEqual(['c61640f0', '391c6117', '66f88c0d']);
   }, 60_000);
 
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {

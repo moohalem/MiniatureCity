@@ -127,7 +127,7 @@ describe('cityscape run', () => {
     const results = await Promise.all(
       ['grid-city', 'old-town', 'garden-suburb'].map((character) => runNode(cliEntry(), ['run', '--city', '--seed', '1', '--character', character, '--size', 'city', '--hours', '24', '--invariants', '60'], { cwd: dir, timeoutMs: SLOW })),
     );
-    expect(results.map(({ code, stdout, stderr }) => (code === 0 ? (json(stdout) as { stateHash: string }).stateHash : stderr))).toEqual(['c2cbd219', '029ef394', '6da8f5a6']);
+    expect(results.map(({ code, stdout, stderr }) => (code === 0 ? (json(stdout) as { stateHash: string }).stateHash : stderr))).toEqual(['f711b0a7', '1b727d0c', '4cc59c79']);
   }, SLOW);
 
   it('reports simulation errors with exit code 1 (invariants broken by an injected fault)', async () => {

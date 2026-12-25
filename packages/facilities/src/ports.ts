@@ -19,6 +19,8 @@ export type FacilitiesPorts = {
     waitsAt(traveller: number): number | undefined;
     /** How many visitors wait in front of the facility. */
     waiting(facility: number): number;
+    /** The first one in the queue, if they can go in now. */
+    nextVisitor(facility: number): number | undefined;
     /** Facilities that offer `activity` to visitors, in index order, open or not. */
     placesFor(activity: string): readonly number[];
   };
@@ -40,6 +42,9 @@ export type FacilitiesPorts = {
 export type FacilitiesMessages = {
   /** An open place closed, by its hours or by command. Whoever is inside must leave at once, and whoever waits must leave the queue. */
   facilityClosed: { readonly facility: number };
-  /** The first one in the queue can go in now, and nobody else can as a visitor. They enter in the same instant, or leave the queue. */
-  placeFree: { readonly traveller: number; readonly facility: number };
+  /**
+   * There is room for people in the queue. In the same instant, each `nextVisitor` enters or leaves the queue, until there is none.
+   * Nobody else can go in before that. It is one message for all of them, because many places can become free at once.
+   */
+  placeFree: { readonly facility: number };
 };

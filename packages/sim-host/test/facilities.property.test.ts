@@ -114,9 +114,8 @@ describe('facilities follow their rules', () => {
         const ops = timed.map(([gap, o]) => ({ minute: (minute += gap), op: o }));
         const { sim, facilities } = createCity(pack, (f) => ({
           onFree: (who, facility) => {
-            // The first of two messages can already have let them in.
             const visit = Object.entries(facilityTypes[PLACES.indexOf(facility)]!.activities).find(([, role]) => role === 'visitor')![0];
-            if (f.read.waitsAt(who) === facility) expect(f.request.requestEntry(who, facility, visit)).toBe('admitted');
+            expect(f.request.requestEntry(who, facility, visit)).toBe('admitted');
           },
           steps: ops.map((o) => [
             o.minute * MINUTE,

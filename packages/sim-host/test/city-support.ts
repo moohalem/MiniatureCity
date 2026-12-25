@@ -146,7 +146,9 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
       const journey = (column: string): number => ctx.stores.table('journey').col(column as never).get(traveller);
       denied.push({ time: ctx.clock.now, traveller, start: journey('start'), byBus: journey('alight') > 0 });
     });
-    ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload }) => onFree?.(payload.traveller, payload.facility));
+    ctx.subscribe<FacilitiesMessages, 'placeFree'>('placeFree', ({ payload: { facility } }) => {
+      for (let who = facilities.read.nextVisitor(facility); who !== undefined && onFree; who = facilities.read.nextVisitor(facility)) onFree(who, facility);
+    });
     ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
       closed.push([ctx.clock.now, facility]);
       const occupants = ctx.stores.table('occupant');

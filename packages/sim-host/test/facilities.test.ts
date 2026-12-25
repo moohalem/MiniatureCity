@@ -125,6 +125,32 @@ describe('a queue', () => {
     expect(facilities.read.waiting(cafe)).toBe(1);
   });
 
+  it('is served at once if many leave in the same instant, also if many do not go in', () => {
+    // Twelve guests eat, and 24 wait. The first twelve who are called go away.
+    const crowd = (from: number): number[] => Array.from({ length: 12 }, (_, i) => from + i);
+    const twelve = editedCore(({ facilityTypes }) => ((facilityTypes.find((t) => t['id'] === 'cafe')!['capacity'] as Record<string, number>)['visitor'] = 12));
+    const called: number[] = [];
+    const { sim, facilities } = createCity(twelve, (f) => ({
+      onFree: (who) => {
+        called.push(who);
+        if (who < 24) f.request.leaveQueue(who);
+        else expect(enter(who, cafe, 'eat')(f)).toBe('admitted');
+      },
+      steps: [
+        [noon, () => {
+          staff(f, cafe);
+          for (const who of crowd(0)) enter(who, cafe, 'eat')(f);
+          for (const who of [...crowd(12), ...crowd(24), 36]) f.request.joinQueue(who, cafe);
+        }],
+        [noon + 1, () => crowd(0).forEach((who) => f.request.leave(who))],
+      ],
+    }));
+    sim.advanceTo(simTime(noon + 1));
+    expect(called).toEqual([...crowd(12), ...crowd(24)]);
+    expect(crowd(24).map((who) => facilities.read.placeOf(who))).toEqual(crowd(24).map(() => cafe));
+    expect(facilities.read.waiting(cafe)).toBe(1);
+  });
+
   it('is only for visitors who are outside, in front of an open and full place', () => {
     const codes: string[] = [];
     const { sim } = createCity(small, (f) => [

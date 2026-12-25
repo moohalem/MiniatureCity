@@ -27,8 +27,8 @@ Things to know:
   hours end, also while the staff has lunch. Staff can go in from 30 minutes before the hours begin.
 - **When a place closes,** the domain that owns the people inside must subscribe to `facilityClosed` and call
   `leave` for each of them, and `leaveQueue` for whoever waits there. Facilities never move anybody.
-- **A queue** is for visitors, and whoever came first goes in first. When there is room, `placeFree` goes to the first one,
-  who enters in the same instant or leaves the queue. Until then, other visitors get `full`. How long people wait is up to them.
+- **A queue** is for visitors, and whoever came first goes in first. When there is room, `placeFree` says so,
+  and each `nextVisitor` enters in the same instant or leaves the queue. Until then, other visitors get `full`. How long people wait is up to them.
 - **`setFacilityOpen`** lasts until the place's hours next begin or end. Until then, staff cannot open a place that it closed. Places that are always open cannot be
   closed.
 - **The schema converts nothing,** because the host checks a loaded pack against it a second time.
