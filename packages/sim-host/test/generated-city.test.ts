@@ -21,7 +21,7 @@ it('refuses a save of Phase 1 and says why', async () => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
     ok: false,
-    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.9.0: people live by other rules now, so older runs cannot go on" },
+    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.10.0: people live by other rules now, so older runs cannot go on" },
   });
 });
 

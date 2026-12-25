@@ -7,7 +7,7 @@ export type CitizenState = {
   readonly stage: LifeStage;
   /** `walk` during a whole journey, also while they wait for a bus or ride. */
   readonly activity: Activity;
-  /** What they will do on arrival. Only during a journey. */
+  /** What they will do on arrival, or when it is their turn. Only during a journey and in a queue. */
   readonly goal?: Activity;
   /** In percent. 100 is full, and 0 is starving. */
   readonly hunger: number;

@@ -34,6 +34,7 @@ Things to know:
   The numbers of the activities follow their order in the pack.
 - **People choose among the 12 nearest places** of where they belong now, on foot. They go out to eat or shop only if they are
   back before they have to leave again, and they eat before they leave for a park or a pool.
+- **If a place is full,** they wait in front of it for 15 minutes at most (`queue`), and then choose again without it.
 - **They take the bus** if it is faster than walking the whole way. If it is full, they compare again from the stop.
   The activity is `walk` during the whole journey, also while they wait and ride.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own

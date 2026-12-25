@@ -1,27 +1,14 @@
 /** Free time in a town (Phase 3 step 2): outings, a new kind of place that is only data, and enough food for eight weeks. */
-import { readFileSync } from 'node:fs';
-import { ACTIVITIES, type CitizensPorts } from '@cityscape/citizens';
+import { ACTIVITIES } from '@cityscape/citizens';
 import type { EconomyPorts } from '@cityscape/economy';
-import type { FacilitiesPorts } from '@cityscape/facilities';
 import { DAY, HOUR, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
-import { createSimulation, loadCity, restoreSimulation, type Simulation } from '../src/index.js';
+import { restoreSimulation, type Simulation } from '../src/index.js';
 import { clock, CORE_TEXT, kindOfDay, loadCore } from './city-support.js';
 import { msOfDay } from './people-support.js';
+import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW, start } from './town-support.js';
 
-/** Generous: coverage instrumentation makes everything several times slower. */
-const SLOW = 240_000;
-const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
-const load = (core = CORE_TEXT, packText = CITIES_TEXT) => loadCity(core, 1, { packText, character: 'old-town', size: 'town' });
-const start = (...texts: Parameters<typeof load>): Simulation => {
-  const { config, modules, simulation } = load(...texts);
-  return createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } });
-};
 const { sections } = loadCore();
-const citizensOf = (sim: Simulation) => sim.readPorts<CitizensPorts['read']>('citizens');
-const facilitiesOf = (sim: Simulation) => sim.readPorts<FacilitiesPorts['read']>('facilities');
-const cells = (sim: Simulation, table: string, column: string) => sim.stores.table(table).col(column as never) as { get(row: number): number };
-
 /** The activities by their stored number: the fixed ones, and then the others of the pack. */
 const names = [...ACTIVITIES, ...Object.keys(sections.activities).filter((name) => !(ACTIVITIES as readonly string[]).includes(name))];
 

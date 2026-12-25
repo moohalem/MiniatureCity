@@ -18,7 +18,7 @@ const map: CityMap = {
 const now: CityNow = {
   now: 0,
   holiday: false,
-  facilities: [{ open: false, inside: 0 }, { open: true, inside: 5 }],
+  facilities: [{ open: false, inside: 0, waiting: 0 }, { open: true, inside: 5, waiting: 2 }],
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }],
   buses: [{ trip: 7, x: 60, y: 0, riders: [2, 3] }, { trip: 8, x: 100, y: 0, riders: [] }],
 };
@@ -138,6 +138,7 @@ describe('describeSelection', () => {
       'Household: 7 meals and 123.45 in money',
     ]);
     expect(text({ kind: 'person', citizen: 3 }, student)[1]).toBe('Now: on the way to study, in a bus');
+    expect(text({ kind: 'person', citizen: 5 }, { ...student, activity: 'queue', goal: 'eat', waitsAt: 0 })[1]).toBe('Now: waiting to eat, in front of building 0 (school)');
     const { goal: _, ...inside } = student;
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'study', place: 0 })[1]).toBe('Now: studying in building 0 (school)');
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'sleep', place: 1 })[1]).toBe('Now: sleeping at home');
@@ -151,7 +152,7 @@ describe('describeSelection', () => {
 
   it('describes a building and a bus', () => {
     expect(text({ kind: 'building', facility: 0 })).toEqual(['Building 0: school', 'Closed', 'People inside: 0']);
-    expect(text({ kind: 'building', facility: 1 })).toEqual(['Building 1: house', 'Open', 'People inside: 5']);
+    expect(text({ kind: 'building', facility: 1 })).toEqual(['Building 1: house', 'Open', 'People inside: 5', 'Waiting outside: 2']);
     expect(text({ kind: 'bus', trip: 7 })).toEqual(['Bus, trip 7', 'Riders: person 2, person 3']);
     expect(text({ kind: 'bus', trip: 8 })).toEqual(['Bus, trip 8', 'Riders: none']);
     expect(text({ kind: 'bus', trip: 9 })).toEqual(['Bus, trip 9', 'Not on the road']);
