@@ -2,8 +2,8 @@
 
 **Status:** proposed. It needs the owner's yes (§10). Nothing is built before that.
 
-**Written against** `v3-development` with Phase 2 steps 1 to 5, and the reviewed code and report of step 6 (#61). Only the numbers of step 6 on
-the owner's M1 Pro are still open. §7 is compared with them when they are there.
+**Written against** `v3-development` with Phase 2 steps 1 to 5, and the code and report of step 6 (#61), with its numbers from the owner's
+M1 Pro.
 
 **Goal.** Today, everybody in the city lives alone: they work or learn, eat, shop and sleep. After Phase 3, small children live
 in the city and are taken to school by a parent. Friends meet, families go out together, shops open when their staff arrives, and
@@ -136,7 +136,7 @@ of the café on weekdays is the last one in its list:
 | --- | --- |
 | Clock | `dayKindOf(day)`, where a holiday counts as `weekend`, and `isHoliday(day)`, which only the page asks, through `city.now`. Opening hours and the bus timetable ask `dayKindOf` too, instead of working it out themselves |
 | `mobility` | `start(traveller, to, by, companions)`. Companions leave the building with the traveller, are always at the same point, and take seats in the bus together or not at all. `journeyArrived` comes for each of them, for the traveller last |
-| `facilities` | `offers(facility, activity)`. Requests to wait in the queue of a full place and to give up. The message `placeFree` for the first one in the queue |
+| `facilities` | Requests to wait in the queue of a full place and to give up. The message `placeFree` for the first one in the queue |
 | `economy` | `positionOf` also says which shift. `hire` is told which shifts are possible |
 | `city.now`, `city.citizen` | Whether it is a holiday; who waits; family, friends, company, and today's plan |
 
@@ -266,24 +266,28 @@ multiple of their type's capacity (step 5).
 All on the owner's M1 Pro, for all three characters with seed 1. They are those of Phase 2, and those of gate G2 (`PERFORMANCE_STRATEGY.md` §12), which
 belongs to this phase. None gets weaker.
 
-| 10,000 people | Limit | *Trial, container* |
-| --- | --- | --- |
-| Creating the run | 10 s | 0.9 s |
-| **Tighter (G2):** one day, on average over the week | 10 s instead of 30 s | 2.6 to 3.3 s. Today's city, with the changes of Phase 2 step 6: 8 to 9 s |
-| Saving / loading | 1 s / 2 s | not tried |
-| Memory after a week | 250 MB | 67 MB |
-| Safari at 600× | at least 570× | not tried |
-| **New (G2):** one person, in all tables with a row for each person | 0.8 KB | about 0.2 KB, calculated |
-| **New (G2, CS-6):** one wake-up of a person with its decision, 95% of all | 0.04 ms | 0.053 ms. Phase 2 without S5: 0.12 to 0.14 ms |
-| **New (G2, CS-6):** planning the day at 03:00, 95% of all | 0.05 ms | 0.054 to 0.066 ms |
+| 10,000 people | Limit | Phase 2, M1 Pro | *Trial of Phase 3, container* |
+| --- | --- | --- | --- |
+| Creating the run | 10 s | 2.4 s | 0.7 s |
+| **Tighter (G2):** one day, on average over the week | 10 s instead of 30 s | 10.6 to 15.4 s, in the slow case (see below) | 2.1 to 2.2 s. The city of Phase 2, measured in the same way: 3.3 to 3.6 s |
+| Saving / loading | 1 s / 2 s | 0.02 s / 0.09 s | not tried |
+| Memory after a week | 250 MB | 79 MB, after a day | 67 MB |
+| Safari at 600× | at least 570× | 600× | not tried |
+| **New (G2):** one person, in all tables with a row for each person | 0.8 KB | | about 0.2 KB, calculated |
+| **New (G2, CS-6):** one wake-up of a person with its decision, 95% of all | 0.04 ms | | 0.051 ms. The city of Phase 2: 0.075 to 0.08 ms |
+| **New (G2, CS-6):** planning the day at 03:00, 95% of all | 0.05 ms | | 0.029 to 0.041 ms |
 
 **How the times are measured.** Each city runs in a fresh process, as on the page, where each city gets a new worker. This differs from Phase 2: its benchmark
 runs the cities one after the other in one process, with `--expose-gc`, and compares the limits with that. There, everything takes two to three
 times as long, and nobody knows why. A long run in one process does not get slower. The times for a wake-up and for planning come from all wake-ups
 of the week. A wake-up is more than the decision that CS-6 means, so this is the stricter reading.
 
-**The last two are not safe yet.** The container is slower than the M1 Pro, and the trial still looks at all buildings on every arrival, which `offers`
-(§4.3) replaces. If one is missed after that, the owner decides.
+**What is not safe yet:**
+
+- **The time of a wake-up.** In the benchmark of Phase 2, the M1 Pro needed about half the time of the container or a little more (a day: 1.7 to 2.4 times
+  as fast). So about 0.03 ms is likely, but nobody has measured it. If the limit is missed, the owner decides.
+- **Safari between 07:00 and 08:00**, when nearly everybody leaves home. Phase 2 first missed 600× there, and holds it since the last change of its
+  step 6. Shifts spread this hour, and children add to it. Every step looks at this hour on the page in the container, and the owner's run at the end decides.
 
 **50,000 people.** G2 also asks for a day with them, without a limit. No city has this size, and this phase adds none. The bench of step 6 makes one for itself, runs
 a day and reports the time. *Trial: 177 s. The walking distances need more than the 64 MiB that they may use. With 1 GiB, it is 40 s.* What to do
@@ -350,7 +354,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | Step | Changes | Done when |
 | --- | --- | --- |
 | **1 Days off and shifts** | §5.1 without the rule for parents. Kernel, `sim-host`, `facilities`, `economy`, `citizens`, `mobility` (timetable). The page says "holiday" | Criterion 5 in a town of each character. The bus, schools and shops on the holiday. An old save is refused with a clear message |
-| **2 Free time** | §5.2 without the queue; §5.4 for people who go alone; §5.5; activities as data; parks and pools; `offers`. ADR-039 is written with S1 to S3. The roadmap gets the wording of §3: the scope of Phase 3, and milestone M3, "every facility type at work" | Criteria 8, 9 and 12 in a town. The time of a decision is measured |
+| **2 Free time** | §5.2 without the queue; §5.4 for people who go alone; §5.5; activities as data; parks and pools. ADR-039 is written with S1 to S3. The roadmap gets the wording of §3: the scope of Phase 3, and milestone M3, "every facility type at work" | Criteria 8, 9 and 12 in a town. The time of a decision is measured |
 | **3 Queues** | §5.2, the queue. The page shows it | Criterion 6. A closed place sends its queue away. Saving and loading in the middle of a queue |
 | **4 Children** | §5.3, and the rule for parents in §5.1. `mobility` with companions, first with its own tests: on foot, by bus, a bus with too few seats | Criteria 2 and 3 in a town of each character, with several seeds. A school that is closed in the morning, and one that closes at noon |
 | **5 Shared plans** | §5.4 to §5.6 complete | Criterion 7. Saving and loading in the middle of an outing |
