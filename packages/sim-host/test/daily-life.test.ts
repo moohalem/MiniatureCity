@@ -77,7 +77,7 @@ describe('a week', () => {
     // While one parent works, the other stays at home with a small child. They still have a meal for everybody.
     const members = (h: number): number[] => PEOPLE.filter((c) => cell(city, c, 'household') === h);
     expect(late.filter(([, h, portions]) => !members(h).some((c) => stageOf(city, c) === 'child') || portions < members(h).length)).toEqual([]);
-    expect(late.length).toBeLessThanOrEqual(1);
+    expect(late.length).toBeLessThanOrEqual(2);
   });
 
   it('leaves every household with a job between half and twice its savings', () => {

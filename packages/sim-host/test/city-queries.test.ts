@@ -86,9 +86,13 @@ it('`city.citizen` tells how somebody is doing: asleep, on the way and at work',
   const [home, duty] = [homeOf(city, worker), dutyOf(core, city, worker)!.place];
   const household = cell(city, worker, 'household');
   const money = (): number => city.economy.read.balance(household);
-  const same = { stage: 'adult', home, duty };
+  const others = (some: (c: number) => boolean): number[] => PEOPLE.filter((c) => c !== worker && some(c));
+  const same = { stage: 'adult', home, duty, family: others((c) => cell(city, c, 'household') === household), company: [] };
 
-  const { hunger: atStart, portions, ...asleep } = citizen(city, worker);
+  const { hunger: atStart, portions, friends, ...asleep } = citizen(city, worker);
+  // Friends work at the same place.
+  expect(friends.length).toBeGreaterThan(0);
+  expect(friends.filter((f) => dutyOf(core, city, f)?.place !== duty)).toEqual([]);
   expect(asleep).toEqual({ ...same, activity: 'sleep', place: home, money: money() });
   expect(portions).toBe(core.sections.portions.start * PEOPLE.filter((c) => cell(city, c, 'household') === household).length);
   expect(atStart).toBe(core.sections.needs.hunger.start);

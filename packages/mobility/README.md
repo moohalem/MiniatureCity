@@ -26,6 +26,7 @@ Things to know:
   lets them in. Use `start` and `enter`, not `leave` and `requestEntry`, to move somebody between buildings.
 - **Companions** are where the traveller is until they arrive, also in the bus: a party gets on as a whole or not at all, and
   only the traveller hears `boardingDenied`. On arrival, everybody is on their own again.
+  With `enter(traveller, 'eat', [child])`, they go in together or not at all.
 - **Somebody who is refused** stays at the entrance. They may try `enter` again or `start` to somewhere else.
 - **Walking times** are whole seconds at 1.35 m/s, rounded up, and at least one second.
 - **Equally long routes** always give the same choice: the lower node index wins.

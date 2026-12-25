@@ -6,7 +6,7 @@
 import { WorkerClient, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
-import { describeCity, describeSelection } from './inspector.js';
+import { describeCity, describeSelection, peopleAround } from './inspector.js';
 import { drawGround, drawMap, fitMap, pick, type Selection } from './map.js';
 
 const byId = <T extends HTMLElement>(id: string): T => {
@@ -42,6 +42,7 @@ const canvas = byId<HTMLCanvasElement>('map');
 const field = byId<HTMLInputElement>('person');
 const inspector = byId<HTMLElement>('inspector');
 const holiday = byId('holiday');
+const people = byId('people');
 
 async function ask<T>(kind: string): Promise<T> {
   const r = await client.query(kind);
@@ -68,6 +69,30 @@ async function showMap(): Promise<void> {
     selection = field.value === '' ? undefined : { kind: 'person', citizen: field.valueAsNumber };
   });
 
+  /** The people around the selected person, as buttons that select them. They are made again only when they change. */
+  let shown = '';
+  const showPeople = (person?: CityCitizen): void => {
+    const groups = person === undefined ? [] : peopleAround(person);
+    if (JSON.stringify(groups) === shown) return;
+    shown = JSON.stringify(groups);
+    people.replaceChildren(
+      ...groups.map(({ title, people: citizens }) => {
+        const line = document.createElement('p');
+        line.append(`${title}: `);
+        for (const citizen of citizens) {
+          const button = document.createElement('button');
+          button.textContent = `Person ${citizen}`;
+          button.addEventListener('click', () => {
+            field.value = String(citizen);
+            selection = { kind: 'person', citizen };
+          });
+          line.append(button, ' ');
+        }
+        return line;
+      }),
+    );
+  };
+
   for (;;) {
     await new Promise(requestAnimationFrame);
     const selected = selection;
@@ -89,6 +114,7 @@ async function showMap(): Promise<void> {
     ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     drawMap(ctx, view, map, now, selected, person, ground);
     inspector.textContent = describeSelection(selected, map, now, person);
+    showPeople(person);
   }
 }
 void client.ready.then(showMap, () => undefined);

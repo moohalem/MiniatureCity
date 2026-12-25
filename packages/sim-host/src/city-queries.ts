@@ -39,8 +39,8 @@ export type CityNow = {
   readonly holiday: boolean;
   /** `inside` is the number of people, and `waiting` how many stand in the queue in front of it. */
   readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly waiting: number }[];
-  /** Everybody on a journey or in a queue, riders included. */
-  readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number }[];
+  /** Everybody on a journey or in a queue, riders included. `child` is there for small children only. */
+  readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true }[];
   /** Every bus on the road. `riders` are citizens. */
   readonly buses: readonly { readonly trip: number; readonly x: number; readonly y: number; readonly riders: readonly number[] }[];
 };
@@ -53,6 +53,8 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly waitsAt?: number;
   /** What the household has, in cents. */
   readonly money: number;
+  /** Who of the family is on the way with them. */
+  readonly company: readonly number[];
 };
 
 /** The answer to a question, or a text that says what is wrong with its arguments. */
@@ -87,7 +89,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
   const now = (sim: Simulation): CityNow => {
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
     const mobility = sim.readPorts<MobilityPorts['read']>('mobility');
-    const people = sim.readPorts<CitizensPorts['read']>('citizens').count();
+    const { count, isChild } = sim.readPorts<CitizensPorts['read']>('citizens');
     return {
       now: sim.now,
       holiday: sim.clock.isHoliday(sim.clock.day),
@@ -96,9 +98,9 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         inside: CAPACITY_ROLES.reduce((sum, role) => sum + facilities.occupancy(f, role), 0),
         waiting: facilities.waiting(f),
       })),
-      travellers: upTo(people).flatMap((citizen) => {
+      travellers: upTo(count()).flatMap((citizen) => {
         const position = mobility.positionOf(citizen);
-        return position === undefined ? [] : [{ citizen, ...position }];
+        return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}) }];
       }),
       buses: mobility.buses(),
     };
@@ -109,8 +111,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
     const { household, ...state } = citizens.describe(c);
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
+    const { leaderOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+    const leader = leaderOf(c) ?? c;
+    const company = state.family.filter((m) => m === leader || leaderOf(m) === leader);
     const [place, waitsAt] = [facilities.placeOf(c), facilities.waitsAt(c)];
-    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household) };
+    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
   };
 
   return {

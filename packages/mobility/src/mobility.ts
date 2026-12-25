@@ -176,10 +176,13 @@ export function createMobility(): DomainModule {
       journeys.col('alight')[traveller] = ride?.alight ?? 0;
       walk(traveller, starts, ride ? [world.stopNode(ride.board)] : ends);
     },
-    enter: (traveller, activity) => {
-      if (legOf(traveller) !== ARRIVED) throw new KernelError('state', `traveller ${traveller} has not arrived anywhere`);
-      const result = facilities.request.requestEntry(traveller, get(traveller, 'facility'), activity);
-      if (result === 'admitted') journeys.col('leg')[traveller] = NONE;
+    enter: (traveller, activity, companions = []) => {
+      const people = [traveller, ...companions];
+      const facility = standsAt(traveller);
+      if (facility === undefined) throw new KernelError('state', `traveller ${traveller} has not arrived anywhere`);
+      for (const t of companions) if (standsAt(t) !== facility) throw new KernelError('state', `traveller ${t} does not stand where ${traveller} does`);
+      const result = facilities.request.requestEntry(traveller, facility, activity, companions);
+      if (result === 'admitted') for (const t of people) journeys.col('leg')[t] = NONE;
       return result;
     },
   };

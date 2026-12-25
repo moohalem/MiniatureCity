@@ -3,7 +3,7 @@ import type { FacilitiesPorts } from '@cityscape/facilities';
 import { MINUTE, simTime } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import { expect, it } from 'vitest';
-import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, type City, type CorePack } from './city-support.js';
+import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, staff, type City, type CorePack } from './city-support.js';
 
 const core = loadCore();
 const [home, office, cafe] = ['south-apartments-1', 'west-office', 'cafe'].map((id) => placeIn(core, id)) as [number, number, number];
@@ -88,4 +88,36 @@ it('only somebody in the same place can come along', () => {
   ]);
   sim.advanceTo(simTime(NOON));
   expect(codes).toEqual(['state', 'state', 'state', 'state', 'no error', 'state', 'state']);
+});
+
+it('they go in together or not at all', () => {
+  const answers: string[] = [];
+  const pack = editedCore(({ facilityTypes }) => ((facilityTypes.find((t) => t['id'] === 'cafe')!['capacity'] as Record<string, number>)['visitor'] = 3));
+  const city = createCity(pack, (f, _, m) => {
+    const enter = (companions: number[]): string => {
+      const before = f.read.occupancy(cafe, 'visitor');
+      try {
+        return `${m.request.enter(0, 'eat', companions)} ${f.read.occupancy(cafe, 'visitor') - before}`;
+      } catch (e) {
+        return (e as { code: string }).code;
+      }
+    };
+    return {
+      steps: [
+        [0, () => settle(f, 0, 1, 2, 3)],
+        [NOON, () => (staff(f, cafe), m.request.start(0, cafe, 'walk', [1, 2]))],
+        [NOON + 30 * MINUTE, () => {
+          // Nobody can be in the group who is elsewhere, or twice.
+          answers.push(enter([1, 3]), enter([1, 1]));
+          // Two of three places are free.
+          f.request.leave(3);
+          f.request.requestEntry(3, cafe, 'eat');
+          answers.push(enter([1, 2]), enter([1]));
+          expect([0, 1, 2].map((who) => [f.read.placeOf(who), m.read.standsAt(who)])).toEqual([[cafe, undefined], [cafe, undefined], [undefined, cafe]]);
+        }],
+      ],
+    };
+  });
+  city.sim.advanceTo(simTime(NOON + 31 * MINUTE));
+  expect(answers).toEqual(['state', 'state', 'full 0', 'admitted 2']);
 });

@@ -9,7 +9,7 @@ The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module W
 - a map: building lots, footways, the bus route and its stops, buildings with the number of people inside (paler when closed),
   people on foot or at a stop as dots, and buses with their number of riders;
 - the measurements of a generated city under the map (`#city`): size, length of the streets, blocks, lots, junctions and buildings;
-- an inspector: a click selects a person, a building or a bus, and the text says how they are doing, and how many wait in front of a building. People inside a
+- an inspector: a click selects a person, a building or a bus, and the text says how they are doing, and how many wait in front of a building. Below it, the family, the friends and the company of a person are buttons that select them. People inside a
   building are selected by their number. The map marks what is selected until something else is;
 - requested and achieved speed (`#requested`, `#achieved[data-speed]`), and the run state (`#status[data-state]`:
   starting, running, paused, notice, failed).

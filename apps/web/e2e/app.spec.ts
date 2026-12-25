@@ -113,6 +113,11 @@ test('the map shows the district, and the inspector a person and a building', as
   await expect(inspector).toContainText('Person 3: student\nNow: sleeping at home');
   await expect.poll(picture).not.toBe(before);
 
+  // A parent of person 3 is a button.
+  await page.locator('#people').getByRole('button', { name: 'Person 0', exact: true }).click();
+  await expect(inspector).toContainText('Person 0: adult');
+  await expect(page.locator('#person')).toHaveValue('0');
+
   // The school is at x 355 to 445 and y 135 to 185 of a district that is 1800 metres wide.
   const spot = await map.evaluate((c) => {
     const scale = (c.clientWidth - 32) / 1800;

@@ -32,8 +32,8 @@ export type MobilityPorts = {
      * with them, and nobody can join.
      */
     start(traveller: number, to: number, by: 'walk' | 'bus', companions?: readonly number[]): void;
-    /** Goes in where the traveller has arrived. Unless admitted, they stay at the entrance. */
-    enter(traveller: number, activity: string): EntryResult;
+    /** Goes in where the traveller has arrived, with companions who stand there too: everybody or nobody. Unless admitted, they stay at the entrance. */
+    enter(traveller: number, activity: string, companions?: readonly number[]): EntryResult;
   };
 };
 

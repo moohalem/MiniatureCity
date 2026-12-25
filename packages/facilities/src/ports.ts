@@ -25,8 +25,8 @@ export type FacilitiesPorts = {
     placesFor(activity: string): readonly number[];
   };
   request: {
-    /** Throws if the traveller is already inside a facility. */
-    requestEntry(traveller: number, facility: number, activity: string): EntryResult;
+    /** With companions, everybody goes in or nobody. Throws if one of them is already inside a facility. */
+    requestEntry(traveller: number, facility: number, activity: string, companions?: readonly number[]): EntryResult;
     /** Throws if the traveller is inside no facility. */
     leave(traveller: number): void;
     /**

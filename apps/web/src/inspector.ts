@@ -1,5 +1,6 @@
 /** The texts about the city, and about what is selected on the map. */
 import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
+import { formatClock } from './clock-view.js';
 import type { Selection } from './map.js';
 
 const DOING: Readonly<Record<string, string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way', queue: 'waiting', stroll: 'strolling', swim: 'swimming' };
@@ -28,8 +29,10 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     return `Bus, trip ${selection.trip}\nRiders: ${bus.riders.length === 0 ? 'none' : bus.riders.map((c) => `person ${c}`).join(', ')}`;
   }
 
+  /** `14:30` */
+  const time = (t: number): string => formatClock(t).slice(-8, -3);
   if (person === undefined) return `There is no person ${selection.citizen}.`;
-  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money } = person;
+  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing } = person;
   const where = waitsAt !== undefined ? `, in front of ${building(waitsAt)}` : place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
   const heading = goal === undefined ? '' : ` to ${goal}`;
   const riding = now.buses.some((b) => b.riders.includes(selection.citizen)) ? ', in a bus' : '';
@@ -38,7 +41,18 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,
     `Full: ${Math.round(hunger)}% (100% means not hungry)`,
     `Home: ${building(home)}`,
-    `${stage === 'student' ? 'School' : 'Work'}: ${duty === undefined ? 'none' : building(duty)}`,
+    `${stage === 'student' || stage === 'child' ? 'School' : 'Work'}: ${duty === undefined ? 'none' : building(duty)}`,
     `Household: ${portions} meals and ${(money / 100).toFixed(2)} in money`,
+    `Outing today: ${outing === undefined ? 'none' : `${DOING[outing.activity] ?? outing.activity} in ${building(outing.place)}, from ${time(outing.start)} to ${time(outing.end)}`}`,
   ].join('\n');
+}
+
+/** The people around a person, for the links below the text. Without the groups that are empty. */
+export function peopleAround({ family, friends, company, outing }: CityCitizen): { readonly title: string; readonly people: readonly number[] }[] {
+  return [
+    { title: 'Family', people: family },
+    { title: 'Friends', people: friends },
+    { title: 'On the way with', people: company },
+    { title: 'Outing with', people: outing?.with ?? [] },
+  ].filter(({ people }) => people.length > 0);
 }

@@ -29,9 +29,9 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   const { placeOf } = facilitiesOf(sim);
   const typeOf = (f: number): string => sections.facilityTypes[sim.world!.facilityType(f)]!.id;
 
-  // 40% of all who are not small children, except who works then or stays with the children.
-  expect(plans.length).toBeGreaterThan(250);
-  expect(plans.length).toBeLessThan(340);
+  // 40% of all who are not small children plan one, except who works then, and many bring family or friends.
+  expect(plans.length).toBeGreaterThan(500);
+  expect(plans.length).toBeLessThan(650);
   expect(new Set(plans.map(({ activity }) => activity))).toEqual(new Set(sections.leisure.activities));
   for (const { c, place, activity, start: from, end } of plans) {
     expect((from - clock(3, 0)) % (30 * MINUTE)).toBe(0);
@@ -66,7 +66,7 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   const visits = plans.flatMap((plan) => (arrived.has(plan.c) ? [{ ...plan, ...arrived.get(plan.c)! }] : []));
   expect(visits.filter(({ since, start: from }) => Math.abs(since - from) <= MINUTE).length).toBeGreaterThan(0.9 * visits.length);
   // They eat before they go to a park or a pool.
-  expect(visits.filter(({ activity, hunger }) => activity !== 'eat' && hunger < 30)).toEqual([]);
+  expect(visits.filter(({ activity, hunger }) => activity !== 'eat' && hunger < 38)).toEqual([]);
 
   // Everybody who swims pays for it, and nobody pays for a park.
   const [time, to, amount] = ['time', 'to', 'amount'].map((column) => cells(sim, 'posting', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];

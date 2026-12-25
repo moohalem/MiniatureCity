@@ -73,11 +73,11 @@ export function createFacilities(): DomainModule {
   const waitsAt = (traveller: number): number => cell(traveller, 'waitsAt');
   /** The first or last one in the queue, or -1. */
   const endOf = (facility: number, end: 'first' | 'last'): number => states.view().col(end).get(facility) - 1;
-  const hasRoom = (facility: number, role: CapacityRole): boolean => occupancy(facility, role) < world.capacity(facility, role);
+  const hasRoom = (facility: number, role: CapacityRole, people = 1): boolean => occupancy(facility, role) + people <= world.capacity(facility, role);
   const createRow = (traveller: number): void => {
     while (occupants.count <= traveller) occupants.alloc();
   };
-  const count = (facility: number, role: CapacityRole, by: 1 | -1): void => {
+  const count = (facility: number, role: CapacityRole, by: number): void => {
     states.col(role)[facility] = occupancy(facility, role) + by;
   };
   /** Every opening and closing goes through here, whatever caused it. */
@@ -138,21 +138,24 @@ export function createFacilities(): DomainModule {
     placesFor: (activity) => (places[activity] ??= Object.freeze(Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => roleIn(typeOf(f), activity) === 'visitor'))),
   };
   const request: FacilitiesPorts['request'] = {
-    requestEntry: (traveller, facility, activity) => {
+    requestEntry: (traveller, facility, activity, companions = []) => {
       const type = typeOf(facility);
-      const place = placeOf(traveller);
-      if (place >= 0) throw new KernelError('state', `traveller ${traveller} cannot enter facility ${facility}: still inside ${place}`);
+      const people = [traveller, ...companions];
+      people.forEach((t, i) => {
+        const wrong = placeOf(t) >= 0 ? `still inside ${placeOf(t)}` : waitsAt(t) >= 0 && (waitsAt(t) !== facility || t !== traveller) ? `still waiting at ${waitsAt(t)}` : people.indexOf(t) !== i ? 'twice in the group' : undefined;
+        if (wrong !== undefined) throw new KernelError('state', `traveller ${t} cannot enter facility ${facility}: ${wrong}`);
+      });
       const role = roleIn(type, activity);
       if (role === undefined) return 'notEligible';
       if (!isOpen(facility) && !(role === 'staff' && staffMayEnter(facility))) return 'closed';
-      const waitsHere = waitsAt(traveller) === facility;
-      if (waitsAt(traveller) >= 0 && !waitsHere) throw new KernelError('state', `traveller ${traveller} cannot enter facility ${facility}: still waiting at ${waitsAt(traveller)}`);
-      if (!hasRoom(facility, role) || (role === 'visitor' && ![-1, traveller].includes(endOf(facility, 'first')))) return 'full';
-      createRow(traveller);
-      if (waitsHere) removeFromQueue(traveller, facility);
-      occupants.col('place')[traveller] = facility + 1;
-      occupants.col('role')[traveller] = CAPACITY_ROLES.indexOf(role);
-      count(facility, role, 1);
+      if (!hasRoom(facility, role, people.length) || (role === 'visitor' && ![-1, traveller].includes(endOf(facility, 'first')))) return 'full';
+      if (waitsAt(traveller) === facility) removeFromQueue(traveller, facility);
+      for (const t of people) {
+        createRow(t);
+        occupants.col('place')[t] = facility + 1;
+        occupants.col('role')[t] = CAPACITY_ROLES.indexOf(role);
+      }
+      count(facility, role, people.length);
       if (!isOpen(facility)) openIfReady(facility);
       return 'admitted';
     },

@@ -117,7 +117,9 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
     // `follow` misses only visits that a closing place ended within a minute.
     const missed = paid.filter((p) => !visits.includes(p)).map((p) => p.split(',').map(Number));
     expect(missed.filter(([time, , place]) => !city.closed.some(([t, f]) => f === place && t > time! && t - time! < MINUTE))).toEqual([]);
-    expect(new Set(paid).size).toBe(paid.length);
+    // Nobody pays twice. Two of a family can come at the same time.
+    const times = (list: string[], p: string): number => list.filter((other) => other === p).length;
+    expect(paid.filter((p) => times(paid, p) > Math.max(1, times(visits, p)))).toEqual([]);
   });
 });
 
@@ -270,5 +272,5 @@ it('keeps to the ownership rules for a whole Monday, and ends it in the state th
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
   expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
-  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('23e25097');
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('0d203c58');
 }, SLOW);
