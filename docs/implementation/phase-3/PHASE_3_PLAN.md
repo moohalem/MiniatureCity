@@ -234,7 +234,8 @@ full. Because of the rule for parents, some people go alone whose friends stay w
 
 - A park is free. Swimming costs 600 and eating in a café 1,400 for each person, children included. Each household pays for its own people when they go in.
 - An outing is planned only if the household can pay for its people from what it has above its reserve. If that is enough for one person but not for the
-  family, the person asks friends. A friend who cannot pay does not come. If the money is gone on arrival, it is as if the place is full.
+  family, the person asks friends. A friend who cannot pay does not come. If the money is gone on arrival, it is as if the place is full. A family
+  checks the money for all of its people before it goes in, so money cannot split it either.
 - **The reserve grows from 10,000 to 25,000.** A family of four buys food up to four times a week, for 24,000. So what is left when they stop
   going to cafés lasts until the next wages. *Trial, a town of each character for 112 days: everybody ate at least twice on every day, and the
   poorest household still had 14,400 at the end. With 20,000, the Reviewer still found days without a meal before payday.* Phase 2 has them too: from
@@ -360,7 +361,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **2 Free time** | §5.2 without the queue; §5.4 for people who go alone; §5.5; activities as data; parks and pools. ADR-039 is written with S1 to S3. The roadmap gets the wording of §3: the scope of Phase 3, and milestone M3, "every facility type at work" | Criteria 8, 9 and 12 in a town. The time of a decision is measured |
 | **3 Queues** | §5.2, the queue. The page shows it | Criterion 6. A closed place sends its queue away. Saving and loading in the middle of a queue |
 | **4 Children** | §5.3, and the rule for parents in §5.1. `mobility` with companions, first with its own tests: on foot, by bus, a bus with too few seats | Criteria 2 and 3 in a town of each character, with several seeds. A school that is closed in the morning, and one that closes at noon |
-| **5 Shared plans** | §5.4 to §5.6 complete | Criterion 7. A family that arrives where exactly enough places are free: all go in. One place too few, or closed: nobody goes in, the number of people inside does not change, and the family goes home together. Saving and loading in the middle of an outing |
+| **5 Shared plans** | §5.4 to §5.6 complete | Criterion 7. A family that arrives where exactly enough places are free: all go in. One place too few, money for one person too few, or closed: nobody goes in, the number of people inside does not change, and the family goes home together. Saving and loading in the middle of an outing |
 | **6 The week** | The test of the week, which replaces the Monday of Phase 2 step 6. The benches for §7, with the day of 50,000 people. The report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** Hardly. Steps 1, 2, 4 and 5 change the same file of `citizens`, and each needs the one before. Only step 3 and
