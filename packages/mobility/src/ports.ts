@@ -10,9 +10,16 @@ export type MobilityPorts = {
     /**
      * The ways to `to` from where the traveller is now, in ms. `bus` is the best ride, from now to the
      * entrance, with walking and waiting; it is missing if no bus comes any more today. It can be slower
-     * than walking, and a full bus makes it longer. Throws where `start` would.
+     * than walking, and a full bus makes it longer. `drive` is the walk to their car, getting in, the way on empty streets,
+     * and parking; it is missing without a car, and if it stands at `to`. Throws where `start` would.
      */
-    options(traveller: number, to: number): { readonly walk: Duration; readonly bus?: Duration };
+    options(traveller: number, to: number): { readonly walk: Duration; readonly bus?: Duration; readonly drive?: Duration };
+    /** How long a drive between two facilities takes for a car that stands at the first one, on empty streets, in ms, with getting in and parking. 0 from a place to itself. */
+    driveTime(from: number, to: number): Duration;
+    /** The facility where their car stands, or `'road'` from getting in until it is parked; `undefined` if they have none. */
+    carOf(traveller: number): number | 'road' | undefined;
+    /** Every car on the road, in metres, and the people in it, the driver first. `waits`: it stands at a crossing. */
+    cars(): readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
     /** Where a traveller on a journey is now, in metres; `undefined` if they are on none. */
     positionOf(traveller: number): { readonly x: number; readonly y: number } | undefined;
     /** The facility at whose entrance the traveller has arrived, if they have not gone in. */
@@ -25,13 +32,16 @@ export type MobilityPorts = {
   request: {
     /**
      * Sets off from where the traveller is: the facility they are in, the entrance they stand at, or the
-     * stop where they wait. Throws for `'bus'` if there is no ride.
+     * stop where they wait. Throws for `'bus'` if there is no ride, and for `'drive'` if `options` has none. A driver walks to
+     * their car first, if it stands elsewhere.
      *
      * The companions come along: they are in the same place, or stand in front of it. Until they arrive, they are always
-     * where the traveller is, and get into a bus together or not at all. At a stop, those who wait with the traveller go on
+     * where the traveller is, also in the car, and get into a bus together or not at all. At a stop, those who wait with the traveller go on
      * with them, and nobody can join.
      */
-    start(traveller: number, to: number, by: 'walk' | 'bus', companions?: readonly number[]): void;
+    start(traveller: number, to: number, by: 'walk' | 'bus' | 'drive', companions?: readonly number[]): void;
+    /** Gives somebody without a car one that stands at the facility. For the start of a run; throws in a world without streets. */
+    giveCar(traveller: number, facility: number): void;
     /** Goes in where the traveller has arrived, with companions who stand there too: everybody or nobody. Unless admitted, they stay at the entrance. */
     enter(traveller: number, activity: string, companions?: readonly number[]): EntryResult;
   };

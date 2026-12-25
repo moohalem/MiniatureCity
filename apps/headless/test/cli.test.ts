@@ -100,7 +100,7 @@ describe('cityscape run', () => {
 
   it('runs the city (--city), where a fault changes the result', async () => {
     const day = json((await cli('run', '--city', '--seed', '1', '--hours', '24')).text);
-    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '0d203c58', telemetry: { microSteps: 0, minutes: 1440 } });
+    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '8d546ed7', telemetry: { microSteps: 0, minutes: 1440 } });
     expect(day).not.toHaveProperty('agents');
     // One more meal in a household's kitchen.
     const hurt = json((await cli('run', '--city', '--seed', '1', '--hours', '24', '--invariants', '60', '--inject', '36000000:household.portions@2')).text);

@@ -9,7 +9,7 @@ import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas
 import { economySchema } from '@cityscape/economy';
 import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError, YEAR_DAYS } from '@cityscape/kernel';
-import { busSchema } from '@cityscape/mobility';
+import { busSchema, trafficSchema } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import { buildDistrict, buildingsSchema, charactersSchema, districtSchema, generateCity, GENERATOR_VERSION, sizesSchema } from '@cityscape/worldgen';
 import { z } from 'zod';
@@ -30,6 +30,7 @@ export const corePackSchema: PackSchema<{
   readonly choice: typeof choiceSchema;
   readonly dayTemplates: typeof dayTemplatesSchema;
   readonly bus: typeof busSchema;
+  readonly traffic: typeof trafficSchema;
   readonly district: typeof districtSchema;
 }> = definePackSchema({
   calendar: calendarSchema,
@@ -43,6 +44,7 @@ export const corePackSchema: PackSchema<{
   choice: choiceSchema,
   dayTemplates: dayTemplatesSchema,
   bus: busSchema,
+  traffic: trafficSchema,
   district: districtSchema,
 });
 

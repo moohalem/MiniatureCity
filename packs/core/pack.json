@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.12.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.13.0", "title": "Core district" },
   "sections": {
     "calendar": {"holidays": [3, 94, 185, 276]},
     "facilityTypes": [
@@ -115,6 +115,12 @@
       "capacity": 20,
       "speed": 25,
       "dwell": 20
+    },
+    "traffic": {
+      "speed": {"mainStreet": 50, "otherStreets": 30},
+      "gap": 3,
+      "getIn": 1,
+      "park": 1
     },
     "district": {
       "nodes": [

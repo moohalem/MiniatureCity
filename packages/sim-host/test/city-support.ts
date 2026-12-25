@@ -6,7 +6,7 @@ import { createEconomy, POSTING_REASONS, type EconomyPorts } from '@cityscape/ec
 import { createFacilities, type FacilitiesMessages, type FacilitiesPorts, type FacilityType } from '@cityscape/facilities';
 import { createMobility, type MobilityMessages, type MobilityPorts } from '@cityscape/mobility';
 import { DAY, HOUR, KernelError, MINUTE, unwrap } from '@cityscape/kernel';
-import { corePackSchema, createCityModules, createSimulation, restoreSimulation, validateSimConfig, type MinuteRecord, type SimConfig, type Simulation, type SimulationOptions, type StoreViews } from '../src/index.js';
+import { corePackSchema, createCityModules, createSimulation, loadCity, restoreSimulation, validateSimConfig, type MinuteRecord, type SimConfig, type Simulation, type SimulationOptions, type StoreViews } from '../src/index.js';
 import { config, createScript } from './support.js';
 
 export const CORE_TEXT = readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8');
@@ -193,6 +193,19 @@ export function createCity(pack: CorePack, play: Parameters<typeof build>[1] = (
 
 export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted(), more: SimulationOptions = {}, startDayOfWeek = 0): Promise<City> {
   const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack, startDayOfWeek), modules, { ...opts, ...more })));
+  return { ...city, sim: await city.sim };
+}
+
+/** A generated town, a grid with seed 1, for journeys by car, which the district does not have. */
+const town = () => loadCity(CORE_TEXT, 1, { packText: readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8'), character: 'grid-city', size: 'town' });
+export function createTown(play: Parameters<typeof build>[1], more: SimulationOptions = {}): City {
+  const { config, simulation } = town();
+  const city = build(loadCore(), play, scripted(), (modules, opts) => createSimulation(config, modules, { ...opts, ...simulation, ...more }));
+  return { ...city, sim: city.sim as Simulation };
+}
+export async function restoreTown(bytes: Uint8Array, play: Parameters<typeof build>[1]): Promise<City> {
+  const { config, simulation } = town();
+  const city = build(loadCore(), play, scripted(), async (modules, opts) => unwrap(await restoreSimulation(bytes, config, modules, { ...opts, ...simulation })));
   return { ...city, sim: await city.sim };
 }
 
