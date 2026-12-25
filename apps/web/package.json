@@ -2,7 +2,7 @@
   "name": "@cityscape/web",
   "private": true,
   "type": "module",
-  "description": "The page: runs the district in a simulation worker and shows the clock, the map and an inspector (ADR-036).",
+  "description": "The page: runs a city in a simulation worker and shows the clock, the map and an inspector (ADR-036).",
   "scripts": {
     "bundle": "vite build"
   },

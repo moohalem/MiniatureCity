@@ -1,11 +1,14 @@
 # @cityscape/web
 
-The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs the district in a module Web Worker, and shows:
+The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module Web Worker, and shows:
 
+- a form with the city, its size and the seed. It opens the page again with the choice in the address, such as
+  `?character=old-town&size=town&seed=7`. Without a choice, the page shows the authored district with seed 1;
 - the game clock (`#clock[data-now]` holds game ms), and buttons for pause, 1×, 5×, 30×, 120× and 600×. It starts at
   600×, because the run starts at midnight;
-- a map: footways, the bus route and its stops, buildings with the number of people inside (paler when closed),
+- a map: building lots, footways, the bus route and its stops, buildings with the number of people inside (paler when closed),
   people on foot or at a stop as dots, and buses with their number of riders;
+- the measurements of a generated city under the map (`#city`): size, length of the streets, blocks, lots and junctions;
 - an inspector: a click selects a person, a building or a bus, and the text says how they are doing. People inside a
   building are selected by their number. The map marks what is selected until something else is;
 - requested and achieved speed (`#requested`, `#achieved[data-speed]`), and the run state (`#status[data-state]`:
@@ -19,9 +22,10 @@ speed buttons.
 | --- | --- |
 | `index.html` | The page |
 | `src/main.ts` | Page entry: starts the worker and a `WorkerClient`, asks and draws |
-| `src/worker.ts` | Worker entry: the city of `packs/core`, which Vite bundles as text |
-| `src/map.ts` | How the district fits on the canvas, how it is drawn, and what is at a point |
-| `src/inspector.ts` | The text about the selection |
+| `src/choice.ts` | The choice in the page's address |
+| `src/worker.ts` | Worker entry: the chosen city, from `packs/core` and `packs/cities`, which Vite bundles as text |
+| `src/map.ts` | How the city fits on the canvas, how it is drawn, and what is at a point |
+| `src/inspector.ts` | The texts about the city and the selection |
 | `src/clock-view.ts` | The clock, the speeds and the buttons, over small element interfaces |
 | `e2e/` | Playwright: speeds and the map (`app.spec.ts`), dmath and snapshots in Chromium, the harness skeleton |
 

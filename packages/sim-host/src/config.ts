@@ -14,6 +14,7 @@ import { PACK_ID_PATTERN, PACK_VERSION_PATTERN } from '@cityscape/data';
 
 export { SIM_CONFIG_FORMAT, type PackPin, type SimConfig };
 
+/** Every config has these. `city` is optional. */
 const KEYS = ['dataPacks', 'domains', 'features', 'fidelity', 'format', 'seed', 'sizePreset', 'startDayOfWeek'];
 const NAME = /^[a-z][A-Za-z0-9_]*$/;
 
@@ -51,7 +52,7 @@ function exactJson(v: unknown, path: string, depth: number): string | undefined 
  */
 export function validateSimConfig(value: unknown): Result<SimConfig, string> {
   if (!isPlain(value)) return err('$: config must be a plain object');
-  const keys = Object.keys(value).sort();
+  const keys = Object.keys(value).filter((k) => k !== 'city').sort();
   if (keys.join(',') !== KEYS.join(',')) return err(`$: config must have exactly the fields ${KEYS.join(', ')} (got ${keys.join(', ')})`);
   const bad = exactJson(value, '$', 0);
   if (bad !== undefined) return err(bad);
@@ -60,6 +61,13 @@ export function validateSimConfig(value: unknown): Result<SimConfig, string> {
   const seed = v['seed'];
   if (!(typeof seed === 'number' && Number.isInteger(seed) && seed >= 0 && seed <= 0xffff_ffff)) return err('$.seed: must be a u32');
   if (typeof v['sizePreset'] !== 'string' || !NAME.test(v['sizePreset'])) return err('$.sizePreset: must be a name');
+  if ('city' in v) {
+    const city = v['city'];
+    if (!isPlain(city) || Object.keys(city).sort().join(',') !== 'character,generator') return err('$.city: must be { character, generator }');
+    if (typeof city['character'] !== 'string' || !PACK_ID_PATTERN.test(city['character'])) return err('$.city.character: must be a name');
+    const generator = city['generator'];
+    if (!(typeof generator === 'number' && Number.isSafeInteger(generator) && generator >= 1)) return err('$.city.generator: must be a whole number from 1');
+  }
   if (v['fidelity'] !== 'canonical' && v['fidelity'] !== 'attention') return err("$.fidelity: must be 'canonical' or 'attention'");
   const dow = v['startDayOfWeek'];
   if (!(typeof dow === 'number' && Number.isInteger(dow) && dow >= 0 && dow <= 6)) return err('$.startDayOfWeek: must be an integer 0..6');

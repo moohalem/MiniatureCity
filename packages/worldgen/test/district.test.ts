@@ -53,6 +53,11 @@ describe('buildDistrict', () => {
     expect([w.entrance(0, 0), w.entrance(1, 0), w.entrance(1, 1)]).toEqual([1, 2, 0]);
   });
 
+  it('has no bus if the route is empty', () => {
+    const w = unwrap(buildDistrict(edited((d) => (d.route = [])), TYPES));
+    expect([w.facilityCount, w.routePointCount, w.stopCount]).toEqual([2, 0, 0]);
+  });
+
   it('closes the bus route', () => {
     const w = unwrap(buildDistrict(triangle(), TYPES));
     expect(w.routePointCount).toBe(5);

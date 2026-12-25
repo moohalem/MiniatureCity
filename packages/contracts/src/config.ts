@@ -16,8 +16,13 @@ export type SimConfig = {
   readonly format: typeof SIM_CONFIG_FORMAT;
   /** u32 run seed (keyed RNG, ADR-008). */
   readonly seed: number;
-  /** City size preset name (Phase 1 worldgen); Phase 0 uses it as a label only. */
+  /** City size: a size of the `cities` pack. Without `city` it is only a label. */
   readonly sizePreset: string;
+  /**
+   * The generated city (ADR-038): a character of the `cities` pack, and the version of the generator.
+   * Missing in a run of the authored district, and in a run without a world. Domains must not read it.
+   */
+  readonly city?: { readonly character: string; readonly generator: number };
   /** `canonical` ignores attention (CI, benchmarks); `attention` follows the camera (SIMULATION §6). */
   readonly fidelity: 'canonical' | 'attention';
   /** Day of week of day 0 (0 = Monday). */

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createSimulation, HOUR, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
-import { describeSelection } from '../src/inspector.js';
+import { readChoice } from '../src/choice.js';
+import { describeCity, describeSelection } from '../src/inspector.js';
 import { drawMap, fitMap, pick, toCanvas, type Selection } from '../src/map.js';
 
 /** A district of 100 × 50 m: a school on the left, a house on the right, and a street below them. */
@@ -11,6 +12,7 @@ const map: CityMap = {
   facilities: [{ type: 'school', footprint: box(0, 20, 30) }, { type: 'house', footprint: box(80, 20, 10) }],
   route: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }],
   stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+  lots: [],
 };
 /** Person 1 walks, and 2 and 3 ride. */
 const now: CityNow = {
@@ -72,15 +74,15 @@ describe('pick', () => {
 
 describe('drawMap', () => {
   /** What was drawn: the numbers, and the colour of each filled shape, dot, box and outline. */
-  function draw(selection?: Selection, person?: CityCitizen) {
+  function draw(selection?: Selection, person?: CityCitizen, shown = map) {
     const drawn: string[] = [];
     const ctx: Record<string, unknown> = { globalAlpha: 1 };
-    for (const name of ['clearRect', 'beginPath', 'closePath', 'lineTo', 'arc']) ctx[name] = () => undefined;
+    for (const name of ['clearRect', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'arc']) ctx[name] = () => undefined;
     ctx['fill'] = () => drawn.push(`fill ${ctx['fillStyle']} ${ctx['globalAlpha']}`);
     ctx['fillRect'] = () => drawn.push(`box ${ctx['fillStyle']}`);
     ctx['stroke'] = () => drawn.push(`line ${ctx['strokeStyle']}`);
     ctx['fillText'] = (text: string) => drawn.push(`text ${text}`);
-    drawMap(ctx as unknown as CanvasRenderingContext2D, view, map, now, selection, person);
+    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, now, selection, person);
     return drawn;
   }
   const mark = '#d6006c';
@@ -95,6 +97,12 @@ describe('drawMap', () => {
     expect(marks()).toEqual([]);
   });
 
+  it('draws all lots under the streets, as one shape', () => {
+    const drawn = draw(undefined, undefined, { ...map, lots: [box(0, 0, 20), box(20, 0, 20)] });
+    expect(drawn.slice(0, 2)).toEqual(['fill #eff4e9 1', 'line #d3dec6']);
+    expect(drawn.slice(2)).toEqual(draw());
+  });
+
   it('marks what is selected: a dot, a building, a bus, and the bus or the building of a person', () => {
     expect(marks({ kind: 'person', citizen: 1 })).toEqual([`fill ${mark} 1`]);
     expect(marks({ kind: 'person', citizen: 3 })).toEqual([`box ${mark}`]);
@@ -102,6 +110,17 @@ describe('drawMap', () => {
     expect(marks({ kind: 'building', facility: 0 })).toEqual([`line ${mark}`]);
     expect(marks({ kind: 'bus', trip: 8 })).toEqual([`box ${mark}`]);
   });
+});
+
+it('describeCity gives the measurements of a generated city', () => {
+  expect(describeCity(map)).toBe('');
+  const measurements = { width: 757.3, height: 744.2, streets: 13352, blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, blockArea: 8478 };
+  expect(describeCity({ ...map, measurements })).toBe('757 × 744 m · 13.4 km of streets · 62 blocks of 0.8 hectares on average · 486 lots · 41% of the junctions are four-way');
+});
+
+it('readChoice reads the address, and is the district with seed 1 without one', () => {
+  expect(readChoice('')).toEqual({ character: '', size: 'town', seed: 1 });
+  expect(readChoice('?character=old-town&size=city&seed=7')).toEqual({ character: 'old-town', size: 'city', seed: 7 });
 });
 
 describe('describeSelection', () => {

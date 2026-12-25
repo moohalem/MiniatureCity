@@ -13,7 +13,7 @@ const app = fileURLToPath(new URL('../dist/app/', import.meta.url));
 const ORIGIN = 'http://cityscape.test';
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.map': 'application/json' };
 
-async function open(page: Page): Promise<string[]> {
+async function open(page: Page, search = '', state = 'running'): Promise<string[]> {
   if (!existsSync(join(app, 'index.html'))) throw new Error('apps/web/dist/app is missing: run `pnpm build` first');
   const problems: string[] = [];
   page.on('console', (m) => {
@@ -26,8 +26,8 @@ async function open(page: Page): Promise<string[]> {
     if (!file.startsWith(app) || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
   });
-  await page.goto(`${ORIGIN}/`);
-  await expect(page.locator('#status')).toHaveAttribute('data-state', 'running');
+  await page.goto(`${ORIGIN}/${search}`);
+  await expect(page.locator('#status')).toHaveAttribute('data-state', state);
   return problems;
 }
 
@@ -122,4 +122,44 @@ test('the map shows the district, and the inspector a person and a building', as
   await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0$/);
   await expect(page.locator('#person')).toHaveValue('');
   expect(problems).toEqual([]);
+});
+
+test('the form opens a generated city, and the address keeps the choice', async ({ page }) => {
+  const problems = await open(page);
+  await expect(page.locator('#city')).toHaveText('');
+  // The form offers what the pack has.
+  const { sections } = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/cities/pack.json', import.meta.url)), 'utf8')) as { sections: Record<'characters' | 'sizes', { id: string }[]> };
+  const offered = (id: string): Promise<string[]> => page.locator(`${id} option`).evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
+  expect(await offered('#character')).toEqual(['', ...sections.characters.map((c) => c.id)]);
+  expect(await offered('#size')).toEqual(sections.sizes.map((s) => s.id));
+
+  await page.locator('#character').selectOption('old-town');
+  await page.locator('#seed').fill('7');
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page).toHaveURL(`${ORIGIN}/?character=old-town&size=town&seed=7`);
+  await expect(page.locator('#city')).toHaveText(/^7\d\d × 7\d\d m · 1\d\.\d km of streets · \d\d blocks of 0\.\d hectares on average · 486 lots · 41% of the junctions are four-way$/);
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'running');
+  await expect(page.locator('#character')).toHaveValue('old-town');
+  await expect(page.locator('#seed')).toHaveValue('7');
+  // Streets fill the whole width of the map: something is drawn close to both sides.
+  const drawn = await page.locator('#map').evaluate((c) => {
+    const { width, height } = c as HTMLCanvasElement;
+    const { data } = (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height);
+    const columns = data.reduce((seen, v, i) => (v > 0 ? seen.add(Math.floor(i / 4) % width) : seen), new Set<number>());
+    return [Math.min(...columns) < 60, Math.max(...columns) > width - 60];
+  });
+  expect(drawn).toEqual([true, true]);
+  expect(problems).toEqual([]);
+});
+
+test('an address with a wrong choice shows why there is no city, and the form is still there', async ({ page }) => {
+  for (const [search, why] of [
+    ['?character=new-town', "no character 'new-town'"],
+    ['?character=old-town&size=village', "no size 'village'"],
+    ['?seed=-1', 'seed: must be a u32'],
+  ] as const) {
+    await open(page, search, 'failed');
+    await expect(page.locator('#status')).toContainText(why);
+    await expect(page.getByRole('button', { name: 'Open' })).toBeEnabled();
+  }
 });

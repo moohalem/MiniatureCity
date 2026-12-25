@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { choiceSchema, choose, portionsSchema, type Candidate } from './choice.js';
 import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, DRAWS, msOfDay, needsSchema, planDay, type Activity, type DayPlan } from './day.js';
 import { FULL, levelAfter, percent, timeUntil } from './hunger.js';
-import { householdsSchema, LIFE_STAGES } from './households.js';
+import { householdsSchema, LIFE_STAGES, settingsSchema } from './households.js';
 import type { CitizensPorts } from './ports.js';
 
 const NAME = 'citizens';
@@ -102,6 +102,7 @@ export function createCitizens(): DomainModule {
       scheduler = ctx.scheduler;
       const sections = ctx.packs.get(CORE_PACK_ID)?.sections;
       const kinds = householdsSchema.parse(sections?.['households']);
+      const { householdLists } = settingsSchema.parse(ctx.settings);
       const types = facilityTypeIds.parse(sections?.['facilityTypes']);
       const { hunger } = needsSchema.parse(sections?.['needs']);
       const URGENT = percent(hunger.urgent);
@@ -306,7 +307,7 @@ export function createCitizens(): DomainModule {
         const [beds, seats] = [room('resident'), room('student')];
         /** The home at which the next household starts to look, so that homes take turns. */
         let turn = 0;
-        for (const { id, count, members, savings } of kinds) {
+        for (const { id, count, members, savings } of Array.from({ length: householdLists }, () => kinds).flat()) {
           for (let n = 0; n < count; n++) {
             const household = households.count;
             const fail = (what: string): never => {

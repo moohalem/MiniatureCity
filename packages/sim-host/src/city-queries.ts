@@ -10,6 +10,7 @@ import { KernelError } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import type { QueryArgs } from '@cityscape/protocol';
 import { CAPACITY_ROLES } from '@cityscape/world';
+import { measureCity, type CityMeasurements } from '@cityscape/worldgen';
 import type { Simulation } from './simulation.js';
 import { unknownArguments } from './worker-host.js';
 
@@ -21,8 +22,13 @@ export type CityMap = {
   readonly footways: readonly (readonly [MapPoint, MapPoint])[];
   /** `type` is the id of the facility type in the `core` pack. */
   readonly facilities: readonly { readonly type: string; readonly footprint: readonly MapPoint[] }[];
+  /** Empty without a bus, and so is `stops`. */
   readonly route: readonly MapPoint[];
   readonly stops: readonly MapPoint[];
+  /** The outlines of the building lots. Only a generated city has them. */
+  readonly lots: readonly (readonly MapPoint[])[];
+  /** Only of a generated city. */
+  readonly measurements?: CityMeasurements;
 };
 
 /** The answer to `city.now`. */
@@ -56,7 +62,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
   readonly 'city.now': Answer<CityNow>;
   readonly 'city.citizen': Answer<CityCitizen>;
 } {
-  const map = ({ world }: Simulation): CityMap => {
+  const map = ({ world, config }: Simulation): CityMap => {
     if (world === undefined) throw new KernelError('state', 'this run has no world');
     const node = (n: number): MapPoint => ({ x: world.nodeX(n), y: world.nodeY(n) });
     const footways: [MapPoint, MapPoint][] = [];
@@ -69,6 +75,8 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       })),
       route: upTo(world.routePointCount).map((i) => ({ x: world.routeX(i), y: world.routeY(i) })),
       stops: upTo(world.stopCount).map((stop) => node(world.stopNode(stop))),
+      lots: upTo(world.lotCount).map((lot) => upTo(world.lotPointCount(lot)).map((i) => ({ x: world.lotX(lot, i), y: world.lotY(lot, i) }))),
+      ...(config.city === undefined ? {} : { measurements: measureCity(world) }),
     };
   };
 

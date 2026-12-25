@@ -10,10 +10,10 @@ city's domains (the toy domain lives in `@cityscape/testkit`).
 
 | File | Contents |
 | --- | --- |
-| `city.ts` | `createCityModules()`: the city's domains in construction order, new for each simulation. `loadCity(packText, seed)`: all that a run of the city needs, for `startWorker` or `createSimulation` |
+| `city.ts` | `createCityModules()`: the city's domains in construction order, new for each simulation. `loadCity(packText, seed, choice?)`: all that a run of the city needs, for `startWorker` or `createSimulation`. `choice` is a character and a size of the `cities` pack; without it, the run has the authored district |
 | `city-queries.ts` | `cityQueries(pack)`: what a page can ask about the city |
-| `config.ts` | `SimConfig` (format 1; the type is in `contracts`): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings. `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
-| `world.ts` | `corePackSchema` and the builder of the run's world from the `core` pack |
+| `config.ts` | `SimConfig` (format 1; the type is in `contracts`): seed u32, size preset, fidelity, start day of week, pinned data packs `{id, version, hash}`, feature flags, per-domain settings, and optionally the generated `city` (character and generator version). `validateSimConfig` (paths in errors, frozen copy), `simConfigText` (canonical JSON), `simConfigIdentity` (xxHash32 of it), `defaultSimConfig` |
+| `world.ts` | `corePackSchema`, `citiesPackSchema`, and the builder of the run's world from these packs |
 | `simulation.ts` | `Simulation` (`createSimulation` / `restoreSimulation`): composition, `advanceTo`, housekeeping, state hash, `submit`, `save`, telemetry, invariant sampling |
 | `pacing.ts` | `Pacer`: owed/backlog model, speed presets, pause/resume, achieved speed, "speed limited" |
 | `host.ts` | `PacedHost`: one `Simulation` + `Pacer` + save slots behind `protocol.validateCommand`; `WallClock` and `SaveSlots` are injected |
@@ -49,7 +49,7 @@ const venue = ctx.portsOf<VenuePorts>('venue');  // call from init() on
 - `exposePorts` works once per domain, in `register()`. `portsOf` reaches only domains in `requires`.
 - `init` is audited like a handler. State in extra chunks is outside the audit and the write guards.
 
-## The world (ADR-031)
+## The world (ADR-031, ADR-038)
 
 A run whose data packs include `core` has a world. Load the pack with `corePackSchema`, pin it in the
 config and pass it in `packs`, as with any pack:
@@ -63,6 +63,9 @@ createSimulation(config, modules, { packs: [pack.value] });
   no other way to supply one. An invalid district throws `KernelError('range')`.
 - Domains read it from `ctx.world` in `register()`. Without the `core` pack that throws
   `KernelError('state')`, and `Simulation.world` is `undefined`.
+- **A generated city:** `config.city` names the character and the generator version, `config.sizePreset` the size, and
+  `packs` has the `cities` pack too. An unknown name or another generator version throws `KernelError('range')`. A
+  save from another generator version is refused with both versions named. Domains must not read `config.city`.
 - A snapshot stores only the world's hash. A load builds the world again and refuses a different one.
 
 ## The advance loop (SIMULATION §3.3)
@@ -133,7 +136,7 @@ await client.query('host.minuteHashes', { from: 0 }); // QueryResponse
   `host.stateHash`, `host.hashDetail {level: domains|stores|columns}`, `host.minuteHashes {from}`
   (the last `minuteHistory` minute checkpoints, default 1440; a load clears them).
 - `WorkerHostOptions.queries` adds questions, by kind. `cityQueries(pack)` has those about the city (ADR-036):
-  `city.map` (footways, buildings, bus route and stops), `city.now` (open places, people inside, travellers and
+  `city.map` (footways, buildings, bus route and stops, and the lots and measurements of a generated city), `city.now` (open places, people inside, travellers and
   buses) and `city.citizen {citizen}`. They use the domains' read ports, which `Simulation.readPorts(domain)` gives.
 - A throw while building or advancing stops the worker: `error {fatal: true}`; later commands get
   `stopped`; queries still answer. The client rejects pending commands and reports `onError`.

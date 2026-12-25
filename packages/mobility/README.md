@@ -1,7 +1,7 @@
 # @cityscape/mobility
 
 L2 domain for getting around (PHASE_1_ARCHITECTURE.md §5.2, §7.1, §7.2; ADR-035): it takes people from one
-building to another, on foot or by the district's one bus route. `citizens`
+building to another, on foot or by the city's bus route, if it has one. `citizens`
 decides which.
 
 ```ts
@@ -27,6 +27,7 @@ Things to know:
 - **Walking times** are whole seconds at 1.35 m/s, rounded up, and at least one second.
 - **Equally long routes** always give the same choice: the lower node index wins.
 - **The path is not stored.** It is found again from the first and last node when somebody asks for a position.
+- **A world without a route** has no bus, and `options` never offers one.
 - **Buses are not stored.** They are always on time, so the timetable says where each one is.
 - **A bus stops at a stop in one moment:** people get off, then those who waited get on, first come, first served.
   Who comes in the same moment or later takes the next bus.

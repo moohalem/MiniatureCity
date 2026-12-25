@@ -18,7 +18,10 @@ export const districtSchema = z.strictObject({
   /** Straight paths between two nodes, walkable both ways. */
   edges: z.array(z.tuple([name, name])),
   facilities: z.array(z.strictObject({ id: name, type: name, footprint: z.array(point), entrances: z.array(name) })),
-  /** The bus route: stops at nodes, and points in between. The way back to the first item is added. */
+  /**
+   * The bus route: stops at nodes, and points in between. The way back to the first item is
+   * added. An empty list means that there is no bus.
+   */
   route: z.array(z.union([z.strictObject({ stop: name }), point])),
 });
 export type District = z.output<typeof districtSchema>;
@@ -73,7 +76,7 @@ export function buildDistrict(district: District, types: readonly FacilityTypeCa
   });
   if (issues.length > 0) return err(issues);
 
-  const parts: WorldParts = { nodes: district.nodes, edges, facilities, route: { path: [...path, ...path.slice(0, 1)], stops } };
+  const parts: WorldParts = { nodes: district.nodes, edges, facilities, ...(path.length === 0 ? {} : { route: { path: [...path, path[0]!], stops } }) };
   const world = createWorld(parts);
   if (world.ok) return world;
   // The parts have the section's layout except for the route, which is one list in the pack. The

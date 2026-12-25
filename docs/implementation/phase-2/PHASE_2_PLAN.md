@@ -1,6 +1,7 @@
 # Phase 2 plan: cities with a character
 
-**Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). **The code waits for the owner's explicit go.**
+**Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). The owner gave the go for the code
+on the same day. PRs 1 (#54) and 2 (#56) are merged.
 **Written against:** `v3-development` with Phase 1 complete (#52).
 
 **What revision 2 changes**
@@ -209,7 +210,7 @@ and an edge without a length.
 | Two edges **without a common node** are at least 1 m apart | A crossing without a junction; a street that ends on another without a junction; two streets on top of each other, wholly or partly; two that nearly touch |
 | Two edges **with a common node** meet at 60° or more | A street that folds back over another from the same point; corners that are too sharp |
 | Every node has two to four edges | Dead ends, and junctions with too many streets |
-| From PR 3: every lot has a positive area, with its corners in the same turning direction, and its front within half a metre of a street (a curve consists of short straight pieces) | Lots turned inside out by the bending, and lots without a street |
+| From PR 3: every lot has a positive area, with its corners in the same turning direction, and its front within one metre of a street (a curve consists of short straight pieces, so a front can be a little over half a metre off) | Lots turned inside out by the bending, and lots without a street |
 
 The first check compares each edge only with those near it, after sorting the edges from west to east, so it needs no
 spatial index. *Trial: 600 of 600 cities pass. The smallest distance was 6.7 m and the smallest angle 60.0°. The check
@@ -349,5 +350,5 @@ this plan.
   an angle of about 180°, and nothing needs the upper one before the junctions of Phase 4.
 - It adds a second source of worlds to ADR-031. PR 1 records it in `ARCHITECTURAL_DECISIONS.md`.
 
-The owner approved the simplified direction and S1 to S3, asked for this revision, and then approved merging it. The code,
-starting with PR 1, needs a separate, explicit go.
+The owner approved the simplified direction and S1 to S3, asked for this revision, approved merging it, and then gave the
+go for the code. A change of the design goes to the owner first.

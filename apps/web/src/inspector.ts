@@ -1,8 +1,16 @@
-/** The text about what is selected on the map. */
+/** The texts about the city, and about what is selected on the map. */
 import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
 import type { Selection } from './map.js';
 
 const DOING: Readonly<Record<CityCitizen['activity'], string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way' };
+
+/** The numbers that show the character of a generated city. Nothing for the authored district. */
+export function describeCity({ measurements }: CityMap): string {
+  if (measurements === undefined) return '';
+  const { width, height, streets, blocks, junctions, fourWayJunctions, lots, blockArea } = measurements;
+  const share = junctions === 0 ? '' : ` · ${Math.round((100 * fourWayJunctions) / junctions)}% of the junctions are four-way`;
+  return `${Math.round(width)} × ${Math.round(height)} m · ${(streets / 1000).toFixed(1)} km of streets · ${blocks} blocks of ${(blockArea / 10_000).toFixed(1)} hectares on average · ${lots} lots${share}`;
+}
 
 /** `person` is the answer about the selected person; it is missing if there is nobody with that number. */
 export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen): string {
