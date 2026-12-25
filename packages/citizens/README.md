@@ -16,7 +16,8 @@ and school, eat when they are hungry, buy groceries, go out in their free time, 
 
 Things to know:
 
-- **Order matters.** Households choose in the order of the data, so earlier ones get nearer schools and jobs.
+- **Order matters.** Families with small children choose first, because the rule for the jobs of parents leaves them fewer. Otherwise, households
+  choose in the order of the data, so earlier ones get nearer schools and jobs.
 - **`config.domains.citizens.householdLists`** says how many times the household list is used, one after the other. Without it,
   once. 0 means that nobody lives in the city.
 - **Every shift gets somebody first.** As long as a business has a shift without anybody, only such businesses count, because

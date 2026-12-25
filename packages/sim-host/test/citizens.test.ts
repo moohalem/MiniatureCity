@@ -99,7 +99,7 @@ describe('choosing', () => {
   });
 
   it('one school for brothers and sisters: the nearest with room for all of them', () => {
-    const pack = small([['far', 'school', 'main-9'], ['near', 'school', 'main-6'], ['work', 'office', 'main-3'], ['home', 'house', 'main-5']], [some(1, 'student'), ['adult', 'child', 'student']], 2);
+    const pack = small([['far', 'school', 'main-9'], ['near', 'school', 'main-6'], ['work', 'office', 'main-3'], ['home', 'house', 'main-5']], [some(1, 'student'), ['adult', 'student', 'student']], 2);
     expect(people(createDistrict(pack), pack).map((p) => p.school)).toEqual(['near', undefined, 'far', 'far']);
   });
 

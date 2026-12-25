@@ -13,7 +13,7 @@ import { msOfDay } from './people-support.js';
 const SLOW = 180_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 /** The state after Monday, with seed 1. A PR that changes it on purpose says so. */
-const TOWNS = [['grid-city', '9a974ab8'], ['old-town', 'a1792663'], ['garden-suburb', '733163b9']] as const;
+const TOWNS = [['grid-city', 'a3b90a1f'], ['old-town', '53b674b6'], ['garden-suburb', '592c44a2']] as const;
 
 const run = (character: string) => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character, size: 'town' });
 const start = (character: string, more: SimulationOptions = {}): Simulation => {
@@ -36,6 +36,16 @@ const people = (sim: Simulation) => {
 /** Is this moment, a time of a day, within their hours of today? */
 const onDuty = (hours: ReturnType<typeof people>[number]['hours'], day: number, time: number): boolean =>
   hours?.days === kindOfDay(day) && time >= msOfDay(hours.hours[0]) && time < msOfDay(hours.hours[1]);
+
+it('there is a job for everybody in 120 towns, also for the second parent', () => {
+  // Without a job for somebody, `load` or the start throws. The seeds are some for which that happened.
+  for (const [character, first] of [['grid-city', 13], ['old-town', 32], ['garden-suburb', 30]] as const) {
+    for (let seed = first; seed < first + 40; seed++) {
+      const { config, modules, simulation } = loadCity(CORE_TEXT, seed, { packText: CITIES_TEXT, character, size: 'town' });
+      createSimulation(config, modules(), { ...simulation, audit: 'off' });
+    }
+  }
+}, SLOW);
 
 // Cities of 10,000 are in the tests of the command line, which run them without the slow coverage.
 it.each(TOWNS)('everybody in the town of a %s has a home, and work or a school if they need it', (character) => {

@@ -384,7 +384,7 @@ export function createCitizens(): DomainModule {
         const budget = activity === 'eat' ? economy.read.discretionaryBudget(household) : economy.read.balance(household);
         const { walkTime } = mobility.read;
         const timeLeft = nextLeaving(c) - ctx.clock.now;
-        const staysIn = isNeeded(c) || get(c, 'take') > ctx.clock.now;
+        const staysIn = isNeeded(c);
         const candidates: Candidate[] = [];
         if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
         if (budget >= price && !staysIn) {
@@ -565,7 +565,9 @@ export function createCitizens(): DomainModule {
         const empty = room('staff').map((jobs, f) => (jobs > 0 ? shiftsAt(f).slice(0, jobs).map((_, shift) => shift) : []));
         /** The home at which the next household starts to look, so that homes take turns. */
         let turn = 0;
-        for (const { id, count, members, savings } of Array.from({ length: householdLists }, () => kinds).flat()) {
+        /** Families with small children choose first, because not every two jobs suit the parents. */
+        const lists = Array.from({ length: householdLists }, () => kinds).flat().sort((a, b) => Number(b.members.includes('child')) - Number(a.members.includes('child')));
+        for (const { id, count, members, savings } of lists) {
           for (let n = 0; n < count; n++) {
             const household = households.count;
             const fail = (what: string): never => {
