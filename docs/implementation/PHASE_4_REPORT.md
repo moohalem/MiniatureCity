@@ -102,6 +102,9 @@ All tests named here run on every pull request. `week.test.ts` (in `packages/sim
 
 No test is skipped. Safari is not part of the automatic tests. The Monday with 10,000 people of step 3 is now part of the week, which checks the same on every day.
 
+**One older limit is wider since step 3:** `town-life.test.ts` allows 2.5% instead of 2% of the people to be missing five minutes after a shift starts. It is 2.0% in the town of a grid city now, because the jobs are others. Most of them eat before a shift in the
+afternoon, and other seeds had 1.3 to 2.0% without any cars too. It is not a limit of the plan: criterion 6 counts 15 minutes and holds with much room.
+
 **Beyond the tests, once:** nine cities (three seeds each) lived for four weeks with all checks of the week (#74). No small child was alone, every car was at home at 03:00, 0.39 to 0.57% of the workers came more
 than 15 minutes late, and at least 99.7% of the small children were at school in time. 900 towns could all be created. These four weeks found a mistake that the week did not show (§7).
 
@@ -154,6 +157,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 ## 8. Known limits
 
 - **Everybody leaves work in the same second,** so the evening jam is about twice as long as it would be if they left within ten minutes. The plan says so (§1 there), and the owner agreed (§10, point 2).
+- **For one driver, a jam can last much longer than the average.** On Tuesday evening, single drivers wait up to 17 minutes in the grid city, and 20 to 23 minutes in the garden suburb (seeds 1 to 3, measured by the Reviewer).
 - **A line of cars can be longer than its street,** and the last ones then lie on top of each other on the map (S2).
 - **People walk through cars,** and the bus never stands in a jam (S3, S4). Phases 5 and 6 change that.
 - **Drivers do not avoid jams** (S7), and they do not leave earlier the next day because of one.
@@ -183,7 +187,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 | --- | --- |
 | Works offline | No new request and no new dependency. The data packs are part of the built page |
 | Safari on an M1 Pro with 16 GB | Open until the owner's run (§6.2) |
-| Safe for a child of 8 | Nobody is ever hurt in traffic, and there are no accidents. Small children are never alone, also in a jam |
+| Safe for a child of 8 | Nobody is ever hurt in traffic, and there are no accidents. In no test and no run was a small child alone, also not in a jam |
 | No unnecessary complexity | One number for each crossing is the whole traffic model. The simple forms S1 to S7 are built, and nothing more |
 | What worked still works | All tests of the phases before run. Where life in the city changed, they were adapted, and each pull request says which |
 
