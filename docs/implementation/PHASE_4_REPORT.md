@@ -1,6 +1,6 @@
 # Phase 4 report: cars and rush hour
 
-**Status:** all four steps are built. All criteria of the plan are met, and all 36 limits of the benchmark hold on the owner's M1 Pro. For Safari, a recording shows 600× from 03:50 to 10:10, and the hours after 03:00 and 17:00 are not shown (§6). **The owner accepted the phase on 2026-12-25, before that run,** after ChatGPT's
+**Status:** all four steps are built. All criteria of the plan are met, and all 36 limits of the benchmark hold on the owner's M1 Pro. In Safari, the page stays at 600×: a recording shows it from 03:50 to 10:10, and the owner saw it at all other times (§6). **The owner accepted the phase on 2026-12-25, before that run,** after ChatGPT's
 [review](https://github.com/moohalem/MiniatureCity/pull/75#issuecomment-8078486009). Its numbers came the same day, and are in §6. No work on Phase 5 code has started.
 
 Steps are called "Phase 4 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #71, #72 and #74, and this report comes with step 4.
@@ -60,7 +60,7 @@ All tests named here run on every pull request. `week.test.ts` (in `packages/sim
 | 5 | A drive waits at least 60 s in the morning, at most 10 s at noon. With a car in every household, the evening jam is at least 1.5 times as long | The same test: 133 s in the grid city, 124 s in the garden suburb, and 0 s at noon. "with a car in every household": 888 s instead of 402 s, 2.2 times as long | Met |
 | 6 | At least 97% of all workers come at most 15 minutes late | The same test, for each day: at least 99.2% | Met |
 | 7 | The garden suburb has the most cars on the road at once, the old town the fewest | The same test: 962, 683 and 561 | Met |
-| 8 | The limits of §7 of the plan | §6: the owner's run on the M1 Pro, all 36 limits of the benchmark pass. For Safari, a recording of Monday from 03:50 to 10:10 shows 600× | Met for the benchmark. For Safari, only the morning is shown |
+| 8 | The limits of §7 of the plan | §6: the owner's run on the M1 Pro, all 36 limits of the benchmark pass. For Safari, a recording of Monday from 03:50 to 10:10 shows 600×. The owner says that it was 600× throughout, also after 03:00 and at 17:00 | Met. For Safari outside the morning, by what the owner saw |
 | 9 | The same state in Node and Chromium for a day in a town with cars, and after saving in a jam and on a walk to the car | `pnpm test:e2e`: a day in a garden suburb with 1,000 people, equal after every minute. `week.test.ts`, "saved in the morning jam": the grid city at 08:17, with more than 30 cars waiting and people on foot to their cars. Also `traffic.test.ts` | Met |
 | 10 | The district has no cars, and life there is as before | Every table of Phase 3 had the same hash for a week, before and after steps 2 and 3. The golden hashes of `living-day.test.ts` keep it so | Met |
 | 11 | No small child is alone because of a jam | `drivers.test.ts`: a real line of cars holds up a parent until after the other one should leave for work, and a second one until the shift is over. Without the rule, both fail. In the week, no small child is at home without a parent, looked at every five minutes | Met |
@@ -129,7 +129,7 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 
 - **The M1 Pro decides, and all limits of the benchmark hold there.** The file is [2026-12-25-414f88f.json](../../bench-results/reference-m1pro/2026-12-25-414f88f.json). Its cities end in the same state as on Linux.
 - **Safari:** the owner's recording of the garden suburb is 39 seconds long. "Achieved" is 600× in every picture that shows it, among them all from 06:30 to 08:50 with the morning jam, and the clock goes on evenly in the others.
-  It does not show the hour after 03:00, when all people plan their day, and not the evening jam. In Chromium in a container, the page also kept 600× there (seen by the Reviewer until 18:30).
+  It does not show the hour after 03:00, when all people plan their day, and not the evening jam. Asked about these two, the owner said: "Yes it is 600x throughout" (2026-12-25). There is no recording of them. In Chromium in a container, the page also kept 600× there (seen by the Reviewer until 18:30).
 - **What cars cost,** measured in the garden suburb before and after step 3, on the same machine: a wake-up takes 4% longer, planning the day 20%, and a day 22%. The trial of the plan had up to 6%, up to 11%, and 8 to 14%.
   So planning and the day cost more than the plan expected. On the M1 Pro, planning takes less than half of its limit, and a day a seventh.
 - **A wake-up and planning** are above their limits in the container, as they were in Phase 3 without cars. The other run had 0.042 / 0.045 / 0.044 ms for a wake-up, and 0.037 / 0.043 / 0.049 ms for planning, so the
@@ -189,7 +189,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 | Rule | Evidence |
 | --- | --- |
 | Works offline | No new request and no new dependency. The data packs are part of the built page |
-| Safari on an M1 Pro with 16 GB | 600× in the recording, and all limits hold (§6.1). The memory of the city is 99 MB at most |
+| Safari on an M1 Pro with 16 GB | 600× in the recording and as the owner saw it, and all limits hold (§6.1). The memory of the city is 99 MB at most |
 | Safe for a child of 8 | Nobody is ever hurt in traffic, and there are no accidents. In no test and no run was a small child alone, also not in a jam |
 | No unnecessary complexity | One number for each crossing is the whole traffic model. The simple forms S1 to S7 are built, and nothing more |
 | What worked still works | All tests of the phases before run. Where life in the city changed, they were adapted, and each pull request says which |
@@ -207,7 +207,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 
 This report is also the audit of Phase 4. The owner accepted Phase 4 on 2026-12-25 with these points. The run on the M1 Pro came after that.
 
-1. **The speed on the M1 Pro** (§6.1). All 36 limits hold. In Safari, only the morning is recorded.
+1. **The speed on the M1 Pro** (§6.1). All 36 limits hold. In Safari, the morning is recorded, and the rest is what the owner saw.
 2. **Planning the day costs more than the plan expected** (§6.1): 20% instead of 11%. No limit was changed.
 3. **The deviations** (§7). The Builder holds that none changes the architecture, the scope or a limit.
 4. **Does rush hour feel right?** Only a person can judge that. Look at the grid city at 08:15 and at 17:05, and follow one driver through a day.
