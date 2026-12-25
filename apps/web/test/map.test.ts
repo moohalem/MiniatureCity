@@ -10,8 +10,7 @@ const box = (x: number, y: number, size: number) => [{ x, y }, { x: x + size, y 
 const map: CityMap = {
   footways: [[{ x: 0, y: 0 }, { x: 100, y: 0 }]],
   facilities: [{ type: 'school', footprint: box(0, 20, 30) }, { type: 'house', footprint: box(80, 20, 10) }],
-  route: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }],
-  stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+  lines: [{ kind: 'bus', path: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }], stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }],
   lots: [],
 };
 /** Person 1 walks, 2 and 3 ride a bus, and 4 drives and takes 6 along. */
@@ -38,7 +37,7 @@ describe('fitMap', () => {
     const { config, modules, simulation, queries } = loadCity(readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8'), 1);
     const sim = createSimulation(config, modules(), simulation);
     const district = queries['city.map'](sim, {}) as CityMap;
-    const points = [...district.footways.flat(), ...district.facilities.flatMap((f) => f.footprint), ...district.route, ...district.stops];
+    const points = [...district.footways.flat(), ...district.facilities.flatMap((f) => f.footprint), ...district.lines.flatMap(({ path, stops }) => [...path, ...stops])];
     for (const width of [320, 2560]) {
       const v = fitMap(district, width);
       const outside = points.map((p) => toCanvas(v, p)).filter(({ x, y }) => x < 0 || y < 0 || x > v.width || y > v.height);
@@ -101,6 +100,14 @@ describe('drawMap', () => {
     // Red where it waits.
     expect(drawn.filter((d) => d.startsWith('box')).slice(0, 2)).toEqual(['box #e02424', 'box #4a5160']);
     expect(marks()).toEqual([]);
+  });
+
+  it('draws bus lines under the streets, each in its colour, and a train above them', () => {
+    const [bus] = map.lines;
+    const drawn = draw(undefined, undefined, { ...map, lines: [{ ...bus!, kind: 'train' }, bus!, bus!] });
+    expect(drawn.slice(0, 4)).toEqual(['line #f3c4b8', 'line #a9d3f0', 'line #cdd3db', 'line #7a4fb5']);
+    // Three lines with two stops each.
+    expect(drawn.slice(4, 16).filter((d) => d === 'fill #fff 1')).toHaveLength(6);
   });
 
   it('draws all lots under the streets, as one shape', () => {

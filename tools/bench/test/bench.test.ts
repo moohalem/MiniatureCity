@@ -389,7 +389,7 @@ describe('fixtures and suites', () => {
   it('the benches of the generated towns run the Monday that the other tests know', async () => {
     const hashes: unknown[] = [];
     for (const b of townBenches as unknown as Bench[]) hashes.push((await runBench(b, { warmup: 0, iterations: 1 })).facts['stateHash']);
-    expect(hashes).toEqual(['772d7524', 'd73243c5', '59407c3d']);
+    expect(hashes).toEqual(['314329a0', 'd73243c5', '59407c3d']);
   }, 60_000);
 
   it('the bench of a city measures all that has a limit, here with a town for a day', async () => {

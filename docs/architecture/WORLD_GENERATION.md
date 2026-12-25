@@ -70,9 +70,9 @@ streets there are, on the same network (ADR-040). Separate networks for roads an
 
 ### 1.2 What Phase 2 built
 
-- **Code:** `worldgen` has the board and its three patterns, the lots, the buildings with the bus route, the checks and the measurements.
-  `packs/cities` has the characters and sizes. The generator version is 5: since Phase 3, there are parks and swimming pools,
-  and since Phase 4, the world has its streets for cars, from crossing to crossing.
+- **Code:** `worldgen` has the board and its three patterns, the lots, the buildings, the lines of public transport, the checks and the measurements.
+  `packs/cities` has the characters and sizes. The generator version is 6: since Phase 3, there are parks and swimming pools,
+  since Phase 4, the world has its streets for cars, from crossing to crossing, and since Phase 5 several lines (W11).
 - **Characters:** `grid-city`, `old-town`, `garden-suburb`. **Sizes:** `town` (700 m, 1,000 people) and `city` (2 km, 10,000).
 - **Parameters of a character:** the pattern, the block size, how often a street ends at another one, and which share of the beds is in
   apartments and which share of the businesses is on the main street.
@@ -269,6 +269,12 @@ plaza area graphs (visibility graph over plaza polygon), entrance edges, station
 (stairs/ramps to platforms), parking accesses.
 
 ### W11 Transit supply and parking
+
+**Phase 5 builds something simpler (ADR-041):** every generated city has a bus along its main street. `packs/cities` lists further lines for a size, each with
+the places that it passes, from 0 to 1 across the city. Each place becomes the nearest crossing. A bus takes the fastest way by car between them and stops at
+crossings, about 400 m apart. A train goes straight from place to place and stops only there. A city of 2 km gets two more buses and a train, and a town nothing more. At least
+95% of the beds are within 600 m of a stop. There are no depots, vehicle duties or generated timetables, and no parking.
+
 - **Rail:** stations at W3 sites with 2 platforms each; service pattern (e.g. every 6 min peak,
   10 min off-peak, 05:30–00:30); depot at a line end on industrial land; train consists
   (capacity ~600); blocks (vehicle duties).

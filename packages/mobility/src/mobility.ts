@@ -9,7 +9,7 @@ import { CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule
 import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, defineSchema, DetMap, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
-import { bestRide, busPosition, busSchema, createTimetable, type BusData, type Timetable } from './bus.js';
+import { bestRide, busPosition, busSchema, createTimetable, LINE, stopCount, type BusData, type Timetable } from './bus.js';
 import { createDrives, lineLength, onTheRight, trafficSchema, type Drives, type TrafficData } from './drive.js';
 import type { MobilityMessages, MobilityPorts } from './ports.js';
 import { createRoutes, pointAlong, walkingTime, type Routes } from './route.js';
@@ -207,7 +207,7 @@ export function createMobility(): DomainModule {
     const leaving = aboard.filter((t) => get(t, 'alight') === stop);
     for (const t of leaving) {
       journeys.col('alight')[t] = 0;
-      walk(t, [world.stopNode(stop)], entrances(get(t, 'facility')));
+      walk(t, [world.stopNode(LINE, stop)], entrances(get(t, 'facility')));
     }
     // Who comes at the same time as the bus takes the next one.
     const queue = withLeg(WAIT).filter((t) => get(t, 'board') === stop && get(t, 'end') < now());
@@ -292,7 +292,7 @@ export function createMobility(): DomainModule {
       journeys.col('facility')[traveller] = to;
       journeys.col('board')[traveller] = ride?.board ?? 0;
       journeys.col('alight')[traveller] = ride?.alight ?? 0;
-      if (car === undefined) walk(traveller, starts, ride ? [world.stopNode(ride.board)] : ends);
+      if (car === undefined) walk(traveller, starts, ride ? [world.stopNode(LINE, ride.board)] : ends);
       else if (car === place) getIn(traveller);
       else {
         walk(traveller, starts, entrances(car));
@@ -344,7 +344,7 @@ export function createMobility(): DomainModule {
             const next = timetable.following(today(), arg);
             scheduleStop(next.day, next.trip, 0);
           }
-          if (target + 1 < world.stopCount) scheduleStop(today(), arg, target + 1);
+          if (target + 1 < stopCount(world)) scheduleStop(today(), arg, target + 1);
           stopAt(target, arg);
         } else if (kind === EVENTS.ids.carComes) carComes(target);
         else if (legOf(target) === TO_CAR) getIn(target);
@@ -355,8 +355,8 @@ export function createMobility(): DomainModule {
     },
     init: () => {
       drives.crossings.forEach(() => crossings.alloc());
-      // Without a route there are no stops, and so no trips and no rides.
-      if (world.stopCount > 0) scheduleStop(0, 0, 0);
+      // Without a line there are no stops, and so no trips and no rides.
+      if (world.lineCount > 0) scheduleStop(0, 0, 0);
     },
     checkInvariants(ctx) {
       const problems: string[] = [];

@@ -76,14 +76,14 @@ export function buildDistrict(district: District, types: readonly FacilityTypeCa
   });
   if (issues.length > 0) return err(issues);
 
-  const parts: WorldParts = { nodes: district.nodes, edges, facilities, ...(path.length === 0 ? {} : { route: { path: [...path, path[0]!], stops } }) };
+  const parts: WorldParts = { nodes: district.nodes, edges, facilities, ...(path.length === 0 ? {} : { lines: [{ kind: 'bus', path: [...path, path[0]!], stops }] }) };
   const world = createWorld(parts);
   if (world.ok) return world;
-  // The parts have the section's layout except for the route, which is one list in the pack. The
+  // The parts have the section's layout except for the bus line, which is one list in the pack. The
   // point after its last item is the way back, so a problem there belongs to the whole route.
   return err(
     world.error.map((issue) => {
-      const inPack = issue.path.replace(/^route\.(?:path|stops)/, 'route').replace(`route[${district.route.length}]`, 'route');
+      const inPack = issue.path.replace(/^lines\[0\]\.(?:path|stops)/, 'route').replace(`route[${district.route.length}]`, 'route');
       return { path: `$.sections.district.${inPack}`, message: issue.message };
     }),
   );

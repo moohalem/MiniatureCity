@@ -77,12 +77,13 @@ describe('a generated city', () => {
   it('answers `city.map` with its measurements and buildings, and `city.now` with people at home', () => {
     const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
     const sim = start(1, OLD_TOWN);
-    const { measurements, footways, lots, facilities, route, stops } = queries['city.map'](sim, {}) as CityMap;
+    const { measurements, footways, lots, facilities, lines } = queries['city.map'](sim, {}) as CityMap;
     expect(facilities).toHaveLength(189);
     expect(facilities.at(-1)!.type).toBe('house');
     // Nine blocks with four points each, there and back. The bus ends where it began.
-    expect(route).toHaveLength(2 * 9 * 4 + 1);
-    expect(stops).toHaveLength(5);
+    expect(lines).toHaveLength(1);
+    const { kind, path, stops } = lines[0]!;
+    expect([kind, path.length, stops.length]).toEqual(['bus', 2 * 9 * 4 + 1, 5]);
     expect(stops[4]).toEqual(stops[0]);
     expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 189, beds: 1403, apartmentBeds: 848, businesses: 20, mainStreetBusinesses: 7 });
     expect(lots.map((outline) => outline.length)).toEqual(lots.map(() => 4));

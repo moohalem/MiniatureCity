@@ -255,7 +255,7 @@ Results are therefore identical with 0 or N workers.
 **Phase 4 builds something simpler (ADR-040):** traffic by events only. Each crossing lets one car through every three seconds, in the
 order of arrival, and streets have room for any number of cars. There are no lanes, signals or full car parks. Drivers take the
 fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE_4_PLAN.md` §5. §6.1 to §6.3 come with
-Phase 6, and §6.5 with Phase 5. No phase needs the full car parks of §6.4 yet.
+Phase 6, and the taxis of §6.5 when a phase needs them (ADR-041). No phase needs the full car parks of §6.4 yet.
 
 ### 6.1 Micro model (attention region)
 
@@ -322,6 +322,11 @@ idle. Event demand (concert egress) concentrates taxis via a simple rebalancing 
 ---
 
 ## 7. Public transport
+
+**Phase 5 builds something simpler (ADR-041):** a line is a way there and back with stops, for a bus or a train. The train goes straight
+from station to station above the city, without signals, platforms and depots. Every trip starts on time, buses are late because of the
+traffic of Phase 4, and people know only the timetable. A plain function finds the best way with at most one change, and whoever gets off decides again. The rules
+are in `../implementation/phase-5/PHASE_5_PLAN.md` §5. Disruptions (§7.2) come with Phase 7, and fares (§7.4) with Phase 8. No phase needs the rest of §7.5 yet.
 
 ### 7.1 Supply model
 
@@ -495,7 +500,7 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | MO-4 | Meso vs micro calibration: link travel times agree within ±10% at flows below 80% capacity; queue discharge rate within ±10% of capacity. |
 | MO-5 | A link closure on a bus route causes a detour at the same instant, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. |
 | MO-6 | Transit KPIs reported per day: on-time performance, average load, denied boardings, average wait. Default city: ≥ 85% of departures within 3 min of schedule on an undisrupted weekday. |
-| MO-7 | RAPTOR query p95 ≤ 5 ms; drive ALT query p95 ≤ 2 ms; walk query p95 ≤ 1 ms (M1 Pro, large preset). |
-| MO-8 | Results identical with 0, 1 and 4 route workers (hash test). |
+| MO-7 | Transit query p95 ≤ 5 ms; drive ALT query p95 ≤ 2 ms; walk query p95 ≤ 1 ms (M1 Pro, large preset). |
+| MO-8 | Results identical with 0, 1 and 4 route workers (hash test). *Not needed yet (ADR-041).* |
 | MO-9 | Adding a "bicycle" mode in a test fixture touches only mobility (new layer + executor + router) and data packs. |
-| MO-10 | Transit operations: every block pulls out only with an admitted crew member and an available vehicle; a missing driver or vehicle produces a logged policy decision; platform occupancy never exceeds capacity (gate queue instead); at-risk connections within one headway are rebooked automatically (scenario tests). |
+| MO-10 | Transit operations: every block pulls out only with an admitted crew member and an available vehicle; a missing driver or vehicle produces a logged policy decision; platform occupancy never exceeds capacity (gate queue instead); at-risk connections within one headway are rebooked automatically (scenario tests). *Not needed yet (ADR-041).* |

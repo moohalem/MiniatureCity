@@ -5,6 +5,9 @@ import { createWorld, type WorldView } from '@cityscape/world';
 import { expect, it } from 'vitest';
 import { createDrives } from '../src/drive.js';
 
+/** A run takes about 4 ms, and the nightly test makes 100,000 of them. */
+const TIMEOUT = Math.max(30_000, Number(process.env['FC_NUM_RUNS'] ?? '1000') * 10);
+
 const SPEEDS = { mainStreet: 50, otherStreets: 30 };
 /** A street from a crossing to another one. With `bend`, it has a point in between, so far to the side, where cars can stand. */
 interface Line {
@@ -99,4 +102,4 @@ it('gives the fastest times, and of equally fast ways the crossing with the lowe
       expect(pairs.map(([a, b]) => drives.next(a, b)).map(({ node, time }) => [node, time])).toEqual(pairs.map(([a, b]) => next(a, b)));
     }),
   );
-}, 30_000);
+}, TIMEOUT);

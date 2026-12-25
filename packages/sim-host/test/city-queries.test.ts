@@ -93,18 +93,17 @@ it('shows cars and everybody in them, and says where the car of a driver is', ()
 }, SLOW);
 
 it('`city.map` is the district of the pack', () => {
-  const { footways, facilities, route, stops } = map(createDistrict(core));
+  const { footways, facilities, lines } = map(createDistrict(core));
   const node = (id: string): { x: number; y: number } => {
     const { x, y } = district.nodes.find((n) => n.id === id)!;
     return { x, y };
   };
-  const line = (ends: readonly { x: number; y: number }[]): string => ends.map(({ x, y }) => `${x},${y}`).sort().join(' ');
-  expect(footways.map(line).sort()).toEqual(district.edges.map((e) => line(e.map(node))).sort());
+  const footway = (ends: readonly { x: number; y: number }[]): string => ends.map(({ x, y }) => `${x},${y}`).sort().join(' ');
+  expect(footways.map(footway).sort()).toEqual(district.edges.map((e) => footway(e.map(node))).sort());
   expect(facilities).toEqual(district.facilities.map(({ type, footprint }) => ({ type, footprint: footprint.map(([x, y]) => ({ x, y })) })));
   const path = district.route.map((p) => ('stop' in p ? node(p.stop) : { x: p[0], y: p[1] }));
   // The way back to the first point is not in the pack.
-  expect(route).toEqual([...path, path[0]]);
-  expect(stops).toEqual(path.filter((_, i) => 'stop' in district.route[i]!));
+  expect(lines).toEqual([{ kind: 'bus', path: [...path, path[0]], stops: path.filter((_, i) => 'stop' in district.route[i]!) }]);
 });
 
 it('`city.citizen` tells how somebody is doing: asleep, on the way and at work', () => {

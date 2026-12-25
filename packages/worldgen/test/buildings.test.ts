@@ -1,9 +1,9 @@
-/** The buildings and the bus route of generated cities (PR_5_PLAN.md of Phase 2, §2 and §4, test 1), with the pools and parks of Phase 3. */
+/** The buildings of generated cities (PR_5_PLAN.md of Phase 2, §2 and §4, test 1), with the pools and parks of Phase 3. */
 import { readFileSync } from 'node:fs';
 import { unwrap } from '@cityscape/kernel';
 import { CAPACITY_ROLES, type CapacityRole, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
-import { buildingsSchema, charactersSchema, generateCity, measureCity, sizesSchema, type FacilityTypeCapacity } from '../src/index.js';
+import { buildingsSchema, charactersSchema, generateCity, measureCity, sizesSchema, type BuildingRules, type FacilityTypeCapacity } from '../src/index.js';
 
 const sectionsOf = (pack: string): Record<string, unknown> => (JSON.parse(readFileSync(new URL(`../../../packs/${pack}/pack.json`, import.meta.url), 'utf8')) as { sections: Record<string, unknown> }).sections;
 const cities = sectionsOf('cities');
@@ -11,7 +11,8 @@ const characters = charactersSchema.parse(cities['characters']);
 const sizes = sizesSchema.parse(cities['sizes']);
 const buildings = buildingsSchema.parse(cities['buildings']);
 const types = sectionsOf('core')['facilityTypes'] as (FacilityTypeCapacity & { readonly activities: Readonly<Record<string, CapacityRole>> })[];
-const RULES = { buildings, types };
+const { speed } = sectionsOf('core')['traffic'] as Pick<BuildingRules, 'speed'>;
+const RULES = { buildings, types, speed };
 const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `${character.id} ${size.id}`, character, size })));
 
 /** The numbers of PR_5_PLAN §2 and of PHASE_3_PLAN §4.1 for 1,000 people: buildings, and the capacity of each for its main purpose. */
@@ -77,8 +78,8 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
       const counts = [...BUSINESSES, ...OTHERS, 'apartments', 'house'].map((id) => ids.filter((other) => other === id).length);
       expect(counts).toEqual(wantedCounts);
 
-      const route = new Set(upTo(world.routePointCount).map((i) => `${world.routeX(i)},${world.routeY(i)}`));
-      const isOnMain = all.map((f) => route.has(`${world.nodeX(world.entrance(f, 0))},${world.nodeY(world.entrance(f, 0))}`));
+      const mainBus = new Set(upTo(world.linePointCount(0)).map((i) => world.lineNode(0, i)));
+      const isOnMain = all.map((f) => mainBus.has(world.entrance(f, 0)));
       expect(BUSINESSES.map((id) => all.filter((f) => ids[f] === id && isOnMain[f]).length)).toEqual(onMain);
       expect(all.filter((f) => OTHERS.includes(ids[f]!) && isOnMain[f])).toEqual([]);
       // The order in which they are placed.
@@ -142,29 +143,6 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
     expect(orderOf(one)).not.toEqual(orderOf(two));
     const homes = (world: WorldView): number[] => upTo(world.facilityCount).slice(25 * (size.people / 1000)).map((f) => world.entrance(f, 0));
     expect(homes(one)).not.toEqual(homes(two));
-  });
-
-  it('are joined by a bus along the main street, which is whole', () => {
-    const [nx, ny] = character.block.map((block) => Math.floor(size.width / block + 0.5)) as [number, number];
-    const row = Math.floor(ny / 2 + 0.5);
-    const crossing = (i: number): number => row * (nx + 1) + i;
-    // From the plan: a town has 3 places with stops and a city 6.
-    const parts = size.people > 1000 ? 5 : 2;
-    const there = upTo(parts + 1).map((k) => crossing(Math.floor((k * nx) / parts + 0.5)));
-    const world = unwrap(generateCity(character, size, RULES, 1));
-    expect(upTo(world.stopCount).map((i) => world.stopNode(i))).toEqual([...there, ...there.slice(0, -1).reverse()]);
-    // Four points for each block, there and back.
-    const last = world.routePointCount - 1;
-    expect(last).toBe(8 * nx);
-    for (const i of upTo(last / 2)) {
-      expect([world.routeX(last - i), world.routeY(last - i)]).toEqual([world.routeX(i), world.routeY(i)]);
-      if (i % 4 === 0) expect([world.routeX(i), world.routeY(i)]).toEqual([world.nodeX(crossing(i / 4)), world.nodeY(crossing(i / 4))]);
-      // Each piece of the route is an edge of the network.
-      const node = upTo(world.nodeCount).find((n) => world.nodeX(n) === world.routeX(i) && world.nodeY(n) === world.routeY(i))!;
-      let joined = false;
-      world.forEachNeighbour(node, (n) => (joined ||= world.nodeX(n) === world.routeX(i + 1) && world.nodeY(n) === world.routeY(i + 1)));
-      expect(joined).toBe(true);
-    }
   });
 });
 

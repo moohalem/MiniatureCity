@@ -23,18 +23,20 @@ The district is in `packs/core/pack.json`. Changing it changes the golden hash i
 ## Generated cities
 
 ```ts
-const r = generateCity(character, size, { buildings, types }, seed); // Result<WorldView, WorldIssue[]>
+const r = generateCity(character, size, { buildings, types, speed }, seed); // Result<WorldView, WorldIssue[]>
 ```
 
 The method is in `docs/implementation/phase-2/PHASE_2_PLAN.md` §4: every city is a chessboard that is bent. The buildings and
-the bus are in `PR_5_PLAN.md` §2: a fixed number of each type for 1,000 people (since Phase 3 also a swimming pool and four parks), and a bus along the main street.
+the bus are in `PR_5_PLAN.md` §2: a fixed number of each type for 1,000 people (since Phase 3 also a swimming pool and four parks), and a bus along the main street. The other
+lines are in `docs/implementation/phase-5/PHASE_5_PLAN.md` §4.
 
 | File | Contents |
 | --- | --- |
-| `characters.ts` | The schemas of `packs/cities`: characters (pattern, block, shares), sizes (width, people) and the numbers of buildings |
+| `characters.ts` | The schemas of `packs/cities`: characters (pattern, block, shares), sizes (width, people, lines) and the numbers of buildings |
 | `board.ts` | The board, its main street and its lots, before it is bent |
 | `city.ts` | The generator of the streets (for people and for cars) and lots, and `GENERATOR_VERSION` |
-| `buildings.ts` | Which buildings there are, their lots, and the bus route |
+| `buildings.ts` | Which buildings there are, and their lots |
+| `lines.ts` | The bus along the main street, and the buses and trains that the size lists |
 | `checks.ts` | `checkStreets(world)`: crossings without a junction, streets too close to each other, sharp corners, dead ends. `checkLots(world)`: lots turned over or folded, and lots without a street at their front |
 | `measure.ts` | `measureCity(world)`: real size, length of the streets, blocks, junctions, lots and buildings |
 

@@ -1,4 +1,4 @@
-/** The bus route: its data in the `core` pack (ADR-025), its timetable, and the best ride between two places. */
+/** The bus: its data in the `core` pack (ADR-025), its timetable, and the best ride between two places. */
 import { DAY, HOUR, MINUTE, type DayKind, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
@@ -23,6 +23,9 @@ export const busSchema = z.strictObject({
 export type BusData = z.output<typeof busSchema>;
 
 const SECOND = 1000;
+/** The line that the bus drives. The others have no vehicles yet: they come with step 2 of PHASE_5_PLAN.md. */
+export const LINE = 0;
+export const stopCount = (world: WorldView): number => (world.lineCount === 0 ? 0 : world.stopCount(LINE));
 const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR + Number(hhmm.slice(3)) * MINUTE;
 
 /**
@@ -46,8 +49,8 @@ export interface Timetable {
 
 export function createTimetable(bus: BusData, world: WorldView, dayKindOf: (day: number) => DayKind): Timetable {
   const offsets = [0];
-  for (let stop = 1; stop < world.stopCount; stop++) {
-    const metres = world.stopDistance(stop) - world.stopDistance(stop - 1);
+  for (let stop = 1; stop < stopCount(world); stop++) {
+    const metres = world.stopDistance(LINE, stop) - world.stopDistance(LINE, stop - 1);
     offsets.push(offsets[stop - 1]! + (bus.dwell + Math.ceil((metres * 3.6) / bus.speed)) * SECOND);
   }
   const headway = bus.headway * MINUTE;
@@ -79,12 +82,12 @@ export function createTimetable(bus: BusData, world: WorldView, dayKindOf: (day:
 export function busPosition(world: WorldView, { offsets }: Timetable, dwell: number, since: number): Point {
   const next = offsets.findIndex((offset) => offset > since);
   const stop = (next < 0 ? offsets.length : next) - 1;
-  let metres = world.stopDistance(stop);
+  let metres = world.stopDistance(LINE, stop);
   if (next > 0) {
     const leaves = offsets[stop]! + dwell * SECOND;
-    metres += (world.stopDistance(next) - metres) * (Math.max(0, since - leaves) / (offsets[next]! - leaves));
+    metres += (world.stopDistance(LINE, next) - metres) * (Math.max(0, since - leaves) / (offsets[next]! - leaves));
   }
-  return pointOnLine(Array.from({ length: world.routePointCount }, (_, i) => ({ x: world.routeX(i), y: world.routeY(i) })), metres);
+  return pointOnLine(Array.from({ length: world.linePointCount(LINE) }, (_, i) => ({ x: world.lineX(LINE, i), y: world.lineY(LINE, i) })), metres);
 }
 
 export interface Ride {
@@ -101,9 +104,9 @@ export interface Ride {
  */
 export function bestRide(world: WorldView, routes: Routes, timetable: Timetable, starts: readonly number[], ends: readonly number[], now: number): Ride | undefined {
   const day = Math.floor(now / DAY);
-  const stops = Array.from({ length: world.stopCount }, (_, stop) => stop);
-  const toStop = stops.map((stop) => walkingTime(routes.length(starts, [world.stopNode(stop)])));
-  const fromStop = stops.map((stop) => walkingTime(routes.length([world.stopNode(stop)], ends)));
+  const stops = Array.from({ length: stopCount(world) }, (_, stop) => stop);
+  const toStop = stops.map((stop) => walkingTime(routes.length(starts, [world.stopNode(LINE, stop)])));
+  const fromStop = stops.map((stop) => walkingTime(routes.length([world.stopNode(LINE, stop)], ends)));
   let best: (Ride & { walk: number }) | undefined;
   for (const board of stops) {
     const trip = timetable.nextTrip(day, board, now + toStop[board]!);

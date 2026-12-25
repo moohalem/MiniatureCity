@@ -80,7 +80,7 @@ function city({ seed, sizePreset }: SimConfig, { character: name, generator }: N
   if (size === undefined) throw new KernelError('range', `no size '${sizePreset}' in the '${CITIES_PACK_ID}' pack`);
   const core = coreSections(packs);
   if (core === undefined) throw new KernelError('state', `a generated city needs the '${CORE_PACK_ID}' data pack`);
-  const world = generateCity(character, size, { buildings, types: core.facilityTypes }, seed);
+  const world = generateCity(character, size, { buildings, types: core.facilityTypes, speed: core.traffic.speed }, seed);
   if (!world.ok) throw new KernelError('range', `the generated city is not valid: ${world.error.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   return world.value;
 }

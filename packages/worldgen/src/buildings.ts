@@ -1,12 +1,10 @@
-/** The buildings of a generated city on their lots, and its bus route (PR_5_PLAN.md §2). */
+/** The buildings of a generated city on their lots (PR_5_PLAN.md of Phase 2, §2). */
 import { createRng, err, ok, type Result } from '@cityscape/kernel';
 import { CAPACITY_ROLES, type CapacityRole, type WorldIssue, type WorldParts } from '@cityscape/world';
 import { mainStreet, round, shuffle, type Board, type BoardLot, type Place, type Street } from './board.js';
 import type { Buildings, Character, CitySize } from './characters.js';
 import type { FacilityTypeCapacity } from './district.js';
 
-/** About how far apart the stops of the bus are, in metres. */
-const STOP_DISTANCE = 400;
 /** The types of the homes in the `core` pack. */
 export const [APARTMENTS, HOUSE] = ['apartments', 'house'];
 
@@ -100,20 +98,4 @@ function buildingOn({ outline }: BoardLot, place: Place, nodeOn: NodeOn, type: n
   // The nearest of the three points between the crossings. A half goes up, so to the east or the north.
   const quarter = Math.min(3, Math.max(1, round((east ? s - street.i : t - street.j) * 4)));
   return { type, footprint: [inside(0.15, 0.2), inside(0.85, 0.2), inside(0.85, 0.7), inside(0.15, 0.7)], entrances: [nodeOn(street, quarter)], capacity };
-}
-
-/** Along the main street from its west end to its east end, and back. */
-export function busRoute(board: Board, blockWidth: number, nodes: WorldParts['nodes'], nodeOn: NodeOn): NonNullable<WorldParts['route']> {
-  const { nx } = board;
-  const j = mainStreet(board);
-  /** The nodes of the street: each crossing, and the three points after it. */
-  const street = Array.from({ length: 4 * nx + 1 }, (_, q) => (q % 4 === 0 ? j * (nx + 1) + q / 4 : nodeOn({ i: Math.floor(q / 4), j, east: true }, q % 4)));
-  const parts = Math.max(1, round((nx * blockWidth) / STOP_DISTANCE));
-  const there = Array.from({ length: parts + 1 }, (_, k) => 4 * round((k * nx) / parts));
-  const end = street.length - 1;
-  const back = there.slice(0, -1).reverse();
-  return {
-    path: [...street, ...street.slice(0, -1).reverse()].map((n) => nodes[n]!),
-    stops: [...there.map((q) => ({ at: q, node: street[q]! })), ...back.map((q) => ({ at: 2 * end - q, node: street[q]! }))],
-  };
 }

@@ -7,7 +7,7 @@ type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 type Parts = Mutable<Required<WorldParts>>;
 
 /**
- * A 30 × 40 m block of paths with one diagonal, a home, a shop and a looping bus route:
+ * A 30 × 40 m block of paths with one diagonal, a home, a shop and a looping bus line:
  *
  *     3 ─── 2      home at entrance 0, shop at entrances 1 and 2,
  *     │   ╱ │      bus stops at nodes 1 and 3
@@ -31,10 +31,13 @@ function block(): Parts {
         capacity: { staff: 5, visitor: 20, resident: 0, student: 0 },
       },
     ],
-    route: {
-      path: [{ x: 30, y: 0 }, { x: 30, y: 40 }, { x: 0, y: 40 }, { x: 0, y: 0 }, { x: 30, y: 0 }],
-      stops: [{ at: 0, node: 1 }, { at: 2, node: 3 }],
-    },
+    lines: [
+      {
+        kind: 'bus',
+        path: [{ x: 30, y: 0 }, { x: 30, y: 40 }, { x: 0, y: 40 }, { x: 0, y: 0 }, { x: 30, y: 0 }],
+        stops: [{ at: 0, node: 1 }, { at: 2, node: 3 }],
+      },
+    ],
     lots: [],
     streets: [],
   };
@@ -74,9 +77,13 @@ describe('WorldView', () => {
     expect([world.footprintX(1, 2), world.footprintY(1, 2)]).toEqual([40, 30]);
   });
 
-  it('reads the bus route', () => {
-    expect([world.routePointCount, world.routeX(1), world.routeY(1), world.routeLength]).toEqual([5, 30, 40, 140]);
-    expect([world.stopCount, world.stopNode(1), world.stopDistance(0), world.stopDistance(1)]).toEqual([2, 3, 0, 70]);
+  it('reads the lines', () => {
+    const two = build(withTrain());
+    expect([two.lineCount, two.lineKind(0), two.lineKind(1), two.linePointCount(0), two.linePointCount(1)]).toEqual([2, 'bus', 'train', 5, 3]);
+    expect([two.lineX(0, 1), two.lineY(0, 1), two.lineNode(0, 1), two.lineX(1, 1), two.lineY(1, 1), two.lineNode(1, 1), two.lineNode(1, 2)]).toEqual([30, 40, undefined, 30, 40, 2, undefined]);
+    expect([two.stopCount(0), two.stopNode(0, 1), two.stopAt(0, 1), two.stopDistance(0, 0), two.stopDistance(0, 1)]).toEqual([2, 3, 2, 0, 70]);
+    // Each line begins at 0 metres.
+    expect([two.stopCount(1), two.stopNode(1, 2), two.stopAt(1, 1), two.stopDistance(1, 0), two.stopDistance(1, 1), two.stopDistance(1, 2)]).toEqual([3, 0, 1, 0, 50, 100]);
   });
 
   it('refuses an index out of range', () => {
@@ -92,21 +99,31 @@ describe('WorldView', () => {
       () => world.entrance(1, -1),
       () => world.footprintX(0, 3),
       () => world.footprintY(1, 0.5),
-      () => world.routeX(5),
-      () => world.stopNode(2),
-      () => world.stopDistance(NaN),
+      () => world.lineKind(1),
+      () => world.linePointCount(1),
+      () => world.lineX(0, 5),
+      () => world.lineY(1, 0),
+      () => world.lineNode(0, -1),
+      () => world.stopCount(1),
+      () => world.stopNode(0, 2),
+      () => world.stopAt(0, 0.5),
+      () => world.stopDistance(0, NaN),
     ];
     for (const read of reads) expect(read, String(read)).toThrow(KernelError);
   });
 });
 
-it('a world needs no bus route', () => {
-  const { route: _, ...parts } = block();
+it('a world needs no public transport', () => {
+  const { lines: _, ...parts } = block();
   const world = build(parts);
-  expect([world.nodeCount, world.facilityCount, world.routePointCount, world.stopCount]).toEqual([4, 2, 0, 0]);
+  expect([world.nodeCount, world.facilityCount, world.lineCount]).toEqual([4, 2, 0]);
   expect(world.computeHash()).toBe(world.hash);
   expect(world.hash).not.toBe(build(block()).hash);
 });
+
+/** The block with a second line: a train from node 0 to node 2 and back. */
+const withTrain = (): Parts =>
+  edited((p) => p.lines.push({ kind: 'train', path: [{ x: 0, y: 0, node: 0 }, { x: 30, y: 40, node: 2 }, { x: 0, y: 0 }], stops: [{ at: 0, node: 0 }, { at: 1, node: 2 }, { at: 2, node: 0 }] }));
 
 /** The block with two lots: a triangle, and a square. */
 const withLots = (): Parts =>
@@ -148,7 +165,7 @@ describe('lots', () => {
 
 /**
  * The block with streets. Three edges meet at the nodes 0, 2 and 4, so they are crossings. Streets also end at the new nodes
- * 5 and 6. The nodes 1 and 3 are on the way.
+ * 5 and 6. The nodes 1 and 3 are on the way. The bus drives 1, 2, 5, 3, 0, 1.
  */
 const withStreets = (edit: (p: Parts) => void = () => undefined): Parts =>
   edited((p) => {
@@ -162,6 +179,7 @@ const withStreets = (edit: (p: Parts) => void = () => undefined): Parts =>
       { nodes: [4, 2], main: false },
       { nodes: [6, 4], main: false },
     ];
+    p.lines[0] = { kind: 'bus', path: [1, 2, 5, 3, 0, 1].map((node) => ({ ...p.nodes[node]!, node })), stops: [{ at: 0, node: 1 }, { at: 3, node: 3 }] };
     edit(p);
   });
 
@@ -198,6 +216,47 @@ describe('streets', () => {
   });
 });
 
+describe('lines', () => {
+  it('count for the hash with their kind, their nodes and what belongs to which line', () => {
+    const edits: ((p: Parts) => void)[] = [
+      () => undefined,
+      (p) => (p.lines[1]!.kind = 'bus'),
+      (p) => (p.lines[0]!.kind = 'train'),
+      (p) => (p.lines[1]!.path[2]!.node = 0),
+      (p) => delete p.lines[1]!.path[0]!.node,
+      (p) => p.lines.reverse(),
+      (p) => p.lines.pop(),
+      (p) => (p.lines.pop(), (p.lines[0]!.kind = 'train')),
+      (p) => (p.lines.pop(), (p.lines[0]!.path[0]!.node = 1)),
+    ];
+    const hashes = edits.map((edit) => {
+      const p = withTrain();
+      edit(p);
+      return build(p).hash;
+    });
+    expect(new Set(hashes).size).toBe(hashes.length);
+  });
+
+  const refused: [rule: string, issue: string, edit: (p: Parts) => void][] = [
+    ['its nodes exist', 'lines[0].path[1].node: no pedestrian node 9', (p) => (p.lines[0]!.path[1]!.node = 9)],
+    ['its nodes are at its points', 'lines[0].path[1]: the point and the pedestrian node must be the same place', (p) => (p.lines[0]!.path[1]!.node = 4)],
+    ['it has a node at each point', 'lines[0].path[2]: a bus in a world with streets needs a pedestrian node at each point', (p) => delete p.lines[0]!.path[2]!.node],
+    ['a street joins its nodes', 'lines[0].path[2]: no street from node 2 to node 3', (p) => (p.lines[0]!.path.splice(2, 1), (p.lines[0]!.stops[1]!.at = 2))],
+    ['each line is checked', 'lines[1].stops: needs at least 2 stops', (p) => p.lines.push({ ...p.lines[0]!, stops: [] })],
+  ];
+  it.each(refused)('of a bus are refused in a world with streets unless %s', (_, issue, edit) => {
+    const r = createWorld(withStreets(edit));
+    expect(r.ok ? [] : r.error.map((i) => `${i.path}: ${i.message}`)).toContain(issue);
+  });
+
+  it('of a train need no street, but their nodes must be right', () => {
+    const train = (node: number) => createWorld(withStreets((p) => p.lines.push({ kind: 'train', path: [{ x: 0, y: 0 }, { x: 30, y: 40, node }], stops: [{ at: 0, node: 0 }, { at: 1, node: 2 }] })));
+    expect(train(2).ok).toBe(true);
+    const wrong = train(1);
+    expect(wrong.ok ? [] : wrong.error.map((i) => i.path)).toEqual(['lines[1].path[1]']);
+  });
+});
+
 describe('createWorld', () => {
   const refused: [rule: string, path: string, edit: (p: Parts) => void][] = [
     ['node coordinates are finite', 'nodes[2]', (p) => (p.nodes[2]!.x = NaN)],
@@ -218,16 +277,16 @@ describe('createWorld', () => {
     ['entrances differ', 'facilities[1].entrances[1]', (p) => (p.facilities[1]!.entrances[1] = 1)],
     ['capacities are whole numbers from 0', 'facilities[1].capacity.staff', (p) => (p.facilities[1]!.capacity.staff = 2.5)],
     ['a facility holds someone', 'facilities[0].capacity', (p) => (p.facilities[0]!.capacity = { staff: 0, visitor: 0, resident: 0, student: 0 })],
-    ['a route has 2 points', 'route.path', (p) => (p.route.path.length = 1)],
-    ['route coordinates are finite', 'route.path[3]', (p) => (p.route.path[3]!.x = NaN)],
-    ['route points in a row differ', 'route.path[5]', (p) => p.route.path.push({ x: 30, y: 0 })],
-    ['a route segment has a finite length', 'route.path[5]', (p) => p.route.path.push({ x: 1e200, y: 0 })],
-    ['every segment adds to the route distance', 'route.path[6]', (p) => p.route.path.push({ x: 1e100, y: 0 }, { x: 1e100, y: 1 })],
-    ['a route has 2 stops', 'route.stops', (p) => p.route.stops.pop()],
-    ['stops are on the route', 'route.stops[1].at', (p) => (p.route.stops[1]!.at = 5)],
-    ['stops are in route order', 'route.stops[1].at', (p) => (p.route.stops[1] = { at: 0, node: 1 })],
-    ['stop nodes exist', 'route.stops[1].node', (p) => (p.route.stops[1]!.node = 4)],
-    ['a stop is where its node is', 'route.stops[1]', (p) => (p.route.stops[1]!.node = 2)],
+    ['a line has 2 points', 'lines[0].path', (p) => (p.lines[0]!.path.length = 1)],
+    ['line coordinates are finite', 'lines[0].path[3]', (p) => (p.lines[0]!.path[3]!.x = NaN)],
+    ['line points in a row differ', 'lines[0].path[5]', (p) => p.lines[0]!.path.push({ x: 30, y: 0 })],
+    ['a line segment has a finite length', 'lines[0].path[5]', (p) => p.lines[0]!.path.push({ x: 1e200, y: 0 })],
+    ['every segment adds to the distance along the line', 'lines[0].path[6]', (p) => p.lines[0]!.path.push({ x: 1e100, y: 0 }, { x: 1e100, y: 1 })],
+    ['a line has 2 stops', 'lines[0].stops', (p) => p.lines[0]!.stops.pop()],
+    ['stops are on the line', 'lines[0].stops[1].at', (p) => (p.lines[0]!.stops[1]!.at = 5)],
+    ['stops are in the order of the line', 'lines[0].stops[1].at', (p) => (p.lines[0]!.stops[1] = { at: 0, node: 1 })],
+    ['stop nodes exist', 'lines[0].stops[1].node', (p) => (p.lines[0]!.stops[1]!.node = 4)],
+    ['a stop is where its node is', 'lines[0].stops[1]', (p) => (p.lines[0]!.stops[1]!.node = 2)],
   ];
   it.each(refused)('refuses a world unless %s', (_, path, edit) => {
     const r = createWorld(edited(edit));
@@ -236,8 +295,8 @@ describe('createWorld', () => {
   });
 
   it('reports every problem at once', () => {
-    const r = createWorld(edited((p) => (p.edges.push({ a: 1, b: 1 }), p.facilities[1]!.entrances.push(9), p.route.stops.pop())));
-    expect(r.ok ? [] : r.error.map((issue) => issue.path)).toEqual(['edges[5]', 'facilities[1].entrances[2]', 'route.stops']);
+    const r = createWorld(edited((p) => (p.edges.push({ a: 1, b: 1 }), p.facilities[1]!.entrances.push(9), p.lines[0]!.stops.pop())));
+    expect(r.ok ? [] : r.error.map((issue) => issue.path)).toEqual(['edges[5]', 'facilities[1].entrances[2]', 'lines[0].stops']);
   });
 
   it('keeps nothing of its input', () => {
@@ -247,10 +306,10 @@ describe('createWorld', () => {
     parts.edges.pop();
     parts.facilities[0]!.capacity.visitor = 9;
     parts.facilities[1]!.entrances.pop();
-    parts.route.stops[1]!.at = 1;
+    parts.lines[0]!.stops[1]!.at = 1;
     expect(world.computeHash()).toBe(world.hash);
     expect(world.hash).toBe(build(block()).hash);
-    expect([world.nodeX(0), world.capacity(0, 'visitor'), world.entranceCount(1), world.stopDistance(1)]).toEqual([0, 2, 2, 70]);
+    expect([world.nodeX(0), world.capacity(0, 'visitor'), world.entranceCount(1), world.stopDistance(0, 1)]).toEqual([0, 2, 2, 70]);
   });
 
   it('exposes no array and no writable field', () => {
@@ -263,7 +322,7 @@ describe('createWorld', () => {
       expect(member.set, name).toBeUndefined();
       const arg = name === 'forEachNeighbour' ? (...seen: unknown[]) => expect(seen.map((v) => typeof v)).toEqual(['number', 'number']) : name === 'capacity' ? 'staff' : 0;
       const value: unknown = member.get ? member.get.call(world) : (member.value as (...args: unknown[]) => unknown).call(world, 0, arg);
-      expect(typeof value, name).toBe({ forEachNeighbour: 'undefined', isMainStreet: 'boolean' }[name] ?? 'number');
+      expect(typeof value, name).toBe({ forEachNeighbour: 'undefined', isMainStreet: 'boolean', lineKind: 'string' }[name] ?? 'number');
     }
   });
 });
@@ -287,14 +346,14 @@ describe('hash', () => {
       (p) => (p.facilities[0]!.entrances[0] = 3),
       (p) => p.facilities[0]!.entrances.push(3),
       ...CAPACITY_ROLES.map((role) => (p: Parts) => void p.facilities[0]!.capacity[role]++),
-      (p) => (p.route.path[3]!.x = 1),
-      (p) => (p.route.path[3]!.y = 1),
-      (p) => p.route.path.pop(),
-      (p) => (p.route.stops[0] = { at: 1, node: 2 }),
-      (p) => p.route.stops.push({ at: 3, node: 0 }),
+      (p) => (p.lines[0]!.path[3]!.x = 1),
+      (p) => (p.lines[0]!.path[3]!.y = 1),
+      (p) => p.lines[0]!.path.pop(),
+      (p) => (p.lines[0]!.stops[0] = { at: 1, node: 2 }),
+      (p) => p.lines[0]!.stops.push({ at: 3, node: 0 }),
       // Only the node differs: node 4 is a second node at the place of node 3.
       (p) => (p.nodes.push({ x: 0, y: 40 }), p.edges.push({ a: 4, b: 0 })),
-      (p) => (p.nodes.push({ x: 0, y: 40 }), p.edges.push({ a: 4, b: 0 }), (p.route.stops[1]!.node = 4)),
+      (p) => (p.nodes.push({ x: 0, y: 40 }), p.edges.push({ a: 4, b: 0 }), (p.lines[0]!.stops[1]!.node = 4)),
     ];
     const hashes = [block(), ...edits.map(edited)].map((p) => build(p).hash);
     expect(new Set(hashes).size).toBe(hashes.length);

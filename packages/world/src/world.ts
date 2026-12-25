@@ -1,12 +1,16 @@
 /**
  * The immutable world of a city (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
- * facilities, at most one bus route, and the building lots and streets of a generated city. `createWorld` validates plain parts, copies them into private arrays
- * and hashes them; everything else reads the result through `WorldView`.
+ * facilities, the lines of public transport, and the building lots and streets of a generated city. `createWorld` validates plain parts, copies them
+ * into private arrays and hashes them; everything else reads the result through `WorldView`.
  */
 import { DetMap, err, KernelError, ok, requireRange, xxhash32, type Result } from '@cityscape/kernel';
 
 export const CAPACITY_ROLES = Object.freeze(['staff', 'visitor', 'resident', 'student'] as const);
 export type CapacityRole = (typeof CAPACITY_ROLES)[number];
+
+/** A train goes straight from one of its points to the next, above everything else. */
+const LINE_KINDS = ['bus', 'train'] as const;
+export type LineKind = (typeof LINE_KINDS)[number];
 
 interface Point {
   readonly x: number;
@@ -29,13 +33,17 @@ export interface WorldParts {
     /** People the facility holds, per role. */
     readonly capacity: Readonly<Record<CapacityRole, number>>;
   }[];
-  /** A world without a route has no bus. */
-  readonly route?: {
-    /** The line the bus drives. A looping route repeats its first point at the end. */
-    readonly path: readonly Point[];
+  /** The lines of public transport (PHASE_5_PLAN.md §4.1). */
+  readonly lines?: readonly {
+    readonly kind: LineKind;
+    /**
+     * The way there and back, bends included. A line that loops repeats its first point at the end. `node`: the pedestrian
+     * node at the same place. In a world with streets, every point of a bus line has one.
+     */
+    readonly path: readonly (Point & { readonly node?: number })[];
     /** `at`: index of the stop's point in `path`; `node`: the pedestrian node at the same place. */
     readonly stops: readonly { readonly at: number; readonly node: number }[];
-  };
+  }[];
   /** The land that can be built on. The authored district has none. */
   readonly lots?: readonly {
     /** The number of the block that the lot is part of. All lots of a block together are the block. */
@@ -58,7 +66,8 @@ export interface WorldIssue {
 }
 
 const MAX_U32 = 0xffff_ffff;
-const NO_ROUTE: NonNullable<WorldParts['route']> = { path: [], stops: [] };
+/** For a point of a line that is at no node. */
+const NO_NODE = MAX_U32;
 
 const isCount = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= MAX_U32;
 const samePlace = (p: Point, q: Point): boolean => p.x === q.x && p.y === q.y;
@@ -116,10 +125,15 @@ class WorldView {
   readonly #footprintStart: Uint32Array;
   readonly #footprintX: Float64Array;
   readonly #footprintY: Float64Array;
-  readonly #routeX: Float64Array;
-  readonly #routeY: Float64Array;
-  /** Distance along the route at each path point. */
-  readonly #routeDistance: Float64Array;
+  /** Places in `LINE_KINDS`. */
+  readonly #lineKind: Uint32Array;
+  readonly #lineStart: Uint32Array;
+  readonly #lineX: Float64Array;
+  readonly #lineY: Float64Array;
+  readonly #lineNode: Uint32Array;
+  /** Distance along the line at each of its points. */
+  readonly #lineDistance: Float64Array;
+  readonly #stopStart: Uint32Array;
   readonly #stopAt: Uint32Array;
   readonly #stopNode: Uint32Array;
   readonly #lotBlock: Uint32Array;
@@ -133,7 +147,7 @@ class WorldView {
   readonly #hash: number;
 
   /** `parts` must be valid: only `createWorld` calls this. */
-  constructor({ nodes, edges, facilities, route = NO_ROUTE, lots = [], streets = [] }: WorldParts) {
+  constructor({ nodes, edges, facilities, lines = [], lots = [], streets = [] }: WorldParts) {
     const starts = (rows: readonly (readonly unknown[])[]): Uint32Array => {
       const out = new Uint32Array(rows.length + 1);
       rows.forEach((row, r) => (out[r + 1] = (out[r] as number) + row.length));
@@ -156,12 +170,21 @@ class WorldView {
     this.#footprintX = Float64Array.from(footprints.flat(), (p) => p.x);
     this.#footprintY = Float64Array.from(footprints.flat(), (p) => p.y);
 
-    let along = 0;
-    this.#routeX = Float64Array.from(route.path, (p) => p.x);
-    this.#routeY = Float64Array.from(route.path, (p) => p.y);
-    this.#routeDistance = Float64Array.from(route.path, (p, i) => (along += distance(route.path[i - 1] ?? p, p)));
-    this.#stopAt = Uint32Array.from(route.stops, (s) => s.at);
-    this.#stopNode = Uint32Array.from(route.stops, (s) => s.node);
+    const [paths, stops] = [lines.map((line) => line.path), lines.map((line) => line.stops)];
+    this.#lineKind = Uint32Array.from(lines, (line) => LINE_KINDS.indexOf(line.kind));
+    this.#lineStart = starts(paths);
+    this.#lineX = Float64Array.from(paths.flat(), (p) => p.x);
+    this.#lineY = Float64Array.from(paths.flat(), (p) => p.y);
+    this.#lineNode = Uint32Array.from(paths.flat(), (p) => p.node ?? NO_NODE);
+    this.#lineDistance = Float64Array.from(
+      paths.flatMap((path) => {
+        let along = 0;
+        return path.map((p, i) => (along += distance(path[i - 1] ?? p, p)));
+      }),
+    );
+    this.#stopStart = starts(stops);
+    this.#stopAt = Uint32Array.from(stops.flat(), (s) => s.at);
+    this.#stopNode = Uint32Array.from(stops.flat(), (s) => s.node);
 
     const outlines = lots.map((lot) => lot.outline);
     this.#lotBlock = Uint32Array.from(lots, (lot) => lot.block);
@@ -169,10 +192,10 @@ class WorldView {
     this.#lotX = Float64Array.from(outlines.flat(), (p) => p.x);
     this.#lotY = Float64Array.from(outlines.flat(), (p) => p.y);
 
-    const lines = streets.map((street) => street.nodes);
+    const streetNodes = streets.map((street) => street.nodes);
     this.#streetMain = Uint32Array.from(streets, (street) => Number(street.main));
-    this.#streetStart = starts(lines);
-    this.#streetNode = Uint32Array.from(lines.flat());
+    this.#streetStart = starts(streetNodes);
+    this.#streetNode = Uint32Array.from(streetNodes.flat());
 
     this.#hash = this.computeHash();
   }
@@ -222,31 +245,43 @@ class WorldView {
     return this.#inRow(this.#footprintY, this.#footprintStart, facility, i, 'footprint point');
   }
 
-  /** 0 without a route. */
-  get routePointCount(): number {
-    return this.#routeX.length;
+  /** 0 without public transport. */
+  get lineCount(): number {
+    return this.#lineKind.length;
   }
-  routeX(point: number): number {
-    return at(this.#routeX, point, 'route point');
+  lineKind(line: number): LineKind {
+    return LINE_KINDS[at(this.#lineKind, line, 'line')] as LineKind;
   }
-  routeY(point: number): number {
-    return at(this.#routeY, point, 'route point');
+  linePointCount(line: number): number {
+    at(this.#lineKind, line, 'line');
+    return (this.#lineStart[line + 1] as number) - (this.#lineStart[line] as number);
   }
-  /** Throws without a route. */
-  get routeLength(): number {
-    return at(this.#routeDistance, this.#routeDistance.length - 1, 'route point');
+  lineX(line: number, i: number): number {
+    return at(this.#lineX, this.#linePoint(line, i), 'line point');
   }
-  /** 0 without a route. */
-  get stopCount(): number {
-    return this.#stopAt.length;
+  lineY(line: number, i: number): number {
+    return at(this.#lineY, this.#linePoint(line, i), 'line point');
+  }
+  /** The pedestrian node at this point, if there is one. */
+  lineNode(line: number, i: number): number | undefined {
+    const node = at(this.#lineNode, this.#linePoint(line, i), 'line point');
+    return node === NO_NODE ? undefined : node;
+  }
+  stopCount(line: number): number {
+    at(this.#lineKind, line, 'line');
+    return (this.#stopStart[line + 1] as number) - (this.#stopStart[line] as number);
+  }
+  /** The place of the stop among the points of the line. */
+  stopAt(line: number, stop: number): number {
+    return at(this.#stopAt, this.#stop(line, stop), 'stop');
   }
   /** The pedestrian node where passengers wait. */
-  stopNode(stop: number): number {
-    return at(this.#stopNode, stop, 'stop');
+  stopNode(line: number, stop: number): number {
+    return at(this.#stopNode, this.#stop(line, stop), 'stop');
   }
-  /** Distance from the start of the route to the stop, in metres. */
-  stopDistance(stop: number): number {
-    return this.#routeDistance[at(this.#stopAt, stop, 'stop')] as number;
+  /** Distance from the start of the line to the stop, in metres. */
+  stopDistance(line: number, stop: number): number {
+    return at(this.#lineDistance, this.#linePoint(line, this.stopAt(line, stop)), 'line point');
   }
 
   /** 0 without lots. */
@@ -294,12 +329,27 @@ class WorldView {
     const arrays = [
       this.#nodeX, this.#nodeY, this.#neighbourStart, this.#neighbour, this.#edgeLength,
       this.#type, this.#capacity, this.#entranceStart, this.#entrance, this.#footprintStart, this.#footprintX, this.#footprintY,
-      this.#routeX, this.#routeY, this.#routeDistance, this.#stopAt, this.#stopNode,
-      // Left out of a world without them, so that the district keeps the hash that it had before there were any.
+      this.#lineX, this.#lineY, this.#lineDistance, this.#stopAt, this.#stopNode,
+      // Left out of a world without them, so that the district keeps the hash that it had before there were any. It has one line, a bus without nodes.
+      ...(this.#hasPlainBus() ? [] : [this.#lineKind, this.#lineStart, this.#lineNode, this.#stopStart]),
       ...(this.lotCount === 0 ? [] : [this.#lotBlock, this.#lotStart, this.#lotX, this.#lotY]),
       ...(this.streetCount === 0 ? [] : [this.#streetMain, this.#streetStart, this.#streetNode]),
     ];
     return arrays.reduce((h, a) => xxhash32(new Uint8Array(a.buffer), h), 0);
+  }
+
+  /** At most one line, a bus whose points have no nodes. */
+  #hasPlainBus(): boolean {
+    return this.lineCount === 0 || (this.lineCount === 1 && this.lineKind(0) === 'bus' && this.#lineNode.every((node) => node === NO_NODE));
+  }
+
+  #linePoint(line: number, i: number): number {
+    if (!(i >= 0 && i < this.linePointCount(line))) throw new KernelError('range', `no point ${i} in line ${line}`);
+    return (this.#lineStart[line] as number) + i;
+  }
+  #stop(line: number, stop: number): number {
+    if (!(stop >= 0 && stop < this.stopCount(line))) throw new KernelError('range', `no stop ${stop} in line ${line}`);
+    return (this.#stopStart[line] as number) + stop;
   }
 
   #lotPoint(lot: number, i: number): number {
@@ -325,7 +375,7 @@ export function createWorld(parts: WorldParts): Result<WorldView, readonly World
   return issues.length > 0 ? err(issues) : ok(new WorldView(parts));
 }
 
-function validate({ nodes, edges, facilities, route, lots = [], streets = [] }: WorldParts): WorldIssue[] {
+function validate({ nodes, edges, facilities, lines = [], lots = [], streets = [] }: WorldParts): WorldIssue[] {
   const issues: WorldIssue[] = [];
   const check = (condition: boolean, path: string, message: string): boolean => {
     if (!condition) issues.push({ path, message });
@@ -369,7 +419,7 @@ function validate({ nodes, edges, facilities, route, lots = [], streets = [] }: 
     if (rolesOk) check(CAPACITY_ROLES.some((role) => f.capacity[role] > 0), `${path}.capacity`, 'needs room for at least 1 person');
   });
 
-  if (route !== undefined) checkRoute(route);
+  lines.forEach((line, i) => checkLine(line, `lines[${i}]`));
   lots.forEach(({ block, outline }, i) => {
     check(isCount(block), `lots[${i}].block`, 'must be a whole number from 0');
     checkOutline(outline, `lots[${i}].outline`);
@@ -403,27 +453,37 @@ function validate({ nodes, edges, facilities, route, lots = [], streets = [] }: 
     edges.forEach(({ a, b }, i) => check(used.has(pair(a, b)), `edges[${i}]`, 'is not part of a street'));
   }
 
-  function checkRoute(route: NonNullable<WorldParts['route']>): void {
-    const pathOk = checkPoints(route.path, 'route.path');
-    check(route.path.length >= 2, 'route.path', 'needs at least 2 points');
+  function checkLine({ kind, path: points, stops }: NonNullable<WorldParts['lines']>[number], line: string): void {
+    const pathOk = checkPoints(points, `${line}.path`);
+    check(points.length >= 2, `${line}.path`, 'needs at least 2 points');
     let along = 0;
-    route.path.forEach((p, i) => {
-      const before = route.path[i - 1];
+    points.forEach((p, i) => {
+      const before = points[i - 1];
       if (!pathOk || before === undefined) return;
       // Refuses a repeated point, and a distance too large for a number.
       const next = along + distance(before, p);
-      if (check(next > along && Number.isFinite(next), `route.path[${i}]`, 'must be a finite distance further along the route')) along = next;
+      if (check(next > along && Number.isFinite(next), `${line}.path[${i}]`, 'must be a finite distance further along the line')) along = next;
     });
-    check(route.stops.length >= 2, 'route.stops', 'needs at least 2 stops');
-    route.stops.forEach(({ at: index, node }, i) => {
-      const path = `route.stops[${i}]`;
-      const point = route.path[index];
+    points.forEach(({ node, ...p }, i) => {
+      const path = `${line}.path[${i}]`;
+      const onStreets = kind === 'bus' && streets.length > 0;
+      if (node === undefined) check(!onStreets, path, 'a bus in a world with streets needs a pedestrian node at each point');
+      else if (checkNode(node, `${path}.node`) && nodesOk && pathOk && check(samePlace(p, nodes[node]!), path, 'the point and the pedestrian node must be the same place') && onStreets) {
+        const before = points[i - 1]?.node;
+        // Streets cover all edges, so each edge is part of one.
+        if (before !== undefined) check(seen.has(pair(before, node)), path, `no street from node ${before} to node ${node}`);
+      }
+    });
+    check(stops.length >= 2, `${line}.stops`, 'needs at least 2 stops');
+    stops.forEach(({ at: index, node }, i) => {
+      const path = `${line}.stops[${i}]`;
+      const point = points[index];
       const place = nodes[node];
-      const indexOk = check(point !== undefined, `${path}.at`, `no route point ${index}`);
-      const before = route.stops[i - 1];
+      const indexOk = check(point !== undefined, `${path}.at`, `no line point ${index}`);
+      const before = stops[i - 1];
       if (indexOk && before !== undefined) check(index > before.at, `${path}.at`, 'must come after the stop before it');
       if (checkNode(node, `${path}.node`) && nodesOk && pathOk && point !== undefined && place !== undefined) {
-        check(samePlace(point, place), path, 'the route point and the pedestrian node must be the same place');
+        check(samePlace(point, place), path, 'the line point and the pedestrian node must be the same place');
       }
     });
   }

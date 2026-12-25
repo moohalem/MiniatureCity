@@ -21,7 +21,7 @@ a new ADR that references it.
 | 012 | Citizen AI: agenda + utility + hierarchical FSM (no BT, no GOAP) | Proposed |
 | 013 | Fidelity tiers with conservation; fidelity policy as logged input | Proposed; in Phase 4, ADR-040 applies |
 | 014 | Unified multimodal mobility: one Journey/Leg model, one owner | Proposed |
-| 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed; in Phase 4, ADR-040 applies |
+| 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed; ADR-040 applies to cars, and ADR-041 to public transport |
 | 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed; in Phase 4, ADR-040 applies |
 | 017 | Facility capability model | Proposed; until Phase 3, facility types are data (Phase 1 amendment, ADR-039) |
 | 018 | City events as entities that act through impositions | Proposed |
@@ -47,6 +47,7 @@ a new ADR that references it.
 | 038 | Generated cities: a bent chessboard, identified by the config | Accepted (2026-12-25). Pavements come in Phase 6 instead of Phase 4 (ADR-040) |
 | 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
 | 040 | Traffic by events only: simple crossings, and one car with one driver for a household | Accepted (2026-12-25) |
+| 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25) |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -515,8 +516,8 @@ a map of the whole city, on which a car is a dot.
 - **S2, simple crossings:** each one lets one car through every three seconds, in the order of arrival. A line of cars can
   get longer than its street and does not block the crossing behind it.
 - **S3, people walk along the middle of the street,** as before, and do not wait for cars, nor cars for them.
-- **S4, the bus has its own lane** and is never late, until Phase 5.
-- **S5, there is room for every car at every building.** Taxis come in Phase 5.
+- **S4, the bus has its own lane** and is never late, until Phase 5 (ADR-041).
+- **S5, there is room for every car at every building.** Taxis wait for a phase that needs them (ADR-041).
 - **S6, a household has one car or none, and always the same driver.** Others of the family ride along. Driving costs nothing until
   Phase 8. Drivers work anywhere in the city.
 - **S7, drivers take the fastest way for empty streets** and do not know about jams. The times between crossings are
@@ -528,3 +529,28 @@ block each other, with drivers who avoid them (a city can then block itself comp
 **Consequences.** Phase 6 grows from L to XL: before it can show cars close up, streets need their real room and crossings their
 lights, and the jams will change with that. Only then is it known how many close-up cars the M1 Pro can calculate. Saves from
 Phase 3 no longer load.
+
+## ADR-041 Public transport: a train is one more line, and people know the timetable
+
+**Status.** Accepted by the owner on 2026-12-25 (#73). Built in Phase 5. For public transport, it replaces what ADR-015 says about
+RAPTOR and real-time adjustments. Changes to these points come back to the owner.
+
+**Context.** The documents describe rail with signals, depots and crews, RAPTOR with the real delays, and taxis. A city of
+10,000 people is 2 km wide and has four lines. In a trial, 4 to 6% of all ways and 14 to 20% of the ways to work were by line.
+
+**Decision.** The details are in [PHASE_5_PLAN.md](../implementation/phase-5/PHASE_5_PLAN.md) §2.1, §4, §5 and §10.
+1. **Three bus lines and a small train in a city of 2 km.** Towns keep one bus. Criterion 6 of the plan replaces the goal of 20 to 35% of
+   all ways (A5-3).
+2. **The train is a line like a bus,** on a straight track above the city between its three stations, without signals and depots. It is never late.
+3. **No taxis,** until a phase needs them.
+4. **Everybody in a generated city can work anywhere in it.** Without that, nobody needs a bus.
+5. **People know the timetable, and not how late a bus is.** At most one change is planned at a time, by a plain function that tries
+   all lines. Whoever gets off decides again. Buses stand in the traffic of ADR-040 and are late.
+6. **Broken buses come in Phase 7,** with the other events, and tickets in Phase 8. The checks for several route workers (MO-8), and for
+   drivers and depots (MO-10), end until a phase needs them.
+7. **Saves from Phase 4 no longer load.**
+
+**Alternatives.** Only buses; a second town far away, with a train that people really need; a track above the streets, which would turn
+sharply about 16 times in a garden suburb; a few taxis, for about 15 rides a day.
+
+**Consequences.** The train is mostly empty in a city of this size. RAPTOR can come back when a city has many more lines.

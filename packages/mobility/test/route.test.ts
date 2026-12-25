@@ -12,7 +12,7 @@ const graph = (nodes: [number, number][], edges: [number, number][]): WorldView 
       nodes: nodes.map(([x, y]) => ({ x, y })),
       edges: edges.map(([a, b]) => ({ a, b })),
       facilities: [],
-      route: { path: [nodes[0]!, nodes[1]!, nodes[0]!].map(([x, y]) => ({ x, y })), stops: [{ at: 0, node: 0 }, { at: 1, node: 1 }] },
+      lines: [{ kind: 'bus', path: [nodes[0]!, nodes[1]!, nodes[0]!].map(([x, y]) => ({ x, y })), stops: [{ at: 0, node: 0 }, { at: 1, node: 1 }] }],
     }),
   );
 
