@@ -10,7 +10,7 @@ in the city and are taken to school by a parent. Friends meet, families go out t
 some days are holidays.
 
 **How sure is this?** I built a throwaway version of the whole phase before writing, on the code of Phase 2 step 5. In it, 10,000
-people lived for a week in each of the three cities, and 1,000 people for 56 days in a town. Numbers marked *trial* come from there, measured
+people lived for a week in each of the three cities, and 1,000 people for 112 days in a town of each character. Numbers marked *trial* come from there, measured
 in the cloud container. None of that code is used.
 
 | What a phase plan must have | Where |
@@ -58,7 +58,7 @@ S1 and S2 change decisions that are written down, so the owner decides on them (
 
 | # | The documents say | This plan | Why it is enough |
 | --- | --- | --- | --- |
-| S1 | Shared plans have invitations and answers as messages, a smallest number of people, meeting points, bookings, and rules for each kind in a registry (ADR-028, `CITIZEN_SYSTEM.md` §12) | Three fixed kinds: the way to school, a family outing, and friends who meet. Who comes is settled at once, when the plan is made at 03:00 | Everybody involved belongs to the same domain, so there is nobody to send a message to. *Trial: about 10,300 outings a week in each city, 87% of them with company* |
+| S1 | Shared plans have invitations and answers as messages, a smallest number of people, meeting points, bookings, and rules for each kind in a registry (ADR-028, `CITIZEN_SYSTEM.md` §12) | Three fixed kinds: the way to school, a family outing, and friends who meet. Who comes is settled at once, when the plan is made at 03:00 | Everybody involved belongs to the same domain, so there is nobody to send a message to. *Trial: about 10,200 outings a week in each city, 86% of them with company* |
 | S2 | Every ability of a building is a module of code (ADR-017). An `environment` domain has the calendar | Buildings stay data, as in Phase 1. Opening with staff and queues are the same for all types. The calendar is a list of days in the data pack | No building of this phase behaves in its own way. The calendar has no state |
 | S3 | Friendships grow and fade | Who is friends with whom follows from the city and never changes, so it is not saved | Nothing uses a change yet |
 | S4 | A curve of time and place for each need, seven needs, preferences | Hunger stays the only need. Free time is a chance for each day | The owner left the other needs out in Phase 1 (ADR-034) |
@@ -96,7 +96,7 @@ the scope of 3.0, but have no phase. That is for the roadmap, not for this plan.
 | `facilityTypes` | `park` (60 visitors, always open, no staff) and `swimming-pool` (60 visitors, 4 staff, open from 09:00 to 21:00 every day). They are added at the end, so the numbers of the others stay |
 | `dayTemplates.work` | A list of shifts for each type instead of one: `[{"days": "weekday", "hours": ["07:15", "14:15"]}, …]` |
 | `activities` | Any name is allowed. The ones with their own rules must be there (sleep, relax, eat, work, study, shop, walk, and `queue`). |
-| `economy` | A price for `swim` (600), a wage for `swimming-pool` (14,000 a week, as in a grocery), and a `reserve` of 20,000 instead of 10,000 (§5.5). A park costs nothing. A wage belongs to the job, so somebody who works only on days off gets the same for a week |
+| `economy` | A price for `swim` (600), a wage for `swimming-pool` (14,000 a week, as in a grocery), and a `reserve` of 25,000 instead of 10,000 (§5.5). A park costs nothing. A wage belongs to the job, so somebody who works only on days off gets the same for a week |
 | `leisure` (new) | What people do in their free time, the chance for each kind of day, the times and the length (§5.4) |
 | `needs`, `activities` | Sleeping makes people hungry half as fast (−8 instead of −15) |
 
@@ -173,11 +173,11 @@ The Builder can build from these rules. Where one turns out to be wrong, the sma
 
 - People choose among the 12 places that are nearest to where they belong now (home, work or school), by walking time. The list for
   each building is remembered, not saved.
-- People go out to eat or shop only if there is time for the way there, 30 minutes, and the way home before the next thing they have
+- People go out to eat or shop only if there is time for the way there, 45 minutes (15 in a queue and 30 inside), and the way home before the next thing they have
   to do. *Trial: without this rule, 8% of the children came late to school, because a parent went shopping first.*
 - If a place is full on arrival, people wait in front of it, first come, first served, for 15 minutes at most. Then they choose
   again, without this place. *Trial: today, for every ten people who get a meal, five or six
-  arrivals at a full café are turned away. With the queue, 89 to 94% of those who wait get in. Half of them wait less than 9 minutes.*
+  arrivals at a full café are turned away. With the queue, 88 to 95% of those who wait get in. Half of them wait less than 8 minutes.*
 
 ### 5.3 Children
 
@@ -190,11 +190,11 @@ The Builder can build from these rules. Where one turns out to be wrong, the sma
 - Children never leave a building without a grown-up of their family. They eat at home, at school, and in a café if the family goes there together.
 - **A small child is never alone at home.** Only a parent counts as company. So:
   - A parent does not go out if the child would be alone at home, not even if the food is used up. A parent who is out then goes straight home.
-  - They go out only if they are back before the other parent has to leave for work.
+  - They go out only if they are back before the other parent has to leave for work. This counts the time as in §5.2, with the queue.
   - They plan nothing with friends for a time when the other parent works.
 
-  *Trial: looked at every five minutes, no child was ever alone at home, in the three cities, in nine towns (seeds 2 to 4), and in a town
-  for 56 days. Nobody went hungry because of it.*
+  *Trial: looked at every five minutes, no child was ever alone at home, in the three cities, in nine towns (seeds 2 to 4), and in
+  three towns for 112 days. Nobody went hungry because of it.*
 
 ### 5.4 Free time and shared plans
 
@@ -219,12 +219,15 @@ People plan one after the other, in the order of their events at 03:00. The firs
 5. **Friends** go on their own and meet there.
 6. A plan is dropped if the person cannot set off within 30 minutes after the start. The others still go. An outing counts only until it ends: whoever arrives later
    goes home.
+7. **Nobody sets off hungry:** 45 minutes before they leave for the park or for swimming, people with a hunger level of 50% or less eat at home, if
+   there is food. *Trial: without this, up to 87 people were below 10% at 21:00. Nearly all of them came from the pool or the park, and had left
+   just before they would have eaten.*
 
 **Friends** are always mutual. The people of one workplace or one school stand in a circle, in the order of their numbers, and so do the retired people
 of one neighbourhood (a square of 400 m). Children are left out. Everybody's friends are the two before and the two after them, except people of
 their own family. So everybody has up to four.
 
-*Trial, a week with 10,000 people: about 10,300 outings. A third are with the family, half with friends, and 13% alone. Up to 2% end at a place that is
+*Trial, a week with 10,000 people: about 10,200 outings. A third are with the family, half with friends, and 14% alone. Up to 2% end at a place that is
 full. Because of the rule for parents, some people go alone whose friends stay with their children.*
 
 ### 5.5 Money
@@ -232,9 +235,10 @@ full. Because of the rule for parents, some people go alone whose friends stay w
 - A park is free. Swimming costs 600 and eating in a café 1,400 for each person, children included. Each household pays for its own people when they go in.
 - An outing is planned only if the household can pay for its people from what it has above its reserve. If that is enough for one person but not for the
   family, the person asks friends. A friend who cannot pay does not come. If the money is gone on arrival, it is as if the place is full.
-- **The reserve doubles to 20,000**, about three times shopping. *Trial, a town for 56 days: with 10,000, a few families with two low wages spent
-  so much in cafés that they had no money for food, for some days. Phase 2 has this too, more rarely. With 20,000, everybody ate at least
-  twice on every day, and after 112 days the poorest household still had 10,600.*
+- **The reserve grows from 10,000 to 25,000.** A family of four buys food up to four times a week, for 24,000. So what is left when they stop
+  going to cafés lasts until the next wages. *Trial, a town of each character for 112 days: everybody ate at least twice on every day, and the
+  poorest household still had 14,400 at the end. With 20,000, the Reviewer still found days without a meal before payday.* Phase 2 has them too: from
+  the third week on, 309 to 438 such days of one person in a town of 1,000 in 56 days.
 
 ### 5.6 The page
 
@@ -265,16 +269,17 @@ belongs to this phase. None gets weaker.
 | 10,000 people | Limit | *Trial, container* |
 | --- | --- | --- |
 | Creating the run | 10 s | 0.9 s |
-| **Tighter (G2):** one day, on average over the week | 10 s instead of 30 s | 3.0 to 3.3 s. Today's city, with the changes of Phase 2 step 6: 8 to 9 s |
+| **Tighter (G2):** one day, on average over the week | 10 s instead of 30 s | 2.6 to 3.3 s. Today's city, with the changes of Phase 2 step 6: 8 to 9 s |
 | Saving / loading | 1 s / 2 s | not tried |
 | Memory after a week | 250 MB | 67 MB |
 | Safari at 600× | at least 570× | not tried |
 | **New (G2):** one person, in all tables with a row for each person | 0.8 KB | about 0.2 KB, calculated |
-| **New (G2, CS-6):** one wake-up of a person with its decision, 95% of all | 0.04 ms | 0.055 ms. Phase 2 without S5: 0.12 to 0.14 ms |
-| **New (G2, CS-6):** planning the day at 03:00, 95% of all | 0.05 ms | 0.07 ms |
+| **New (G2, CS-6):** one wake-up of a person with its decision, 95% of all | 0.04 ms | 0.053 ms. Phase 2 without S5: 0.12 to 0.14 ms |
+| **New (G2, CS-6):** planning the day at 03:00, 95% of all | 0.05 ms | 0.054 to 0.066 ms |
 
-**How the times are measured.** Each city runs in a fresh process, as on the page, where each city gets a new worker. After several runs in the same
-process everything takes two to three times as long, for a reason that Phase 1 and Phase 2 did not find. The times for a wake-up and for planning come from all wake-ups
+**How the times are measured.** Each city runs in a fresh process, as on the page, where each city gets a new worker. This differs from Phase 2: its benchmark
+runs the cities one after the other in one process, with `--expose-gc`, and compares the limits with that. There, everything takes two to three
+times as long, and nobody knows why. A long run in one process does not get slower. The times for a wake-up and for planning come from all wake-ups
 of the week. A wake-up is more than the decision that CS-6 means, so this is the stricter reading.
 
 **The last two are not safe yet.** The container is slower than the M1 Pro, and the trial still looks at all buildings on every arrival, which `offers`
@@ -312,7 +317,7 @@ happens to anybody, and small children are always looked after); nothing that no
 | 6 | Nobody waits longer than 15 minutes in a queue, and nobody is overtaken | |
 | 7 | Everybody who set off for a shared plan is there, was sent home because it was full or closed, or came too late. A family is always together on the way | CS-9 |
 | 8 | A test adds a sauna only with data, and people go there | A3-3, CS-8 |
-| 9 | At every full hour, at most 1.5% of all people are awake with a hunger level below 10%. *Trial: 0.9% at most, at 21:00, when the evening shifts end. At 08:00, at most 41 people in the whole week, against up to 76 on one Monday in Phase 2* | |
+| 9 | At every full hour, at most 1% of all people are awake with a hunger level below 10%. *Trial: 0.12% at most, in the morning* | |
 | 10 | The limits of §7 | A3-1, CS-6 |
 | 11 | The same choice gives the same state in Node and Chromium, and after saving and loading in the middle of a way to school, a queue and an outing | |
 | 12 | A town lives for 56 days, and everybody eats at least twice on every day | |
