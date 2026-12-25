@@ -31,6 +31,10 @@ Things to know:
 - **`decide` is the only place** that says what comes next. It either starts an activity that lasts, or a journey.
 - **At most one outing a day,** planned at 03:00 with the plan of the day. The row of `outing` counts only while `out` is not 0.
   Somebody who cannot set off in time, is not let in or cannot pay stays without one that day.
+- **Shared outings:** whoever plans one is the `host`, and all who come have a row in `outing` with the same host. Somebody who has a
+  plan already makes none. Friends (`friendsOf`) are neighbours in a circle of one workplace, school or square of 400 m, and are not saved.
+- **A family goes out as a whole:** `partyAt` says who is here for the same outing. The first of them who decides takes all along,
+  and `arriveTogether` lets everybody in, or all go home. They do not wait in the queue. Small children need a parent among them.
 - **A new activity for free time is only data:** `activities`, `leisure`, and a facility type that offers it, with its price.
   The numbers of the activities follow their order in the pack.
 - **People choose among the 12 nearest places** of where they belong now, on foot. They go out to eat or shop only if they are
@@ -49,4 +53,4 @@ Things to know:
 - **Stored elsewhere:** jobs and money in `economy`, and who is inside a building in `facilities`.
 
 The tests with the real host are in `packages/sim-host/test`, in `citizens.test.ts`, `daily-life.test.ts`,
-`living-day.test.ts` and `free-time.test.ts`, because a domain may not import `sim-host`.
+`living-day.test.ts`, `free-time.test.ts`, `children.test.ts` and `outings.test.ts`, because a domain may not import `sim-host`.

@@ -17,6 +17,11 @@ export type CitizenState = {
   readonly household: number;
   /** Meals that the household has in store. */
   readonly portions: number;
+  /** The others of the household, and the friends. */
+  readonly family: readonly number[];
+  readonly friends: readonly number[];
+  /** The outing that they have planned for today, until it is over. `with` is who else comes. Times are in ms since the start of the run. */
+  readonly outing?: { readonly activity: Activity; readonly place: number; readonly start: number; readonly end: number; readonly with: readonly number[] };
 };
 
 export type CitizensPorts = {
@@ -24,6 +29,8 @@ export type CitizensPorts = {
     /** Citizens are the row indexes below this. */
     count(): number;
     describe(citizen: number): CitizenState;
+    /** Is it a small child? */
+    isChild(citizen: number): boolean;
   };
   request: Record<never, never>;
 };

@@ -17,7 +17,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, see
   unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number }; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number; low: number }; leisure: Record<string, unknown>; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -191,8 +191,8 @@ export function createCity(pack: CorePack, play: Parameters<typeof build>[1] = (
   return { ...city, sim: city.sim as Simulation };
 }
 
-export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted(), more: SimulationOptions = {}): Promise<City> {
-  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack), modules, { ...opts, ...more })));
+export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Parameters<typeof build>[1], domains = scripted(), more: SimulationOptions = {}, startDayOfWeek = 0): Promise<City> {
+  const city = build(pack, play, domains, async (modules, opts) => unwrap(await restoreSimulation(bytes, pinned(pack, startDayOfWeek), modules, { ...opts, ...more })));
   return { ...city, sim: await city.sim };
 }
 
@@ -209,4 +209,5 @@ export function createDistrict(pack: CorePack, more: SimulationOptions = {}, sta
   const city = build(pack, nobodyLeft, createCityModules(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek, seed), modules, { ...opts, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
-export const restoreDistrict = (bytes: Uint8Array, pack: CorePack, more: SimulationOptions = {}): Promise<City> => restoreCity(bytes, pack, nobodyLeft, createCityModules(), more);
+export const restoreDistrict = (bytes: Uint8Array, pack: CorePack, more: SimulationOptions = {}, startDayOfWeek = 0): Promise<City> =>
+  restoreCity(bytes, pack, nobodyLeft, createCityModules(), more, startDayOfWeek);

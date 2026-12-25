@@ -41,9 +41,9 @@ export const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR
 
 /**
  * Which random number of the day `random` returns. The numbers are part of the random key: never reuse one.
- * The four of an outing are whether, when, what for and where. `escort` is how early a parent brings the children to school. `place` is the first of 48, one for each half hour, for choosing a place.
+ * The four of an outing are whether, when, what for and where. `escort` is how early a parent brings the children to school. `company` is whether the family comes, and `friend` is the first of four, one for each friend who is asked. `place` is the first of 48, one for each half hour, for choosing a place.
  */
-export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, place: 16 });
+export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, company: 8, friend: 9, place: 16 });
 
 /** Times in ms since the start of the run. */
 export interface DayPlan {
