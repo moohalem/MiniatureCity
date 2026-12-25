@@ -1,5 +1,5 @@
 /**
- * G0, G1s, A2 and G2 gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1; A2-5 of the roadmap; PHASE_3_PLAN §7). They are evaluated on every run
+ * G0, G1s, A2, G2 and G3 gates [T] (PERFORMANCE §12, PHASE_0_PLAN §7.1, P0-8, A0-2; PHASE_1_COMPLETION PF1; A2-5 of the roadmap; PHASE_3_PLAN §7; PHASE_4_PLAN §7). They are evaluated on every run
  * for information but decide pass/fail only on the reference machine (`reference-m1pro`).
  */
 import type { BenchResult } from './harness.js';
@@ -34,6 +34,7 @@ export const GATES: readonly Gate[] = [
       { id: 'G2-person', ...city, metric: 'derived.perPerson', limit: 0.8, unit: 'KB', source: 'G2: one person in the tables ≤ 0.8 KB' },
       { id: 'G2-wakeUp', ...city, metric: 'timings.wakeUpP95.median', limit: 0.04, source: 'G2, CS-6: 95% of all wake-ups of a person ≤ 0.04 ms' },
       { id: 'G2-plan', ...city, metric: 'timings.planP95.median', limit: 0.05, source: 'G2, CS-6: 95% of all plans of a day ≤ 0.05 ms' },
+      { id: 'G3-drive', ...city, metric: 'timings.driveP95.median', limit: 2, source: 'G3, MO-7: 95% of all questions for a drive ≤ 2 ms' },
     ];
   }),
 ];

@@ -1,5 +1,5 @@
 /**
- * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with cars since Phase 4: seven days from Monday, with the holiday on Thursday, and 10,000 people
+ * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with the cars of Phase 4 (criteria 1 to 7 of its plan): seven days from Monday, with the holiday on Thursday, and 10,000 people
  * in each of the three cities. It looks every minute.
  *
  * The invariants run every hour. They say that everybody is in exactly one place, that no place holds more people than it can, that a child
@@ -8,19 +8,23 @@
 import { ACTIVITIES } from '@cityscape/citizens';
 import type { EconomyPorts } from '@cityscape/economy';
 import type { MobilityPorts } from '@cityscape/mobility';
-import { DAY, MINUTE, simTime } from '@cityscape/kernel';
+import { DAY, HOUR, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
+import { createSimulation, restoreSimulation } from '../src/index.js';
+import { mobilityOf, startWithCrossings, upTo, watchCars } from './cars-support.js';
 import { kindOfDay, loadCore, openMinutes } from './city-support.js';
 import { msOfDay } from './people-support.js';
-import { cells, citizensOf, facilitiesOf, SLOW, start } from './town-support.js';
+import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW } from './town-support.js';
 
-const { facilityTypes, dayTemplates, traffic } = loadCore().sections;
-const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+const { facilityTypes, dayTemplates, traffic: { speed } } = loadCore().sections;
 const [SLEEP, EAT, WORK, STUDY, WALK, QUEUE] = (['sleep', 'eat', 'work', 'study', 'walk', 'queue'] as const).map((a) => ACTIVITIES.indexOf(a)) as [number, number, number, number, number, number];
 const add = (counts: Map<number, number>, key: number, n = 1): void => void counts.set(key, (counts.get(key) ?? 0) + n);
 
-it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf2257'], ['garden-suburb', '697cce57', 'c41019ca']] as const)('10,000 people live a week in a %s', (character, monday, sunday) => {
-  const sim = start(undefined, undefined, character, 1, 'city');
+// The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
+type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
+it.each([['grid-city', '88132c04', '70a5bbea', 620, 800], ['old-town', 'f3c9862c', 'fcdf2257', 300, 620], ['garden-suburb', '697cce57', 'c41019ca', 800, 1500]] as const)('10,000 people live a week in a %s', (character, monday, sunday, atLeast, atMost) => {
+  const { sim, passes } = startWithCrossings(undefined, undefined, character, 1, 'city');
+  const traffic = watchCars(sim);
   const world = sim.world!;
   const hashOf = (): string => sim.stateHash().global.toString(16).padStart(8, '0');
   const { describe: person } = citizensOf(sim);
@@ -38,6 +42,8 @@ it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf22
   });
   const pupils = who.filter(({ stage }) => stage === 'child' || stage === 'student');
   const children = who.filter(({ stage }) => stage === 'child').map((p) => ({ ...p, parents: p.family.filter((m) => who[m]!.stage === 'adult') }));
+  /** Those with a job, and the minute of a day at which they must be there: 15 minutes after their shift starts. */
+  const workers = who.flatMap(({ c, stage, duty, hours }) => (stage === 'adult' && hours ? [{ c, duty, days: hours.days, latest: msOfDay(hours.hours[0]) / MINUTE + 15, came: false }] : []));
   const businesses = all.slice(0, world.facilityCount).filter((f) => world.capacity(f, 'staff') > 0);
   const hours = facilityTypes.map((t) => openMinutes(t.hours));
   const openAt = (f: number, minute: number): boolean => hours[world.facilityType(f)]![minute]!;
@@ -55,6 +61,8 @@ it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf22
   let plans: Plan[] = [];
   const onTime: number[] = [];
   const hungry: number[] = [];
+  /** For each day, how many workers have a shift, and how many of them come too late. */
+  const shifts = upTo(7).map(() => ({ all: 0, late: 0 }));
 
   for (let minute = 0; minute <= 7 * 1440; minute++) {
     const now = minute * MINUTE;
@@ -79,6 +87,17 @@ it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf22
     const inSchool = (some: typeof pupils): number => some.filter(({ c, duty }) => placeOf(c) === duty && activity.get(c) === STUDY).length;
     if (now % DAY === msOfDay(dayTemplates.study[0]) && kindOfDay(day) === 'weekday') onTime.push(inSchool(children) / children.length);
     if (time === 11 * 60 && inSchool(pupils) !== (kindOfDay(day) === 'weekday' ? pupils.length : 0)) problem(`${inSchool(pupils)} pupils are at school`);
+
+    if (minute > 0) traffic.look(minute);
+    // Criterion 6 of Phase 4: nearly everybody comes to work before that minute. Some go to lunch soon after they came.
+    for (const w of workers) {
+      if (time > w.latest || time < w.latest - 75 || w.days !== kindOfDay(day)) continue;
+      w.came ||= placeOf(w.c) === w.duty;
+      if (time < w.latest) continue;
+      shifts[day]!.all += 1;
+      if (!w.came) shifts[day]!.late += 1;
+      w.came = false;
+    }
 
     // Criterion 3: at home, a child has a parent.
     if (minute % 5 === 0) for (const { c, home, parents } of children) if (placeOf(c) === home && !parents.some((p) => placeOf(p) === home)) problem(`child ${c} is alone at home`);
@@ -155,7 +174,7 @@ it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf22
       if (place !== undefined && !isOpen(place) && doing !== WORK && p.stage !== 'child') problem(`citizen ${p.c} is in the closed facility ${place}`);
       const at = street ?? { x: world.nodeX(world.entrance(place!, 0)), y: world.nodeY(world.entrance(place!, 0)) };
       // Nobody is faster than a car on the main street, which can also change from one side of the street to the other.
-      if (p.at && Math.hypot(at.x - p.at.x, at.y - p.at.y) > (traffic.speed.mainStreet * 1000) / 60 + 5) problem(`citizen ${p.c} is suddenly somewhere else`);
+      if (p.at && Math.hypot(at.x - p.at.x, at.y - p.at.y) > (speed.mainStreet * 1000) / 60 + 5) problem(`citizen ${p.c} is suddenly somewhere else`);
       p.at = at;
     }
   }
@@ -179,5 +198,54 @@ it.each([['grid-city', '88132c04', '70a5bbea'], ['old-town', 'f3c9862c', 'fcdf22
     // Nobody is absent, where the list allows one day.
     expect([...p.present]).toEqual(days.filter((day) => p.hours?.days === kindOfDay(day)));
   }
+  // Phase 4. Criteria 2 and 3: every car, every drive and every crossing.
+  expect(traffic.problems).toEqual([]);
+  expect(passes.wrong).toEqual([]);
+  expect(passes.waited).toBeGreaterThan(1000);
+  // Some walked from work to a café, and brought the car home later.
+  expect(traffic.lunches.size).toBeGreaterThan(10);
+  // Criterion 4, rush hour on Tuesday.
+  const [night, morning, noon] = ([3, 8, 12] as const).map((hour) => traffic.inHour(24 + hour)) as [Hour, Hour, Hour];
+  expect(morning.left).toBeGreaterThan(500);
+  expect(morning.left).toBeGreaterThanOrEqual(2.5 * Math.max(noon.left, night.left));
+  // Criterion 5, jams.
+  if (character !== 'old-town') expect(morning.wait).toBeGreaterThanOrEqual(60_000);
+  expect(noon.wait).toBeLessThanOrEqual(10_000);
+  // Criterion 6.
+  for (const { all: some, late } of shifts) expect(late).toBeLessThanOrEqual(0.03 * some);
+  expect(shifts[1]!.all).toBeGreaterThan(5000);
+  // Criterion 7.
+  expect(traffic.most()).toBeGreaterThan(atLeast);
+  expect(traffic.most()).toBeLessThan(atMost);
   expect(hashOf()).toBe(sunday);
+}, SLOW);
+
+it('with a car in every household of a grid city, the evening jam of Tuesday is much longer', () => {
+  const [some, all] = [CITIES_TEXT, CITIES_TEXT.replace(/"cars": \d+/g, '"cars": 100')].map((text) => {
+    const { sim } = startWithCrossings(undefined, text, 'grid-city', 1, 'city');
+    const { look, inHour } = watchCars(sim);
+    for (let minute = 1; minute <= (24 + 21) * 60; minute++) {
+      sim.advanceTo(simTime(minute * MINUTE));
+      look(minute);
+    }
+    return inHour(24 + 17);
+  }) as [Hour, Hour];
+  expect(all.left).toBeGreaterThan(some.left);
+  expect(all.wait).toBeGreaterThanOrEqual(1.5 * some.wait);
+}, SLOW);
+
+it('a grid city that was saved in the morning jam, with people on foot to their cars, goes on in the same way', async () => {
+  const { config, modules, simulation } = load(undefined, undefined, 'grid-city', 1, 'city');
+  const options = { ...simulation, audit: 'off' } as const;
+  const sim = createSimulation(config, modules(), options);
+  const { cars } = mobilityOf(sim);
+  /** `TO_CAR` in `mobility`. */
+  const toCar = (): number => upTo(sim.stores.table('journey').count).filter((c) => cells(sim, 'journey', 'leg').get(c) === 6).length;
+  sim.advanceTo(simTime(8 * HOUR + 17 * MINUTE + 34_567));
+  expect(cars().filter(({ waits }) => waits).length).toBeGreaterThan(30);
+  expect(toCar()).toBeGreaterThan(0);
+  const rest = unwrap(await restoreSimulation(await sim.save(), config, modules(), options));
+  expect(mobilityOf(rest).cars()).toEqual(cars());
+  for (const run of [sim, rest]) run.advanceTo(simTime(12 * HOUR));
+  expect(rest.stateHash()).toEqual(sim.stateHash());
 }, SLOW);

@@ -1,0 +1,94 @@
+/** Watches every car of a run, for the tests of Phase 4: where it is, how long it waits, and who passes a crossing when. */
+import { HOUR } from '@cityscape/kernel';
+import type { MobilityPorts } from '@cityscape/mobility';
+import { createSimulation, type Simulation } from '../src/index.js';
+import { loadCore } from './city-support.js';
+import { cells, citizensOf, facilitiesOf, load } from './town-support.js';
+
+const { facilityTypes, traffic } = loadCore().sections;
+export const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+export const average = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
+export const mobilityOf = (sim: Simulation) => sim.readPorts<MobilityPorts['read']>('mobility');
+
+/** `carComes` in `mobility`: a car reaches a crossing or its goal. */
+const CAR_COMES = 6003;
+
+/**
+ * A run in which each car that comes to a crossing is compared with a plain model: it leaves at once, or three seconds after the one that came
+ * before it. So nobody is overtaken there. `passes` counts them, and those that waited.
+ */
+export function startWithCrossings(...texts: Parameters<typeof load>) {
+  const { config, modules, simulation } = load(...texts);
+  const passes = { all: 0, waited: 0, wrong: [] as string[] };
+  const last = new Map<number, number>();
+  const watched = modules().map((m): typeof m =>
+    m.name !== 'mobility'
+      ? m
+      : {
+          ...m,
+          register: (ctx) => {
+            const events: typeof ctx.events = (set, handler) =>
+              ctx.events(set, (e) => {
+                const journey = (column: string): number => cells(sim, 'journey', column).get(e.target);
+                const node = e.kind === CAR_COMES ? journey('toNode') : 0;
+                handler(e);
+                if (e.kind !== CAR_COMES || mobilityOf(sim).carOf(e.target) !== 'road') return;
+                const [came, left, before] = [sim.now, journey('start'), last.get(node) ?? -Infinity];
+                passes.all += 1;
+                if (left > came) passes.waited += 1;
+                if (left !== Math.max(came, before + traffic.gap * 1000)) passes.wrong.push(`${e.target} came to crossing ${node} at ${came} and left at ${left}, the one before at ${before}`);
+                last.set(node, left);
+              });
+            m.register(Object.create(ctx, { events: { value: events } }) as typeof ctx);
+          },
+        },
+  );
+  const sim: Simulation = createSimulation(config, watched, { ...simulation, audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } });
+  return { sim, passes };
+}
+
+/** Looks at every car once a minute with `look`, from minute 1 on. */
+export function watchCars(sim: Simulation) {
+  const { carOf, cars, driveTime } = mobilityOf(sim);
+  const { placeOf } = facilitiesOf(sim);
+  const drivers = upTo(citizensOf(sim).count()).filter((c) => carOf(c) !== undefined).map((c) => {
+    const { home, duty } = citizensOf(sim).describe(c);
+    // Where the car was in the minute before, and whether they were in the same building. Otherwise they first walk to it.
+    return { c, home, duty, was: home as number | 'road', wasThere: true, trip: { left: 0, free: 0, to: 0, walks: false } };
+  });
+  const problems: string[] = [];
+  /** For each hour of the run, how many cars left, and how long the drives that began then had to wait, in ms. */
+  const [departures, waits]: [number[], number[][]] = [[], []];
+  /** The drivers who had lunch while the car stood at work. */
+  const lunches = new Set<number>();
+  let most = 0;
+  const look = (minute: number): void => {
+    const [since, facility] = [cells(sim, 'citizen', 'since'), cells(sim, 'journey', 'facility')];
+    const onRoad = new Set(cars().map((car) => car.people[0]!));
+    most = Math.max(most, onRoad.size);
+    for (const d of drivers) {
+      const { c, was, trip } = d;
+      const [is, place, now] = [carOf(c)!, placeOf(c), since.get(c)];
+      // Criterion 2: at a building, or on the road with the driver in it, and at 03:00 at home.
+      if ((is === 'road') !== onRoad.has(c) || (is === 'road' && place !== undefined)) problems.push(`the car of ${c} is in two places at minute ${minute}`);
+      if (minute % 1440 === 180 && is !== d.home) problems.push(`the car of ${c} is not at home at 03:00, minute ${minute}`);
+      if (is === d.duty && was === d.duty && place !== undefined && place !== d.duty && facilityTypes[sim.world!.facilityType(place)]!.id === 'cafe') lunches.add(c);
+      // Whoever brings a child to school can park there and drive on within a minute.
+      if (was === 'road' && now !== trip.left) {
+        if (is !== 'road' && is !== trip.to) problems.push(`the drive of ${c} ended at ${is} and not at ${trip.to}`);
+        const waited = now - trip.left - trip.free;
+        if (waited < 0) problems.push(`the drive of ${c} took ${-waited} ms less than on empty streets`);
+        if (!trip.walks) (waits[Math.floor(trip.left / HOUR)] ??= []).push(waited);
+      }
+      if (is === 'road' && now !== trip.left) {
+        const from = was === 'road' ? trip.to : was;
+        d.trip = { left: now, free: driveTime(from, facility.get(c)), to: facility.get(c), walks: was !== 'road' && !d.wasThere };
+        const hour = Math.floor(now / HOUR);
+        departures[hour] = (departures[hour] ?? 0) + 1;
+      }
+      [d.was, d.wasThere] = [is, place === is];
+    }
+  };
+  const inHour = (hour: number) => ({ left: departures[hour] ?? 0, wait: average(waits[hour] ?? [0]) });
+  return { look, inHour, problems, lunches, /** The most cars that were on the road at once. */ most: () => most };
+}
