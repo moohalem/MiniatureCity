@@ -37,7 +37,7 @@ Things to know:
   and `arriveTogether` lets everybody in, or all go home. They do not wait in the queue. Small children need a parent among them.
 - **A new activity for free time is only data:** `activities`, `leisure`, and a facility type that offers it, with its price.
   The numbers of the activities follow their order in the pack.
-- **People choose among the 12 nearest places** of where they belong now, on foot. They go out to eat or shop only if they are
+- **People choose among the 12 nearest places** of where they belong now, on foot; for groceries, among the 12 nearest that are open. They go out to eat or shop only if they are
   back before they have to leave again, and they eat before they leave for a park or a pool.
 - **If a place is full,** they wait in front of it for 15 minutes at most (`queue`), and then choose again without it.
 - **Small children** (`child`) never leave a building without a parent, and are never at home without one. The parent whose work
@@ -53,4 +53,4 @@ Things to know:
 - **Stored elsewhere:** jobs and money in `economy`, and who is inside a building in `facilities`.
 
 The tests with the real host are in `packages/sim-host/test`, in `citizens.test.ts`, `daily-life.test.ts`,
-`living-day.test.ts`, `free-time.test.ts`, `children.test.ts` and `outings.test.ts`, because a domain may not import `sim-host`.
+`living-day.test.ts`, `free-time.test.ts`, `children.test.ts`, `outings.test.ts` and `week.test.ts`, because a domain may not import `sim-host`.

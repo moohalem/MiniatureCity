@@ -4,7 +4,7 @@ import type { EconomyPorts } from '@cityscape/economy';
 import { DAY, HOUR, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
 import { restoreSimulation, type Simulation } from '../src/index.js';
-import { clock, CORE_TEXT, kindOfDay, loadCore } from './city-support.js';
+import { clock, CORE_TEXT, createDistrict, editedCore, kindOfDay, loadCore, placeIn } from './city-support.js';
 import { msOfDay } from './people-support.js';
 import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW, start } from './town-support.js';
 
@@ -143,6 +143,23 @@ it('a sauna is only data, and people go there (criterion 8)', () => {
   }
   expect(guests.size).toBeGreaterThan(5);
 }, SLOW);
+
+it('people without food go to an open shop, also if twelve closed ones are nearer', () => {
+  const pack = editedCore((edited) => {
+    const place = (id: string, type: string, node: string) => ({ id, type, footprint: [[0, 0], [10, 0], [10, 10]], entrances: [node] });
+    edited.district.facilities = [place('home', 'apartments', 'main-1'), ...Array.from({ length: 12 }, (_, i) => place(`store-${i}`, 'general-store', 'main-2')), place('grocery', 'grocery', 'main-9')];
+    // One worker for each. The grocery opens at 07:15, and the others at 10:15.
+    edited.dayTemplates.work['general-store'] = [{ days: 'weekend', hours: ['10:15', '18:00'] }];
+    edited.dayTemplates.work['grocery'] = [{ days: 'weekend', hours: ['07:15', '21:00'] }];
+    edited.households = [{ id: 'worker', count: 13, members: ['adult'], savings: 100_000 }];
+    edited.portions.start = 0;
+  });
+  const city = createDistrict(pack, { audit: 'off' }, 5);
+  city.sim.advanceTo(simTime(clock(0, 9, 30)));
+  const shops = city.postings().filter(({ reason }) => reason === 'purchase').map(({ to }) => to - 1);
+  expect(shops.length).toBeGreaterThan(0);
+  expect(new Set(shops)).toEqual(new Set([placeIn(pack, 'grocery')]));
+});
 
 it('everybody eats at least twice on each of 56 days (criterion 12)', () => {
   const sim = start();

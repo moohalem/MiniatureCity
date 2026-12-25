@@ -21,8 +21,13 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: testRoots.map((r) => `${r}/*.test.ts`),
-          exclude: ['**/*.property.test.ts', '**/node_modules/**', '**/dist/**'],
+          exclude: ['**/*.property.test.ts', '**/week.test.ts', '**/node_modules/**', '**/dist/**'],
         },
+      },
+      {
+        // On its own, because `pnpm test:coverage` leaves it out: coverage makes it three times slower, and it covers nothing new.
+        extends: true,
+        test: { name: 'week', include: ['packages/sim-host/test/week.test.ts'] },
       },
       {
         extends: true,

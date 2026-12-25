@@ -41,6 +41,8 @@ export interface Bench<S = unknown> {
   readonly description: string;
   /** The most samples that a long bench takes. */
   readonly atMost?: Method;
+  /** The command line runs it in a process of its own, without `--expose-gc`: after other benches, a city takes two to three times as long. */
+  readonly fresh?: boolean;
   setup(): S | Promise<S>;
   sample(state: S, t: SampleTimer): Sample | Promise<Sample>;
   derive?(medians: Readonly<Record<string, number>>, facts: Facts): Readonly<Record<string, Derived>>;
@@ -163,7 +165,8 @@ export async function runBench<S>(bench: Bench<S>, wanted: Method, progress?: Pr
   const medians: Record<string, number> = {};
   for (const [k, v] of Object.entries(laps)) {
     if (v.length !== method.iterations) throw new RangeError(`bench ${bench.name}: label '${k}' was not timed in every sample`);
-    const samples = v.map((x) => Math.round(x * 1000) / 1000);
+    // To 10 ns: a wake-up of a citizen has a limit of 0.04 ms.
+    const samples = v.map((x) => Math.round(x * 1e5) / 1e5);
     timings[k] = { ...summarize(samples), samples };
     medians[k] = timings[k].median;
   }

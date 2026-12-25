@@ -46,14 +46,17 @@ the same in the smoke suite.
 | `g1s-snapshot-100` | Saving and loading on Monday at 08:10:23.456, with people on the bus | reported |
 | `g1s-decision` | Every wake-up of a citizen in a week, with all that it causes at once: `p50` and `p95` in ms | reported; target for `p95` 0.04 ms |
 
-Three benches run a town of 1,000 people, and three a city of 10,000, with seed 1 (A2-5 and A2-6 of the roadmap). They take
-at most 1 warm-up and 3 samples, because a day of a city takes long. The smoke suite has only the towns.
+Three benches run a town of 1,000 people (A2-5 of the roadmap), and three a city of 10,000 (gate G2, PHASE_3_PLAN §7), with seed 1. One
+runs 50,000. Each of them has a process of its own, without `--expose-gc`: after other benches in the same process, a city takes two to three times as long. A
+town has at most 1 warm-up and 3 samples, and the others run once. The smoke suite has only the towns.
 
 | Bench | Measures | Gate [T] |
 | --- | --- | --- |
 | `a2-town-<character>` | One game day | `advance` ≤ 3 s |
-| `a2-city-<character>` | Creating the run (`world` is its part for streets and buildings), one game day, saving and loading after it | `create` ≤ 10 s, `advance` ≤ 30 s, `save` ≤ 1 s, `load` ≤ 2 s |
-| | `memory`: the heap and all array buffers after the day, once the garbage is collected | ≤ 250 MB |
+| `g2-city-<character>` | Creating the run (`world` is its part for streets and buildings), a game week with the average `day`, saving and loading after it | `create` ≤ 10 s, `day` ≤ 10 s, `save` ≤ 1 s, `load` ≤ 2 s |
+| | Every wake-up of a citizen in the week, as in `g1s-decision`, with the planning at 03:00 apart | `wakeUpP95` ≤ 0.04 ms, `planP95` ≤ 0.05 ms |
+| | `memory`: the heap and all array buffers after the week, once the garbage is collected. `perPerson`: one person in all tables | ≤ 250 MB, ≤ 0.8 KB |
+| `g2-day-50000` | Creating an old town with 50,000 people, and one game day. It takes minutes | reported (gate G8 has the limit) |
 
 Gates are evaluated in every G0 result file and are **decisive only on the reference machine**
 (`reference-m1pro`). The smoke suite runs the other benches at small sizes and has no gates.
