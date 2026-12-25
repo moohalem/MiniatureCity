@@ -99,7 +99,7 @@ listed here; GitHub is the source for them.
 ## 4. Next step
 
 1. **Owner:** may tag the milestone ([audit](../PHASE_1_POST_MERGE_AUDIT.md) §5).
-2. **Planner:** writes the Phase 2 plan, as the owner asked on 2026-12-25. Its code needs the owner's go.
+2. **Phase 2** continues in its own [plan](../phase-2/PHASE_2_PLAN.md). The owner accepted it on 2026-12-25; its code waits for the owner's go.
 
 ## 5. Discrepancies between docs, code and CI
 
