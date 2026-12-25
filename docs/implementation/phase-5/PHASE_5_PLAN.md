@@ -50,7 +50,7 @@ measured in the cloud container. None of that code is used. Not tried: saving an
 **What to look for on the map.** At 08:15 buses are full, and at 17:15 they stand in the jam with the cars and are late, while the train passes above the roofs. By 18:15 they are on time again.
 
 **An honest word about size.** A city is 2 km wide. The whole way across takes less than half an hour on foot, so for most ways walking is as fast as waiting for a bus. A line saves
-five minutes or more on only 13 to 24% of all ways between a home and a workplace. Here, a train is a faster bus that is never late, and nobody *needs* it. A train that people depend on
+five minutes or more on only 13 to 24% of all ways between a home and a workplace. Here, a train is a faster bus that is never late, and nobody *needs* it. It is also mostly empty: 290 to 580 people a day ride it, so there are 3 to 7 on it on average in the rush hours, and 34 to 71 at the most. A train that people depend on
 needs a bigger city or a second town, and that is work for Phase 9 or later (§10, point 1).
 
 ## 2. Architecture
@@ -147,7 +147,7 @@ after 13 to 29 minutes by the timetable. Without the train, 10 to 13% of the jou
 
 | Table | New |
 | --- | --- |
-| `vehicle` (new, `mobility`) | One row for each bus or train on the road: its line, when its trip started, the last point it passed, and when it leaves that point and reaches the next one. A row is used again when the trip is over, so there are never more than about 20 |
+| `vehicle` (new, `mobility`) | One row for each bus or train on the road: its line, when its trip started, the last point it passed, and when it leaves that point and reaches the next one. A row is used again when the trip is over. The table has as many rows as there were vehicles on the road at once, and grows when it needs one more: there is no fixed maximum. *Trial: about 20* |
 | `journey` | The line. `trip` becomes the row of the vehicle |
 
 Who waits at a stop and who is aboard follows from `journey`, as today: a vehicle at a stop looks at all travellers. With 10,000 people this takes 0.12 ms in the container (measured by the Reviewer), so about 0.6 s for all
@@ -249,7 +249,7 @@ A day has about 25,000 questions for the best way, and 27,000 to 33,000 events o
 
 | Risk | Answer |
 | --- | --- |
-| Lines make a wake-up of a person too slow | About three quarters of the limit, by the estimate of §7. Step 3 measures it in the container, before and after. A limit that is missed goes to the owner |
+| Lines make a wake-up of a person too slow | About three quarters of the limit, by the estimate of §7. Step 3 measures it in the container, before and after everybody uses the lines. A limit that is missed goes to the owner |
 | The owner expects a train that people depend on | Said in §1. §10 has the alternatives |
 | Full buses make small children late | The five minutes of §5.3. *Trial: at most 12 of 6,000 were late in a week, and 32 of 28,500 in four weeks.* Criterion 1 |
 | Longer ways to work break meals, shopping or the plans of parents | *Trial, four weeks in each city: 0.9% of the workers came more than 15 minutes late, no small child was alone, and hardly anybody was very hungry.* Step 3 repeats this on the real code with three seeds |
@@ -266,8 +266,8 @@ A day has about 25,000 questions for the best way, and 27,000 to 33,000 events o
 | 2 | **One journey with everything:** a test with fixed choices follows one person who walks, takes a bus, changes to the train, and walks to work. All times are right to the millisecond | A5-1 (MO-2) |
 | 3 | Everybody on a journey is in exactly one place: on foot, in a car, at a stop or in a vehicle. No vehicle has more people than seats. Everybody who waits at a stop is picked up, or decides again, also after the last trip of the day | MO-3 |
 | 4 | **Punctual on the whole, late in the jam.** On Monday and Tuesday, at least 85% of all stops are reached at most 3 minutes late. In the grid city and the garden suburb, on Tuesday between 17:00 and 18:00, at least 5% of the stops of the buses are reached more than 3 minutes late, and none between 12:00 and 13:00. The train is always on time. *Trial: 97 to 99.5% in all, 9 to 27% late between 17:00 and 18:00 on both days (train included), and 18% or more in these two cities, none at noon* | A5-1 (MO-6) |
-| 5 | The report has these numbers for each line and day: on time, how full, how many were left behind, and how long people wait, with the longest wait. *Trial: half wait at most 2 minutes, 95% at most 9 to 10, and the longest wait was 12 to 26* | MO-6 |
-| 6 | **People use them.** On working days, at least 10% of the ways to work are by line in each city, and at least 5% of the journeys by line have a change. Somebody rides the train and a bus on one journey every working day. *Trial: 14 to 20%, 13 to 23%, and about 75 or more a day* | replaces A5-3 |
+| 5 | The report has these numbers for each line and day: riders, how full, on time, and how many were left behind. The waiting time is there twice: at one stop, and **for a whole journey with all its changes**, each with the average, the median, 95% and the longest. *Trial with seeds 1 and 2: at a stop 2.7 to 2.9 minutes on average, 95% at most 8 to 9, the longest 12 to 22. For a whole journey 3.2 to 3.3 minutes on average, 95% at most 9 to 10, the longest 14 to 26* | MO-6 |
+| 6 | **People use them.** On working days, at least 10% of the ways to work are by line in each city, and at least 5% of the journeys by line have a change. **On every working day of the week, in each city, at least 20 people use the train and a bus on one journey.** They are people of the city who decide for themselves; no test chooses them. *Trial: 14 to 20%, 13 to 23%, and 124 to 362 people on each working day with two seeds* | replaces A5-3 |
 | 7 | At least 95% of the beds are within 600 m of a stop, for 100 seeds of each character | W11 (90%) |
 | 8 | The best way equals that of a plain search through all lines and trips, on random networks | |
 | 9 | The limits of §7 | MO-7 |
@@ -303,7 +303,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **1 Lines in the city** | §4.1 and §4.2, `lines` in `city.map`, and the lines on the map. `mobility` drives only the first line, as today. ADR-041, the roadmap (§3 and §9), and notes in `MOBILITY_SYSTEM.md` §7 and `WORLD_GENERATION.md` | Criterion 7, and each refusal of §4.1 has a broken example. New golden world hashes, equal in Node and Chromium |
 | **2 Buses and trains drive** | §5.1 to §5.3, the table and the ports of §4.3 and §4.4; vehicles with their delay on the map. The best way is a module of its own | Criteria 2, 3, 8, 10 and 11 with small worlds and in towns. A bus behind 100 cars, a full bus, a family that does not fit, the last trip of the day, a late bus that somebody still catches, somebody who comes while an early bus stands at the stop (also the last one of the day), saving and loading in each of these |
 | **3 The whole city uses them** | §5.4, the line on a person's page, and how many wait at a stop | Criteria 1, 3, 4 and 6 for a weekday in a city of each character. **Once, outside the test suite: four weeks in a city of each character with three seeds, and creating a few hundred towns, because the jobs change.** The speed of a wake-up before and after. A look at the page at 08:15 and 17:15 |
-| **4 The week** | The test of the week with the lines, the benches for §7, and the report of the phase | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
+| **4 The week** | The test of the week with the lines, the benches for §7, and the report of the phase | All of §9. **Saving and loading, memory, the wake-up and Safari at 600× are measured on the M1 Pro**, because the trial could not show them. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** Only a little. The module for the best way (step 2) needs nothing from step 1 except the shape of §4.1, so both could be built at the same time. Step 1 is small, so this saves little. Steps 3 and 4
 need the ones before. A better place for a second builder is the static 3D city, the first part of Phase 6. It needs the finished map and little from Phase 5, but it needs a plan of its own and the owner's yes.
