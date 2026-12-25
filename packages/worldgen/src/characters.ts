@@ -16,6 +16,8 @@ const character = z.strictObject({
   apartments: percent,
   /** The share of the businesses that are on the main street, in percent. */
   mainStreet: percent,
+  /** The share of the households that have a car, in percent. */
+  cars: percent,
 });
 export const charactersSchema = z.array(character).refine(unique, 'repeats an id');
 export type Character = z.output<typeof character>;

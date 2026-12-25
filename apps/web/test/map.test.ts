@@ -14,13 +14,14 @@ const map: CityMap = {
   stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
   lots: [],
 };
-/** Person 1 walks, and 2 and 3 ride. */
+/** Person 1 walks, 2 and 3 ride a bus, and 4 drives and takes 6 along. */
 const now: CityNow = {
   now: 0,
   holiday: false,
   facilities: [{ open: false, inside: 0, waiting: 0 }, { open: true, inside: 5, waiting: 2 }],
-  travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }],
+  travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }, { citizen: 4, x: 20, y: 0 }, { citizen: 6, x: 20, y: 0 }, { citizen: 7, x: 80, y: 0 }],
   buses: [{ trip: 7, x: 60, y: 0, riders: [2, 3] }, { trip: 8, x: 100, y: 0, riders: [] }],
+  cars: [{ x: 20, y: 0, waits: true, people: [4, 6] }, { x: 80, y: 0, waits: false, people: [7] }],
 };
 /** 10 pixels per metre, with the margin of 16 pixels. */
 const view = fitMap(map, 1032);
@@ -59,7 +60,9 @@ describe('pick', () => {
     expect(at(40.9, 0)).toEqual({ kind: 'person', citizen: 1 });
     expect(at(60, 0.5)).toEqual({ kind: 'bus', trip: 7 });
     expect(at(41.1, 0)).toBeUndefined();
-    const crowd: CityNow = { ...now, travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 4, x: 41, y: 0 }] };
+    // A car is found as its driver.
+    expect(at(20.5, 0)).toEqual({ kind: 'person', citizen: 4 });
+    const crowd: CityNow = { ...now, cars: [], travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 4, x: 41, y: 0 }] };
     expect(pick(view, map, crowd, toCanvas(view, { x: 40.6, y: 0 }))).toEqual({ kind: 'person', citizen: 4 });
   });
 
@@ -95,6 +98,8 @@ describe('drawMap', () => {
     expect(drawn.filter((d) => d.endsWith('0.35'))).toHaveLength(1);
     // One dot: riders have none.
     expect(drawn.filter((d) => d === 'fill #1f4e9e 1')).toHaveLength(1);
+    // Red where it waits.
+    expect(drawn.filter((d) => d.startsWith('box')).slice(0, 2)).toEqual(['box #e02424', 'box #4a5160']);
     expect(marks()).toEqual([]);
   });
 
@@ -107,6 +112,7 @@ describe('drawMap', () => {
   it('marks what is selected: a dot, a building, a bus, and the bus or the building of a person', () => {
     expect(marks({ kind: 'person', citizen: 1 })).toEqual([`fill ${mark} 1`]);
     expect(marks({ kind: 'person', citizen: 3 })).toEqual([`box ${mark}`]);
+    expect(marks({ kind: 'person', citizen: 6 })).toEqual([`box ${mark}`]);
     expect(marks({ kind: 'person', citizen: 5 }, { place: 1 } as CityCitizen)).toEqual([`line ${mark}`]);
     expect(marks({ kind: 'building', facility: 0 })).toEqual([`line ${mark}`]);
     expect(marks({ kind: 'bus', trip: 8 })).toEqual([`box ${mark}`]);
@@ -142,6 +148,9 @@ describe('describeSelection', () => {
     expect(text({ kind: 'person', citizen: 1 }, { ...student, outing }).at(-1)).toBe('Outing today: swimming in building 0 (school), from 14:30 to 16:00');
     expect(peopleAround({ ...student, outing })).toEqual([{ title: 'Family', people: [2, 5] }, { title: 'On the way with', people: [2] }, { title: 'Outing with', people: [5] }]);
     expect(text({ kind: 'person', citizen: 3 }, student)[1]).toBe('Now: on the way to study, in a bus');
+    expect(text({ kind: 'person', citizen: 6 }, student)[1]).toBe('Now: on the way to study, in a car that waits at a crossing');
+    expect(text({ kind: 'person', citizen: 7 }, { ...student, car: 'road' }).filter((line) => line.includes('car') || line.includes('Car'))).toEqual(['Now: on the way to study, in a car', 'Car: on the road']);
+    expect([1, 0].map((car) => text({ kind: 'person', citizen: 5 }, { ...student, car })[5])).toEqual(['Car: at home', 'Car: at building 0 (school)']);
     expect(text({ kind: 'person', citizen: 5 }, { ...student, activity: 'queue', goal: 'eat', waitsAt: 0 })[1]).toBe('Now: waiting to eat, in front of building 0 (school)');
     const { goal: _, ...inside } = student;
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'study', place: 0 })[1]).toBe('Now: studying in building 0 (school)');
@@ -151,7 +160,7 @@ describe('describeSelection', () => {
   it('describes somebody without work, and nobody', () => {
     expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0, family: [], friends: [], company: [] })[4]).toBe('Work: none');
     expect(text({ kind: 'person', citizen: 100 })).toEqual(['There is no person 100.']);
-    expect(text(undefined)).toEqual(['Click on a person, a building or a bus.']);
+    expect(text(undefined)).toEqual(['Click on a person, a building, a bus or a car.']);
   });
 
   it('describes a building and a bus', () => {

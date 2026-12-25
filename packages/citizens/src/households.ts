@@ -22,8 +22,11 @@ const householdKind = z.strictObject({
   savings: z.int().min(0),
 });
 
-/** The domain's settings in `SimConfig`: how many times the household list is used, one after the other. Without them, once. */
-export const settingsSchema = z.strictObject({ householdLists: z.int().min(0) }).default({ householdLists: 1 });
+/**
+ * The domain's settings in `SimConfig`: how many times the household list is used, one after the other, and how many of 100 households
+ * have a car. Without them, it is used once, and nobody has a car.
+ */
+export const settingsSchema = z.strictObject({ householdLists: z.int().min(0), cars: z.number().min(0).max(100).default(0) }).default({ householdLists: 1, cars: 0 });
 
 export const householdsSchema = z.array(householdKind).superRefine((kinds, ctx) => {
   kinds.forEach((k, i) => {

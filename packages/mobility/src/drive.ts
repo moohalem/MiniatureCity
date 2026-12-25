@@ -18,6 +18,8 @@ export const trafficSchema = z.strictObject({
   /** Minutes for getting into the car, and for parking it. */
   getIn: positive,
   park: positive,
+  /** People drive if it saves at least this many minutes compared with walking. */
+  mustSave: positive,
 });
 export type TrafficData = z.output<typeof trafficSchema>;
 

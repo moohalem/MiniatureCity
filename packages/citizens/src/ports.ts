@@ -5,7 +5,7 @@ import type { LifeStage } from './households.js';
 /** How a citizen is doing now. Facilities are world indexes. */
 export type CitizenState = {
   readonly stage: LifeStage;
-  /** `walk` during a whole journey, also while they wait for a bus or ride. */
+  /** `walk` during a whole journey, also while they drive, or wait for a bus or ride. */
   readonly activity: Activity;
   /** What they will do on arrival, or when it is their turn. Only during a journey and in a queue. */
   readonly goal?: Activity;

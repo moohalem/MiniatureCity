@@ -198,9 +198,8 @@ export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Param
 
 /** A generated town, a grid with seed 1, for journeys by car, which the district does not have. */
 const town = () => loadCity(CORE_TEXT, 1, { packText: readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8'), character: 'grid-city', size: 'town' });
-export function createTown(play: Parameters<typeof build>[1], more: SimulationOptions = {}): City {
-  const { config, simulation } = town();
-  const city = build(loadCore(), play, scripted(), (modules, opts) => createSimulation(config, modules, { ...opts, ...simulation, ...more }));
+export function createTown(play: Parameters<typeof build>[1], more: SimulationOptions = {}, { config, simulation }: ReturnType<typeof loadCity> = town(), domains = scripted()): City {
+  const city = build(loadCore(), play, domains, (modules, opts) => createSimulation(config, modules, { ...opts, ...simulation, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
 export async function restoreTown(bytes: Uint8Array, play: Parameters<typeof build>[1]): Promise<City> {
@@ -216,6 +215,23 @@ const nobodyLeft = (): ReturnType<Parameters<typeof build>[1]> => ({
     throw new Error(`citizen ${traveller} is still inside facility ${facility}, which closed`);
   },
 });
+
+/** The domains with the real citizens, who do not hear of the travellers that a script adds to them, from the number `count` on. */
+export const withStrangers = (count: number): DomainModule[] =>
+  createCityModules().map((module) =>
+    module.name !== 'citizens'
+      ? module
+      : {
+          ...module,
+          register: (ctx) => {
+            const subscribe = (kind: string, handler: (message: { payload: { traveller?: number } }) => void): void =>
+              ctx.subscribe<Record<string, { traveller?: number }>, string>(kind, (message) => {
+                if ((message.payload.traveller ?? 0) < count) handler(message);
+              });
+            module.register(Object.create(ctx, { subscribe: { value: subscribe } }) as typeof ctx);
+          },
+        },
+  );
 
 /** The city with its real citizens. */
 export function createDistrict(pack: CorePack, more: SimulationOptions = {}, startDayOfWeek = 0, seed = 1): City {

@@ -39,10 +39,12 @@ export type CityNow = {
   readonly holiday: boolean;
   /** `inside` is the number of people, and `waiting` how many stand in the queue in front of it. */
   readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly waiting: number }[];
-  /** Everybody on a journey or in a queue, riders included. `child` is there for small children only. */
+  /** Everybody on a journey or in a queue, those in buses and cars included. `child` is there for small children only. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true }[];
   /** Every bus on the road. `riders` are citizens. */
   readonly buses: readonly { readonly trip: number; readonly x: number; readonly y: number; readonly riders: readonly number[] }[];
+  /** Every car on the road, and the citizens in it, the driver first. `waits`: it stands at a crossing. */
+  readonly cars: readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
 };
 
 /** The answer to `city.citizen {citizen}`. */
@@ -51,6 +53,8 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly place?: number;
   /** The facility in front of which they wait. */
   readonly waitsAt?: number;
+  /** The facility where their car stands, or `'road'` while they drive. Missing without a car: only the driver of a household has it. */
+  readonly car?: number | 'road';
   /** What the household has, in cents. */
   readonly money: number;
   /** Who of the family is on the way with them. */
@@ -90,6 +94,10 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
     const mobility = sim.readPorts<MobilityPorts['read']>('mobility');
     const { count, isChild } = sim.readPorts<CitizensPorts['read']>('citizens');
+    const cars = mobility.cars();
+    /** By citizen. `positionOf` would look at every car for each of them. */
+    const inCar: (MapPoint | undefined)[] = [];
+    for (const { x, y, people } of cars) for (const c of people) inCar[c] = { x, y };
     return {
       now: sim.now,
       holiday: sim.clock.isHoliday(sim.clock.day),
@@ -99,10 +107,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         waiting: facilities.waiting(f),
       })),
       travellers: upTo(count()).flatMap((citizen) => {
-        const position = mobility.positionOf(citizen);
+        const position = inCar[citizen] ?? mobility.positionOf(citizen);
         return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}) }];
       }),
       buses: mobility.buses(),
+      cars,
     };
   };
 
@@ -111,11 +120,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
     const { household, ...state } = citizens.describe(c);
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
-    const { leaderOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+    const { leaderOf, carOf } = sim.readPorts<MobilityPorts['read']>('mobility');
     const leader = leaderOf(c) ?? c;
     const company = state.family.filter((m) => m === leader || leaderOf(m) === leader);
-    const [place, waitsAt] = [facilities.placeOf(c), facilities.waitsAt(c)];
-    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
+    const [place, waitsAt, car] = [facilities.placeOf(c), facilities.waitsAt(c), carOf(c)];
+    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
   };
 
   return {

@@ -22,7 +22,7 @@ export interface MapView {
 }
 
 const MARGIN = 16;
-/** How close to a person or a bus a click must be. */
+/** How close to a person, a bus or a car a click must be. */
 const REACH = 10;
 
 /** The view in which the whole district is just as wide as the canvas. */
@@ -36,17 +36,18 @@ export function fitMap({ footways, facilities, route }: CityMap, width: number):
 
 export const toCanvas = ({ scale, left, top }: MapView, { x, y }: MapPoint): MapPoint => ({ x: (x - left) * scale, y: (top - y) * scale });
 
-/** People on foot or at a stop. Riders are shown by their bus. */
-function walkers({ travellers, buses }: CityNow): CityNow['travellers'] {
-  const riders = buses.flatMap((b) => b.riders);
-  return travellers.filter((t) => !riders.includes(t.citizen));
+/** People on foot or at a stop. Those in a bus or a car are shown by it. */
+function walkers({ travellers, buses, cars }: CityNow): CityNow['travellers'] {
+  const riding = new Set([...buses.flatMap((b) => b.riders), ...cars.flatMap((c) => c.people)]);
+  return travellers.filter((t) => !riding.has(t.citizen));
 }
 
-/** What is at a point of the canvas: the nearest person or bus close to it, otherwise the building around it. */
+/** What is at a point of the canvas: the nearest person, bus or car close to it, otherwise the building around it. A car stands for its driver. */
 export function pick(view: MapView, map: CityMap, now: CityNow, at: MapPoint): Selection | undefined {
   const near: { distance: number; what: Selection }[] = [
     ...walkers(now).map((t) => ({ point: t, what: { kind: 'person', citizen: t.citizen } as const })),
     ...now.buses.map((b) => ({ point: b, what: { kind: 'bus', trip: b.trip } as const })),
+    ...now.cars.map((c) => ({ point: c, what: { kind: 'person', citizen: c.people[0]! } as const })),
   ].map(({ point, what }) => {
     const p = toCanvas(view, point);
     return { distance: Math.hypot(p.x - at.x, p.y - at.y), what };
@@ -80,7 +81,7 @@ const COLOURS: Readonly<Record<string, string>> = {
   park: '#a9d18e',
   'swimming-pool': '#6db9e8',
 };
-const [LOT, LOT_EDGE, FOOTWAY, ROUTE, PERSON, BUS, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#1d2430', '#d6006c'];
+const [LOT, LOT_EDGE, FOOTWAY, ROUTE, PERSON, BUS, CAR, WAITING_CAR, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#1d2430', '#d6006c'];
 
 /** The basic shapes, with points in metres. */
 function pen(ctx: CanvasRenderingContext2D, view: MapView) {
@@ -168,6 +169,16 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, t.child ? 2.25 : 3.5, PERSON);
   // On top, because people at a stop share one point.
   for (const t of walkers(now)) if (isSelected(t.citizen)) dot(t, t.child ? 4 : 6, MARK);
+
+  const square = (point: MapPoint, size: number, colour: string): void => {
+    const { x, y } = toCanvas(view, point);
+    ctx.fillStyle = colour;
+    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  };
+  const isMarked = (car: CityNow['cars'][number]): boolean => car.people.some(isSelected);
+  for (const car of now.cars) if (!isMarked(car)) square(car, 6, car.waits ? WAITING_CAR : CAR);
+  // On top, because the end of a long line shares one point.
+  for (const car of now.cars) if (isMarked(car)) square(car, 11, MARK);
 
   for (const bus of now.buses) {
     const { x, y } = toCanvas(view, bus);
