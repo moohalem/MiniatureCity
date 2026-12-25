@@ -1,6 +1,6 @@
 # PR 5 implementation plan: buildings, a bus, and 1,000 people
 
-**Status:** reviewed. The code starts when this plan is merged.
+**Status:** accepted, and the code is written.
 
 **Spec:** PHASE_2_PLAN §7, row 5; step 2.4 and A2-1 to A2-4 of DEVELOPMENT_ROADMAP; WG-4 of WORLD_GENERATION.
 
@@ -58,7 +58,7 @@ town of 1,000, 7 of the 19 businesses are on the main street, which is 37%.
 **Where they go.** Each building takes one free lot, with random numbers from `createRng(seed, 'buildings')`:
 
 1. The businesses of the main street, in random order: each takes the free lot there that is nearest to the middle of the
-   street. So every city gets a centre.
+   street, measured on the board. If two are equally near, it is the one that comes first in the list of lots. So every city gets a centre.
 2. The other businesses and the schools: any free lot that is not on the main street.
 3. Apartments, then houses: any free lot.
 

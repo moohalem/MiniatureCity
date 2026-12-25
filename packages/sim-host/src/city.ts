@@ -32,13 +32,18 @@ const load = <S extends SectionSchemas>(name: string, text: string, schema: Pack
 
 /**
  * A run of the city from the text of the `core` pack, for `startWorker` or `createSimulation`. It starts on a
- * Monday at midnight. Without `choice`, it is the authored district. A generated city has nobody in it yet.
+ * Monday at midnight. Without `choice`, it is the authored district. A generated city has the people of its size:
+ * the household list of the `core` pack, used as often as that takes.
  */
 export function loadCity(packText: string, seed: number, choice?: CityChoice) {
   const core = load('core', packText, corePackSchema);
   // Sorted by id, as the config wants them.
-  const packs = choice === undefined ? [core] : [load('cities', choice.packText, citiesPackSchema), core];
-  const generated = choice && { sizePreset: choice.size, city: { character: choice.character, generator: GENERATOR_VERSION }, domains: { citizens: { householdLists: 0 } } };
+  const cities = choice && load('cities', choice.packText, citiesPackSchema);
+  const packs = cities === undefined ? [core] : [cities, core];
+  // Creating the run refuses a size that the pack does not have.
+  const people = cities?.sections.sizes.find(({ id }) => id === choice?.size)?.people ?? 0;
+  const inList = core.sections.households.reduce((sum, { count, members }) => sum + count * members.length, 0);
+  const generated = choice && { sizePreset: choice.size, city: { character: choice.character, generator: GENERATOR_VERSION }, domains: { citizens: { householdLists: people / inList } } };
   return {
     config: { ...defaultSimConfig(seed), ...generated, dataPacks: packs.map(({ manifest: { id, version }, hash }) => ({ id, version, hash })) },
     modules: createCityModules,

@@ -114,8 +114,8 @@ describe('drawMap', () => {
 
 it('describeCity gives the measurements of a generated city', () => {
   expect(describeCity(map)).toBe('');
-  const measurements = { width: 757.3, height: 744.2, streets: 13352, blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, blockArea: 8478 };
-  expect(describeCity({ ...map, measurements })).toBe('757 × 744 m · 13.4 km of streets · 62 blocks of 0.8 hectares on average · 486 lots · 41% of the junctions are four-way');
+  const measurements = { width: 757.3, height: 744.2, streets: 13352, blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, blockArea: 8478, buildings: 184, beds: 1403, apartmentBeds: 848, businesses: 19, mainStreetBusinesses: 7 };
+  expect(describeCity({ ...map, measurements })).toBe('757 × 744 m · 13.4 km of streets · 62 blocks of 0.8 hectares on average · 486 lots · 41% of the junctions are four-way · 184 buildings · 60% of the beds are in apartments · 37% of the businesses are on the main street');
 });
 
 it('readChoice reads the address, and is the district with seed 1 without one', () => {

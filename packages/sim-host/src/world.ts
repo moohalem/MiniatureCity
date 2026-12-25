@@ -11,7 +11,7 @@ import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
 import { busSchema } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
-import { buildDistrict, charactersSchema, districtSchema, generateCity, GENERATOR_VERSION, sizesSchema } from '@cityscape/worldgen';
+import { buildDistrict, buildingsSchema, charactersSchema, districtSchema, generateCity, GENERATOR_VERSION, sizesSchema } from '@cityscape/worldgen';
 
 /**
  * Load the `core` pack with this schema. Each section's schema belongs to the package that uses it.
@@ -44,9 +44,10 @@ export const corePackSchema: PackSchema<{
 const CITIES_PACK_ID = 'cities';
 
 /** Load the `cities` pack with this schema. Only a run of a generated city has this pack. */
-export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema }> = definePackSchema({
+export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema; readonly buildings: typeof buildingsSchema }> = definePackSchema({
   characters: charactersSchema,
   sizes: sizesSchema,
+  buildings: buildingsSchema,
 });
 
 type Packs = readonly LoadedPack<SectionSchemas>[];
@@ -62,24 +63,32 @@ function city({ seed, sizePreset }: SimConfig, { character: name, generator }: N
   if (pack === undefined) throw new KernelError('state', `a generated city needs the '${CITIES_PACK_ID}' data pack`);
   const cities = citiesPackSchema.document.safeParse({ manifest: pack.manifest, sections: pack.sections });
   if (!cities.success) throw new KernelError('range', `the '${CITIES_PACK_ID}' pack was not loaded with citiesPackSchema: ${cities.error.message}`);
-  const { characters, sizes } = cities.data.sections;
+  const { characters, sizes, buildings } = cities.data.sections;
   const character = characters.find(({ id }) => id === name);
   if (character === undefined) throw new KernelError('range', `no character '${name}' in the '${CITIES_PACK_ID}' pack`);
   const size = sizes.find(({ id }) => id === sizePreset);
   if (size === undefined) throw new KernelError('range', `no size '${sizePreset}' in the '${CITIES_PACK_ID}' pack`);
-  const world = generateCity(character, size, seed);
+  const core = coreSections(packs);
+  if (core === undefined) throw new KernelError('state', `a generated city needs the '${CORE_PACK_ID}' data pack`);
+  const world = generateCity(character, size, { buildings, types: core.facilityTypes }, seed);
   if (!world.ok) throw new KernelError('range', `the generated city is not valid: ${world.error.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   return world.value;
 }
 
-function district(packs: Packs): WorldView | undefined {
+/** The sections of the `core` pack, if there is one. */
+function coreSections(packs: Packs) {
   const pack = packs.find((p) => p.manifest.id === CORE_PACK_ID);
   if (pack === undefined) return undefined;
   // `packs` does not say which schema a pack was loaded with, so check it against the right one.
   const core = corePackSchema.document.safeParse({ manifest: pack.manifest, sections: pack.sections });
   if (!core.success) throw new KernelError('range', `the '${CORE_PACK_ID}' pack was not loaded with corePackSchema: ${core.error.message}`);
-  const { district, facilityTypes } = core.data.sections;
-  const world = buildDistrict(district, facilityTypes);
+  return core.data.sections;
+}
+
+function district(packs: Packs): WorldView | undefined {
+  const core = coreSections(packs);
+  if (core === undefined) return undefined;
+  const world = buildDistrict(core.district, core.facilityTypes);
   if (!world.ok) throw new KernelError('range', `invalid district: ${world.error.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   return world.value;
 }

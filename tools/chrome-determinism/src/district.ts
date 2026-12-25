@@ -21,7 +21,9 @@ export function generatedHashes(coreText: string, citiesText: string): Record<st
   for (const { id: character } of characters) {
     for (const { id: size } of sizes) {
       const { config, modules, simulation } = loadCity(coreText, 1, { packText: citiesText, character, size });
-      hashes[`${character} ${size}`] = createSimulation(config, modules(), simulation).world!.hash;
+      // Without people, who take long to place and are not part of the world.
+      const empty = { ...config, domains: { citizens: { householdLists: 0 } } };
+      hashes[`${character} ${size}`] = createSimulation(empty, modules(), simulation).world!.hash;
     }
   }
   return hashes;

@@ -1,6 +1,7 @@
 /** The numbers that show the character of a city (PHASE_2_PLAN.md §5), taken from the finished world only. */
 import { dmath } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
+import { APARTMENTS } from './buildings.js';
 
 export type CityMeasurements = {
   /** From the westernmost to the easternmost point, and from the southernmost to the northernmost, in metres. */
@@ -15,10 +16,16 @@ export type CityMeasurements = {
   readonly lots: number;
   /** The average area of a block, in square metres. */
   readonly blockArea: number;
+  readonly buildings: number;
+  readonly beds: number;
+  readonly apartmentBeds: number;
+  /** Offices, shops and cafés. Those on the main street have their entrance on the bus route. */
+  readonly businesses: number;
+  readonly mainStreetBusinesses: number;
 };
 
-/** For a world whose nodes all have two neighbours or more. */
-export function measureCity(world: WorldView): CityMeasurements {
+/** For a world whose nodes all have two neighbours or more. `types` are the facility types of the `core` pack. */
+export function measureCity(world: WorldView, types: readonly { readonly id: string }[]): CityMeasurements {
   const nodes = Array.from({ length: world.nodeCount }, (_, n) => n);
   const [xs, ys] = [nodes.map((n) => world.nodeX(n)), nodes.map((n) => world.nodeY(n))];
   let ends = 0;
@@ -48,7 +55,26 @@ export function measureCity(world: WorldView): CityMeasurements {
     fourWayJunctions: inside.filter((degree) => degree === 4).length,
     lots: world.lotCount,
     blockArea: land / blocks,
+    ...measureBuildings(world, types),
   };
+}
+
+function measureBuildings(world: WorldView, types: readonly { readonly id: string }[]) {
+  const onRoute = (node: number): boolean => {
+    for (let i = 0; i < world.routePointCount; i++) if (world.routeX(i) === world.nodeX(node) && world.routeY(i) === world.nodeY(node)) return true;
+    return false;
+  };
+  let [beds, apartmentBeds, businesses, mainStreetBusinesses] = [0, 0, 0, 0];
+  for (let f = 0; f < world.facilityCount; f++) {
+    const resident = world.capacity(f, 'resident');
+    beds += resident;
+    if (types[world.facilityType(f)]!.id === APARTMENTS) apartmentBeds += resident;
+    // A school has staff too, but also students.
+    if (world.capacity(f, 'staff') === 0 || world.capacity(f, 'student') > 0) continue;
+    businesses += 1;
+    if (onRoute(world.entrance(f, 0))) mainStreetBusinesses += 1;
+  }
+  return { buildings: world.facilityCount, beds, apartmentBeds, businesses, mainStreetBusinesses };
 }
 
 /** In square metres. The area of a block is the sum of its lots. */

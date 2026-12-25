@@ -2,22 +2,24 @@ import { readFileSync } from 'node:fs';
 import { unwrap } from '@cityscape/kernel';
 import { createWorld } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
-import { charactersSchema, checkLots, checkStreets, generateCity, lotArea, measureCity, sizesSchema } from '../src/index.js';
+import { buildingsSchema, charactersSchema, checkLots, checkStreets, generateCity, lotArea, measureCity, sizesSchema, type FacilityTypeCapacity } from '../src/index.js';
 
 const { sections } = JSON.parse(readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8')) as { sections: Record<string, unknown> };
 const characters = charactersSchema.parse(sections['characters']);
 const sizes = sizesSchema.parse(sections['sizes']);
+const { facilityTypes: types } = (JSON.parse(readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8')) as { sections: { facilityTypes: FacilityTypeCapacity[] } }).sections;
+const RULES = { buildings: buildingsSchema.parse(sections['buildings']), types };
 /** Every character in every size. */
 const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `${character.id} ${size.id}`, character, size })));
 
 /** The world hash of seed 1. It changes only with the generator or the pack; a new hash for an old choice needs a new `GENERATOR_VERSION`. */
 const GOLDEN: Readonly<Record<string, string>> = {
-  'grid-city town': '061c5177',
-  'grid-city city': '9a59bd45',
-  'old-town town': '6171fa9b',
-  'old-town city': 'b7ef3019',
-  'garden-suburb town': 'e0a2e5f4',
-  'garden-suburb city': '0524fcf7',
+  'grid-city town': 'c093a40b',
+  'grid-city city': 'f4cc2444',
+  'old-town town': 'e73420e0',
+  'old-town city': '0c82fe75',
+  'garden-suburb town': '36eb6c14',
+  'garden-suburb city': '8ff04a1b',
 };
 /** The blocks from west to east and from south to north. */
 const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {
@@ -38,7 +40,7 @@ const LOOSE = { grid: [0, 0], organic: [48, 48], curved: [44, 142] } as const;
 
 describe.each(choices)('$name', ({ name, character, size }) => {
   it('keeps its golden hash, and another seed gives another city', () => {
-    const [one, again, two] = [1, 1, 2].map((seed) => unwrap(generateCity(character, size, seed)).hash.toString(16).padStart(8, '0'));
+    const [one, again, two] = [1, 1, 2].map((seed) => unwrap(generateCity(character, size, RULES, seed)).hash.toString(16).padStart(8, '0'));
     expect([one, again]).toEqual([GOLDEN[name], GOLDEN[name]]);
     expect(two).not.toBe(one);
   });
@@ -48,7 +50,7 @@ describe.each(choices)('$name', ({ name, character, size }) => {
     const most = nx * ny * 2 * LOTS_IN_ROW[character.id]!;
     const [looseX, looseY] = LOOSE[character.pattern];
     for (let seed = 0; seed < 100; seed++) {
-      const m = measureCity(unwrap(generateCity(character, size, seed)));
+      const m = measureCity(unwrap(generateCity(character, size, RULES, seed)), types);
       const removed = nx * ny - m.blocks;
       const wrong = [
         m.junctions !== (nx - 1) * (ny - 1),
@@ -62,14 +64,14 @@ describe.each(choices)('$name', ({ name, character, size }) => {
       ];
       if (wrong.includes(true)) expect([seed, wrong, m]).toEqual([seed, wrong.map(() => false), m]);
     }
-  }, 30_000);
+  }, 180_000);
 });
 
 it('a garden suburb has long curves that carry on, while cross streets end', () => {
   const character = characters.find(({ id }) => id === 'garden-suburb')!;
   for (const size of sizes) {
     const [nx, ny] = BLOCKS[`garden-suburb ${size.id}`]!;
-    const world = unwrap(generateCity(character, size, 1));
+    const world = unwrap(generateCity(character, size, RULES, 1));
     /** How far each piece of a street to the east bends away from it, in degrees. */
     const bends: number[] = [];
     for (let n = 0; n < world.nodeCount; n++) {
@@ -89,7 +91,7 @@ it('a garden suburb has long curves that carry on, while cross streets end', () 
 });
 
 it.each(choices)('the lots of each block of a $name fill it: its outer sides are on the streets', ({ character, size }) => {
-  const world = unwrap(generateCity(character, size, 1));
+  const world = unwrap(generateCity(character, size, RULES, 1));
   const key = (x: number, y: number): string => `${x.toFixed(3)},${y.toFixed(3)}`;
   /** For each block, the sides of its lots that no other of its lots has in the other direction. */
   const outer = new Map<number, Map<string, [number, number]>>();
@@ -104,7 +106,7 @@ it.each(choices)('the lots of each block of a $name fill it: its outer sides are
       if (!sides.delete(`${key(bx, by)} ${key(ax, ay)}`)) sides.set(`${key(ax, ay)} ${key(bx, by)}`, [(ax + bx) / 2, (ay + by) / 2]);
     }
   }
-  const { blocks, blockArea } = measureCity(world);
+  const { blocks, blockArea } = measureCity(world, types);
   expect([outer.size, areas.length]).toEqual([blocks, blocks]);
   expect(areas.reduce((a, b) => a + b, 0) / blocks).toBeCloseTo(blockArea, 6);
   expect(Math.min(...areas)).toBeGreaterThan(0.4 * character.block[0] * character.block[1]);
@@ -122,7 +124,7 @@ it.each(choices)('the lots of each block of a $name fill it: its outer sides are
 });
 
 it('a district without lots has none to measure', () => {
-  expect(measureCity(unwrap(createWorld({ nodes: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 0, y: 9 }], edges: [{ a: 0, b: 1 }, { a: 1, b: 2 }, { a: 2, b: 0 }], facilities: [] })))).toMatchObject({ lots: 0, blockArea: 0 });
+  expect(measureCity(unwrap(createWorld({ nodes: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 0, y: 9 }], edges: [{ a: 0, b: 1 }, { a: 1, b: 2 }, { a: 2, b: 0 }], facilities: [] })), [])).toMatchObject({ lots: 0, blockArea: 0 });
 });
 
 describe('checkLots', () => {
@@ -212,7 +214,7 @@ it('measureCity counts only the junctions inside, and not the bends', () => {
       facilities: [],
     }),
   );
-  expect(measureCity(world)).toMatchObject({ width: 200, height: 200, streets: 1100, blocks: 3, junctions: 1, fourWayJunctions: 0 });
+  expect(measureCity(world, types)).toMatchObject({ width: 200, height: 200, streets: 1100, blocks: 3, junctions: 1, fourWayJunctions: 0 });
 });
 
 describe('the cities pack', () => {
@@ -220,6 +222,7 @@ describe('the cities pack', () => {
     expect(charactersSchema.safeParse([characters[0], characters[0]]).success).toBe(false);
     expect(sizesSchema.safeParse([sizes[0], sizes[0]]).success).toBe(false);
     expect(charactersSchema.safeParse([{ ...characters[0], block: [0, 80] }]).success).toBe(false);
-    expect(sizesSchema.safeParse([{ id: 'town', width: 0 }]).success).toBe(false);
+    expect(sizesSchema.safeParse([{ id: 'town', width: 0, people: 1000 }]).success).toBe(false);
+    for (const people of [0, 1500]) expect(sizesSchema.safeParse([{ id: 'town', width: 700, people }]).success).toBe(false);
   });
 });

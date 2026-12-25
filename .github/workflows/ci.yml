@@ -48,6 +48,8 @@ jobs:
         run: node apps/headless/dist/src/main.js verify --determinism --hours 2
       - name: Determinism of the city (a week, 2 processes, save/load on Thursday at noon)
         run: node apps/headless/dist/src/main.js verify --determinism --city --hours 168
+      - name: Determinism of a generated town (1,000 people, a day)
+        run: node apps/headless/dist/src/main.js verify --determinism --city --character old-town --size town --hours 24
       - name: Benchmark smoke (G0 benches at small sizes; reported, no gate)
         run: pnpm bench:smoke --machine-id ci-ubuntu-latest --out bench-results/local/smoke.json
       - uses: actions/upload-artifact@v7

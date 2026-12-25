@@ -33,6 +33,8 @@ export interface RunSpec {
   readonly seed: number;
   /** The city of `packs/core` instead of the toy. The toy's settings then have no effect. */
   readonly city: boolean;
+  /** A generated city of `packs/cities` instead of the authored district. */
+  readonly generated?: { readonly character: string; readonly size: string };
   readonly agents: number;
   /** Toy micro windows on (default) or off (an all-meso run). */
   readonly micro: boolean;
@@ -48,6 +50,8 @@ export interface RunSpec {
 /** Options shared by every command that builds a run (`node:util` parseArgs format). */
 export const SPEC_OPTIONS = {
   city: { type: 'boolean' },
+  character: { type: 'string' },
+  size: { type: 'string' },
   seed: { type: 'string' },
   agents: { type: 'string' },
   'no-micro': { type: 'boolean' },
@@ -63,6 +67,9 @@ export const SPEC_HELP = `Run options:
   --seed <u32>            seed (default ${DEFAULT_SEED})
   --city                  run the city (packs/core/pack.json) instead of the toy; not together with
                           --agents, --no-micro, --synthetic-rows or --log
+  --character <id> --size <id>
+                          with --city: a generated city of packs/cities/pack.json, such as
+                          --character old-town --size town
   --agents <n>            toy agents, 1..1000000 (default ${DEFAULT_TOY_SETTINGS.agents})
   --no-micro              no toy micro windows (all-meso run)
   --synthetic-rows <n>    add the synthetic store domain with n rows (default 0: none)
@@ -88,9 +95,13 @@ const TOY_ONLY = ['agents', 'no-micro', 'synthetic-rows', 'log'] as const;
 export function parseSpec(v: SpecValues, cwd: string): RunSpec {
   const toyOnly = v.city === true ? TOY_ONLY.find((name) => v[name] !== undefined) : undefined;
   if (toyOnly !== undefined) throw new UsageError(`--${toyOnly} is for the toy, not for --city`);
+  const { character, size } = v;
+  if ((character === undefined) !== (size === undefined)) throw new UsageError('--character and --size only work together');
+  if (character !== undefined && v.city !== true) throw new UsageError('--character and --size need --city');
   const fault = v.inject === undefined ? undefined : parseFault(v.inject);
   return {
     city: v.city === true,
+    ...(character === undefined || size === undefined ? {} : { generated: { character, size } }),
     seed: intOption(v.seed, 'seed', DEFAULT_SEED, 0, 0xffff_ffff),
     agents: intOption(v.agents, 'agents', DEFAULT_TOY_SETTINGS.agents, 1, 1_000_000),
     micro: v['no-micro'] !== true,
@@ -104,6 +115,7 @@ export function parseSpec(v: SpecValues, cwd: string): RunSpec {
 /** Arguments that rebuild `spec` (always explicit, in a fixed order). */
 export function specArgs(spec: RunSpec): string[] {
   const a = spec.city ? ['--city', '--seed', String(spec.seed)] : ['--seed', String(spec.seed), '--agents', String(spec.agents)];
+  if (spec.generated !== undefined) a.push('--character', spec.generated.character, '--size', spec.generated.size);
   if (!spec.micro) a.push('--no-micro');
   if (spec.syntheticRows > 0) a.push('--synthetic-rows', String(spec.syntheticRows));
   if (spec.logFile !== undefined) a.push('--log', spec.logFile);
@@ -127,16 +139,16 @@ const toyOptions = (spec: RunSpec): ToyRunOptions => ({
   synthetic: spec.syntheticRows > 0 ? { rows: spec.syntheticRows } : false,
 });
 
-/** `packs/core/pack.json`, seen from this module's source or from its build in `dist/src`. */
-function corePackText(): string {
-  const path = ['../../../', '../../../../'].map((up) => fileURLToPath(new URL(`${up}packs/core/pack.json`, import.meta.url))).find((p) => existsSync(p));
-  if (path === undefined) throw new UsageError('--city: cannot find packs/core/pack.json');
+/** The text of a pack, seen from this module's source or from its build in `dist/src`. */
+function packText(id: 'core' | 'cities'): string {
+  const path = ['../../../', '../../../../'].map((up) => fileURLToPath(new URL(`${up}packs/${id}/pack.json`, import.meta.url))).find((p) => existsSync(p));
+  if (path === undefined) throw new UsageError(`--city: cannot find packs/${id}/pack.json`);
   return readFileSync(path, 'utf8');
 }
 
 /** What a run of `spec` is built from. */
 export function specRun(spec: RunSpec): { readonly config: SimConfig; readonly modules: () => DomainModule[]; readonly simulation: SimulationOptions } {
-  if (spec.city) return loadCity(corePackText(), spec.seed);
+  if (spec.city) return loadCity(packText('core'), spec.seed, spec.generated && { packText: packText('cities'), ...spec.generated });
   return { config: toyConfig(toyOptions(spec)), modules: () => toyModules(toyOptions(spec)), simulation: {} };
 }
 

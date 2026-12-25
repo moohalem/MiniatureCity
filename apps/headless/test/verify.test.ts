@@ -86,6 +86,12 @@ describe('verify --determinism', () => {
     expect(formatReport(report)).toContain('seed 1, the city, config');
   }, SLOW);
 
+  it('passes for a generated town', async () => {
+    const report = await verifyDeterminism(small({ spec: parseSpec({ city: true, seed: '1', character: 'grid-city', size: 'town' }, dir) }));
+    expect(report.pass).toBe(true);
+    expect(formatReport(report)).toContain('seed 1, grid-city town, config');
+  }, SLOW);
+
   it('detects an injected divergence in the same process, at the first divergent minute', async () => {
     const r = await verifyDeterminism(small({ sameProcessVariant: parseSpec({ agents: '1000', inject: FAULT }, dir) }));
     expect(r.pass).toBe(false);
