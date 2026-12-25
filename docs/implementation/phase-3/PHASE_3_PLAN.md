@@ -53,13 +53,13 @@ for the same choice, everywhere.
 
 ### 2.1 Simpler than the documents say
 
-S1 and S2 change decisions that are written down, so the owner decides on them (§10).
+S1 and S2 change decisions that are written down, and S3 leaves out a part of the model of friendships. So the owner decides on them (§10).
 
 | # | The documents say | This plan | Why it is enough |
 | --- | --- | --- | --- |
 | S1 | Shared plans have invitations and answers as messages, a smallest number of people, meeting points, bookings, and rules for each kind in a registry (ADR-028, `CITIZEN_SYSTEM.md` §12) | Three fixed kinds: the way to school, a family outing, and friends who meet. Who comes is settled at once, when the plan is made at 03:00 | Everybody involved belongs to the same domain, so there is nobody to send a message to. *Trial: about 10,200 outings a week in each city, 86% of them with company* |
 | S2 | Every ability of a building is a module of code (ADR-017). An `environment` domain has the calendar | Buildings stay data, as in Phase 1. Opening with staff and queues are the same for all types. The calendar is a list of days in the data pack | No building of this phase behaves in its own way. The calendar has no state |
-| S3 | Friendships grow and fade | Who is friends with whom follows from the city and never changes, so it is not saved | Nothing uses a change yet |
+| S3 | Friendships grow and fade | Who is friends with whom follows from the city and never changes, so it is not saved | Nothing uses a change yet. This is for Phase 3 only: `CITIZEN_SYSTEM.md` §2.3, where friendships grow and fade, stays the goal |
 | S4 | A curve of time and place for each need, seven needs, preferences | Hunger stays the only need. Free time is a chance for each day | The owner left the other needs out in Phase 1 (ADR-034) |
 | S5 | A person looks at all places in the city | At the 12 nearest ones | `CITIZEN_SYSTEM.md` §6.4 says 12 too. Nobody walks to a café at the other end of the city, and a decision takes about a third less time |
 
@@ -134,8 +134,8 @@ of the café on weekdays is the last one in its list:
 | Domain | Change |
 | --- | --- |
 | Clock | `dayKindOf(day)`, where a holiday counts as `weekend`, and `isHoliday(day)`, which only the page asks, through `city.now`. Opening hours and the bus timetable ask `dayKindOf` too, instead of working it out themselves |
-| `mobility` | `start(traveller, to, by, companions)`. Companions leave the building with the traveller, are always at the same point, and take seats in the bus together or not at all. `journeyArrived` comes for each of them, for the traveller last |
-| `facilities` | Requests to wait in the queue of a full place and to give up. The message `placeFree` for the first one in the queue |
+| `mobility` | `start(traveller, to, by, companions)` and `enter(traveller, activity, companions)`. Companions leave the building with the traveller, are always at the same point, and take seats in the bus together or not at all. `journeyArrived` comes for each of them, for the traveller last |
+| `facilities` | `requestEntry(traveller, facility, activity, companions)` lets in everybody or nobody. If one place is missing, it answers `full` and changes nothing. Requests to wait in the queue of a full place and to give up. The message `placeFree` for the first one in the queue |
 | `economy` | `positionOf` also says which shift. `hire` is told which shifts are possible |
 | `city.now`, `city.citizen` | Whether it is a holiday; who waits; family, friends, company, and today's plan |
 
@@ -214,7 +214,8 @@ People plan one after the other, in the order of their events at 03:00. The firs
 3. **Who comes:** on days off, in 6 of 10 cases the family, everybody who is free. Otherwise, or if nobody of the family is free, friends: each one
    who is free says yes in 7 of 10 cases. If nobody comes, the person goes alone. A small child comes only if a parent does, not with an older
    brother or sister alone.
-4. **A family** goes there and back together. If the place has no room for all of them, they go home again.
+4. **A family** goes there and back together. When all have arrived, `facilities` lets in everybody or nobody (§4.3). If the place is closed or has no room for
+   all of them, nobody goes in, they do not wait in the queue, and they go home together.
 5. **Friends** go on their own and meet there.
 6. A plan is dropped if the person cannot set off within 30 minutes after the start. The others still go. An outing counts only until it ends: whoever arrives later
    goes home.
@@ -318,7 +319,7 @@ happens to anybody, and small children are always looked after); nothing that no
 | 4 | 100 people, every hundredth, pass the list below for the week | A3-2, CS-3 |
 | 5 | Every business opens on each of its days, and never before staff is inside | |
 | 6 | Nobody waits longer than 15 minutes in a queue, and nobody is overtaken | |
-| 7 | Everybody who set off for a shared plan is there, was sent home because it was full or closed, or came too late. A family is always together on the way | CS-9 |
+| 7 | Everybody who set off for a shared plan is there, was sent home because it was full or closed, or came too late. A family is always together on the way, and goes in as a whole or not at all | CS-9 |
 | 8 | A test adds a sauna only with data, and people go there | A3-3, CS-8 |
 | 9 | At every full hour, at most 1% of all people are awake with a hunger level below 10%. *Trial: 0.12% at most, in the morning* | |
 | 10 | The limits of §7 | A3-1, CS-6 |
@@ -336,15 +337,18 @@ The last item of §14, reacting to a disruption within a minute, belongs to Phas
    *Alternative:* the full form with invitations, answers and bookings. It is several times the work, and nothing in this phase shows the difference.
 2. **S2, buildings stay data, and the calendar is a list.** It extends the Phase 1 amendment of ADR-017 to Phase 3, and removes the calendar from the
    `environment` domain. Weather still belongs there.
-3. **Which buildings come now** (§3): parks and swimming pools. The others come with the phase that uses them.
-4. **Saves from Phases 1 and 2 end** (§4.4).
+3. **S3, friendships do not change in this phase.** They follow from the workplace, the school or the neighbourhood. `CITIZEN_SYSTEM.md` §2.3, where they grow with
+   time spent together and fade without it, stays the goal for a later phase.
+   *Alternative:* save them and let them change now. Nobody would see a difference, because nothing in this phase depends on how strong a friendship is.
+4. **Which buildings come now** (§3): parks and swimming pools. The others come with the phase that uses them.
+5. **Saves from Phases 1 and 2 end** (§4.4).
 
 **Two things must both be there before step 1 starts:**
 
 - The owner's yes to this plan. With it, the plan is merged.
 - The end of Phase 2: its report is complete, with the run on the M1 Pro, and the owner has accepted the phase after the final review with ChatGPT.
 
-Changes to these four points, to §3, or to the limits of §7 come back to the owner.
+Changes to these five points, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
@@ -356,7 +360,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **2 Free time** | §5.2 without the queue; §5.4 for people who go alone; §5.5; activities as data; parks and pools. ADR-039 is written with S1 to S3. The roadmap gets the wording of §3: the scope of Phase 3, and milestone M3, "every facility type at work" | Criteria 8, 9 and 12 in a town. The time of a decision is measured |
 | **3 Queues** | §5.2, the queue. The page shows it | Criterion 6. A closed place sends its queue away. Saving and loading in the middle of a queue |
 | **4 Children** | §5.3, and the rule for parents in §5.1. `mobility` with companions, first with its own tests: on foot, by bus, a bus with too few seats | Criteria 2 and 3 in a town of each character, with several seeds. A school that is closed in the morning, and one that closes at noon |
-| **5 Shared plans** | §5.4 to §5.6 complete | Criterion 7. Saving and loading in the middle of an outing |
+| **5 Shared plans** | §5.4 to §5.6 complete | Criterion 7. A family that arrives where exactly enough places are free: all go in. One place too few, or closed: nobody goes in, the number of people inside does not change, and the family goes home together. Saving and loading in the middle of an outing |
 | **6 The week** | The test of the week, which replaces the Monday of Phase 2 step 6. The benches for §7, with the day of 50,000 people. The report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** Hardly. Steps 1, 2, 4 and 5 change the same file of `citizens`, and each needs the one before. Only step 3 and
