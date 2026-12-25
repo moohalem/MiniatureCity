@@ -1,6 +1,6 @@
 # Phase 3 plan: families, friends and free time
 
-**Status:** proposed. It needs the owner's yes (§10). Nothing is built before that.
+**Status:** accepted by the owner on 2026-12-25, with the five points of §10. ChatGPT reviewed it before and supports it.
 
 **Written against** `v3-development` with all six steps of Phase 2, and the numbers of the owner's M1 Pro in `PHASE_2_REPORT.md`.
 
@@ -344,7 +344,9 @@ The last item of §14, reacting to a disruption within a minute, belongs to Phas
 4. **Which buildings come now** (§3): parks and swimming pools. The others come with the phase that uses them.
 5. **Saves from Phases 1 and 2 end** (§4.4).
 
-**Two things must both be there before step 1 starts:**
+**Decided:** the owner said yes to the plan and to all five points on 2026-12-25.
+
+**Two things must both be there before step 1 starts.** Both are since 2026-12-25:
 
 - The owner's yes to this plan. With it, the plan is merged.
 - The end of Phase 2: its report is complete, with the run on the M1 Pro, and the owner has accepted the phase after the final review with ChatGPT.
