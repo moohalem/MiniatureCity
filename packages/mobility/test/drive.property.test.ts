@@ -1,4 +1,4 @@
-/** The remembered times and the ways of cars are those of a plain search, on random streets, also with many equally fast ways. */
+/** The times and the ways of cars are those of a plain search, on random streets, also with many equally fast ways. */
 import fc from 'fast-check';
 import { unwrap } from '@cityscape/kernel';
 import { createWorld, type WorldView } from '@cityscape/world';
@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 import { createDrives } from '../src/drive.js';
 
 const SPEEDS = { mainStreet: 50, otherStreets: 30 };
-/** A street from a crossing to another one. With `bend`, it has a point in between, so far to the side. */
+/** A street from a crossing to another one. With `bend`, it has a point in between, so far to the side, where cars can stand. */
 interface Line {
   readonly a: number;
   readonly b: number;
@@ -14,18 +14,34 @@ interface Line {
   readonly main: boolean;
 }
 
-/** In whole milliseconds, along the points of the street. */
-function timeOf(world: WorldView, street: number): number {
-  const points = Array.from({ length: world.streetNodeCount(street) }, (_, i) => world.streetNode(street, i)).map((n) => [world.nodeX(n), world.nodeY(n)] as const);
-  const metres = points.slice(1).reduce((sum, [x, y], i) => sum + Math.sqrt((x - points[i]![0]) ** 2 + (y - points[i]![1]) ** 2), 0);
+/** In whole milliseconds, along the points of the street from the one at `from` to the one at `to`. */
+function timeOf(world: WorldView, street: number, from = 0, to = world.streetNodeCount(street) - 1): number {
+  const at = (i: number): readonly [number, number] => [world.nodeX(world.streetNode(street, i)), world.nodeY(world.streetNode(street, i))];
+  let metres = 0;
+  for (let i = from; i < to; i++) metres += Math.sqrt((at(i + 1)[0] - at(i)[0]) ** 2 + (at(i + 1)[1] - at(i)[1]) ** 2);
   return Math.ceil((metres * 3600) / (world.isMainStreet(street) ? 50 : 30));
 }
 
-/** The fastest time between all crossings (Floyd and Warshall). */
-function search(count: number, lines: readonly (Line & { time: number })[]): number[][] {
-  const best = Array.from({ length: count }, (_, a) => Array.from({ length: count }, (_, b) => (a === b ? 0 : Infinity)));
-  for (const { a, b, time } of lines) best[a]![b] = best[b]![a] = time;
-  for (let via = 0; via < count; via++) for (let a = 0; a < count; a++) for (let b = 0; b < count; b++) best[a]![b] = Math.min(best[a]![b]!, best[a]![via]! + best[via]![b]!);
+/** For all points, the ones after them with the time until there: a whole street, or the piece to the point in between. */
+function piecesOf(world: WorldView): [to: number, time: number][][] {
+  const pieces = Array.from({ length: world.nodeCount }, (): [number, number][] => []);
+  for (let s = 0; s < world.streetCount; s++) {
+    const nodes = Array.from({ length: world.streetNodeCount(s) }, (_, i) => world.streetNode(s, i));
+    for (let i = 0; i < nodes.length; i++) {
+      for (let k = i + 1; k < nodes.length; k++) {
+        pieces[nodes[i]!]!.push([nodes[k]!, timeOf(world, s, i, k)]);
+        pieces[nodes[k]!]!.push([nodes[i]!, timeOf(world, s, i, k)]);
+      }
+    }
+  }
+  return pieces;
+}
+
+/** The fastest time between all points (Floyd and Warshall). */
+function search(pieces: readonly (readonly [number, number])[][]): number[][] {
+  const best = pieces.map((from, a) => pieces.map((_, b) => (a === b ? 0 : (from.find(([to]) => to === b)?.[1] ?? Infinity))));
+  const all = best.map((_, n) => n);
+  for (const via of all) for (const a of all) for (const b of all) best[a]![b] = Math.min(best[a]![b]!, best[a]![via]! + best[via]![b]!);
   return best;
 }
 
@@ -70,15 +86,17 @@ it('gives the fastest times, and of equally fast ways the crossing with the lowe
     fc.property(network, (some) => {
       const world = worldOf(some);
       const drives = createDrives(world, SPEEDS);
-      const lines = some.map((line, s) => ({ ...line, time: timeOf(world, s) }));
-      const best = search(SIZE * SIZE, lines);
-      expect(drives.crossings).toEqual(best.map((_, n) => n));
+      const pieces = piecesOf(world);
+      const best = search(pieces);
       const all = best.map((_, n) => n);
+      const crossing = (n: number): boolean => n < SIZE * SIZE;
+      expect(drives.crossings).toEqual(all.filter(crossing));
       expect(all.map((a) => all.map((b) => drives.time(a, b)))).toEqual(best);
-      const next = (a: number, b: number): number =>
-        Math.min(...lines.flatMap((l) => (l.a === a ? [[l.b, l.time]] : l.b === a ? [[l.a, l.time]] : [])).map(([n, time]) => (time! + best[n!]![b]! === best[a]![b] ? n! : Infinity)));
       const pairs = all.flatMap((a) => all.filter((b) => b !== a).map((b) => [a, b] as const));
-      expect(pairs.map(([a, b]) => drives.next(a, b))).toEqual(pairs.map(([a, b]) => next(a, b)));
+      // The goal itself comes first. Nobody drives through a point in between that is not the goal.
+      const next = (a: number, b: number): readonly [number, number] =>
+        pieces[a]!.filter(([n, time]) => (n === b || crossing(n)) && time + best[n]![b]! === best[a]![b]).sort(([n], [m]) => Number(m === b) - Number(n === b) || n - m)[0]!;
+      expect(pairs.map(([a, b]) => drives.next(a, b)).map(({ node, time }) => [node, time])).toEqual(pairs.map(([a, b]) => next(a, b)));
     }),
   );
-});
+}, 30_000);

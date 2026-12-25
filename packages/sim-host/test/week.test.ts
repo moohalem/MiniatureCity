@@ -19,7 +19,7 @@ const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 const [SLEEP, EAT, WORK, STUDY, WALK, QUEUE] = (['sleep', 'eat', 'work', 'study', 'walk', 'queue'] as const).map((a) => ACTIVITIES.indexOf(a)) as [number, number, number, number, number, number];
 const add = (counts: Map<number, number>, key: number, n = 1): void => void counts.set(key, (counts.get(key) ?? 0) + n);
 
-it.each([['grid-city', '3091fcf2', '3d1ab2dd'], ['old-town', '19491ca2', '9fe80854'], ['garden-suburb', 'ada1ad55', '7290ce16']] as const)('10,000 people live a week in a %s', (character, monday, sunday) => {
+it.each([['grid-city', 'cb669c94', '4fc68f44'], ['old-town', 'e94176e7', '4ac42086'], ['garden-suburb', 'd27b2370', 'fc27ea5b']] as const)('10,000 people live a week in a %s', (character, monday, sunday) => {
   const sim = start(undefined, undefined, character, 1, 'city');
   const world = sim.world!;
   const hashOf = (): string => sim.stateHash().global.toString(16).padStart(8, '0');

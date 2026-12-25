@@ -1,13 +1,13 @@
 # @cityscape/mobility
 
 L2 domain for getting around (PHASE_1_ARCHITECTURE.md §5.2, §7.1, §7.2; ADR-035): it takes people from one
-building to another, on foot or by the city's bus route, if it has one. `citizens`
+building to another, on foot, by the city's bus route, if it has one, or in their car (ADR-040). `citizens`
 decides which.
 
 ```ts
 const mobility = ctx.portsOf<MobilityPorts>('mobility');   // with requires: ['mobility']
-mobility.read.options(traveller, facility);                // { walk, bus? }: how long each way takes from now, in ms
-mobility.request.start(traveller, facility, 'bus');        // or 'walk': leaves the building they are in and sets off
+mobility.read.options(traveller, facility);                // { walk, bus?, drive? }: how long each way takes from now, in ms
+mobility.request.start(traveller, facility, 'bus');        // or 'walk' or 'drive': leaves the building they are in and sets off
 mobility.request.start(parent, school, 'walk', [child]);   // with companions
 // ... later, on the message journeyArrived{traveller, facility}:
 mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'closed' | 'full' | 'notEligible'
@@ -17,9 +17,9 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | --- | --- |
 | `ports.ts` | The ports and the messages `journeyArrived` and `boardingDenied`: all that other domains may import, from `@cityscape/mobility/ports` |
 | `route.ts` | `createRoutes(world)`: the shortest route on the pedestrian graph, with remembered distances, and the point at some distance along it |
-| `drive.ts` | `createDrives(world, speeds)`: how long cars take between crossings on empty streets, and which crossing comes next. Nobody drives yet (Phase 4 step 2) |
+| `drive.ts` | The `traffic` data of the `core` pack. `createDrives(world, speed)`: how long cars take on empty streets, and which crossing comes next |
 | `bus.ts` | The `bus` data of the `core` pack, the timetable, and the best ride between two places |
-| `mobility.ts` | The domain: the `journey` table, setting off, waiting, riding, arriving and entering |
+| `mobility.ts` | The domain: the tables `journey`, `car` and `crossing`, setting off, waiting, riding, driving, arriving and entering |
 
 Things to know:
 
@@ -44,5 +44,13 @@ Things to know:
 - **`buses`** has every bus on the road, with its position and riders.
 - **`options` is exact** unless a bus is full. It never counts on a bus of the next day.
 
-The tests with the real host are in `packages/sim-host/test/{mobility,bus}*.test.ts`, because a domain may not import
+- **A drive:** the driver walks to the building where their car stands, gets in, drives from crossing to crossing, and parks.
+  The rules are in `PHASE_4_PLAN.md` §5.1. Nobody has a car until `giveCar`.
+- **A crossing** lets one car through every three seconds, first come, first served. So a drive has one event for each
+  crossing, and `options` is only exact on empty streets.
+- **The way of a car is not stored.** Each crossing gives the next one, always on the fastest way for empty streets.
+- **`cars`** has every car on the road. Cars that wait stand in a line. This is only a picture: a line can be longer
+  than its street, and then the last cars are on top of each other.
+
+The tests with the real host are in `packages/sim-host/test/{mobility,bus,traffic}*.test.ts`, because a domain may not import
 `sim-host`.
