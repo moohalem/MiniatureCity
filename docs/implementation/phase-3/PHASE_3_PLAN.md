@@ -2,8 +2,8 @@
 
 **Status:** proposed. It needs the owner's yes (§10). Nothing is built before that.
 
-**Written against** `v3-development` with Phase 2 steps 1 to 5, and the plan of step 6. It is checked against the finished step 6
-before the owner's review.
+**Written against** `v3-development` with Phase 2 steps 1 to 5, and the reviewed code and report of step 6 (#61). Only the numbers of step 6 on
+the owner's M1 Pro are still open. §7 is compared with them when they are there.
 
 **Goal.** Today, everybody in the city lives alone: they work or learn, eat, shop and sleep. After Phase 3, small children live
 in the city and are taken to school by a parent. Friends meet, families go out together, shops open when their staff arrives, and
