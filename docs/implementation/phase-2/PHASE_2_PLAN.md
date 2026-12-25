@@ -1,7 +1,7 @@
 # Phase 2 plan: cities with a character
 
 **Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). The owner gave the go for the code
-on the same day. PR 1 is in review; PRs 2 to 6 are not started.
+on the same day. PR 1 is #54; PRs 2 to 6 are not started.
 **Written against:** `v3-development` with Phase 1 complete (#52).
 
 **What revision 2 changes**

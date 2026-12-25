@@ -97,17 +97,22 @@ describe('a generated city', () => {
     expect(() => loadCity(CORE_TEXT, 1, { ...OLD_TOWN, packText: CORE_TEXT })).toThrow('cities pack');
   });
 
-  it('refuses a save from another generator version, and names both', async () => {
+  it('refuses a save from another generator version and names both, and a save without a config', async () => {
     const reader = unwrap(await readSnapshot(await start(1, OLD_TOWN).save()));
-    const w = createSnapshotWriter();
     const saved = reader.header.config as { readonly [key: string]: JsonValue };
-    w.header({ ...reader.header, config: { ...saved, city: { character: 'old-town', generator: 2 } } });
-    for (const id of reader.chunkIds) {
-      const c = reader.chunk(id)!;
-      w.chunk(id, c.schemaVersion, c.bytes);
-    }
-    const { config, modules, simulation } = loadCity(CORE_TEXT, 1, OLD_TOWN);
-    const r = await restoreSimulation(await w.finish(), config, modules(), simulation);
-    expect(r).toMatchObject({ ok: false, error: { code: 'incompatible', message: 'the city of the snapshot was made by version 2 of the generator, and this build has version 1' } });
+    /** The answer to the save with this config in its header. */
+    const load = async (header: JsonValue) => {
+      const w = createSnapshotWriter();
+      w.header({ ...reader.header, config: header });
+      for (const id of reader.chunkIds) {
+        const c = reader.chunk(id)!;
+        w.chunk(id, c.schemaVersion, c.bytes);
+      }
+      const { config, modules, simulation } = loadCity(CORE_TEXT, 1, OLD_TOWN);
+      return restoreSimulation(await w.finish(), config, modules(), simulation);
+    };
+    const refusal = (message: string) => ({ ok: false, error: { code: 'incompatible', message } });
+    expect(await load({ ...saved, city: { character: 'old-town', generator: 2 } })).toMatchObject(refusal('the city of the snapshot was made by version 2 of the generator, and this build has version 1'));
+    expect(await load(null)).toMatchObject(refusal('the snapshot was taken with a different SimConfig'));
   });
 });

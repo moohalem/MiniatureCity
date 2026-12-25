@@ -322,7 +322,7 @@ export class Simulation {
     if (!read.ok) return read;
     const reader = read.value;
     const h = reader.header;
-    const saved = (h.config as Partial<SimConfig>).city?.generator;
+    const saved = (h.config as Partial<SimConfig> | null)?.city?.generator;
     const current = sim.config.city?.generator;
     if (saved !== undefined && current !== undefined && saved !== current) {
       return err({ code: 'incompatible', message: `the city of the snapshot was made by version ${saved} of the generator, and this build has version ${current}` });
