@@ -76,6 +76,29 @@ describe('jobs', () => {
     expect(economy.read.positionOf(2)).toEqual({ facility: cafe, wage: wages['cafe'] });
     expect(economy.read.positionOf(3)).toBeUndefined();
   });
+
+  it('are the same after a save and load, and nobody can take a second one', async () => {
+    const staff = [[7, shop], [1, cafe], [9, shop], [2, school]] as const;
+    const later = START + 60_000;
+    const codes: string[] = [];
+    const play: Parameters<typeof restoreCity>[2] = (_, e) => [
+      [START, () => {
+        e.request.openHousehold(0, 0);
+        for (const [citizen, facility] of staff) e.request.hire(citizen, 0, facility);
+      }],
+      [later, () => {
+        for (const [citizen] of staff) codes.push(errorCode(() => e.request.hire(citizen, 0, grocery)));
+        codes.push(e.request.hire(3, 0, shop), e.request.hire(4, 0, shop));
+      }],
+    ];
+    const first = createCity(core, play);
+    first.sim.advanceTo(simTime(START));
+    const { sim, economy } = await restoreCity(await first.sim.save(), core, play);
+    expect(staff.map(([citizen]) => economy.read.positionOf(citizen)?.facility)).toEqual(staff.map(([, facility]) => facility));
+    sim.advanceTo(simTime(later));
+    expect(codes).toEqual(['state', 'state', 'state', 'state', 'hired', 'noVacancy']);
+    expect([0, 3, 4].map((citizen) => economy.read.positionOf(citizen)?.facility)).toEqual([undefined, shop, undefined]);
+  });
 });
 
 describe('a wrong caller', () => {

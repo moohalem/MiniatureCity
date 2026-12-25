@@ -102,8 +102,8 @@ export interface Ride {
 export function bestRide(world: WorldView, routes: Routes, timetable: Timetable, starts: readonly number[], ends: readonly number[], now: number): Ride | undefined {
   const day = Math.floor(now / DAY);
   const stops = Array.from({ length: world.stopCount }, (_, stop) => stop);
-  const toStop = stops.map((stop) => walkingTime(routes.find(starts, [world.stopNode(stop)]).length));
-  const fromStop = stops.map((stop) => walkingTime(routes.find([world.stopNode(stop)], ends).length));
+  const toStop = stops.map((stop) => walkingTime(routes.length(starts, [world.stopNode(stop)])));
+  const fromStop = stops.map((stop) => walkingTime(routes.length([world.stopNode(stop)], ends)));
   let best: (Ride & { walk: number }) | undefined;
   for (const board of stops) {
     const trip = timetable.nextTrip(day, board, now + toStop[board]!);

@@ -110,11 +110,11 @@ export function createMobility(): DomainModule {
   const read: MobilityPorts['read'] = {
     walkTime: (from, to) => {
       const [starts, ends] = [entrances(from), entrances(to)];
-      return from === to ? (0 as Duration) : walkingTime(routes.find(starts, ends).length);
+      return from === to ? (0 as Duration) : walkingTime(routes.length(starts, ends));
     },
     options: (traveller, to) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
-      const walk = walkingTime(routes.find(starts, ends).length);
+      const walk = walkingTime(routes.length(starts, ends));
       const ride = bestRide(world, routes, timetable, starts, ends, now());
       return ride === undefined ? { walk } : { walk, bus: ride.time };
     },

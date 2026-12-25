@@ -24,6 +24,8 @@ export interface Route {
 const MEMORY = 64 * 1024 * 1024;
 
 export interface Routes {
+  /** The length of the shortest route from any of `starts` to any of `ends`, in metres. Much faster than `find`. */
+  length(starts: readonly number[], ends: readonly number[]): number;
   /**
    * The shortest route from any of `starts` to any of `ends`. It depends only on the world and on these
    * nodes. Of equally near ends, it takes the one with the lowest number, and of equally long ways, it
@@ -53,10 +55,16 @@ export function createRoutes(world: WorldView, limit = Math.max(1, Math.floor(ME
     return row;
   };
 
+  /** The distance to a node from the nearest of `starts`. */
+  const distanceFrom = (starts: readonly number[]): ((node: number) => number) => {
+    const from = starts.map(rowFrom);
+    return (node) => from.reduce((least, row) => Math.min(least, row[node]!), Infinity);
+  };
+
   return {
+    length: (starts, ends) => Math.min(...ends.map(distanceFrom(starts))),
     find: (starts, ends) => {
-      const from = starts.map(rowFrom);
-      const distance = (node: number): number => from.reduce((least, row) => Math.min(least, row[node]!), Infinity);
+      const distance = distanceFrom(starts);
       let node = ends.reduce((best, end) => {
         const [d, least] = [distance(end), distance(best)];
         return d < least || (d === least && end < best) ? end : best;

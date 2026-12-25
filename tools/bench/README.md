@@ -46,8 +46,17 @@ the same in the smoke suite.
 | `g1s-snapshot-100` | Saving and loading on Monday at 08:10:23.456, with people on the bus | reported |
 | `g1s-decision` | Every wake-up of a citizen in a week, with all that it causes at once: `p50` and `p95` in ms | reported; target for `p95` 0.04 ms |
 
+Three benches run a town of 1,000 people, and three a city of 10,000, with seed 1 (A2-5 and A2-6 of the roadmap). They take
+at most 1 warm-up and 3 samples, because a day of a city takes long. The smoke suite has only the towns.
+
+| Bench | Measures | Gate [T] |
+| --- | --- | --- |
+| `a2-town-<character>` | One game day | `advance` ≤ 3 s |
+| `a2-city-<character>` | Creating the run (`world` is its part for streets and buildings), one game day, saving and loading after it | `create` ≤ 10 s, `advance` ≤ 30 s, `save` ≤ 1 s, `load` ≤ 2 s |
+| | `memory`: the heap and all array buffers after the day, once the garbage is collected | ≤ 250 MB |
+
 Gates are evaluated in every G0 result file and are **decisive only on the reference machine**
-(`reference-m1pro`). The smoke suite runs the same benches at small sizes and has no gates.
+(`reference-m1pro`). The smoke suite runs the other benches at small sizes and has no gates.
 
 ## Comparison and baselines
 
@@ -79,7 +88,7 @@ user or host names, or environment variables.
 | `src/suites/g0.ts` | The G0 and smoke suites |
 | `src/suites/city.ts` | The benches of the city |
 | `src/suites/fixtures.ts` | Bench-only domain modules: sparse event chain, 50k-row wide stores |
-| `src/gates.ts` | G0 and G1s gates [T] |
+| `src/gates.ts` | G0, G1s and A2 gates [T] |
 | `src/compare.ts` | Relative comparison |
 | `src/result.ts` | Result file format and parser |
 | `src/cli.ts`, `src/main.ts` | The command line |
