@@ -122,8 +122,8 @@ describe('facilities follow their rules', () => {
             () => {
               if (o.op.k === 'set') return;
               const { who } = o.op;
-              const inside = model.at[who] !== undefined;
-              if (inside) f.request.leave(who);
+              // In the minute when a place closes, its people can still be inside, and the model has sent them away.
+              if (f.read.placeOf(who) !== undefined) f.request.leave(who);
               if (f.read.waitsAt(who) !== undefined) f.request.leaveQueue(who);
               model.leave(who);
               if (o.op.k === 'join') {

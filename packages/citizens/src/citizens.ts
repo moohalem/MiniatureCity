@@ -248,9 +248,9 @@ export function createCitizens(): DomainModule {
         const [leave, out] = [get(c, 'leave'), get(c, 'out')];
         const snack = out > 0 && outingActivity(c) !== 'eat' && out - SNACK > now ? out - SNACK : out;
         const times = [leave, snack, get(c, 'take'), get(c, 'fetch')];
-        // While a small child is at home, they have to be back before the other parent leaves.
+        // Unless all small children are at school, they have to be back before the other parent leaves. One who is out can come home before that.
         const { parents, children } = familyOf(c);
-        if (parents.includes(c) && children.some((child) => whereIs(child) === homeOf(c))) {
+        if (parents.includes(c) && children.some((child) => whereIs(child) !== get(child, 'school') - 1)) {
           for (const p of parents) if (p !== c) times.push(get(p, 'leave'), get(p, 'out'));
         }
         return Math.min(...times.filter((t) => t > now));
