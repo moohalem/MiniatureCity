@@ -72,9 +72,19 @@ describe('jobs', () => {
       results.push(e.request.hire(2, 0, cafe));
     });
     expect(results).toEqual(['hired', 'hired', 'hired', 'noVacancy', 'hired']);
-    expect(economy.read.positionOf(9)).toEqual({ facility: shop, wage: wages['general-store'] });
-    expect(economy.read.positionOf(2)).toEqual({ facility: cafe, wage: wages['cafe'] });
+    expect(economy.read.positionOf(9)).toEqual({ facility: shop, wage: wages['general-store'], shift: 2 });
+    expect(economy.read.positionOf(2)).toEqual({ facility: cafe, wage: wages['cafe'], shift: 0 });
     expect(economy.read.positionOf(3)).toBeUndefined();
+  });
+
+  it('have the shifts of their type in turn', () => {
+    // Six of eight jobs, and four shifts.
+    const pack = editedCore(({ facilityTypes }) => ((facilityTypes.find((t) => t['id'] === 'grocery')!['capacity'] as Record<string, number>)['staff'] = 8));
+    const { economy } = after((e) => {
+      e.request.openHousehold(0, 0);
+      for (let citizen = 0; citizen < 6; citizen++) e.request.hire(citizen, 0, grocery);
+    }, pack);
+    expect([0, 1, 2, 3, 4, 5].map((citizen) => economy.read.positionOf(citizen)!.shift)).toEqual([0, 1, 2, 3, 0, 1]);
   });
 
   it('are the same after a save and load, and nobody can take a second one', async () => {
@@ -218,6 +228,11 @@ describe('the data', () => {
   it('has a price for every activity that visitors do', () => {
     const activities = core.sections.facilityTypes.flatMap((t) => Object.entries(t.activities).filter(([, role]) => role === 'visitor').map(([a]) => a));
     expect([...new Set(activities)].sort()).toEqual(Object.keys(prices).sort());
+  });
+
+  it('must have working hours for every type with staff', () => {
+    const pack = editedCore(({ dayTemplates: { work } }) => delete work['cafe']);
+    expect(() => createCity(pack)).toThrow("the facility type 'cafe' has staff, but no working hours");
   });
 
   it('must have a wage for every type with staff', () => {

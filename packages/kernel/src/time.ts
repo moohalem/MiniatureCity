@@ -53,29 +53,10 @@ export function isGridInstant(t: SimTime): boolean {
 }
 
 export type DayOfWeek = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = Monday
-export type DayKind = 'weekday' | 'weekend' | 'holiday';
-
-export interface CalendarPosition {
-  readonly day: number;
-  readonly timeOfDay: Duration;
-  readonly dayOfWeek: DayOfWeek;
-  readonly dayKind: DayKind;
-}
-
-/**
- * Calendar position of `t` for a run whose day 0 is `startDayOfWeek`.
- * Phase 0 has no holidays; `environment` (Phase 1) supplies them.
- */
-export function calendarOf(t: SimTime, startDayOfWeek: DayOfWeek = 0): CalendarPosition {
-  const day = Math.floor(t / DAY);
-  const dayOfWeek = ((startDayOfWeek + day) % WEEK_DAYS) as DayOfWeek;
-  return {
-    day,
-    timeOfDay: (t - day * DAY) as Duration,
-    dayOfWeek,
-    dayKind: dayOfWeek >= 5 ? 'weekend' : 'weekday',
-  };
-}
+/** A holiday counts as `weekend`: people are off, and places have their weekend hours. */
+export type DayKind = 'weekday' | 'weekend';
+/** The calendar repeats after 52 whole weeks, so a holiday is on the same day of the week every year. */
+export const YEAR_DAYS = 364;
 
 /** Read-only, allocation-free view of the clock (SIMULATION_DESIGN.md §2.1). */
 export interface ClockView {
@@ -85,7 +66,11 @@ export interface ClockView {
   readonly day: number;
   readonly timeOfDay: Duration;
   readonly dayOfWeek: DayOfWeek;
+  /** Of today. */
   readonly dayKind: DayKind;
+  /** `day` counts from 0, the first day of the run. */
+  dayKindOf(day: number): DayKind;
+  isHoliday(day: number): boolean;
 }
 
 /**
@@ -96,10 +81,13 @@ export class SimClock implements ClockView {
   #now: SimTime;
   #microSteps = 0;
   #startDayOfWeek: DayOfWeek;
+  #holidays: readonly number[];
 
-  constructor(start: SimTime = EPOCH, startDayOfWeek: DayOfWeek = 0) {
+  /** `holidays` are numbers of days in a year of `YEAR_DAYS`, counted from 0. They never change, so they are not saved. */
+  constructor(start: SimTime = EPOCH, startDayOfWeek: DayOfWeek = 0, holidays: readonly number[] = []) {
     this.#now = simTime(start);
     this.#startDayOfWeek = startDayOfWeek;
+    this.#holidays = holidays;
   }
 
   get now(): SimTime {
@@ -118,7 +106,14 @@ export class SimClock implements ClockView {
     return ((this.#startDayOfWeek + this.day) % WEEK_DAYS) as DayOfWeek;
   }
   get dayKind(): DayKind {
-    return this.dayOfWeek >= 5 ? 'weekend' : 'weekday';
+    return this.dayKindOf(this.day);
+  }
+  dayKindOf(day: number): DayKind {
+    // Someone may ask about the day before the run: -1.
+    return this.isHoliday(day) || (this.#startDayOfWeek + day + WEEK_DAYS) % WEEK_DAYS >= 5 ? 'weekend' : 'weekday';
+  }
+  isHoliday(day: number): boolean {
+    return this.#holidays.includes(day % YEAR_DAYS);
   }
   get startDayOfWeek(): DayOfWeek {
     return this.#startDayOfWeek;

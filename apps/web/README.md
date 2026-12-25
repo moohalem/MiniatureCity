@@ -4,7 +4,7 @@ The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module W
 
 - a form with the city, its size and the seed. It opens the page again with the choice in the address, such as
   `?character=old-town&size=town&seed=7`. Without a choice, the page shows the authored district with seed 1;
-- the game clock (`#clock[data-now]` holds game ms), and buttons for pause, 1×, 5×, 30×, 120× and 600×. It starts at
+- the game clock (`#clock[data-now]` holds game ms), with the word "holiday" on a holiday, and buttons for pause, 1×, 5×, 30×, 120× and 600×. It starts at
   600×, because the run starts at midnight;
 - a map: building lots, footways, the bus route and its stops, buildings with the number of people inside (paler when closed),
   people on foot or at a stop as dots, and buses with their number of riders;

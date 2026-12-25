@@ -41,6 +41,7 @@ for (const [id, value] of Object.entries(readChoice(location.search))) byId<HTML
 const canvas = byId<HTMLCanvasElement>('map');
 const field = byId<HTMLInputElement>('person');
 const inspector = byId<HTMLElement>('inspector');
+const holiday = byId('holiday');
 
 async function ask<T>(kind: string): Promise<T> {
   const r = await client.query(kind);
@@ -72,6 +73,7 @@ async function showMap(): Promise<void> {
     const selected = selection;
     const [latest, answer] = await Promise.all([ask<CityNow>('city.now'), selected?.kind === 'person' ? client.query('city.citizen', { citizen: selected.citizen }) : undefined]);
     now = latest;
+    holiday.hidden = !now.holiday;
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
 

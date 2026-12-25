@@ -35,6 +35,8 @@ export type CityMap = {
 export type CityNow = {
   /** Game time in ms. */
   readonly now: number;
+  /** Is today a holiday? */
+  readonly holiday: boolean;
   /** `inside` is the number of people. */
   readonly facilities: readonly { readonly open: boolean; readonly inside: number }[];
   /** Everybody on a journey, riders included. */
@@ -86,6 +88,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     const people = sim.readPorts<CitizensPorts['read']>('citizens').count();
     return {
       now: sim.now,
+      holiday: sim.clock.isHoliday(sim.clock.day),
       facilities: upTo(sim.world?.facilityCount ?? 0).map((f) => ({
         open: facilities.isOpen(f),
         inside: CAPACITY_ROLES.reduce((sum, role) => sum + facilities.occupancy(f, role), 0),

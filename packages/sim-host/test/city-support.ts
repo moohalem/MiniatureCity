@@ -17,7 +17,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, see
   unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, unknown> }; portions: { start: number }; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number }; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -54,17 +54,23 @@ export function errorCode(fn: () => unknown): string {
 /** `clock(1, 7, 30)`: day 1 (a Tuesday) at 07:30. */
 export const clock = (day: number, hour: number, minute = 0): number => day * DAY + hour * HOUR + minute * MINUTE;
 
-const WEEK_MINUTES = 7 * 24 * 60;
-/** For each minute of a week from Monday 00:00: is a place with these hours open? Written without the domain's code. */
-export function openMinutes(hours: FacilityType['hours']): boolean[] {
-  const open = Array<boolean>(WEEK_MINUTES).fill(hours === 'always');
+/** Somebody of the staff, who is not part of the story, goes into each place, so that it opens. */
+export const staff = (f: FacilitiesPorts, ...places: number[]): void => places.forEach((place, i) => f.request.requestEntry(50 + i, place, 'work'));
+
+/** The first Thursday is a holiday. */
+export const kindOfDay = (day: number): 'weekday' | 'weekend' => (day === 3 || (day + 7) % 7 >= 5 ? 'weekend' : 'weekday');
+
+/** For each minute from Monday 00:00: is it within these hours? Written without the domain's code. */
+export function openMinutes(hours: FacilityType['hours'], days = 7): boolean[] {
+  const open = Array<boolean>(days * 1440).fill(hours === 'always');
   if (hours === 'always') return open;
   const minute = (hhmm: string): number => Number(hhmm.split(':')[0]) * 60 + Number(hhmm.split(':')[1]);
-  for (let day = 0; day < 7; day++) {
-    const window = day < 5 ? hours.weekday : hours.weekend;
+  // The night before the first day can still be running.
+  for (let day = -1; day < days; day++) {
+    const window = hours[kindOfDay(day)];
     if (window === null) continue;
     const [from, to] = [minute(window[0]), minute(window[1])];
-    for (let m = from; m !== to; m = (m + 1) % 1440) open[(day * 1440 + m + (m < from ? 1440 : 0)) % WEEK_MINUTES] = true;
+    for (let m = from; m < (to > from ? to : to + 1440); m++) if (day * 1440 + m >= 0 && day * 1440 + m < open.length) open[day * 1440 + m] = true;
   }
   return open;
 }

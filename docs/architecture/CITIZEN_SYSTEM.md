@@ -17,7 +17,8 @@ This document describes the whole 3.0 design. The first part of it runs since Ph
 - **Simpler than below:** hunger is the only need, and nobody goes out for fun. The plan has fixed obligations only. The
   score of a place is made of straight lines, not curves. What people do is a short list of activities instead of a state
   machine (§8). Everybody is simulated in the same detail.
-- **Not yet:** relationships, shared plans, preferences, children under 11, holidays, weather, events and learned habits.
+- **Since Phase 3:** jobs with shifts, holidays, and places that open when the first of their staff is inside.
+- **Not yet:** relationships, shared plans, preferences, children under 11, weather, events and learned habits.
 
 Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-034 in
 `../implementation/phase-1/PHASE_1_DECISIONS.md`, and the plans of PR 6, 8, 9 and 11 there.

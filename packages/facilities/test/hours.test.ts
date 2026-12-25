@@ -1,10 +1,16 @@
-import { DAY, HOUR, MINUTE, simTime, type DayOfWeek } from '@cityscape/kernel';
+import { DAY, HOUR, MINUTE, simTime, SimClock, type DayOfWeek } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import { hoursSchema, isOpenAt, nextChange, type Hours } from '../src/hours.js';
 
 const MONDAY = 0, SATURDAY = 5;
 /** `at(5, 8, 30)`: 08:30 on day 5. */
 const at = (day: number, hour: number, minute = 0) => simTime(day * DAY + hour * HOUR + minute * MINUTE);
+
+/** The calendar of a run that starts on `start`. */
+const from = (start: DayOfWeek, holidays: number[] = []) => {
+  const clock = new SimClock(simTime(0), start, holidays);
+  return (day: number) => clock.dayKindOf(day);
+};
 
 const problems = (hours: unknown): string[] => {
   const r = hoursSchema.safeParse(hours);
@@ -37,7 +43,7 @@ describe('hoursSchema', () => {
 });
 
 describe('opening hours', () => {
-  const open = (hours: Hours, t: number, start: DayOfWeek = MONDAY): boolean => isOpenAt(hours, simTime(t), start);
+  const open = (hours: Hours, t: number, start: DayOfWeek = MONDAY): boolean => isOpenAt(hours, simTime(t), from(start));
 
   it('are open from the opening time up to, but not including, the closing time', () => {
     expect([open(shop, at(0, 7) - 1), open(shop, at(0, 7)), open(shop, at(0, 21) - 1), open(shop, at(0, 21))]).toEqual([false, true, true, false]);
@@ -57,8 +63,13 @@ describe('opening hours', () => {
     expect([open(office, at(0, 12), SATURDAY), open(office, at(2, 12), SATURDAY)]).toEqual([false, true]);
   });
 
+  it('are those of the weekend on a holiday', () => {
+    const [open, next] = [(t: number) => isOpenAt(office, simTime(t), from(MONDAY, [3])), nextChange(office, at(2, 19), from(MONDAY, [3]))];
+    expect([open(at(2, 12)), open(at(3, 12)), open(at(4, 12)), next]).toEqual([true, false, true, at(4, 7)]);
+  });
+
   it('give the next opening or closing', () => {
-    const next = (hours: Hours, t: number, start: DayOfWeek = MONDAY) => nextChange(hours, simTime(t), start);
+    const next = (hours: Hours, t: number, start: DayOfWeek = MONDAY) => nextChange(hours, simTime(t), from(start));
     expect(next('always', 0)).toBeUndefined();
     expect(next(shop, 0)).toBe(at(0, 7));
     expect(next(shop, at(0, 7))).toBe(at(0, 21));

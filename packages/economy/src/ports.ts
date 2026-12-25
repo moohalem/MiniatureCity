@@ -14,13 +14,13 @@ export type EconomyPorts = {
     balance(household: number): number;
     /** What the household can spend freely: its balance above the reserve, never below 0. */
     discretionaryBudget(household: number): number;
-    /** The citizen's job, if they have one. The wage is per week. */
-    positionOf(citizen: number): { readonly facility: number; readonly wage: number } | undefined;
+    /** The citizen's job, if they have one. The wage is per week. `shift` counts from 0, in the list of the facility's type. */
+    positionOf(citizen: number): { readonly facility: number; readonly wage: number; readonly shift: number } | undefined;
   };
   request: {
     /** Opens the account of the next household (0, 1, 2, …). Savings: a safe integer, at least 0. */
     openHousehold(household: number, savings: number): void;
-    /** Gives the citizen a free position at the facility. Throws if they already have a job. */
+    /** Gives the citizen a free position at the facility, the one with the lowest number. So each shift gets somebody before any gets a second. Throws if they already have a job. */
     hire(citizen: number, household: number, facility: number): HireResult;
     /** Pays for one visit. It may use the whole balance, the reserve included. */
     purchase(household: number, facility: number, activity: string): PurchaseResult;

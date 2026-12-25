@@ -20,10 +20,11 @@ it('`city.now` shows everybody exactly once, all day, and changes nothing', () =
   let riders = 0;
   for (let minute = 0; minute <= 24 * 60; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
-    const { now: time, facilities, travellers, buses } = now(city);
+    const { now: time, holiday, facilities, travellers, buses } = now(city);
     const away = PEOPLE.filter((c) => city.facilities.read.placeOf(c) === undefined);
     const wrong = [
       time !== minute * MINUTE,
+      holiday,
       travellers.map((t) => t.citizen).join() !== away.join(),
       facilities.some(({ open, inside }, f) => inside !== PEOPLE.filter((c) => city.facilities.read.placeOf(c) === f).length || open !== city.facilities.read.isOpen(f)),
       buses.flatMap((b) => b.riders).sort((a, b) => a - b).join() !== PEOPLE.filter((c) => legOf(city, c) === 4).join(),
@@ -39,14 +40,20 @@ it('`city.now` shows everybody exactly once, all day, and changes nothing', () =
   expect(city.minutes).toEqual(unasked.minutes);
 }, SLOW);
 
+it('`city.now` says when it is a holiday', () => {
+  const city = createDistrict(core, { audit: 'off', invariants: 'off' });
+  const holidays = [0, 1, 2, 3, 4, 5].filter((day) => (city.sim.advanceTo(simTime(clock(day, 12))), now(city).holiday));
+  expect(holidays).toEqual([3]);
+}, SLOW);
+
 it('all questions pass the ownership audit, with people on the bus', () => {
-  // 13 people, one household of each kind. One of them rides a bus at 21:14.
+  // 13 people, one household of each kind. One of them rides a bus at 19:12.
   const pack = editedCore(({ households }) => {
     for (const h of households) h['count'] = 1;
   });
   const [city, unasked] = [createDistrict(pack), createDistrict(pack)];
   let riders = 0;
-  for (let minute = 21 * 60 + 10; minute <= 21 * 60 + 25; minute++) {
+  for (let minute = 19 * 60 + 5; minute <= 19 * 60 + 20; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
     map(city);
     riders += now(city).buses.reduce((n, b) => n + b.riders.length, 0);

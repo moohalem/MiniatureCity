@@ -29,8 +29,12 @@ const op: fc.Arbitrary<Op> = fc.oneof(
 
 /** The rules again, minute by minute, on plain arrays. */
 class Model {
-  readonly hours = facilityTypes.map((t) => openMinutes(t.hours));
-  readonly open = this.hours.map((h) => h[0]!);
+  /** For the longest list of actions, and half an hour. */
+  readonly hours = facilityTypes.map((t) => openMinutes(t.hours, 11));
+  readonly staffed = facilityTypes.map((t) => t.capacity.staff > 0);
+  readonly open = this.hours.map((h, p) => h[0]! && !this.staffed[p]);
+  /** Closed by command, until its hours begin or end. */
+  readonly shut = this.hours.map(() => false);
   readonly at: ({ place: number; role: CapacityRole } | undefined)[] = Array.from({ length: TRAVELLERS }, () => undefined);
   minute = 0;
 
@@ -41,27 +45,38 @@ class Model {
     const type = facilityTypes[place]!;
     const role = type.activities[activity];
     if (role === undefined) return 'notEligible';
-    if (!this.open[place]) return 'closed';
+    const hours = this.hours[place]!;
+    const early = role === 'staff' && !this.shut[place] && (hours[this.minute]! || hours[this.minute + 30]!);
+    if (!this.open[place] && !early) return 'closed';
     if (this.count(place, role) >= type.capacity[role]) return 'full';
     this.at[who] = { place, role };
+    if (hours[this.minute]! && role === 'staff') this.open[place] = true;
     return 'admitted';
   }
-  /** Moves to `minute`. A command that takes effect then comes before the opening hours. */
+  /** Moves to `minute`. A command that takes effect then comes before the hours. */
   advance(minute: number, command?: Extract<Op, { k: 'set' }>): void {
     while (this.minute < minute) {
-      this.evict();
       this.minute += 1;
-      if (this.minute === minute && command !== undefined && facilityTypes[command.place]!.hours !== 'always') this.open[command.place] = command.open;
+      if (this.minute === minute && command !== undefined && facilityTypes[command.place]!.hours !== 'always') {
+        this.change(command.place, command.open);
+        this.shut[command.place] = !command.open;
+      }
       this.hours.forEach((h, p) => {
-        if (h[this.minute] !== h[this.minute - 1]) this.open[p] = h[this.minute]!;
+        if (h[this.minute] === h[this.minute - 1]) return;
+        this.shut[p] = false;
+        // Open already by command, or somebody of the staff is waiting inside.
+        this.change(p, h[this.minute]! && (this.open[p]! || !this.staffed[p] || this.count(p, 'staff') > 0));
       });
     }
   }
-  /** At the end of an instant nobody is left in a closed place. */
-  evict(): void {
-    this.at.forEach((a, i) => {
-      if (a !== undefined && !this.open[a.place]) this.at[i] = undefined;
-    });
+  /** Everybody leaves an open place that closes. */
+  change(place: number, open: boolean): void {
+    if (this.open[place] && !open) {
+      this.at.forEach((a, i) => {
+        if (a?.place === place) this.at[i] = undefined;
+      });
+    }
+    this.open[place] = open;
   }
 }
 
@@ -97,7 +112,6 @@ describe('facilities follow their rules', () => {
           if (o.op.k === 'set') sim.submit({ k: 'setFacilityOpen', facility: PLACES[o.op.place]!, open: o.op.open });
           model.advance(o.minute, o.op.k === 'set' ? o.op : undefined);
           sim.advanceTo(simTime(o.minute * MINUTE));
-          model.evict();
           PLACES.forEach((facility, p) => {
             expect(facilities.read.isOpen(facility)).toBe(model.open[p]);
             for (const role of CAPACITY_ROLES) expect(facilities.read.occupancy(facility, role)).toBe(model.count(p, role));

@@ -1,5 +1,5 @@
 /** The bus route: its data in the `core` pack (ADR-025), its timetable, and the best ride between two places. */
-import { DAY, HOUR, MINUTE, WEEK_DAYS, type DayOfWeek, type Duration } from '@cityscape/kernel';
+import { DAY, HOUR, MINUTE, type DayKind, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
 import { pointOnLine, walkingTime, type Point, type Routes } from './route.js';
@@ -44,7 +44,7 @@ export interface Timetable {
   readonly endsBeforeMidnight: boolean;
 }
 
-export function createTimetable(bus: BusData, world: WorldView, startDayOfWeek: DayOfWeek): Timetable {
+export function createTimetable(bus: BusData, world: WorldView, dayKindOf: (day: number) => DayKind): Timetable {
   const offsets = [0];
   for (let stop = 1; stop < world.stopCount; stop++) {
     const metres = world.stopDistance(stop) - world.stopDistance(stop - 1);
@@ -52,8 +52,8 @@ export function createTimetable(bus: BusData, world: WorldView, startDayOfWeek: 
   }
   const headway = bus.headway * MINUTE;
   const plan = ([first, last]: BusData['weekday']): { first: number; trips: number } => ({ first: msOfDay(first), trips: Math.floor((msOfDay(last) - msOfDay(first)) / headway) + 1 });
-  const [weekday, weekend] = [plan(bus.weekday), plan(bus.weekend)];
-  const planOf = (day: number): typeof weekday => ((startDayOfWeek + day) % WEEK_DAYS >= 5 ? weekend : weekday);
+  const plans = { weekday: plan(bus.weekday), weekend: plan(bus.weekend) };
+  const planOf = (day: number): typeof plans.weekday => plans[dayKindOf(day)];
   return {
     offsets,
     timeAt: (day, trip, stop) => day * DAY + planOf(day).first + trip * headway + offsets[stop]!,
@@ -71,7 +71,7 @@ export function createTimetable(bus: BusData, world: WorldView, startDayOfWeek: 
         return since >= 0 && since < offsets.at(-1)!;
       });
     },
-    endsBeforeMidnight: [weekday, weekend].every(({ first, trips }) => first + (trips - 1) * headway + offsets.at(-1)! < DAY),
+    endsBeforeMidnight: [plans.weekday, plans.weekend].every(({ first, trips }) => first + (trips - 1) * headway + offsets.at(-1)! < DAY),
   };
 }
 

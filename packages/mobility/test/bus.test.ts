@@ -1,4 +1,4 @@
-import { DAY, HOUR, MINUTE, unwrap, type DayOfWeek } from '@cityscape/kernel';
+import { DAY, HOUR, MINUTE, SimClock, simTime, unwrap, type DayOfWeek } from '@cityscape/kernel';
 import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { bestRide, busPosition, createTimetable, type BusData } from '../src/bus.js';
@@ -26,7 +26,10 @@ const world: WorldView = unwrap(
     route: { path: [0, 1, 2, 3].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] })), stops: [0, 1, 2, 3].map((n) => ({ at: n, node: n })) },
   }),
 );
-const timetable = (data: Partial<BusData> = {}, start: DayOfWeek = 0) => createTimetable({ ...bus, ...data }, world, start);
+const timetable = (data: Partial<BusData> = {}, start: DayOfWeek = 0, holidays: number[] = []) => {
+  const calendar = new SimClock(simTime(0), start, holidays);
+  return createTimetable({ ...bus, ...data }, world, (day) => calendar.dayKindOf(day));
+};
 
 describe('busSchema', () => {
   /** Where the problems are. */
@@ -61,6 +64,8 @@ describe('the timetable', () => {
     expect([t.timeAt(4, 0, 0), t.timeAt(5, 0, 0), t.timeAt(7, 0, 0)]).toEqual([clock(4, 6), clock(5, 8), clock(7, 6)]);
     expect(t.following(5, 0)).toEqual({ day: 6, trip: 0 });
     expect(timetable({}, 5).timeAt(0, 0, 0)).toBe(clock(0, 8));
+    // A holiday has the timetable of the weekend.
+    expect([2, 3, 4].map((day) => timetable({}, 0, [3]).timeAt(day, 0, 0))).toEqual([clock(2, 6), clock(3, 8), clock(4, 6)]);
   });
 
   it('knows the first trip that comes later than some moment, on the same day', () => {

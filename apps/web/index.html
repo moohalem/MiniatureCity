@@ -6,7 +6,8 @@
     <title>Cityscape 3</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; margin: 1rem; color: #1d2430; }
-      #clock { font: 600 2.5rem/1.2 ui-monospace, monospace; margin: 0.5rem 0 1rem; }
+      #time { font: 600 2.5rem/1.2 ui-monospace, monospace; margin: 0.5rem 0 1rem; }
+      #holiday { font-size: 1.25rem; color: #2f7d4f; }
       dl { display: grid; grid-template-columns: max-content auto; gap: 0.25rem 1rem; }
       dt { color: #5b6472; }
       dd { margin: 0; font-family: ui-monospace, monospace; }
@@ -37,7 +38,7 @@
       <label>Seed <input id="seed" name="seed" type="number" min="0" max="4294967295" value="1" required /></label>
       <button>Open</button>
     </form>
-    <div id="clock" data-now="0">Day 1 · 00:00:00</div>
+    <div id="time"><span id="clock" data-now="0">Day 1 · 00:00:00</span> <span id="holiday" hidden>holiday</span></div>
     <div role="group" aria-label="Simulation speed">
       <button id="pause" type="button" disabled>Pause</button>
       <button id="speed-1" type="button" disabled>1×</button>
