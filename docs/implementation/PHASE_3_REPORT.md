@@ -209,3 +209,18 @@ All are corrections of a rule in §5 of the plan, which the Builder may make. No
 | 7 Events | Queues, and outings as the way to go to an event with friends |
 | 8 Economy | Shifts, businesses that need staff, and the income that retired people do not have |
 | 9 Large cities | The 50,000-person bench, and the memory for walking distances |
+
+## 13. What the owner and ChatGPT should judge
+
+This report is also the audit of Phase 3, so there is no second document. Its pull request stays open until the owner has accepted the phase. The proposal is to accept it with these points:
+
+1. **Retired people have no money for food after 20 to 22 weeks,** and rarely a family has none (§8). Nobody dies or gets stuck. The proposal is to cure it in Phase 8, the economy, because it needs an income for
+   retired people. The first 8 weeks, which the plan asks for, are fine.
+2. **Very rarely, a small child eats nothing until the evening** (§8): 3 of 378,000 days of one child. The proposal is to add no further rule for it.
+3. **Late children in some cities** (§8): the garden suburb with seed 4 misses the limit of 1% on 5 of 19 school days, with at most 1.3%. Seed 1, for which the criterion is written, meets it.
+4. **Criterion 11 is only partly met for generated cities** (§4). People living in them are not compared between Node and Chromium. The same code is compared in the district, and the three cities end in the same state
+   on Linux and on the M1 Pro, both with Node.
+5. **The corrections of rules** (§7). The Builder and the Reviewer hold that none changes the architecture, the scope or a limit.
+6. **Does the city feel alive?** Only a person can judge that. On the page, choose a city, enter a person number, and follow a family for a day (§1).
+
+No Phase 4 code starts before the owner's explicit yes.
