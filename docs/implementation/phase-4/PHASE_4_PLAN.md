@@ -1,16 +1,17 @@
 # Phase 4 plan: cars and rush hour
 
-**Status:** draft. It waits for a check against the finished Phase 3, and then for the owner's and ChatGPT's review. No code of Phase 4
+**Status:** draft. It is checked against steps 1 to 5 of Phase 3. It waits for step 6, and then for the owner's and ChatGPT's review. No code of Phase 4
 starts before the owner has said yes to this plan and has accepted Phase 3.
 
-**Written against** `v3-development` with steps 1 and 2 of Phase 3, and against the plan of Phase 3 for the rest.
+**Written against** the code of Phase 3 with its steps 1 to 5.
 
 **Goal.** Today, everybody walks or takes the one bus, and the streets are empty lines. After Phase 4, people drive cars to work, to school
 and home. When many of them leave at the same time, the crossings are too narrow, and there is a traffic jam. Nobody tells the city when
 rush hour is: it comes from the times at which people start and end work.
 
-**How sure is this?** I built a throwaway version of the whole phase before writing, on my throwaway version of Phase 3. In it, 10,000 people lived for
-a week in each of the three cities, with three seeds each. Numbers marked *trial* come from there, measured in the cloud container. None of that code is used.
+**How sure is this?** I built a throwaway version of the whole phase, first on my trial of Phase 3 and then again on the real code of Phase 3, step 5. On the real code, 10,000 people lived for
+a week in each of the three cities with twelve seeds, that is 36 weeks, and for four weeks in one city of each character. 1,000 people lived for eight weeks in six towns. Numbers marked *trial* come from there, measured in the
+cloud container. None of that code is used.
 
 | What a phase plan must have | Where |
 | --- | --- |
@@ -38,19 +39,19 @@ a week in each of the three cities, with three seeds each. Numbers marked *trial
 
 | | `grid-city` | `old-town` | `garden-suburb` |
 | --- | --- | --- | --- |
-| Cars | 2,039 | 1,590 | 2,744 |
-| Drives on an average day | 3,277 | 2,458 | 5,204 |
-| Most cars on the road at once, always shortly after 17:00 | 514 | 404 | 739 |
-| **Morning:** average waiting on a drive that starts between 08:00 and 09:00 | 101 s | 8 s | 91 s |
-| **Evening:** the same between 17:00 and 18:00 | 262 s | 112 s | 245 s |
-| Longest waiting on one drive | 12 min | 6 min | 14 min |
+| Cars | 1,964 | 1,546 | 2,792 |
+| Drives on an average day | 3,242 | 2,426 | 5,271 |
+| Most cars on the road at once, always shortly after 17:00 | 691 | 519 | 967 |
+| **Morning:** average waiting on a drive that starts between 08:00 and 09:00 | 149 s | 7 s | 159 s |
+| **Evening:** the same between 17:00 and 18:00 | 448 s | 171 s | 385 s |
+| Longest waiting on one drive | 18 min | 8 min | 20 min |
 
-**What to look for on the map.** In the morning, many cars are on the way. In a grid city and a garden suburb some crossings jam, in an old town hardly any,
-because it has fewer cars and more crossings. The big jam is in the evening, on the main street, where the offices are. At noon, that street is empty.
+**What to look for on the map.** In the morning, many cars are on the way. In a grid city and a garden suburb the way to the offices jams, in an old town hardly at all,
+because it has fewer cars and more crossings. The big jam is in the evening, on the main street, where the offices are. A drive of four minutes then often takes ten. At noon, that street is empty.
 
-**Why the evening is worse.** In the morning, the jam is on the way to the offices, which all start at 08:30: in the grid city, about 740 drivers want to be there within the same
-15 minutes (*trial:* they wait about 150 s, and all other drives hardly at all). But each comes at another time. In the evening, everybody leaves at the end of the shift in the same
-second. If they left within ten minutes, most of the evening jam would be gone (*trial:* 45 s, 8 s and 63 s of waiting on average). This plan keeps the sharp end of work, as it is since Phase 1.
+**Why the evening is worse.** In the morning, the jam is on the way to the offices, which all start at 08:30: in the grid city, about 750 drivers want to be there within the same
+15 minutes (*trial:* they wait about 190 s, and all other drives hardly at all). But each comes at another time. In the evening, everybody leaves at the end of the shift in the same
+second. If they left within ten minutes, half of the evening jam would remain in the grid city and the garden suburb, and almost nothing in the old town (*trial:* 224 s, 193 s and 19 s of waiting on average). This plan keeps the sharp end of work, as it is since Phase 1.
 
 ## 2. Architecture
 
@@ -77,7 +78,7 @@ points change something that is written down, so the owner decides on them (§10
 | S2 | Each lane has a length, a flow and a queue. A full street also blocks the crossing behind it (ADR-016) | **Each crossing lets one car through every three seconds**, in the order of arrival. A jam can get longer than its street without blocking the next crossing | One number for each crossing. Nothing can block itself forever, which is the usual problem of the full model. About 1,200 cars an hour is what a small crossing without traffic lights can do. *Trial: jams appear, move and dissolve* |
 | S3 | Phase 4 gives people pavements on both sides and crossings to walk over (ADR-038, `PHASE_2_PLAN.md` §2.1) | **People keep walking along the middle of the street**, as now. Cars and people do not wait for each other. Pavements come with the 3D view | On the map, a pavement would be two or three pixels away. It means more points in the network, and so more memory and slower walks |
 | S4 | The bus stands in the same traffic and is late | **The bus has its own lane** and keeps its timetable, until Phase 5 rebuilds public transport | Phase 5 has several bus routes, and needs late buses anyway. Built now, it would be built twice |
-| S5 | Car parks can be full, and drivers look for another one. There are taxis | **There is room for every car at every building.** Taxis come in Phase 5, with the other public transport | *Trial: at most 37 cars at one office and 30 at one school* |
+| S5 | Car parks can be full, and drivers look for another one. There are taxis | **There is room for every car at every building.** Taxis come in Phase 5, with the other public transport | *Trial: at most 40 cars at one office and 32 at one school* |
 | S6 | Households own cars by income, share them, and pay for fuel | **A household has one car or none, and always the same driver.** Others of the family can ride along. Driving costs nothing. Money for cars comes with Phase 8 | Nobody has to plan who gets the car. Nobody is left without a way home |
 | S7 | Drivers know how long each street takes now, and avoid jams. Their routes come from a search with estimates (ADR-015) | **They take the fastest way for empty streets**, and do not know about jams. The times between all crossings are remembered (§4.3) | A jam then has a clear cause. *Trial: hardly anybody is late because of it (§9)* |
 
@@ -175,7 +176,7 @@ All times are whole milliseconds, with the time for a street rounded up once. So
 to a crossing in the same millisecond is the order of their events, as everywhere in the simulation.
 
 **On the map**, a car moves evenly between crossings, a little to the right of the middle, so it does not drive through the people. Waiting cars stand one behind the
-other, 7.5 m apart, back from the crossing, at most to the start of the street. A line can be longer than its street (*trial:* 52 cars, where 15 have room), and then the last ones
+other, 7.5 m apart, back from the crossing, at most to the start of the street. A line can be longer than its street (*trial:* up to 90 cars, where 10 to 15 have room), and then the last ones
 lie on top of each other. This is only a picture, and changes nothing in the simulation. **Following somebody** (milestone M4) is the mark that the map has already. For somebody in a car, it is on the car.
 
 ### 5.2 Who has a car
@@ -184,8 +185,8 @@ lie on top of each other. This is only a picture, and changes nothing in the sim
 - The car stands at home, and **a driver looks for a job in the whole city** instead of near home. The **businesses** come in a random order, new for each driver, and the first one with
   a free job takes them. So a small shop is as likely as an office, until it is full. The rules of
   Phase 3 stay before it: first one person for each shift, and the shifts for parents. *Trial: without this rule, half of the workers walk about 4 minutes
-  to work or less. A grid city with cars in 60 of 100 households then has at most 197 cars on the road at once instead of 593, and hardly a jam. About 55% of the drivers work in an office. The others do not lose: 95% of the people
-  without a car walk to work in 11 to 16 minutes at most, and it was 12 to 18 before.*
+  to work or less. The grid city then has at most 305 cars on the road at once instead of 691, no jam in the morning and 57 s of waiting in the evening. About 55% of the drivers work in an office. The others do not lose: 95% of the people
+  without a car walk to work in 11 to 15 minutes at most, and it was 12 to 18 before.*
 
 ### 5.3 When somebody drives
 
@@ -193,14 +194,26 @@ lie on top of each other. This is only a picture, and changes nothing in the sim
   which one will come. So the plan at 03:00 and the choice at the door are the same. Whoever does not drive takes the bus if it is faster than walking, as now.
 - **On the way home, always, if their car is not at home.** So the car comes back, also if they walked from work to a café in between.
 - Companions of Phase 3 ride along: the children on the way to school, and the family on an outing. A family has at most four people, so there is always a seat.
-- **Plans at 03:00** use the time by car if somebody will drive. This holds for work, the way to school, and outings. The time is that for empty streets, so a
-  jam can make people late.
-- Choosing a café or a shop does not change: people look at the 12 nearest ones on foot.
+- **Plans at 03:00** use the time by car if somebody will drive: when to leave for work, for school with the children (`take`), to fetch them (`fetch`), and for an outing (`out`). A parent who fetches from
+  work counts with the car only if they drove to work. The time is that for empty streets, so a jam can make people late.
+- **The rules that keep a small child from being alone** (`isBackFor` and `goOut` in `citizens`) keep counting with the time on foot, which is at least five minutes longer than the drive.
+- **One gap closes, if Phase 3 has not closed it:** while a small child is out with one parent, the other one at home may go shopping only if they are back before the first one has to leave again. *Trial: without
+  this, one child was alone at home for about 15 minutes in one of the first ten city weeks. With it, none in 36 weeks, and nobody was hungrier. It can happen without cars too, only more rarely.*
+- Choosing a café, a shop or a place for an outing does not change: people look at the 12 nearest ones on foot.
 
 ## 6. Dependencies
 
-**Needs from Phase 3:** journeys with companions (step 4), the rules for parents (steps 1 and 4), outings with a planned way (steps 2 and 5), and the test of the
-week (step 6). **When Phase 3 is finished, this plan is checked against it**, above all §4.4, §5.3 and the numbers of §7.
+**Needs from Phase 3:** journeys with companions (step 4), the rules for parents (steps 1 and 4), outings (steps 2 and 5), and the test of the week (step 6). **Checked against steps 1 to 5:**
+
+| What this plan needs | In the code of Phase 3 |
+| --- | --- |
+| `start` takes companions from the same place, and from a stop those who wait there | Yes. A drive is one more value for `by` |
+| Everybody hears `journeyArrived` for themselves | Yes, whoever took them along comes last. It stays so for a car |
+| One place in `citizens` decides how somebody travels | Yes, `setOff`. The choice of §5.3 goes there |
+| All times for leaving are set at 03:00 | Yes, in `plan`, `planSchool` and `planOuting` |
+| Families with small children choose their jobs first | Yes. Drivers among them choose from all businesses that suit both parents |
+
+Still to come: step 6, with the test of the week and the numbers of the M1 Pro.
 
 **For later phases:**
 
@@ -219,15 +232,16 @@ in Phase 4; the 10 s of Phase 3 stay.
 
 | 10,000 people with cars | Limit | *Trial, container* |
 | --- | --- | --- |
-| Creating the run | 10 s | 0.7 to 0.8 s |
-| One day, on average over the week | 10 s | 3.3 to 3.5 s, with the checks of the trial. A grid city took 3.02 s with cars and 2.97 s without |
+| Creating the run | 10 s | not measured again, 0.7 to 0.8 s in the first trial |
+| One day, on average over the week | 10 s | 2.6 to 2.7 s with cars, and 1.8 to 2.1 s without |
 | Saving / loading | 1 s / 2 s | not tried |
 | Memory after a week | 250 MB | not measured. New: 4 MB at most for drive times |
-| One wake-up of a person with its decision, 95% of all | 0.04 ms | 0.054 to 0.056 ms. Without cars: the same within the noise. The final number of Phase 3 on the M1 Pro is still missing |
-| Safari at 600× | at least 570× | not tried. The busiest hour is still the one after 07:00, and took 0.48 s with and without cars. The one after 17:00 grew from 0.07 s to 0.09 s, before the last changes |
+| One wake-up of a person with its decision, 95% of all | 0.04 ms | 0.035 to 0.039 ms with cars, and 0.030 to 0.031 ms without |
+| Planning the day at 03:00, 95% of all | 0.05 ms | 0.035 to 0.038 ms with cars, and 0.024 to 0.033 ms without |
+| Safari at 600× | at least 570× | not tried. The busiest hour is still the one after 07:00. It took 0.32 s with cars, and 0.29 s in a city without |
 | **New (MO-7):** asking for a drive, 95% of all | 2 ms | not measured alone |
 
-Traffic is 40,000 to 70,000 events a day. Drawing up to about 800 more dots is the only new work for the page.
+Traffic is 40,000 to 70,000 events a day. The trial asks for the way of a car again and again without remembering anything, so the real code probably needs less. Drawing up to about 1,000 more dots is the only new work for the page.
 
 **Gate G3** (`PERFORMANCE_STRATEGY.md` §12) measures the close-up model. That part moves with S1 to Phase 6. Its other two parts, MO-7 and the length of a day, stay here.
 
@@ -239,11 +253,11 @@ Traffic is 40,000 to 70,000 events a day. Drawing up to about 800 more dots is t
 | --- | --- |
 | Phase 3 ends differently from its plan | The check of §6 before the owner's review. The rules of §5 use only what its plan promises |
 | **Phase 6 cannot simply add the close-up model on top.** Lines of cars are longer than their streets, and traffic lights let cars through in another rhythm than one every three seconds | Phase 6 first changes the events: streets with limited room, and crossings with lights. The jams will change with that. It is work that this plan moves and does not save, so Phase 6 grows (§10). Phase 5 does not need it |
-| Whether the M1 Pro can calculate 800 cars close up is known two phases later | Phase 6 starts with a short trial of exactly that, before its plan |
-| Jams grow until many come too late | The share of cars is a number in the data pack, and §9 has a limit. *Trial: with a car in every household of the grid city, a drive between 08:00 and 09:00 waits almost 10 minutes on average, and 8% of all workers come more than 15 minutes late. With every second household it is 0.4%, about the same as without cars* |
-| The evening jam depends on the sharp end of work (§1) | Known, and said to the owner. A later phase that lets people leave at different times gets a smaller evening jam. The morning does not depend on it, but on all offices starting at 08:30 |
-| Towns with 1,000 people show little traffic | True, and right for a town of 700 m: *trial, 7 to 23 cars at once.* The city is the place to look at rush hour. So step 3 also tests whole cities, with three seeds |
-| A child waits longer at school, because the parent stands in a jam | School staff is there until 15:45. *Trial, nine weeks: half of the children are fetched on time, 95% within 7 minutes, the last one after 13* |
+| Whether the M1 Pro can calculate 1,000 cars close up is known two phases later | Phase 6 starts with a short trial of exactly that, before its plan |
+| Jams grow until many come too late | The share of cars is a number in the data pack, and §9 has a limit. *Trial: with a car in every household of the grid city, a drive between 08:00 and 09:00 waits 10 minutes on average, and almost 10% of all workers come more than 15 minutes late. With every second household it is 1.0%, and 0.9% without cars* |
+| The evening jam is as strong as it is because of the sharp end of work (§1) | Known, and said to the owner. A later phase that lets people leave at different times gets about half of it. The morning does not depend on it, but on all offices starting at 08:30 |
+| Towns with 1,000 people show little traffic | True, and right for a town of 700 m: *trial, 9 to 30 cars at once.* The city is the place to look at rush hour. So step 3 also tests whole cities, with three seeds |
+| A child waits at school, because the parent stands in a jam | School staff is there until 15:45. *Trial: at 15:25, at most 3 of 6,000 children were still there, the last one until 15:40.* Schools end long before the evening jam |
 | Golden hashes change, and hide a mistake | As in Phase 3: the checks of §9 look at what people and cars do, and all checks of Phase 3 keep running |
 
 ## 9. Acceptance
@@ -255,9 +269,9 @@ Traffic is 40,000 to 70,000 events a day. Drawing up to about 800 more dots is t
 | 1 | The week runs without a broken invariant, and all criteria of Phase 3 still hold | A4-1 |
 | 2 | Every car is always in exactly one place: at a building, or on the road with its driver in it. Every drive ends where it should. At 03:00, every car is at home | A4-1 (MO-1, MO-3) |
 | 3 | At a crossing, there are always at least three seconds between two cars, and nobody is overtaken by somebody who came later | |
-| 4 | **Rush hour comes by itself.** On Tuesday, at least 2.5 times as many cars leave between 08:00 and 09:00 as between 12:00 and 13:00, and as between 03:00 and 04:00. Nothing in `mobility` depends on the time of day, except the bus. *Trial: at least 27 times as many as at noon, and none between 03:00 and 04:00* | A4-3 |
-| 5 | **Jams are real.** In the grid city with a car in every household instead of every second one, a car that leaves between 17:00 and 18:00 waits at least 1.5 times as long on average. *Trial, Monday and Tuesday: 611 s instead of 262 s* | |
-| 6 | At least 97% of all workers come to work at most 15 minutes after their shift starts. *Trial: 99.6% or more in each of nine weeks, and 99.5% or more of the drivers alone* | A4-2 (CS-1) |
+| 4 | **Rush hour comes by itself.** On Tuesday, at least 2.5 times as many cars leave between 08:00 and 09:00 as between 12:00 and 13:00, and as between 03:00 and 04:00. Nothing in `mobility` depends on the time of day, except the bus. *Trial: at least 24 times as many as at noon in all 36 weeks, and none between 03:00 and 04:00* | A4-3 |
+| 5 | **Jams are real.** In the grid city with a car in every household instead of every second one, a car that leaves between 17:00 and 18:00 waits at least 1.5 times as long on average. *Trial, Monday and Tuesday: 863 s instead of 448 s* | |
+| 6 | At least 97% of all workers come to work at most 15 minutes after their shift starts. *Trial: at least 98.9% in each of 36 weeks* | A4-2 (CS-1) |
 | 7 | The three characters differ: the garden suburb has the most cars on the road at once, and the old town the fewest | |
 | 8 | The limits of §7 | A4-4, MO-7 |
 | 9 | The same choice gives the same state in Node and Chromium, and after saving and loading in the middle of a jam and of a walk to the car | |
