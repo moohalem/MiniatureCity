@@ -16,14 +16,18 @@ people sleep, work, learn, eat and shop, as the 100 of the district do.
 
 ## 2. The rules
 
-**The main street.** It is the line of the board that runs from west to east through the middle (line `round(ny / 2)`). Step 3
-of the streets takes none of its pieces away. *Trial: the share of four-way junctions still fits in all 600 cities.*
+**The main street.** It is the line of the board that runs from west to east through the middle (line `round(ny / 2)`).
+Step 3 of the streets takes none of its pieces away. *Trial: the share of four-way junctions still fits in all 600
+cities.*
 
-**The bus** drives along the main street from the west edge to the east edge and back. The stops are at crossings, one about
-every 400 m, and the same places serve both directions. The timetable and the bus come from `packs/core`, as now.
+**The bus** drives along the main street from the west edge to the east edge and back. The street is divided into `n` equal
+parts, where `n` is its width on the board divided by 400 m, rounded (a half goes up), and at least 1. The stops are at the
+crossings nearest to the ends of the parts: crossing `round(k × nx / n)` for `k` from 0 to `n`. A trip serves them on the way
+east and again on the way back, so the west end is its first and its last stop. A town has 3 such places and a city 6. The
+timetable and the bus come from `packs/core`, as now.
 
-**Which buildings.** For each 1,000 people, a city gets the same number of places as ten districts, in fewer and larger
-buildings. A building with "times 10" has ten times the capacity that its type has in `packs/core`:
+**Which buildings.** For each 1,000 people, a city gets as many places as ten districts, and a few more beds, in fewer and
+larger buildings. A building with "times 10" has ten times the capacity that its type has in `packs/core`:
 
 | Type | Per 1,000 people | Times | Places |
 | --- | --- | --- | --- |
@@ -32,9 +36,11 @@ buildings. A building with "times 10" has ten times the capacity that its type h
 | Grocery | 4 | 5 | 500 customers at a time |
 | General store | 5 | 2 | 150 customers at a time |
 | Café | 5 | 2 | 200 guests at a time |
-| Homes | as many as are needed | 1 | 1,250 beds |
+| Homes | as many as are needed | 1 | 1,400 beds |
 
-Together they have 620 jobs for 600 adults. So a city of 10,000 has 10 schools with 400 seats, not 100 with 40.
+Together they have 620 jobs for 600 adults. There are 1.4 beds per person, because a family needs one home with enough
+room for all of it, and small rests of beds stay free. *Trial of the reviewer: a garden suburb of 10,000 needs at least
+1.27.* So a city of 10,000 has 10 schools with 400 seats, not 100 with 40.
 
 **What a character decides.** Two numbers, because the roadmap promises density and land-use mix:
 
@@ -44,9 +50,10 @@ Together they have 620 jobs for 600 adults. So a city of 10,000 has 10 schools w
 | `old-town` | 60% | 30% |
 | `garden-suburb` | 20% | 60% |
 
-The other beds are in houses, and the other businesses are anywhere else. The number of apartments, and of each type of
-business on the main street, is rounded to the nearest whole number (a half goes up). So in an old town of 1,000, 7 of the
-19 businesses are on the main street, which is 37%.
+The other beds are in houses, and the other businesses are anywhere else. The number of apartments is their share of the
+beds divided by 16, and the number of businesses on the main street is their share of each type; both are rounded to the
+nearest whole number (a half goes up). The number of houses is the rest of the beds divided by 5, rounded up. So in an old
+town of 1,000, 7 of the 19 businesses are on the main street, which is 37%.
 
 **Where they go.** Each building takes one free lot, with random numbers from `createRng(seed, 'buildings')`:
 
@@ -55,18 +62,20 @@ business on the main street, is rounded to the nearest whole number (a half goes
 2. The other businesses and the schools: any free lot that is not on the main street.
 3. Apartments, then houses: any free lot.
 
-A lot that stays free is open land. A lot is "on the main street" if its front is.
+The world lists the buildings in the order in which they are placed. So the seed changes where a home is, but not who
+lives in which one of the list. A lot that stays free is open land. A lot is "on the main street" if its front is.
 
 **The building on its lot.** Its outline is the middle 70% of the lot's width, and from 20% to 70% of its depth. Its
 entrance is the point of the street nearest to the middle of the front, among the three points between two junctions.
 
-**The people.** A size says how many live there: 1,000 in a `town`, 10,000 in a `city`. `loadCity` turns that into the setting
-of PR 1: how many times the household list of `packs/core` (100 people) is used. Nothing in `citizens` changes.
+**The people.** A size says how many live there: 1,000 in a `town`, 10,000 in a `city`. It must be a multiple of 1,000.
+`loadCity` turns that into the setting of PR 1: how many times the household list of `packs/core` (100 people) is used.
+Nothing in `citizens` changes.
 
 ## 3. The code
 
 - **`packs/cities`:** `people` for each size; `apartments` and `mainStreet` for each character; a section `buildings` with the table
-  above and the 1.25 beds per person.
+  above and the 1.4 beds per person.
 - **`worldgen`:** one new module for the buildings and the bus route. The step that removes streets leaves out the main street.
   `GENERATOR_VERSION` becomes 3. The measurements gain the number of buildings and the two shares above, read from the
   finished world. A business is on the main street if its entrance is a point of the bus route.
@@ -78,7 +87,7 @@ of PR 1: how many times the household list of `packs/core` (100 people) is used.
 **`packs/core`, the saved tables and the domains do not change.** So the promise of PHASE_2_PLAN §3 also holds for this PR:
 every save of Phase 1 loads, and continues as before.
 
-A lack of lots is an error, like every failed check. *Trial, 100 seeds each: at least 232 lots stay free
+A lack of lots is an error, like every failed check. *Trial, 100 seeds each: at least 218 lots stay free
 in a town. The fullest main street, in a grid city of 10,000, needs 114 lots and has at least 138.*
 
 ## 4. Tests
@@ -86,31 +95,32 @@ in a town. The fullest main street, in a grid city of 10,000, needs 114 lots and
 1. **Every city is sound,** for 100 seeds of each character and size: the checks of PHASE_2_PLAN §5.1; no two buildings on a
    lot, and each inside its own; the numbers of §2; the measured shares are those of §2, rounded in the same way. WG-4: each building has an
    entrance on the network, its type has an activity, and the capacity for that activity is more than 0.
-2. **Everybody has a place:** in 100 towns of each character, creating the run succeeds, so everybody has a home, and a job
-   or a school if they need one.
+2. **Everybody has a place:** for each character and size, with seed 1, creating the run succeeds. So everybody has a home, and a
+   job or a school if they need one. One seed is enough, because this depends on the numbers of buildings and their order.
 3. **A living day (A2-4)** in a town of each character, seed 1: at 11:00 on Monday, everybody with a job or a school is there;
    nobody is awake and below 10% on the hour; no invariant is broken; saving at 08:10:23.456 and loading ends in the same state.
    The state after the day is a golden hash.
-4. **Golden world hashes** for the three characters and two sizes, equal in Node and Chromium (A2-1).
+4. **Golden world hashes** for the three characters and two sizes, equal in Node and Chromium (A2-1). `generatedHashes` sets
+   `householdLists` to 0 for this, so that it does not place 10,000 people only to read a world hash.
 5. **The command line:** an unknown character or size, or only one of them, is refused. CI runs `verify --determinism` once for
    24 hours of a generated town.
 6. **The page:** the smoke test of PR 1 opens a town, and one citizen in it sleeps at home.
 7. **The district is unchanged:** `59587ac4`, `00ebf7ca`, and the Phase 1 save.
 
-*Trial: tests 2 and 3 pass (test 3 without saving and loading, and with 10 seeds for each character). A day takes about 0.3 s, a week 1.8 s.*
+*Trial: tests 2 and 3 pass, test 3 with 10 seeds for each character. A day takes about 0.3 s, a week 1.6 s.*
 
 ## 5. What the trial says about life in a town
 
 | 10 towns of each character | Grid city | Old town | Garden suburb |
 | --- | --- | --- | --- |
-| Walk to work, half of the people / 90% / longest (minutes) | 3 / 6 / 14 | 3 / 6 / 14 | 3 / 7 / 17 |
-| Walk to school (minutes) | 6 / 10 / 16 | 6 / 10 / 16 | 6 / 10 / 16 |
-| People who take the bus in a day, of 1,000 | 67 to 173 | 44 to 169 | 81 to 156 |
+| Walk to work, half of the people / 90% / longest (minutes) | 3 / 5 / 10 | 3 / 6 / 16 | 3 / 7 / 16 |
+| Walk to school (minutes) | 6 / 10 / 16 | 6 / 10 / 16 | 7 / 11 / 16 |
+| People who take the bus in a day, of 1,000 | 65 to 155 | 46 to 156 | 76 to 134 |
 
 - **Few people take the bus in a town,** because it is 700 m wide and walking is faster. That is right, and nothing is tuned for
   it. In a city of 10,000 it was 550 to 700 people in a morning.
 - **I first put the apartments around the centre.** With 10,000 people, that made long queues at the bus and full cafés, and some
-  waited for hours. Homes anywhere are simpler, and that problem was gone: the longest journey of a morning took about 70
+  waited for hours. Homes anywhere are simpler, and that problem was gone: the longest journey of a morning took about 65
   minutes. PR 6 measures it again.
 
 ## 6. Simpler than the documents say
