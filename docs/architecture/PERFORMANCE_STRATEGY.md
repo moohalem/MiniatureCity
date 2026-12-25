@@ -368,4 +368,4 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | Creating the run, 10,000 people | ≤ 10 s | 4.8 s | 2.4 s |
 | Save / load, 10,000 people (4.7 MB) | ≤ 1 s / ≤ 2 s | 0.05 s / 0.22 s | 0.02 s / 0.09 s |
 | Memory after the day, 10,000 people | ≤ 250 MB | 79 MB | 79 MB |
-| Browser at 600×: achieved speed, 10,000 people | ≥ 95% | 100% | open; 304× at the lowest between 07:00 and 08:00 before the last change |
+| Browser at 600×: achieved speed, 10,000 people | ≥ 95% | 100% | 100% (600×, Safari) |

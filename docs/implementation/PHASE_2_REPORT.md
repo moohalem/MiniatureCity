@@ -1,9 +1,9 @@
 # Phase 2 report: cities with a character
 
-**Status:** in review. The code of all six steps is written, and every limit of A2-5 and A2-6 is met on the owner's M1 Pro. **Open:** the speed
-of the page in Safari on it. The first run missed the target for a few seconds, the cause is fixed, and a second look is needed (§6). After that comes the audit by the owner. No work on the code of Phase 3 has started.
+**Status:** all six steps are built. Every limit of A2-5 and A2-6 is met on the owner's M1 Pro, and the page holds 600× in Safari there (§6).
+Next is the audit by the owner, who decides whether Phase 2 is complete. No work on the code of Phase 3 has started.
 
-Steps are called "Phase 2 step 1" to "step 6" here. Each was one pull request: #54, #56, #57, #58, #59, and the one with this report.
+Steps are called "Phase 2 step 1" to "step 6" here. Each was one pull request: #54, #56, #57, #58, #59 and #61.
 "Container" is a shared cloud machine (Intel Xeon at 2.80 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
 
 ## 1. The objectives
@@ -14,7 +14,7 @@ Steps are called "Phase 2 step 1" to "step 6" here. Each was one pull request: #
 | Not every city is a grid | Done. Straight, irregular and curved streets, with different blocks, homes and main streets (§4, A2-3) |
 | The generator stays small and deterministic | Done. One idea: every city is a bent chessboard. All of it is inside `worldgen`, and golden hashes protect it |
 | People live in it as in the district of Phase 1 | Done, without a change to how they decide |
-| 10,000 people within the speed limits | Met on the M1 Pro. **Open:** the page at 600× in Safari (§6) |
+| 10,000 people within the speed limits | Met on the M1 Pro, also by the page in Safari (§6) |
 
 To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`, and choose a city in the form at the top of the page.
 
@@ -43,7 +43,7 @@ There is no new package, no new domain and no new dependency. Nothing in ADR-038
 | 3 Lots (#57) | Lots with their block | As planned |
 | 4 Remembered distances (#58) | The same routes, much faster | As planned |
 | 5 Buildings and people (#59) | Homes, businesses, schools, one bus, 1,000 people | As planned. 10,000 people could already be placed, but slowly |
-| 6 Ten thousand people | Speed, the limits, this report | Four searches made faster, the fixed parts of the map drawn once, the benches with their limits, a Monday with 10,000 people on every pull request |
+| 6 Ten thousand people (#61) | Speed, the limits, this report | Four searches made faster, the fixed parts of the map drawn once, the benches with their limits, a Monday with 10,000 people on every pull request |
 
 ## 4. The acceptance criteria
 
@@ -127,7 +127,7 @@ row without that stayed at 4 to 6 s each. So the page and the command line have 
 | M1 Pro, Safari, code of `334bd98`: a screen recording by the owner, from 05:24 to about 09:00 of day 2 | **304× at the lowest. Missed for about five seconds**, then it caught up | 600× |
 | Container, Chromium, the same code | about 260 to 300× at the lowest | 600× |
 | Container, Chromium, after the change | 600× in two runs of two | 600× |
-| M1 Pro, Safari, after the change | **open** | **open** |
+| M1 Pro, Safari, after the change (`7011875`): a second recording by the owner, from 04:09 to about 09:57 of day 1 | **600×**, met | 600× |
 
 In that hour nearly everybody leaves home. There were two causes. Every decision looked at all 2,615 buildings to find those that offer an activity.
 And the worker of the page calculated for at most 6 ms and then waited 8 ms, so it was idle for more than a third of the time. Now it calculates for up to 16 ms and
@@ -180,7 +180,7 @@ day and the week of the district take 0.03 s and 0.08 s.
 | Rule | Evidence |
 | --- | --- |
 | Works offline | Both data packs are part of the built page, and the code of the page has no request to another address |
-| Safari on an M1 Pro with 16 GB | The city of 10,000 people opens and runs there. **Open:** the speed between 07:00 and 08:00 after the change (§6). The tests use Chromium only |
+| Safari on an M1 Pro with 16 GB | The city of 10,000 people holds 600× there (§6). The tests use Chromium only |
 | Safe for a child of 8 | No text from outside, no accounts, no links, no advertising, and nothing is sent anywhere. The only thing one can type is a number: a seed or a person |
 | No unnecessary complexity | No new package, domain or dependency. The speed changes are two lists, two shorter searches and two numbers for the worker |
 | What worked still works | The golden hashes of Phase 1, its tests and its save |
