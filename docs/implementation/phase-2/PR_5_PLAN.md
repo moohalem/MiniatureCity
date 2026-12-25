@@ -1,13 +1,13 @@
 # PR 5 implementation plan: buildings, a bus, and 1,000 people
 
-**Status:** proposed.
+**Status:** reviewed. The code starts when this plan is merged.
 
 **Spec:** PHASE_2_PLAN §7, row 5; step 2.4 and A2-1 to A2-4 of DEVELOPMENT_ROADMAP; WG-4 of WORLD_GENERATION.
 
-**Written against** PHASE_2_PLAN, before the code of PRs 1 to 4. It is checked against that code before it is merged.
+**Written against** PHASE_2_PLAN, and then checked against the code of PRs 1 to 4 (#54, #56, #57, and #58 at `7f4d83b`).
 
-**How sure is this?** I tried all of it in throwaway code, with the city domains as they are and the remembered distances of
-PR 4. Numbers marked *trial* come from there.
+**How sure is this?** I tried all of it in throwaway code, on the streets, lots and remembered distances of PRs 1 to 4,
+and with the city domains as they are. Numbers marked *trial* come from there.
 
 ## 1. Goal
 
@@ -16,9 +16,9 @@ people sleep, work, learn, eat and shop, as the 100 of the district do.
 
 ## 2. The rules
 
-**The main street.** It is the line of the board that runs from west to east through the middle (line `round(ny / 2)`).
-Step 3 of the streets takes none of its pieces away. *Trial: the share of four-way junctions still fits in all 600
-cities.*
+**The main street.** It is the line of the board that runs from west to east through the middle: line `round(ny / 2)`. A
+half goes up, here and everywhere below. Step 3 of the streets takes none of its pieces away. *Trial: the share of
+four-way junctions still fits in every city.*
 
 **The bus** drives along the main street from the west edge to the east edge and back. The street is divided into `n` equal
 parts, where `n` is its width on the board divided by 400 m, rounded (a half goes up), and at least 1. The stops are at the
@@ -38,9 +38,9 @@ larger buildings. A building with "times 10" has ten times the capacity that its
 | Café | 5 | 2 | 200 guests at a time |
 | Homes | as many as are needed | 1 | 1,400 beds |
 
-Together they have 620 jobs for 600 adults. There are 1.4 beds per person, because a family needs one home with enough
-room for all of it, and small rests of beds stay free. *Trial of the reviewer: a garden suburb of 10,000 needs at least
-1.27.* So a city of 10,000 has 10 schools with 400 seats, not 100 with 40.
+Together they have 620 jobs for 600 adults. A city of 10,000 has 10 schools with 400 seats, not 100 with 40. There are 1.4
+beds per person, because a family needs one home with enough room for all of it, and small rests of beds stay free. *Trial
+of the reviewer: a garden suburb of 10,000 needs at least 1.27.*
 
 **What a character decides.** Two numbers, because the roadmap promises density and land-use mix:
 
@@ -66,7 +66,8 @@ The world lists the buildings in the order in which they are placed. So the seed
 lives in which one of the list. A lot that stays free is open land. A lot is "on the main street" if its front is.
 
 **The building on its lot.** Its outline is the middle 70% of the lot's width, and from 20% to 70% of its depth. Its
-entrance is the point of the street nearest to the middle of the front, among the three points between two junctions.
+entrance is one of the three points between the two junctions of its street: the one nearest to the middle of the front,
+measured on the board. If two are equally near, it is the one further to the east or north.
 
 **The people.** A size says how many live there: 1,000 in a `town`, 10,000 in a `city`. It must be a multiple of 1,000.
 `loadCity` turns that into the setting of PR 1: how many times the household list of `packs/core` (100 people) is used.
@@ -76,7 +77,8 @@ Nothing in `citizens` changes.
 
 - **`packs/cities`:** `people` for each size; `apartments` and `mainStreet` for each character; a section `buildings` with the table
   above and the 1.4 beds per person.
-- **`worldgen`:** one new module for the buildings and the bus route. The step that removes streets leaves out the main street.
+- **`worldgen`:** one new module for the buildings and the bus route. It uses the lots as `cutLots` gives them, on the
+  board, where the first two points are the front. The step that removes streets leaves out the main street.
   `GENERATOR_VERSION` becomes 3. The measurements gain the number of buildings and the two shares above, read from the
   finished world. A business is on the main street if its entrance is a point of the bus route.
 - **`sim-host`:** `loadCity` passes the facility types of `packs/core` to the generator, as it does for the district, and sets the
@@ -87,8 +89,9 @@ Nothing in `citizens` changes.
 **`packs/core`, the saved tables and the domains do not change.** So the promise of PHASE_2_PLAN §3 also holds for this PR:
 every save of Phase 1 loads, and continues as before.
 
-A lack of lots is an error, like every failed check. *Trial, 100 seeds each: at least 218 lots stay free
-in a town. The fullest main street, in a grid city of 10,000, needs 114 lots and has at least 138.*
+A lack of lots is an error, like every failed check. *Trial, 60 towns and 25 cities of each character: at least 246 lots
+stay free in a town and 1,635 in a city. The fullest main street, in a grid city of 10,000, needs 114 lots and has at
+least 148.*
 
 ## 4. Tests
 
@@ -107,20 +110,20 @@ in a town. The fullest main street, in a grid city of 10,000, needs 114 lots and
 6. **The page:** the smoke test of PR 1 opens a town, and one citizen in it sleeps at home.
 7. **The district is unchanged:** `59587ac4`, `00ebf7ca`, and the Phase 1 save.
 
-*Trial: tests 2 and 3 pass, test 3 with 10 seeds for each character. A day takes about 0.3 s, a week 1.6 s.*
+*Trial: tests 2 and 3 pass, test 3 with 6 seeds for each character. A day takes about 0.3 s, a week 2 s.*
 
 ## 5. What the trial says about life in a town
 
-| 10 towns of each character | Grid city | Old town | Garden suburb |
+| 6 towns of each character | Grid city | Old town | Garden suburb |
 | --- | --- | --- | --- |
-| Walk to work, half of the people / 90% / longest (minutes) | 3 / 5 / 10 | 3 / 6 / 16 | 3 / 7 / 16 |
-| Walk to school (minutes) | 6 / 10 / 16 | 6 / 10 / 16 | 7 / 11 / 16 |
-| People who take the bus in a day, of 1,000 | 65 to 155 | 46 to 156 | 76 to 134 |
+| Walk to work, half of the people / 90% / longest (minutes) | 3 / 6 / 14 | 3 / 6 / 13 | 4 / 7 / 15 |
+| Walk to school (minutes) | 6 / 11 / 14 | 6 / 10 / 13 | 7 / 12 / 17 |
+| People who take the bus in a day, of 1,000 | 55 to 104 | 38 to 124 | 75 to 170 |
 
 - **Few people take the bus in a town,** because it is 700 m wide and walking is faster. That is right, and nothing is tuned for
-  it. In a city of 10,000 it was 550 to 700 people in a morning.
+  it. In a city of 10,000 it was 490 to 790 people in a morning.
 - **I first put the apartments around the centre.** With 10,000 people, that made long queues at the bus and full cafés, and some
-  waited for hours. Homes anywhere are simpler, and that problem was gone: the longest journey of a morning took about 65
+  waited for hours. Homes anywhere are simpler, and that problem was gone: the longest journey of a morning took about 80
   minutes. PR 6 measures it again.
 
 ## 6. Simpler than the documents say
