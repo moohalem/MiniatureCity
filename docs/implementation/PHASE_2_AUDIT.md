@@ -5,7 +5,9 @@ after the owner has accepted it, and no code of Phase 3 is written before the ow
 
 **What is audited:** commit `34e418c3d61521166a072cc5026e36f0e6039343` of `v3-development`, the merge of Phase 2 step 6 (#61). Date: 2026-12-25.
 
-**Who prepared it:** the Builder, who wrote the code. So the Reviewer, who wrote none of it, checks this document on its pull request.
+**Who prepared it:** the Builder, who wrote the code. So the Reviewer, who wrote none of it, checked this
+document against the code, repeated the main checks, and tried twelve mistakes of their own, which the tests all find
+([the review](https://github.com/moohalem/MiniatureCity/pull/63#issuecomment-8061116229)).
 
 **The result in short:** every acceptance criterion of Phase 2 has evidence, and nothing that was agreed is missing. All checks pass again in a fresh
 clone. §5 lists what only the owner can judge.
@@ -29,8 +31,8 @@ In a fresh clone of `34e418c`, in a cloud container (Intel Xeon, 4 cores, Linux 
 | `tools/checks` (deliberate violations) | 55 of 55 behave as declared |
 | `pnpm test:coverage` | 901 of 901 tests pass, none is skipped. Lines covered: 98.9% |
 | `pnpm test:e2e` | 13 of 13, with the six generated worlds equal in Chromium and Node |
-| `verify --determinism --city --hours 168`, the district of Phase 1 | Pass. The week ends in `9021e4f2`, as in Phase 1 |
-| The same with `--character grid-city --size city --hours 24`, 10,000 people | Pass: twice in one process, in two others, and saved at noon and loaded. It ends in `8aa477ce` |
+| `verify --determinism --city --hours 168 --seed 1`, the district of Phase 1 | Pass. The week ends in `9021e4f2`, as in Phase 1 |
+| The same with `--character grid-city --size city --hours 24 --seed 1`, 10,000 people | Pass: twice in one process, in two others, and saved at noon and loaded. It ends in `8aa477ce` |
 | The same with `garden-suburb` | Pass. It ends in `59e92a07` |
 | `verify --determinism --hours 2`, the toy of Phase 0 | Pass. It ends in `cb2d7b38`, as in the audits before |
 | The page with all six cities, until 08:00 | They run, and the page sends no request to any other address |
@@ -38,7 +40,7 @@ In a fresh clone of `34e418c`, in a cloud container (Intel Xeon, 4 cores, Linux 
 **On GitHub's machines, for the same commit:**
 
 - The CI run of the merge, [51752902374](https://github.com/moohalem/MiniatureCity/actions/runs/51752902374), is green.
-- The nightly run [51752963726](https://github.com/moohalem/MiniatureCity/actions/runs/51752963726), started by hand: five of six jobs are green. The sixth, on macOS (ARM), still waits for a free machine. **Open.**
+- The nightly run [51752963726](https://github.com/moohalem/MiniatureCity/actions/runs/51752963726), started by hand: five of six jobs are green. The sixth, on macOS (ARM), was cancelled after 15 minutes because GitHub had no free machine, so nothing ran there. It was started again. **Open.**
 - Its benchmark runs the final code, unlike the file of the M1 Pro (§3). A day with 10,000 people takes 6.4 to 6.8 s there, creating the run 3.0 to 3.2 s, and all limits are met.
 
 ## 3. The criteria
@@ -90,7 +92,8 @@ I broke the code in thirteen ways, one at a time, and ran the tests of that part
 old town, garden suburb. Blue dots are people on their way, and the red line is the main street with its bus.*
 
 1. **Do the three characters look different enough?** All three have a square outline and one pattern, as agreed.
-2. **Families without money for food.** From the third or fourth week on, some families in a town cannot buy food on the day before the wages (report §8). Nobody dies or gets stuck, but it is wrong for a
+2. **Families without money for food.** From the third or fourth week on, some families cannot buy food on the day before the wages (report §8). In a town of 1,000 people, it
+   happened to 23 to 31 households within 56 days. In the later weeks it is 6 to 10% of the people on that day, and most of them have no meal at all. Nobody dies or gets stuck, but it is wrong for a
    city that should feel alive. The proposal is to accept Phase 2 with it, because the cure changes how people behave, and to cure it in Phase 3.
 3. **Hungry mornings.** At 08:00 up to 76 of 10,000 people are very hungry, all of them eating or on the way (report §8). The proposal is the same.
 4. **The map of 10,000 people is dense,** and it has no zoom. It is a tool to check the city, and the 3D view comes with Phase 6.
@@ -101,6 +104,8 @@ old town, garden suburb. Blue dots are people on their way, and the red line is 
 - **Speed of one decision:** 0.16 ms (for 95% of them) in a city of 10,000, measured before the last change. The target of Phase 3 is 0.04 ms.
 - **The benchmark with `--expose-gc`** shows a city up to three times slower than it is. The mechanism is not known.
 - **The nightly benchmark** compares with nothing, because no baseline is committed (open since Phase 1).
+- **The automatic tests run generated cities for one day only.** The Reviewer ran a week with 10,000 people in all three cities for this audit, without a broken invariant. The
+  district runs a week on every pull request.
 - **Safari** is not part of the automatic tests. Only the owner's own runs cover it.
 - **Terrain, rivers and bridges** belong to 3.0 but have no phase yet.
 

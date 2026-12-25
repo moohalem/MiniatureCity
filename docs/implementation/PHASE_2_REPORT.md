@@ -85,7 +85,7 @@ All tests named here run on every pull request.
 | `tools/checks` (deliberate violations) | 55 of 55 behave as declared |
 | `pnpm test:coverage` | 901 of 901 tests pass. Lines covered: 98.9% in all; `worldgen` 100%, `world` 100%, `mobility` 100%, `economy` 100%, `citizens` 100%, `facilities` 99.2% |
 | `pnpm test:e2e` in Chromium | 13 of 13 |
-| `verify --determinism --city --hours 168` | Pass: twice in one process, in two others, and saved and loaded. The week ends in `9021e4f2` |
+| `verify --determinism --city --hours 168 --seed 1` | Pass: twice in one process, in two others, and saved and loaded. The week ends in `9021e4f2` |
 | Deliberate mistakes in the code of step 6 | 10 of 10 are found by a test |
 
 No test is skipped. Safari is not part of the automatic tests.
