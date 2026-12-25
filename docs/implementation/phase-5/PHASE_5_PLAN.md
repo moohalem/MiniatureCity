@@ -201,7 +201,7 @@ Packs, generator version and tables change, so **saves from Phase 4 no longer lo
 
 In Phase 4, drivers look for a job in the whole city, and everybody else near home. Now, in a generated city, **everybody** looks in the whole city, in the way of Phase 4 §5.2. *Trial: without this rule, half of the workers walk about four minutes, and only 0.3 to 1.3% of the ways to work are by line,
 instead of 14 to 20%.* The price: for half of the people without a car, their work is now 15 to 17 minutes away on foot, and up to 30 for almost all others. Lines and cars make a part of these ways shorter.
-Longer ways also make a few more people late: 1.0 to 1.2% of all workers come more than 15 minutes late in the grid city and the old town, instead of 0.7% (limit: 3%).
+Longer ways also make a few more people late: 1.1 to 1.2% of all workers come more than 15 minutes late in the grid city and the old town, instead of 0.7% (limit: 3%).
 
 ## 6. Dependencies
 
