@@ -1,9 +1,9 @@
 # Phase 5 plan: public transport
 
-**Status:** for review by the owner and ChatGPT. The internal Reviewer has cleared it, and it is checked against the finished code of Phase 4 with all four steps. Nothing is built from it. The code
-starts only after the owner's yes to this plan, and the owner's acceptance of Phase 4.
+**Status:** for review by the owner and ChatGPT. The internal Reviewer has cleared it, and it is checked against the finished code of Phase 4 with all four steps. Nothing is built from it. The owner accepted Phase 4
+on 2026-12-25; only its speed on the M1 Pro is still open. The code starts only after the owner's yes to this plan.
 
-**Written against** the code of Phase 4, and its report (`docs/implementation/PHASE_4_REPORT.md`, which comes with Phase 4 step 4).
+**Written against** the code of Phase 4, and [its report](../PHASE_4_REPORT.md).
 
 **Goal.** Today, a city has one bus, which has its own lane and is never late. After Phase 5, a city of 10,000 people has three bus lines and a train. People change between them, buses
 stand in the same traffic jams as the cars and come late, and a full bus leaves people behind.
