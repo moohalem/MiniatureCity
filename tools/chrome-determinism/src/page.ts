@@ -3,10 +3,11 @@
  * simulated to the end (paused at exactly `minutes × 60 000` ms), then returns what the Node side
  * needs to compare: the worker's SimConfig and id, every minute checkpoint and the final hash
  * detail (columns), plus wall-clock timing for the log. `window.cityscapeDistrictHashes(packText)`
- * returns the world and state hashes at the start of a run with that `core` pack.
+ * returns the world and state hashes at the start of a run with that `core` pack, and
+ * `window.cityscapeGeneratedHashes(coreText, citiesText)` the world hashes of the generated cities.
  */
 import { MINUTE, WorkerClient, type QueryResponse } from '@cityscape/sim-host';
-import { districtHashes } from './district.js';
+import { districtHashes, generatedHashes } from './district.js';
 import type { CityParams, HarnessParams } from './params.js';
 
 export interface BrowserRun {
@@ -68,4 +69,4 @@ async function run(params: HarnessParams | CityParams, opts: { readonly poke?: b
   }
 }
 
-Object.assign(window, { cityscapeRun: run, cityscapeDistrictHashes: districtHashes });
+Object.assign(window, { cityscapeRun: run, cityscapeDistrictHashes: districtHashes, cityscapeGeneratedHashes: generatedHashes });

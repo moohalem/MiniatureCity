@@ -1,0 +1,175 @@
+/**
+ * The generator of cities (ADR-038, PHASE_2_PLAN.md §4). Every city is a chessboard that is bent:
+ * streets run along the lines of the board, and each square is a block. A pattern says where the
+ * points of the board are in the city; the rest is the same for all.
+ */
+import { createRng, err, type Result, type Rng } from '@cityscape/kernel';
+import { createWorld, type WorldIssue, type WorldView } from '@cityscape/world';
+import type { Character, CitySize } from './characters.js';
+import { checkStreets } from './checks.js';
+
+/** Goes up when a change alters the world of a choice that existed before. It is part of the config (§3). */
+export const GENERATOR_VERSION = 1;
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The number of blocks from west to east, and from south to north. */
+interface Board {
+  readonly nx: number;
+  readonly ny: number;
+}
+
+/** Where a point of the board is in the city, in metres. `s` goes from 0 to `nx`, and `t` from 0 to `ny`. */
+type Place = (s: number, t: number) => Point;
+
+/** How much the distance between two lines varies. */
+const VARIATION = 0.15;
+/** How far an organic city moves a crossing in each direction, as a part of the block. */
+const SHIFT = 0.3;
+/** The cosine of the smallest angle between two streets: just above 60°, so that rounding cannot fail the check. */
+const SHARPEST = 0.4999;
+
+/** Makes a city, or returns every problem found. The same arguments always give the same world. */
+export function generateCity(character: Character, size: CitySize, seed: number): Result<WorldView, readonly WorldIssue[]> {
+  const rng = createRng(seed, 'streets');
+  const blocks = (block: number): number => Math.max(1, Math.floor(size.width / block + 0.5));
+  const board: Board = { nx: blocks(character.block[0]), ny: blocks(character.block[1]) };
+  const grid = gridPattern(board, character.block, rng);
+  const place = character.pattern === 'grid' ? grid : organicPattern(board, character.block, grid, rng);
+  const streets = removeStreets(board, character.fourWay / 100, rng);
+  const world = createWorld({ ...network(board, streets, place), facilities: [] });
+  if (!world.ok) return world;
+  const issues = checkStreets(world.value);
+  return issues.length > 0 ? err(issues) : world;
+}
+
+/** Straight lines, at distances that vary and add up to the width of the board. */
+function gridPattern({ nx, ny }: Board, [width, height]: Character['block'], rng: Rng): Place {
+  const lines = (blocks: number, block: number): number[] => {
+    const weights = Array.from({ length: blocks }, () => 1 + VARIATION * (2 * rng.next() - 1));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let sum = 0;
+    return [0, ...weights.map((w) => ((sum += w) / total) * blocks * block)];
+  };
+  const [xs, ys] = [lines(nx, width), lines(ny, height)];
+  const along = (line: readonly number[], at: number): number => {
+    const i = Math.min(Math.floor(at), line.length - 2);
+    return line[i]! + (line[i + 1]! - line[i]!) * (at - i);
+  };
+  return (s, t) => ({ x: along(xs, s), y: along(ys, t) });
+}
+
+/** The grid with every crossing moved, and straight streets between the crossings. */
+function organicPattern({ nx, ny }: Board, [width, height]: Character['block'], grid: Place, rng: Rng): Place {
+  const row = nx + 1;
+  const shifts = Array.from({ length: row * (ny + 1) }, () => ({ x: SHIFT * width * (2 * rng.next() - 1), y: SHIFT * height * (2 * rng.next() - 1) }));
+  const crossing = (i: number, j: number): Point => {
+    const [{ x, y }, shift] = [grid(i, j), shifts[j * row + i]!];
+    return { x: x + shift.x, y: y + shift.y };
+  };
+  /** The crossing and its neighbours, if two of its streets meet at too sharp an angle. */
+  const sharp = (i: number, j: number): number[] => {
+    // In a circle, so that streets next to each other in the list are next to each other in the city.
+    const around = [[i + 1, j], [i, j + 1], [i - 1, j], [i, j - 1]] as const;
+    const exists = around.map(([a, b]) => a >= 0 && a <= nx && b >= 0 && b <= ny);
+    const at = crossing(i, j);
+    const tooSharp = around.some(([a, b], k) => {
+      const next = (k + 1) % around.length;
+      return exists[k]! && exists[next]! && cosine(at, crossing(a, b), crossing(...around[next]!)) > SHARPEST;
+    });
+    return tooSharp ? [j * row + i, ...around.flatMap(([a, b], k) => (exists[k]! ? [b * row + a] : []))] : [];
+  };
+  // This ends, because without shifts all angles are right angles.
+  for (;;) {
+    const back = shifts.map(() => false);
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) for (const c of sharp(i, j)) back[c] = true;
+    if (!back.includes(true)) break;
+    back.forEach((move, c) => {
+      if (move) shifts[c] = { x: shifts[c]!.x * 0.8, y: shifts[c]!.y * 0.8 };
+    });
+  }
+  return (s, t) => {
+    const [i, j] = [Math.min(Math.floor(s), nx - 1), Math.min(Math.floor(t), ny - 1)];
+    const south = between(crossing(i, j), crossing(i + 1, j), s - i);
+    const north = between(crossing(i, j + 1), crossing(i + 1, j + 1), s - i);
+    return between(south, north, t - j);
+  };
+}
+
+const between = (a: Point, b: Point, part: number): Point => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
+
+/** The cosine of the angle at `at` between the directions to `a` and `b`. */
+function cosine(at: Point, a: Point, b: Point): number {
+  const [ax, ay, bx, by] = [a.x - at.x, a.y - at.y, b.x - at.x, b.y - at.y];
+  return (ax * bx + ay * by) / Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by));
+}
+
+/** A piece of street between two crossings: from `[i, j]` to the next one in the east, or in the north. */
+interface Street {
+  readonly i: number;
+  readonly j: number;
+  readonly east: boolean;
+}
+
+/**
+ * The streets of the board without those that are taken away, so that the share of four-way junctions
+ * comes as near to `fourWay` as it can. The outer edge does not count, and always stays whole. A
+ * junction loses one street at most, and so does a block, so nothing becomes a dead end or gets lost.
+ */
+function removeStreets({ nx, ny }: Board, fourWay: number, rng: Rng): Street[] {
+  const streets: Street[] = [];
+  for (let j = 0; j <= ny; j++) {
+    for (let i = 0; i <= nx; i++) {
+      if (i < nx) streets.push({ i, j, east: true });
+      if (j < ny) streets.push({ i, j, east: false });
+    }
+  }
+  const inside = (i: number, j: number): boolean => i > 0 && i < nx && j > 0 && j < ny;
+  const order = streets.map((_, s) => s);
+  for (let k = order.length - 1; k > 0; k--) {
+    const other = rng.int(0, k + 1);
+    [order[k], order[other]] = [order[other]!, order[k]!];
+  }
+
+  const wanted = fourWay * (nx - 1) * (ny - 1);
+  let left = (nx - 1) * (ny - 1);
+  const cutCrossing = Array.from({ length: (nx + 1) * (ny + 1) }, () => false);
+  const cutBlock = Array.from({ length: nx * ny }, () => false);
+  const removed = streets.map(() => false);
+  for (const s of order) {
+    // Each removal takes two four-way junctions away. Stop where one more would miss by more.
+    if (left - 1 <= wanted) break;
+    const { i, j, east } = streets[s]!;
+    const [endI, endJ] = east ? [i + 1, j] : [i, j + 1];
+    if (!inside(i, j) || !inside(endI, endJ)) continue;
+    const crossings = [j * (nx + 1) + i, endJ * (nx + 1) + endI];
+    const blocks = [j * nx + i, east ? (j - 1) * nx + i : j * nx + i - 1];
+    if (crossings.some((c) => cutCrossing[c]) || blocks.some((b) => cutBlock[b])) continue;
+    for (const c of crossings) cutCrossing[c] = true;
+    for (const b of blocks) cutBlock[b] = true;
+    removed[s] = true;
+    left -= 2;
+  }
+  return streets.filter((_, s) => !removed[s]);
+}
+
+/** The crossings, row by row from the south-west, and then three points in between for each street. */
+function network({ nx, ny }: Board, streets: readonly Street[], place: Place): { nodes: Point[]; edges: { a: number; b: number }[] } {
+  const nodes: Point[] = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) nodes.push(place(i, j));
+  const edges: { a: number; b: number }[] = [];
+  for (const { i, j, east } of streets) {
+    const [di, dj] = east ? [1, 0] : [0, 1];
+    let a = j * (nx + 1) + i;
+    for (const part of [0.25, 0.5, 0.75]) {
+      const b = nodes.push(place(i + di * part, j + dj * part)) - 1;
+      edges.push({ a, b });
+      a = b;
+    }
+    edges.push({ a, b: (j + dj) * (nx + 1) + i + di });
+  }
+  return { nodes, edges };
+}

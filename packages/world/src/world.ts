@@ -1,6 +1,6 @@
 /**
- * The immutable world of one district (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
- * facilities and one bus route. `createWorld` validates plain parts, copies them into private arrays
+ * The immutable world of a city (PHASE_1_ARCHITECTURE.md §5.2, ADR-031): a pedestrian graph,
+ * facilities and at most one bus route. `createWorld` validates plain parts, copies them into private arrays
  * and hashes them; everything else reads the result through `WorldView`.
  */
 import { DetMap, err, KernelError, ok, requireRange, xxhash32, type Result } from '@cityscape/kernel';
@@ -29,7 +29,8 @@ export interface WorldParts {
     /** People the facility holds, per role. */
     readonly capacity: Readonly<Record<CapacityRole, number>>;
   }[];
-  readonly route: {
+  /** A world without a route has no bus. */
+  readonly route?: {
     /** The line the bus drives. A looping route repeats its first point at the end. */
     readonly path: readonly Point[];
     /** `at`: index of the stop's point in `path`; `node`: the pedestrian node at the same place. */
@@ -44,6 +45,7 @@ export interface WorldIssue {
 }
 
 const MAX_U32 = 0xffff_ffff;
+const NO_ROUTE: NonNullable<WorldParts['route']> = { path: [], stops: [] };
 
 const isCount = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= MAX_U32;
 const samePlace = (p: Point, q: Point): boolean => p.x === q.x && p.y === q.y;
@@ -110,7 +112,7 @@ class WorldView {
   readonly #hash: number;
 
   /** `parts` must be valid: only `createWorld` calls this. */
-  constructor({ nodes, edges, facilities, route }: WorldParts) {
+  constructor({ nodes, edges, facilities, route = NO_ROUTE }: WorldParts) {
     const starts = (rows: readonly (readonly unknown[])[]): Uint32Array => {
       const out = new Uint32Array(rows.length + 1);
       rows.forEach((row, r) => (out[r + 1] = (out[r] as number) + row.length));
@@ -188,6 +190,7 @@ class WorldView {
     return this.#inRow(this.#footprintY, this.#footprintStart, facility, i, 'footprint point');
   }
 
+  /** 0 without a route. */
   get routePointCount(): number {
     return this.#routeX.length;
   }
@@ -197,9 +200,11 @@ class WorldView {
   routeY(point: number): number {
     return at(this.#routeY, point, 'route point');
   }
+  /** Throws without a route. */
   get routeLength(): number {
     return at(this.#routeDistance, this.#routeDistance.length - 1, 'route point');
   }
+  /** 0 without a route. */
   get stopCount(): number {
     return this.#stopAt.length;
   }
@@ -284,31 +289,34 @@ function validate({ nodes, edges, facilities, route }: WorldParts): WorldIssue[]
     if (rolesOk) check(CAPACITY_ROLES.some((role) => f.capacity[role] > 0), `${path}.capacity`, 'needs room for at least 1 person');
   });
 
-  const pathOk = checkPoints(route.path, 'route.path');
-  check(route.path.length >= 2, 'route.path', 'needs at least 2 points');
-  let along = 0;
-  route.path.forEach((p, i) => {
-    const before = route.path[i - 1];
-    if (!pathOk || before === undefined) return;
-    // Refuses a repeated point, and a distance too large for a number.
-    const next = along + distance(before, p);
-    if (check(next > along && Number.isFinite(next), `route.path[${i}]`, 'must be a finite distance further along the route')) along = next;
-  });
-  check(route.stops.length >= 2, 'route.stops', 'needs at least 2 stops');
-  route.stops.forEach(({ at: index, node }, i) => {
-    const path = `route.stops[${i}]`;
-    const point = route.path[index];
-    const place = nodes[node];
-    const indexOk = check(point !== undefined, `${path}.at`, `no route point ${index}`);
-    const before = route.stops[i - 1];
-    if (indexOk && before !== undefined) check(index > before.at, `${path}.at`, 'must come after the stop before it');
-    if (checkNode(node, `${path}.node`) && nodesOk && pathOk && point !== undefined && place !== undefined) {
-      check(samePlace(point, place), path, 'the route point and the pedestrian node must be the same place');
-    }
-  });
-
+  if (route !== undefined) checkRoute(route);
   if (issues.length === 0) checkConnected(nodes.length, edges, issues);
   return issues;
+
+  function checkRoute(route: NonNullable<WorldParts['route']>): void {
+    const pathOk = checkPoints(route.path, 'route.path');
+    check(route.path.length >= 2, 'route.path', 'needs at least 2 points');
+    let along = 0;
+    route.path.forEach((p, i) => {
+      const before = route.path[i - 1];
+      if (!pathOk || before === undefined) return;
+      // Refuses a repeated point, and a distance too large for a number.
+      const next = along + distance(before, p);
+      if (check(next > along && Number.isFinite(next), `route.path[${i}]`, 'must be a finite distance further along the route')) along = next;
+    });
+    check(route.stops.length >= 2, 'route.stops', 'needs at least 2 stops');
+    route.stops.forEach(({ at: index, node }, i) => {
+      const path = `route.stops[${i}]`;
+      const point = route.path[index];
+      const place = nodes[node];
+      const indexOk = check(point !== undefined, `${path}.at`, `no route point ${index}`);
+      const before = route.stops[i - 1];
+      if (indexOk && before !== undefined) check(index > before.at, `${path}.at`, 'must come after the stop before it');
+      if (checkNode(node, `${path}.node`) && nodesOk && pathOk && point !== undefined && place !== undefined) {
+        check(samePlace(point, place), path, 'the route point and the pedestrian node must be the same place');
+      }
+    });
+  }
 }
 
 /** Reports the first node that cannot be reached from node 0. */

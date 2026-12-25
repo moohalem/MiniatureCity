@@ -19,6 +19,9 @@ const householdKind = z.strictObject({
   savings: z.int().min(0),
 });
 
+/** The domain's settings in `SimConfig`: how many times the household list is used, one after the other. Without them, once. */
+export const settingsSchema = z.strictObject({ householdLists: z.int().min(0) }).default({ householdLists: 1 });
+
 export const householdsSchema = z.array(householdKind).superRefine((kinds, ctx) => {
   kinds.forEach((k, i) => {
     if (kinds.findIndex((other) => other.id === k.id) !== i) ctx.addIssue({ code: 'custom', path: [i, 'id'], message: `repeats the household '${k.id}'` });

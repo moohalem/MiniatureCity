@@ -1,16 +1,17 @@
 /**
- * The world of a run (ADR-031). The host builds it from the `core` data pack before any domain
- * registers, for fresh runs and restores alike; nothing else can supply one.
+ * The world of a run (ADR-031, ADR-038): the authored district of the `core` data pack, or a generated
+ * city if the config names one. The host builds it before any domain registers, for fresh runs and
+ * restores alike; nothing else can supply one.
  */
 import { activitiesSchema, choiceSchema, dayTemplatesSchema, householdsSchema, needsSchema, portionsSchema } from '@cityscape/citizens';
-import { CORE_PACK_ID } from '@cityscape/contracts';
+import { CORE_PACK_ID, type SimConfig } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { economySchema } from '@cityscape/economy';
 import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
 import { busSchema } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
-import { buildDistrict, districtSchema } from '@cityscape/worldgen';
+import { buildDistrict, charactersSchema, districtSchema, generateCity, GENERATOR_VERSION, sizesSchema } from '@cityscape/worldgen';
 
 /**
  * Load the `core` pack with this schema. Each section's schema belongs to the package that uses it.
@@ -40,8 +41,38 @@ export const corePackSchema: PackSchema<{
   district: districtSchema,
 });
 
-/** Builds the world of the `core` pack in `packs`. A run without that pack has no world. Throws `KernelError` if it is invalid. */
-export function buildWorld(packs: readonly LoadedPack<SectionSchemas>[]): WorldView | undefined {
+const CITIES_PACK_ID = 'cities';
+
+/** Load the `cities` pack with this schema. Only a run of a generated city has this pack. */
+export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema }> = definePackSchema({
+  characters: charactersSchema,
+  sizes: sizesSchema,
+});
+
+type Packs = readonly LoadedPack<SectionSchemas>[];
+
+/** Builds the world of a run. One without a `city` and without the `core` pack has none. Throws `KernelError` if it is invalid. */
+export function buildWorld(config: SimConfig, packs: Packs): WorldView | undefined {
+  return config.city === undefined ? district(packs) : city(config, config.city, packs);
+}
+
+function city({ seed, sizePreset }: SimConfig, { character: name, generator }: NonNullable<SimConfig['city']>, packs: Packs): WorldView {
+  if (generator !== GENERATOR_VERSION) throw new KernelError('range', `the city needs version ${generator} of the generator, and this build has version ${GENERATOR_VERSION}`);
+  const pack = packs.find((p) => p.manifest.id === CITIES_PACK_ID);
+  if (pack === undefined) throw new KernelError('state', `a generated city needs the '${CITIES_PACK_ID}' data pack`);
+  const cities = citiesPackSchema.document.safeParse({ manifest: pack.manifest, sections: pack.sections });
+  if (!cities.success) throw new KernelError('range', `the '${CITIES_PACK_ID}' pack was not loaded with citiesPackSchema: ${cities.error.message}`);
+  const { characters, sizes } = cities.data.sections;
+  const character = characters.find(({ id }) => id === name);
+  if (character === undefined) throw new KernelError('range', `no character '${name}' in the '${CITIES_PACK_ID}' pack`);
+  const size = sizes.find(({ id }) => id === sizePreset);
+  if (size === undefined) throw new KernelError('range', `no size '${sizePreset}' in the '${CITIES_PACK_ID}' pack`);
+  const world = generateCity(character, size, seed);
+  if (!world.ok) throw new KernelError('range', `the generated city is not valid: ${world.error.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
+  return world.value;
+}
+
+function district(packs: Packs): WorldView | undefined {
   const pack = packs.find((p) => p.manifest.id === CORE_PACK_ID);
   if (pack === undefined) return undefined;
   // `packs` does not say which schema a pack was loaded with, so check it against the right one.

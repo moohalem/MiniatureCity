@@ -7,7 +7,7 @@
  * housekeeping minute hash (D4), invariant sampling, the state hash and save/load. It never reads
  * wall time: pacing lives in `pacing.ts` and the adapters (`node-host.ts`).
  *
- * Construction order: the world is built from the `core` pack, if the run has one (world.ts). Then
+ * Construction order: the world is built from the data packs, if the run has any for it (world.ts). Then
  * modules are constructed in list order (a module's `requires` must appear
  * earlier). Each module's `register` runs, then the host seals the store registry and the kind
  * registry, applies message subscriptions in construction order (delivery order, ARCH §7.1), seals
@@ -259,7 +259,7 @@ export class Simulation {
     this.#modules = Object.freeze([...modules]);
     this.domains = composeDomains(this.#modules);
     checkPacks(this.config, opts.packs ?? []);
-    this.world = buildWorld(opts.packs ?? []);
+    this.world = buildWorld(this.config, opts.packs ?? []);
     this.log = new LogRing({ capacity: opts.logCapacity ?? 1024 });
     this.#clock = new SimClock(0 as SimTime, this.config.startDayOfWeek);
     this.#registry = new StoreRegistry();
@@ -322,6 +322,11 @@ export class Simulation {
     if (!read.ok) return read;
     const reader = read.value;
     const h = reader.header;
+    const saved = (h.config as Partial<SimConfig> | null)?.city?.generator;
+    const current = sim.config.city?.generator;
+    if (saved !== undefined && current !== undefined && saved !== current) {
+      return err({ code: 'incompatible', message: `the city of the snapshot was made by version ${saved} of the generator, and this build has version ${current}` });
+    }
     if (canonicalJson(h.config) !== simConfigText(sim.config)) return err({ code: 'incompatible', message: 'the snapshot was taken with a different SimConfig' });
     if (canonicalJson(h.dataPacks as unknown as JsonValue) !== canonicalJson(packRefs(sim.config) as unknown as JsonValue)) {
       return err({ code: 'incompatible', message: 'the snapshot was taken with different data packs' });

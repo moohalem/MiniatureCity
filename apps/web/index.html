@@ -12,6 +12,8 @@
       dd { margin: 0; font-family: ui-monospace, monospace; }
       #map { display: block; width: 100%; margin: 1rem 0; }
       #person { font: inherit; width: 5rem; }
+      #character, #size, #seed { font: inherit; margin-right: 0.8rem; }
+      #seed { width: 8rem; }
       #inspector { white-space: pre-line; min-height: 9em; }
       button { font: inherit; padding: 0.3rem 0.9rem; margin-right: 0.4rem; }
       button[aria-pressed='true'] { background: #1d2430; color: #fff; }
@@ -19,6 +21,21 @@
   </head>
   <body>
     <h1>Cityscape 3</h1>
+    <form>
+      <label>City
+        <select id="character" name="character">
+          <option value="">The authored district</option>
+          <option value="grid-city">Grid city</option>
+          <option value="old-town">Old town</option>
+        </select></label>
+      <label>Size
+        <select id="size" name="size">
+          <option value="town">Town (700 m)</option>
+          <option value="city">City (2,000 m)</option>
+        </select></label>
+      <label>Seed <input id="seed" name="seed" type="number" min="0" max="4294967295" value="1" required /></label>
+      <button>Open</button>
+    </form>
     <div id="clock" data-now="0">Day 1 · 00:00:00</div>
     <div role="group" aria-label="Simulation speed">
       <button id="pause" type="button" disabled>Pause</button>
@@ -28,7 +45,8 @@
       <button id="speed-120" type="button" disabled>120×</button>
       <button id="speed-600" type="button" disabled>600×</button>
     </div>
-    <canvas id="map" role="img" aria-label="Map of the district"></canvas>
+    <canvas id="map" role="img" aria-label="Map of the city"></canvas>
+    <p id="city"></p>
     <label>Person number <input id="person" type="number" min="0" /></label>
     <p id="inspector"></p>
     <dl>

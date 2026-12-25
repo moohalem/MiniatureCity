@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createSimulation, HOUR, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
-import { describeSelection } from '../src/inspector.js';
+import { readChoice } from '../src/choice.js';
+import { describeCity, describeSelection } from '../src/inspector.js';
 import { drawMap, fitMap, pick, toCanvas, type Selection } from '../src/map.js';
 
 /** A district of 100 × 50 m: a school on the left, a house on the right, and a street below them. */
@@ -102,6 +103,17 @@ describe('drawMap', () => {
     expect(marks({ kind: 'building', facility: 0 })).toEqual([`line ${mark}`]);
     expect(marks({ kind: 'bus', trip: 8 })).toEqual([`box ${mark}`]);
   });
+});
+
+it('describeCity gives the measurements of a generated city', () => {
+  expect(describeCity(map)).toBe('');
+  const measurements = { width: 757.3, height: 744.2, streets: 13352, blocks: 62, junctions: 64, fourWayJunctions: 26 };
+  expect(describeCity({ ...map, measurements })).toBe('757 × 744 m · 13.4 km of streets · 62 blocks · 41% of the junctions are four-way');
+});
+
+it('readChoice reads the address, and is the district with seed 1 without one', () => {
+  expect(readChoice('')).toEqual({ character: '', size: 'town', seed: 1 });
+  expect(readChoice('?character=old-town&size=city&seed=7')).toEqual({ character: 'old-town', size: 'city', seed: 7 });
 });
 
 describe('describeSelection', () => {

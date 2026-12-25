@@ -183,7 +183,10 @@ export function createMobility(): DomainModule {
       });
       ctx.exposePorts<MobilityPorts['read'], MobilityPorts['request']>({ read, request });
     },
-    init: () => scheduleStop(0, 0, 0),
+    init: () => {
+      // Without a route there are no stops, and so no trips and no rides.
+      if (world.stopCount > 0) scheduleStop(0, 0, 0);
+    },
     checkInvariants(ctx) {
       const problems: string[] = [];
       for (let t = 0; t < journeys.count; t++) {
