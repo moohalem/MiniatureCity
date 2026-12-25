@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MINUTE, parseRunRecord, simTime } from '@cityscape/sim-host';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildRun, BENCH_SUITES, clock, compareTrails, hex, injectFault, main, median, parseFault, parseSpec, parseTimes, specArgs, specRun, UsageError, type Io } from '../src/index.js';
+import { buildRun, BENCH_SUITES, cliEntry, clock, compareTrails, hex, injectFault, main, median, parseFault, parseSpec, parseTimes, runNode, specArgs, specRun, UsageError, type Io } from '../src/index.js';
 
 const SLOW = 300_000;
 let dir: string;
@@ -108,6 +108,28 @@ describe('cityscape run', () => {
     expect(hurt['stateHash']).not.toBe(day['stateHash']);
   }, SLOW);
 
+  it('runs a generated city, and refuses a character or a size that the pack does not have', async () => {
+    const town = ['--city', '--seed', '1', '--character', 'old-town', '--size', 'town'];
+    expect(specArgs(parseSpec({ city: true, seed: '1', character: 'old-town', size: 'town' }, dir))).toEqual(['--city', '--seed', '1', '--character', 'old-town', '--size', 'town']);
+    expect(json((await cli('run', ...town, '--hours', '1')).text)).toMatchObject({ city: true, character: 'old-town', size: 'town' });
+    for (const [args, message] of [
+      [['--character', 'new-town', '--size', 'town'], "no character 'new-town'"],
+      [['--character', 'old-town', '--size', 'village'], "no size 'village'"],
+    ] as const) {
+      const r = await cli('run', '--city', ...args, '--hours', '1');
+      expect(r.code).toBe(1);
+      expect(r.errors).toContain(message);
+    }
+  }, SLOW);
+
+  it('finds a home, and work or a school, for all 10,000 people of a city of each character', async () => {
+    // Without room for somebody, no run starts. The built program is much faster than this instrumented one.
+    const results = await Promise.all(
+      ['grid-city', 'old-town', 'garden-suburb'].map((character) => runNode(cliEntry(), ['run', '--city', '--seed', '1', '--character', character, '--size', 'city', '--minutes', '1'], { cwd: dir, timeoutMs: SLOW })),
+    );
+    expect(results.map(({ code, stderr }) => [code, code === 0 ? '' : stderr])).toEqual([[0, ''], [0, ''], [0, '']]);
+  }, SLOW);
+
   it('reports simulation errors with exit code 1 (invariants broken by an injected fault)', async () => {
     const r = await cli('run', ...SMALL, '--inject', '60000:toyAgent.pings@1', '--invariants', '1');
     expect(r.code).toBe(1);
@@ -134,6 +156,9 @@ describe('cityscape run', () => {
       [['verify', '--determinism', '--city', '--no-micro'], '--no-micro is for the toy'],
       [['probe', '--city', '--at', '1', '--synthetic-rows', '5'], '--synthetic-rows is for the toy'],
       [['run', '--city', '--log', 'x.ndjson'], '--log is for the toy'],
+      [['run', '--city', '--character', 'old-town'], '--character and --size only work together'],
+      [['verify', '--determinism', '--city', '--size', 'town'], '--character and --size only work together'],
+      [['run', '--character', 'old-town', '--size', 'town'], '--character and --size need --city'],
       [['run', '--log', 'missing.ndjson'], 'cannot read --log'],
       [['run', '--log', 'bad.ndjson'], 'line 1'],
       [['run', '--inject', 'soon:x'], '--inject must look like'],

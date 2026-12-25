@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createSnapshotWriter, DAY, HOUR, readSnapshot, simTime, unwrap, type JsonValue } from '@cityscape/kernel';
 import { GENERATOR_VERSION } from '@cityscape/worldgen';
 import { describe, expect, it } from 'vitest';
-import { createSimulation, loadCity, restoreSimulation, simConfigIdentity, type CityChoice, type CityMap, type Simulation } from '../src/index.js';
+import { createSimulation, loadCity, restoreSimulation, simConfigIdentity, type CityChoice, type CityMap, type CityNow, type Simulation } from '../src/index.js';
 import { clock, CORE_TEXT, createDistrict, editedCore, pinned, restoreDistrict } from './city-support.js';
 import { PEOPLE } from './people-support.js';
 
@@ -64,31 +64,36 @@ it('the household list can be used several times, or not at all', () => {
 });
 
 describe('a generated city', () => {
-  it('is what the config says, and runs a day, saves and loads', async () => {
-    const [whole, first] = [start(1, OLD_TOWN), start(1, OLD_TOWN)];
-    expect(whole.config).toMatchObject({ format: 1, sizePreset: 'town', city: { character: 'old-town', generator: GENERATOR_VERSION }, dataPacks: [{ id: 'cities' }, { id: 'core' }] });
-    whole.advanceTo(simTime(DAY));
-    // Only the housekeeping of each minute: no people, no opening hours and no bus.
-    expect(whole.telemetry()).toMatchObject({ minutes: 24 * 60, events: 24 * 60 });
-    first.advanceTo(simTime(9 * HOUR));
-    const { config, modules, simulation } = loadCity(CORE_TEXT, 1, OLD_TOWN);
-    const rest = unwrap(await restoreSimulation(await first.save(), config, modules(), simulation));
-    rest.advanceTo(simTime(DAY));
-    expect(rest.stateHash()).toEqual(whole.stateHash());
-    expect(start(2, OLD_TOWN).world!.hash).not.toBe(whole.world!.hash);
+  it('is what the config says', () => {
+    const town = start(1, OLD_TOWN);
+    expect(town.config).toMatchObject({
+      format: 1,
+      sizePreset: 'town',
+      city: { character: 'old-town', generator: GENERATOR_VERSION },
+      domains: { citizens: { householdLists: 10 } },
+      dataPacks: [{ id: 'cities' }, { id: 'core' }],
+    });
+    expect(start(2, OLD_TOWN).world!.hash).not.toBe(town.world!.hash);
   });
 
-  it('answers `city.map` with its measurements, and `city.now` with nobody', () => {
+  it('answers `city.map` with its measurements and buildings, and `city.now` with people at home', () => {
     const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
     const sim = start(1, OLD_TOWN);
-    const { measurements, footways, lots, ...rest } = queries['city.map'](sim, {}) as CityMap;
-    expect(rest).toEqual({ facilities: [], route: [], stops: [] });
-    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486 });
+    const { measurements, footways, lots, facilities, route, stops } = queries['city.map'](sim, {}) as CityMap;
+    expect(facilities).toHaveLength(184);
+    expect(facilities.at(-1)!.type).toBe('house');
+    // Nine blocks with four points each, there and back. The bus ends where it began.
+    expect(route).toHaveLength(2 * 9 * 4 + 1);
+    expect(stops).toHaveLength(5);
+    expect(stops[4]).toEqual(stops[0]);
+    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 184, beds: 1403, apartmentBeds: 848, businesses: 19, mainStreetBusinesses: 7 });
     expect(lots.map((outline) => outline.length)).toEqual(lots.map(() => 4));
     expect(lots).toHaveLength(486);
     expect(lots[7]![1]).toEqual({ x: sim.world!.lotX(7, 1), y: sim.world!.lotY(7, 1) });
     expect(footways.length).toBe(4 * (2 * 9 * 10 - (81 - 62)));
-    expect(queries['city.now'](sim, {})).toEqual({ now: 0, facilities: [], travellers: [], buses: [] });
+    const now = queries['city.now'](sim, {}) as CityNow;
+    expect(now).toMatchObject({ now: 0, travellers: [], buses: [] });
+    expect(now.facilities.reduce((sum, { inside }) => sum + inside, 0)).toBe(1000);
     const district = queries['city.map'](start(1), {});
     expect(district).toMatchObject({ lots: [] });
     expect(district).not.toHaveProperty('measurements');
@@ -98,6 +103,9 @@ describe('a generated city', () => {
     expect(() => start(1, { ...OLD_TOWN, character: 'new-town' })).toThrow("no character 'new-town'");
     expect(() => start(1, { ...OLD_TOWN, size: 'village' })).toThrow("no size 'village'");
     expect(() => start(1, OLD_TOWN, { city: { character: 'old-town', generator: 1 } })).toThrow(`needs version 1 of the generator, and this build has version ${GENERATOR_VERSION}`);
+    const { config, modules, simulation } = loadCity(CORE_TEXT, 1, OLD_TOWN);
+    const cities = { config: { ...config, dataPacks: [config.dataPacks[0]!] }, packs: [simulation.packs[0]!] };
+    expect(() => createSimulation(cities.config, modules(), cities)).toThrow("needs the 'core' data pack");
     // The district, with a character in its config.
     expect(() => start(1, undefined, { sizePreset: 'town', city: { character: 'old-town', generator: GENERATOR_VERSION } })).toThrow("needs the 'cities' data pack");
     expect(() => loadCity(CORE_TEXT, 1, { ...OLD_TOWN, packText: CORE_TEXT })).toThrow('cities pack');

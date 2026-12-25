@@ -76,7 +76,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       route: upTo(world.routePointCount).map((i) => ({ x: world.routeX(i), y: world.routeY(i) })),
       stops: upTo(world.stopCount).map((stop) => node(world.stopNode(stop))),
       lots: upTo(world.lotCount).map((lot) => upTo(world.lotPointCount(lot)).map((i) => ({ x: world.lotX(lot, i), y: world.lotY(lot, i) }))),
-      ...(config.city === undefined ? {} : { measurements: measureCity(world) }),
+      ...(config.city === undefined ? {} : { measurements: measureCity(world, pack.sections.facilityTypes) }),
     };
   };
 

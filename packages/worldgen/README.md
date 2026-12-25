@@ -23,20 +23,23 @@ The district is in `packs/core/pack.json`. Changing it changes the golden hash i
 ## Generated cities
 
 ```ts
-const r = generateCity(character, size, seed); // Result<WorldView, WorldIssue[]>
+const r = generateCity(character, size, { buildings, types }, seed); // Result<WorldView, WorldIssue[]>
 ```
 
-The method is in `docs/implementation/phase-2/PHASE_2_PLAN.md` §4: every city is a chessboard that is bent.
+The method is in `docs/implementation/phase-2/PHASE_2_PLAN.md` §4: every city is a chessboard that is bent. The buildings and
+the bus are in `PR_5_PLAN.md` §2: a fixed number of each type for 1,000 people, and a bus along the main street.
 
 | File | Contents |
 | --- | --- |
-| `characters.ts` | The schemas of `packs/cities`: characters (pattern, block, share of four-way junctions) and sizes |
-| `city.ts` | The generator, and `GENERATOR_VERSION` |
+| `characters.ts` | The schemas of `packs/cities`: characters (pattern, block, shares), sizes (width, people) and the numbers of buildings |
+| `board.ts` | The board, its main street and its lots, before it is bent |
+| `city.ts` | The generator of the streets and lots, and `GENERATOR_VERSION` |
+| `buildings.ts` | Which buildings there are, their lots, and the bus route |
 | `checks.ts` | `checkStreets(world)`: crossings without a junction, streets too close to each other, sharp corners, dead ends. `checkLots(world)`: lots turned over or folded, and lots without a street at their front |
-| `measure.ts` | `measureCity(world)`: real size, length of the streets, blocks, junctions and lots |
+| `measure.ts` | `measureCity(world)`: real size, length of the streets, blocks, junctions, lots and buildings |
 
 - The same character, size and seed always give the same world, in Node and in every browser. The golden hashes are in
   `test/city.test.ts`.
 - **A change that alters an existing city needs a new `GENERATOR_VERSION`.** Saves of older versions are then refused.
 - The checks and measurements see only the finished world, so they also find mistakes in the generator.
-- A generated city has streets and empty lots: no buildings and no bus yet (PR 5).
+- Too few lots for the buildings are an error. Lots that stay free are open land.

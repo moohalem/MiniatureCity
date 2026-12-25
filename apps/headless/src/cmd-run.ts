@@ -54,7 +54,7 @@ export function runSummary(spec: RunSpec, run: BuiltRun, until: number): Record<
   for (const [d, v] of h.perDomain.entries()) perDomain[d] = hex(v);
   return {
     seed: spec.seed,
-    ...(spec.city ? { city: true } : { agents: spec.agents }),
+    ...(spec.city ? { city: true, ...spec.generated } : { agents: spec.agents }),
     configId: hex(run.configId),
     until,
     now: sim.now,

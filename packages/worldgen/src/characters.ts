@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 const unique = (rows: readonly { readonly id: string }[]): boolean => rows.every(({ id }, i) => rows.findIndex((r) => r.id === id) === i);
 const metres = z.number().positive();
+const percent = z.number().min(0).max(100);
 
 const character = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'must be lower-case letters, digits and "-", starting with a letter'),
@@ -10,12 +11,30 @@ const character = z.strictObject({
   /** From west to east, and from south to north. */
   block: z.tuple([metres, metres]),
   /** The share of four-way junctions, in percent. */
-  fourWay: z.number().min(0).max(100),
+  fourWay: percent,
+  /** The share of the beds that are in apartments, in percent. The others are in houses. */
+  apartments: percent,
+  /** The share of the businesses that are on the main street, in percent. */
+  mainStreet: percent,
 });
 export const charactersSchema = z.array(character).refine(unique, 'repeats an id');
 export type Character = z.output<typeof character>;
 
 /** The id is also the `sizePreset` of the config, which allows no "-". */
-const size = z.strictObject({ id: z.string().regex(/^[a-z][A-Za-z0-9_]*$/, 'must be letters, digits and "_", starting with a lower-case letter'), width: metres });
+const size = z.strictObject({
+  id: z.string().regex(/^[a-z][A-Za-z0-9_]*$/, 'must be letters, digits and "_", starting with a lower-case letter'),
+  width: metres,
+  people: z.int().positive().multipleOf(1000),
+});
 export const sizesSchema = z.array(size).refine(unique, 'repeats an id');
 export type CitySize = z.output<typeof size>;
+
+/** How many buildings of a type there are for 1,000 people, and how many times the capacity of the type each has. */
+const row = z.strictObject({ type: z.string(), count: z.int().min(0), times: z.int().positive() });
+export const buildingsSchema = z.strictObject({
+  /** In homes, for 1,000 people. */
+  beds: z.int().positive(),
+  businesses: z.array(row),
+  schools: z.array(row),
+});
+export type Buildings = z.output<typeof buildingsSchema>;

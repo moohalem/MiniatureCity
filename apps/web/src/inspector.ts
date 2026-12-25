@@ -7,9 +7,10 @@ const DOING: Readonly<Record<CityCitizen['activity'], string>> = { sleep: 'sleep
 /** The numbers that show the character of a generated city. Nothing for the authored district. */
 export function describeCity({ measurements }: CityMap): string {
   if (measurements === undefined) return '';
-  const { width, height, streets, blocks, junctions, fourWayJunctions, lots, blockArea } = measurements;
-  const share = junctions === 0 ? '' : ` · ${Math.round((100 * fourWayJunctions) / junctions)}% of the junctions are four-way`;
-  return `${Math.round(width)} × ${Math.round(height)} m · ${(streets / 1000).toFixed(1)} km of streets · ${blocks} blocks of ${(blockArea / 10_000).toFixed(1)} hectares on average · ${lots} lots${share}`;
+  const { width, height, streets, blocks, junctions, fourWayJunctions, lots, blockArea, buildings, beds, apartmentBeds, businesses, mainStreetBusinesses } = measurements;
+  const percent = (part: number, all: number): string => `${Math.round((100 * part) / all)}%`;
+  const share = junctions === 0 ? '' : ` · ${percent(fourWayJunctions, junctions)} of the junctions are four-way`;
+  return `${Math.round(width)} × ${Math.round(height)} m · ${(streets / 1000).toFixed(1)} km of streets · ${blocks} blocks of ${(blockArea / 10_000).toFixed(1)} hectares on average · ${lots} lots${share} · ${buildings} buildings · ${percent(apartmentBeds, beds)} of the beds are in apartments · ${percent(mainStreetBusinesses, businesses)} of the businesses are on the main street`;
 }
 
 /** `person` is the answer about the selected person; it is missing if there is nobody with that number. */

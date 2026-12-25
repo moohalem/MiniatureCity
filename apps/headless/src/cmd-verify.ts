@@ -70,6 +70,7 @@ export interface VerifyReport {
   readonly seed: number;
   /** Of the toy; the city has its own people. */
   readonly agents?: number;
+  readonly generated?: RunSpec['generated'];
   readonly configId: string;
   readonly config: unknown;
   readonly durationMinutes: number;
@@ -217,6 +218,7 @@ export async function verifyDeterminism(o: VerifyOptions): Promise<VerifyReport>
     pass: checks.every((c) => c.pass),
     seed: o.spec.seed,
     ...(o.spec.city ? {} : { agents: o.spec.agents }),
+    ...(o.spec.generated === undefined ? {} : { generated: o.spec.generated }),
     configId: hex(simConfigIdentity(config)),
     config,
     durationMinutes: o.until / MINUTE,
@@ -228,9 +230,10 @@ export async function verifyDeterminism(o: VerifyOptions): Promise<VerifyReport>
 }
 
 export function formatReport(r: VerifyReport): string {
+  const city = r.generated === undefined ? 'the city' : `${r.generated.character} ${r.generated.size}`;
   const lines = [
     `determinism verification: ${r.pass ? 'PASS' : 'FAIL'}`,
-    `  seed ${r.seed}, ${r.agents === undefined ? 'the city' : `${r.agents} toy agents`}, config ${r.configId}, ${r.durationMinutes} game minutes, save in minute ${r.saveAtMinute}`,
+    `  seed ${r.seed}, ${r.agents === undefined ? city : `${r.agents} toy agents`}, config ${r.configId}, ${r.durationMinutes} game minutes, save in minute ${r.saveAtMinute}`,
     `  final state (run A) at ${clock(r.final.t)}: ${r.final.stateHash}`,
   ];
   for (const c of r.checks) {
