@@ -105,11 +105,11 @@ debug map. What each step takes from the full pipeline is in `WORLD_GENERATION.m
 
 | Step | Adds | Result |
 | --- | --- | --- |
-| 2.1 | Seeded streets, on which people also walk: grid and organic | Two clearly different street networks |
+| 2.1 | Seeded streets, as a network for people on foot: grid and organic | Two clearly different street networks |
 | 2.2 | Curvilinear streets | A third character |
 | 2.3 | Blocks and building lots | Land that can be built on |
 | 2.4 | Land use, buildings and facilities, one bus route | Citizens live in a generated city |
-| 2.5 | Population at city scale; walking distances are exact and remembered, so no estimates (skims) | The 1k and 10k scale gates |
+| 2.5 | Population at city scale; walking distances are exact and remembered (up to a limit), so no estimates (skims) | The 1k and 10k scale gates |
 
 **Not in Phase 2.** Radial, cul-de-sac and hybrid patterns; terrain, rivers and rail; car lanes,
 signals and parking; 3D buildings; city editing and growth.
@@ -129,7 +129,8 @@ street-generation algorithms, the city sizes and the exact changes to `world`.
 - A2-5 Scale gates on the M1 Pro, moved here from Phase 1 (D2): one headless day ≤ 3 s at 1k and
   ≤ 30 s at 10k, with zero invariant violations; at 10k, save ≤ 1 s, load ≤ 2 s and heap ≤ 250 MB.
   These are the values of the first Phase 1 plan; the Phase 2 plan confirms them.
-- A2-6 WG-4 (facility semantics), and a 10k city generates in ≤ 10 s (WG-3).
+- A2-6 WG-4 (facility semantics), and creating a run with a 10k city takes ≤ 10 s, with
+  placing everybody (WG-3).
 
 ### Phase 3 — Citizens and facilities complete
 

@@ -43,7 +43,7 @@ A parameter is added only together with the step that uses it.
 
 | Step | Takes from §4 | Leaves out |
 | --- | --- | --- |
-| 2.1, 2.2 Streets | W4: one pattern for the whole city. People walk along the streets, on one network (ADR-038) | W1 terrain (the land is flat); W2 centres and several districts; W3 rail and bridges; W5 lanes, signals and junction geometry |
+| 2.1, 2.2 Streets | W4: one pattern for the whole city. One network, for people on foot, along the middle of the streets (ADR-038). It is no road model | W1 terrain (the land is flat); W2 centres and several districts; W3 rail and bridges; W5 lanes, signals and junction geometry |
 | 2.3 Blocks and lots | W6 | |
 | 2.4 Land use and buildings | W7 and W8 for the facility types that exist. W11: one bus route | Visual recipes; W9 parks and plazas; W11 rail, several routes, depots and parking |
 | 2.5 Scale | W12 at 1k and 10k citizens | |
@@ -59,13 +59,14 @@ blocks and lots, and land use with building placement. There is no `citygen` pac
 The authored district stays as a test world.
 
 **The world model grows in Phase 2, not before.** The Phase 1 `world` package has footpaths, facilities
-and exactly one bus route. Phase 2 uses the network of the footpaths as the streets too, adds lots with the
+and exactly one bus route. Phase 2 lays the network of the footpaths along the middle of the streets, adds lots with the
 number of their block, and makes the bus route optional, because steps 2.1–2.3 have none. Existing
 facility, building and transport concepts stay compatible wherever possible.
 
 **The plan counts.** For Phase 2, `../implementation/phase-2/PHASE_2_PLAN.md` replaces what W-1, §2, §4 and §5
 say about three size presets, repairs, regenerating with another seed, and which golden worlds there are:
-it has two sizes, and a failed check is an error.
+it has two sizes of whole blocks, and a failed check is an error. Separate networks for roads and pavements (§3)
+come in Phase 4, from the same planned streets.
 
 ---
 
@@ -278,9 +279,10 @@ world always comes with a consistent initial population.
 - **A generated world is reproducible from three things:** the city configuration (character, size,
   data packs), the seed and the generator version. The same three always give the same world.
 - Each stage uses `Rng.fork('w<N>/<label>')`. Stages iterate inputs in id order.
-- The generator version is a whole number in `SimConfig`, and not part of the world hash; any intentional change
-  to outputs raises it and updates golden hashes. Golden worlds: 3 seeds × 3 presets, hashed in CI.
-- Snapshots record the generation inputs, the generator version and the world hash; loading regenerates
+- The generator version is a whole number in `SimConfig` (`city.generator`), and not part of the world hash, which
+  covers only the content of the world; any intentional change to outputs raises it and updates golden hashes.
+  Golden worlds: 3 seeds × 3 presets, hashed in CI.
+- Snapshots record the generation inputs, the generator version (both in the config) and the world hash; loading regenerates
   and verifies (`SIMULATION_DESIGN.md` §8). A build with another generator version refuses the save and
   names both versions. Recording the version explains the refusal; it does not bring the old generator
   back. Keeping old saves loadable needs the world stored in the save (`--embed-world`, same section).
