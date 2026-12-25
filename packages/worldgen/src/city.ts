@@ -12,7 +12,7 @@ import { checkLots, checkStreets } from './checks.js';
 import type { FacilityTypeCapacity } from './district.js';
 
 /** Goes up when a change alters the world of a choice that existed before. It is part of the config (§3). */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 /** How much the distance between two lines varies. */
 const VARIATION = 0.15;

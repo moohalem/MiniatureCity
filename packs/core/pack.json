@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.8.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.9.0", "title": "Core district" },
   "sections": {
     "calendar": {"holidays": [3, 94, 185, 276]},
     "facilityTypes": [
@@ -23,12 +23,18 @@
        "capacity": {"staff": 3, "visitor": 15, "resident": 0, "student": 0}},
       {"id": "cafe", "hours": {"weekday": ["07:00", "21:00"], "weekend": ["08:00", "22:00"]},
        "activities": {"eat": "visitor", "relax": "visitor", "work": "staff"},
-       "capacity": {"staff": 5, "visitor": 20, "resident": 0, "student": 0}}
+       "capacity": {"staff": 5, "visitor": 20, "resident": 0, "student": 0}},
+      {"id": "park", "hours": "always",
+       "activities": {"stroll": "visitor"},
+       "capacity": {"staff": 0, "visitor": 60, "resident": 0, "student": 0}},
+      {"id": "swimming-pool", "hours": {"weekday": ["09:00", "21:00"], "weekend": ["09:00", "21:00"]},
+       "activities": {"swim": "visitor", "work": "staff"},
+       "capacity": {"staff": 4, "visitor": 60, "resident": 0, "student": 0}}
     ],
     "economy": {
-      "reserve": 10000,
-      "prices": {"shop": 6000, "eat": 1400, "relax": 500},
-      "wages": {"school": 18000, "office": 20000, "grocery": 14000, "general-store": 14000, "cafe": 13000}
+      "reserve": 25000,
+      "prices": {"shop": 6000, "eat": 1400, "relax": 500, "stroll": 0, "swim": 600},
+      "wages": {"school": 18000, "office": 20000, "grocery": 14000, "general-store": 14000, "cafe": 13000, "swimming-pool": 14000}
     },
     "households": [
       {"id": "family-of-4", "count": 10, "members": ["adult", "adult", "student", "student"], "savings": 60000},
@@ -40,13 +46,21 @@
     ],
     "needs": {"hunger": {"start": 50, "urgent": 30}},
     "activities": {
-      "sleep": {"hunger": -15},
+      "sleep": {"hunger": -8},
       "relax": {"hunger": -32},
       "eat": {"hunger": 500, "minutes": 30},
       "work": {"hunger": -36},
       "study": {"hunger": -36},
       "shop": {"hunger": -36, "minutes": 30},
-      "walk": {"hunger": -36}
+      "walk": {"hunger": -36},
+      "stroll": {"hunger": -36},
+      "swim": {"hunger": -36}
+    },
+    "leisure": {
+      "activities": ["stroll", "swim", "eat"],
+      "chance": {"weekday": 15, "weekend": 40},
+      "starts": {"weekday": ["17:30", "19:30"], "weekend": ["10:00", "17:00"]},
+      "minutes": 90
     },
     "portions": {"start": 5, "low": 3, "purchase": 20},
     "choice": {"walkMinutes": 10, "budgetPercent": 10},
@@ -77,6 +91,12 @@
           {"days": "weekend", "hours": ["08:15", "15:15"]},
           {"days": "weekend", "hours": ["15:00", "22:00"]},
           {"days": "weekday", "hours": ["10:00", "17:00"]}
+        ],
+        "swimming-pool": [
+          {"days": "weekday", "hours": ["09:15", "15:15"]},
+          {"days": "weekday", "hours": ["15:00", "21:00"]},
+          {"days": "weekend", "hours": ["09:15", "15:15"]},
+          {"days": "weekend", "hours": ["15:00", "21:00"]}
         ]
       },
       "study": ["08:15", "15:15"],

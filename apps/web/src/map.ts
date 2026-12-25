@@ -77,6 +77,8 @@ const COLOURS: Readonly<Record<string, string>> = {
   grocery: '#8ccb9b',
   'general-store': '#74c2bd',
   cafe: '#eda57c',
+  park: '#a9d18e',
+  'swimming-pool': '#6db9e8',
 };
 const [LOT, LOT_EDGE, FOOTWAY, ROUTE, PERSON, BUS, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#1d2430', '#d6006c'];
 

@@ -2,7 +2,7 @@
 import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
 import type { Selection } from './map.js';
 
-const DOING: Readonly<Record<CityCitizen['activity'], string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way' };
+const DOING: Readonly<Record<string, string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way', stroll: 'strolling', swim: 'swimming' };
 
 /** The numbers that show the character of a generated city. Nothing for the authored district. */
 export function describeCity({ measurements }: CityMap): string {
@@ -35,7 +35,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   const riding = now.buses.some((b) => b.riders.includes(selection.citizen)) ? ', in a bus' : '';
   return [
     `Person ${selection.citizen}: ${stage}`,
-    `Now: ${DOING[activity]}${heading}${where}${riding}`,
+    `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,
     `Full: ${Math.round(hunger)}% (100% means not hungry)`,
     `Home: ${building(home)}`,
     `${stage === 'student' ? 'School' : 'Work'}: ${duty === undefined ? 'none' : building(duty)}`,

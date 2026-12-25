@@ -13,8 +13,9 @@ const pack = editedCore(({ facilityTypes }) => {
     for (const role of CAPACITY_ROLES) capacity[role] = Math.min(capacity[role]!, 2);
   }
 });
-const { facilityTypes, district } = pack.sections;
-/** One facility of each type. */
+const { district } = pack.sections;
+/** The types of the district, and one facility of each. */
+const facilityTypes = pack.sections.facilityTypes.filter((t) => district.facilities.some((f) => f.type === t.id));
 const PLACES = facilityTypes.map((t) => district.facilities.findIndex((f) => f.type === t.id));
 const TRAVELLERS = 8;
 

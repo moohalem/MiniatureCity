@@ -3,7 +3,7 @@
  * city if the config names one. The host builds it before any domain registers, for fresh runs and
  * restores alike; nothing else can supply one.
  */
-import { activitiesSchema, choiceSchema, dayTemplatesSchema, householdsSchema, needsSchema, portionsSchema } from '@cityscape/citizens';
+import { activitiesSchema, choiceSchema, dayTemplatesSchema, householdsSchema, leisureSchema, needsSchema, portionsSchema } from '@cityscape/citizens';
 import { CORE_PACK_ID, type SimConfig } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { economySchema } from '@cityscape/economy';
@@ -25,6 +25,7 @@ export const corePackSchema: PackSchema<{
   readonly households: typeof householdsSchema;
   readonly needs: typeof needsSchema;
   readonly activities: typeof activitiesSchema;
+  readonly leisure: typeof leisureSchema;
   readonly portions: typeof portionsSchema;
   readonly choice: typeof choiceSchema;
   readonly dayTemplates: typeof dayTemplatesSchema;
@@ -37,6 +38,7 @@ export const corePackSchema: PackSchema<{
   households: householdsSchema,
   needs: needsSchema,
   activities: activitiesSchema,
+  leisure: leisureSchema,
   portions: portionsSchema,
   choice: choiceSchema,
   dayTemplates: dayTemplatesSchema,

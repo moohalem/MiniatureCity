@@ -98,7 +98,8 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
     expect(morning.some((w) => !w.bus && riders.some((r) => Math.abs(r.onFoot - w.onFoot) <= 0.1 * r.onFoot))).toBe(true);
     // With 20 places, no bus is ever full, so every ride is faster than the walk.
     expect(city.denied).toEqual([]);
-    expect(journeys.filter(({ bus, time, onFoot }) => (bus ? time >= onFoot : time !== onFoot))).toEqual([]);
+    // `follow` looks once a minute. Somebody who comes to work and goes to eat within the same minute seems to walk until then.
+    expect(journeys.filter(({ bus, time, onFoot }) => (bus ? time >= onFoot : time < onFoot || time >= onFoot + MINUTE))).toEqual([]);
   });
 
   it('has lunch for most workers, and at least two meals for everybody (E7, E12)', () => {
@@ -265,5 +266,5 @@ it('keeps to the ownership rules for a whole Monday, and ends it in the state th
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
   expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
-  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('2454448e');
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('aaea957f');
 }, SLOW);

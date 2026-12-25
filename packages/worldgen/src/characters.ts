@@ -36,5 +36,6 @@ export const buildingsSchema = z.strictObject({
   beds: z.int().positive(),
   businesses: z.array(row),
   schools: z.array(row),
+  parks: z.array(row),
 });
 export type Buildings = z.output<typeof buildingsSchema>;

@@ -71,7 +71,7 @@ come in Phase 4, from the same planned streets.
 ### 1.2 What Phase 2 built
 
 - **Code:** `worldgen` has the board and its three patterns, the lots, the buildings with the bus route, the checks and the measurements.
-  `packs/cities` has the characters and sizes. The generator version is 3.
+  `packs/cities` has the characters and sizes. The generator version is 4: since Phase 3, there are parks and swimming pools.
 - **Characters:** `grid-city`, `old-town`, `garden-suburb`. **Sizes:** `town` (700 m, 1,000 people) and `city` (2 km, 10,000).
 - **Parameters of a character:** the pattern, the block size, how often a street ends at another one, and which share of the beds is in
   apartments and which share of the businesses is on the main street.

@@ -14,12 +14,12 @@ const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `
 
 /** The world hash of seed 1. It changes only with the generator or the pack; a new hash for an old choice needs a new `GENERATOR_VERSION`. */
 const GOLDEN: Readonly<Record<string, string>> = {
-  'grid-city town': 'c093a40b',
-  'grid-city city': 'f4cc2444',
-  'old-town town': 'e73420e0',
-  'old-town city': '0c82fe75',
-  'garden-suburb town': '36eb6c14',
-  'garden-suburb city': '8ff04a1b',
+  'grid-city town': 'c190689f',
+  'grid-city city': '0133b0ab',
+  'old-town town': '9099a8de',
+  'old-town city': 'cd1cf4f3',
+  'garden-suburb town': 'a25e30c7',
+  'garden-suburb city': 'caef7ad1',
 };
 /** The blocks from west to east and from south to north. */
 const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {

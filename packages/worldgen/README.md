@@ -27,7 +27,7 @@ const r = generateCity(character, size, { buildings, types }, seed); // Result<W
 ```
 
 The method is in `docs/implementation/phase-2/PHASE_2_PLAN.md` §4: every city is a chessboard that is bent. The buildings and
-the bus are in `PR_5_PLAN.md` §2: a fixed number of each type for 1,000 people, and a bus along the main street.
+the bus are in `PR_5_PLAN.md` §2: a fixed number of each type for 1,000 people (since Phase 3 also a swimming pool and four parks), and a bus along the main street.
 
 | File | Contents |
 | --- | --- |

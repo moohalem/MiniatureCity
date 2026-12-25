@@ -46,7 +46,7 @@ function plansOf(buildings: Buildings, { apartments, mainStreet: share }: Charac
     onMain.push(...some(main, type, times));
     offMain.push(...some(all - main, type, times));
   }
-  for (const { type, count, times } of buildings.schools) offMain.push(...some(count * thousands, type, times));
+  for (const { type, count, times } of [...buildings.schools, ...buildings.parks]) offMain.push(...some(count * thousands, type, times));
 
   const [large, small] = [APARTMENTS, HOUSE].map((id) => types[typeOf(id!)]?.capacity.resident ?? 1) as [number, number];
   const beds = buildings.beds * thousands;

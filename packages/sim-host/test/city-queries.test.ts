@@ -47,17 +47,17 @@ it('`city.now` says when it is a holiday', () => {
 }, SLOW);
 
 it('all questions pass the ownership audit, with people on the bus', () => {
-  // 13 people, one household of each kind. One of them rides a bus at 19:12.
+  // 26 people, two households of each kind. One of them rides a bus at 07:50.
   const pack = editedCore(({ households }) => {
-    for (const h of households) h['count'] = 1;
+    for (const h of households) h['count'] = 2;
   });
   const [city, unasked] = [createDistrict(pack), createDistrict(pack)];
   let riders = 0;
-  for (let minute = 19 * 60 + 5; minute <= 19 * 60 + 20; minute++) {
+  for (let minute = 7 * 60 + 40; minute <= 7 * 60 + 55; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
     map(city);
     riders += now(city).buses.reduce((n, b) => n + b.riders.length, 0);
-    for (let c = 0; c < 13; c++) citizen(city, c);
+    for (let c = 0; c < 26; c++) citizen(city, c);
   }
   expect(riders).toBeGreaterThan(0);
   unasked.sim.advanceTo(city.sim.now);
