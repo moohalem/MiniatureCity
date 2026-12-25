@@ -1,7 +1,7 @@
 # Phase 5 plan: public transport
 
-**Status:** for review by the owner and ChatGPT. The internal Reviewer has cleared it, and it is checked against the finished code of Phase 4 with all four steps. Nothing is built from it. The owner accepted Phase 4
-on 2026-12-25; only its speed on the M1 Pro is still open. The code starts only after the owner's yes to this plan.
+**Status:** approved by the owner on 2026-12-25 with the seven points of §10, after the reviews of ChatGPT and the internal Reviewer. It is checked against the merged Phase 4, which the owner has accepted. Only the run of
+Phase 4 on the M1 Pro is still open. The code starts with step 1.
 
 **Written against** the code of Phase 4, and [its report](../PHASE_4_REPORT.md).
 
