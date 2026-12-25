@@ -1,7 +1,7 @@
 # Phase 1 report: the living district
 
 **Status:** in review (PR 14). Every requirement has its evidence on this branch, except the rows marked **open**: they
-wait for the M1 Pro (PF1, PF2, PF3) and for the first nightly run after the merge (T2).
+wait for the speed of the page on the M1 Pro (PF2) and for the first nightly run after the merge (T2).
 
 Phase 1 is complete when no row is open and the audit after the merge confirms it
 ([PR_14_PLAN.md](phase-1/PR_14_PLAN.md) §6). The requirements are those of
@@ -64,9 +64,9 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 
 | # | Requirement | Evidence | State |
 | --- | --- | --- | --- |
-| PF1 | A day within 0.5 s and a week within 3 s, on the M1 Pro | Container: 0.18 s and 0.85 s (§4) | **Open** (M1 Pro) |
+| PF1 | A day within 0.5 s and a week within 3 s, on the M1 Pro | M1 Pro: 0.10 s and 0.49 s (§4) | Proven |
 | PF2 | At 600×, the browser reaches at least 95% of the speed | Container, headless Chromium: 100.0% (§4) | **Open** (M1 Pro) |
-| PF3 | Reported: decisions, saving and loading, long tasks on the page | Container: §4. The long tasks are reported from the container only, because the page does not show them | **Open** (M1 Pro, for decisions, saving and loading) |
+| PF3 | Reported: decisions, saving and loading, long tasks on the page | M1 Pro and container: §4. The long tasks are reported from the container only, because the page does not show them | Proven |
 
 ## 3. The same city everywhere
 
@@ -78,35 +78,44 @@ To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`.
 | Replayed from its commands (D4) | `living-day.test.ts`, with the café closed at lunch |
 | With and without questions (D6) | `city-queries.test.ts` |
 | Chromium and Node, a day (D9) | `tools/chrome-determinism`: "have the same Monday in the city, minute by minute" |
-| Intel and ARM (D11) | The committed numbers: world `59587ac4`, state after day 1 with seed 1 `00ebf7ca`. **Open** until the M1 Pro and macOS have confirmed them |
+| Intel and ARM (D11) | The committed numbers: world `59587ac4`, state after day 1 with seed 1 `00ebf7ca`. The M1 Pro has reached both, and the same state after the week. **Open:** the nightly run on macOS |
 
 ## 4. The numbers
 
 3 warm-up runs and 10 samples, with a full garbage collection before each. The container is a shared cloud machine
-(Intel Xeon at 2.60 GHz, 4 cores, Node 24.24.0), so its numbers only inform. The limits are for the M1 Pro.
+(Intel Xeon at 2.60 GHz, 4 cores, Node 24.24.0), so its numbers only inform. The limits are for the M1 Pro
+(16 GB, on mains power, Node 24.24.0). Its file is
+`bench-results/reference-m1pro/2026-12-25-b44f11b.json`, from commit `b44f11b` with a clean working tree. The four limits of G0 are met
+in it too.
 
 | Measured with 100 people | Limit | Container, median (p95) | M1 Pro |
 | --- | --- | --- | --- |
-| One game day (`g1s-day-100`) | 0.5 s | 0.176 s (0.198 s) | open |
-| Seven game days (`g1s-week-100`) | 3 s | 0.854 s (0.894 s) | open |
-| Saving, Monday 08:10:23.456 (`g1s-snapshot-100`) | none | 1.2 ms (1.7 ms), 24 KB | open |
-| Loading the same | none | 2.9 ms (3.4 ms) | open |
-| One wake-up of a citizen, with all it causes at once (`g1s-decision`): half of them within | none | 0.019 ms | open |
-| The same: 95% of them within | target 0.04 ms | 0.53 ms | open |
+| One game day (`g1s-day-100`) | 0.5 s | 0.176 s (0.198 s) | **0.099 s** (0.108 s) |
+| Seven game days (`g1s-week-100`) | 3 s | 0.854 s (0.894 s) | **0.489 s** (0.502 s) |
+| Saving, Monday 08:10:23.456 (`g1s-snapshot-100`) | none | 1.2 ms (1.7 ms), 24 KB | 0.63 ms (0.73 ms), 24 KB |
+| Loading the same | none | 2.9 ms (3.4 ms) | 1.6 ms (1.7 ms) |
+| One wake-up of a citizen, with all it causes at once (`g1s-decision`): half of them within | none | 0.019 ms | 0.010 ms |
+| The same: 95% of them within | target 0.04 ms | 0.53 ms | 0.28 ms |
 | Browser at 600×, for one minute | 95% | 100.0% | open |
 | The page meanwhile | none | 60 drawings a second, no task of 50 ms or more | not measured |
 
-What the runs did, the same on every sample: 3,578 events on Monday, 23,589 in the week with 6,567 wake-ups, 0 to 2 garbage
+What the runs did, the same on every sample and on both machines: 3,578 events on Monday, 23,589 in the week with 6,567 wake-ups, 0 to 2 garbage
 collections. The state after the week is `9021e4f2`.
 
-**The benchmark often runs the city 2 to 3 times slower than it can.** On this machine a week takes 0.3 s in the first six
+**The benchmark often runs the city 2 to 3 times slower than it can.** In the container a week takes 0.3 s in the first six
 runs of a process and 0.85 s after them, also when no other bench runs. In the container of the reviewer it takes 0.19 s
 as long as only the city runs, and 0.53 s after the other benches. A plain loop over 16 weeks, without the benchmark, does
-not slow down. The results are always the same. The cause is not known; the optimiser of the JavaScript engine is a
+not slow down. The M1 Pro shows the same: the first three samples of the day take 0.03 to 0.04 s, and the others 0.10 s. The
+results are always the same. The cause is not known; the optimiser of the JavaScript engine is a
 guess. The table has the numbers of the whole suite, which are the slow ones.
 
-**The decision target is missed in the container**, also in the fast runs, where the 95% are at 0.07 to 0.15 ms. The benchmark counts more than the choice alone: finding the ways to
+**The decision target is missed on both machines**, in the container also in the fast runs, where the 95% are at 0.07 to 0.15 ms. The benchmark counts more than the choice alone: finding the ways to
 all candidates, and setting off. It is no limit, and the whole week stays far below its own.
+
+**Against the M1 Pro run of Phase 0** (2026-12-18), the state hash is 16% faster (PR 0) and `advance-sparse` is 14% slower:
+0.61 µs per instant instead of 0.53, with a limit of 2 µs. Its samples have two speeds in both runs, like
+those of the city, and both speeds are slower: 0.37 s and 0.55 s then, 0.45 s and 0.62 s now. The cause was not examined.
+All other times are within 4%.
 
 ## 5. What Phase 1 left out
 

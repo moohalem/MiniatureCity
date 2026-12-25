@@ -345,13 +345,13 @@ Also measured (reported, no gate): forced 100 ms grid on the same sparse workloa
 stores are synthetic random data; citizen, routing, micro-step and memory estimates in §§3–7 stay
 [E] until G2/G3/G8.
 
-**G1s (Phase 1, the living district with 100 citizens).** Median of 10 samples. The container is a shared cloud machine and
-only informs; the M1 Pro run decides, and is still open. Details in `docs/implementation/PHASE_1_REPORT.md` §4.
+**G1s (Phase 1, the living district with 100 citizens).** Median of 10 samples. The M1 Pro run decides
+(`bench-results/reference-m1pro/2026-12-25-b44f11b.json`); the container is a shared cloud machine and only informs. Details in `docs/implementation/PHASE_1_REPORT.md` §4.
 
 | Measurement | Target [T] | Container [M] | M1 Pro [M] |
 | --- | --- | --- | --- |
-| One game day | ≤ 0.5 s | 0.176 s | open |
-| Seven game days | ≤ 3 s | 0.854 s | open |
-| Browser at 600×: achieved speed | ≥ 95% | 100.0% | open |
-| One wake-up of a citizen with all it causes at once, p95 | 40 µs (no gate) | 530 µs | open |
-| Save / load (24 KB) | reported | 1.2 ms / 2.9 ms | open |
+| One game day | ≤ 0.5 s | 0.176 s | 0.099 s |
+| Seven game days | ≤ 3 s | 0.854 s | 0.489 s |
+| Browser at 600×: achieved speed | ≥ 95% | 100.0% | still to come |
+| One wake-up of a citizen with all it causes at once, p95 | 40 µs (no gate) | 530 µs | 276 µs |
+| Save / load (24 KB) | reported | 1.2 ms / 2.9 ms | 0.63 ms / 1.6 ms |
