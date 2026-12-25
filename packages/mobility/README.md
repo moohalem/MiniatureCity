@@ -15,7 +15,7 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | File | Contents |
 | --- | --- |
 | `ports.ts` | The ports and the messages `journeyArrived` and `boardingDenied`: all that other domains may import, from `@cityscape/mobility/ports` |
-| `route.ts` | The shortest route on the pedestrian graph, and the point at some distance along it |
+| `route.ts` | `createRoutes(world)`: the shortest route on the pedestrian graph, with remembered distances, and the point at some distance along it |
 | `bus.ts` | The `bus` data of the `core` pack, the timetable, and the best ride between two places |
 | `mobility.ts` | The domain: the `journey` table, setting off, waiting, riding, arriving and entering |
 
@@ -26,6 +26,9 @@ Things to know:
 - **Somebody who is refused** stays at the entrance. They may try `enter` again or `start` to somewhere else.
 - **Walking times** are whole seconds at 1.35 m/s, rounded up, and at least one second.
 - **Equally long routes** always give the same choice: the lower node index wins.
+- **Distances are remembered:** the first walk from a node calculates how far it is to every other node, and keeps these
+  numbers (`PHASE_2_PLAN.md` §6.1). They take 64 MiB at most, belong to one simulation, are in no save and in no hash,
+  and never change a route.
 - **The path is not stored.** It is found again from the first and last node when somebody asks for a position.
 - **A world without a route** has no bus, and `options` never offers one.
 - **Buses are not stored.** They are always on time, so the timetable says where each one is.

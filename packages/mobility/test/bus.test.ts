@@ -3,6 +3,7 @@ import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { bestRide, busPosition, createTimetable, type BusData } from '../src/bus.js';
 import { busSchema } from '../src/index.js';
+import { createRoutes } from '../src/route.js';
 
 const clock = (day: number, hour: number, minute = 0): number => day * DAY + hour * HOUR + minute * MINUTE;
 
@@ -86,7 +87,7 @@ describe('the timetable', () => {
 });
 
 describe('the best ride', () => {
-  const ride = (from: number, to: number, now: number) => bestRide(world, timetable(), [from], [to], now);
+  const ride = (from: number, to: number, now: number) => bestRide(world, createRoutes(world), timetable(), [from], [to], now);
 
   it('is not always from the nearest stop, and never against the direction', () => {
     // Stop 3 is nearer, but it is the last one. 45 s of walking, 110 s on the bus, and 1 s at the end.

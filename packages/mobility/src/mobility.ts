@@ -11,7 +11,7 @@ import { DAY, defineSchema, KernelError, requireRange, simTime, type Duration, t
 import type { WorldView } from '@cityscape/world';
 import { bestRide, busPosition, busSchema, createTimetable, type BusData, type Timetable } from './bus.js';
 import type { MobilityMessages, MobilityPorts } from './ports.js';
-import { findRoute, pointAlong, walkingTime } from './route.js';
+import { createRoutes, pointAlong, walkingTime, type Routes } from './route.js';
 
 const NAME = 'mobility';
 
@@ -37,6 +37,7 @@ const MESSAGES = messageKinds<MobilityMessages>()(NAME, ['journeyArrived', 'boar
 
 export function createMobility(): DomainModule {
   let world!: WorldView;
+  let routes!: Routes;
   let journeys!: Table<typeof JOURNEY, string>;
   let facilities!: FacilitiesPorts;
   let messages!: MessageSender<MobilityMessages>;
@@ -67,7 +68,7 @@ export function createMobility(): DomainModule {
     return inside === undefined ? [get(traveller, 'toNode')] : entrances(inside);
   };
   const walk = (traveller: number, starts: readonly number[], ends: readonly number[]): void => {
-    const { nodes, length } = findRoute(world, starts, ends);
+    const { nodes, length } = routes.find(starts, ends);
     const end = simTime(now() + walkingTime(length));
     journeys.col('leg')[traveller] = WALK;
     journeys.col('fromNode')[traveller] = nodes[0]!;
@@ -109,19 +110,19 @@ export function createMobility(): DomainModule {
   const read: MobilityPorts['read'] = {
     walkTime: (from, to) => {
       const [starts, ends] = [entrances(from), entrances(to)];
-      return from === to ? (0 as Duration) : walkingTime(findRoute(world, starts, ends).length);
+      return from === to ? (0 as Duration) : walkingTime(routes.find(starts, ends).length);
     },
     options: (traveller, to) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
-      const walk = walkingTime(findRoute(world, starts, ends).length);
-      const ride = bestRide(world, timetable, starts, ends, now());
+      const walk = walkingTime(routes.find(starts, ends).length);
+      const ride = bestRide(world, routes, timetable, starts, ends, now());
       return ride === undefined ? { walk } : { walk, bus: ride.time };
     },
     positionOf: (traveller) => {
       const leg = legOf(traveller);
       if (leg === NONE) return undefined;
       if (leg === RIDE) return positionOfBus(get(traveller, 'trip'));
-      const route = findRoute(world, [get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
+      const route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
       const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
       return pointAlong(world, route, route.length * Math.min(1, (now() - start) / (end - start)));
     },
@@ -133,7 +134,7 @@ export function createMobility(): DomainModule {
   const request: MobilityPorts['request'] = {
     start: (traveller, to, by) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
-      const ride = by === 'bus' ? bestRide(world, timetable, starts, ends, now()) : undefined;
+      const ride = by === 'bus' ? bestRide(world, routes, timetable, starts, ends, now()) : undefined;
       if (by === 'bus' && ride === undefined) throw new KernelError('state', `traveller ${traveller} cannot take a bus to facility ${to}: none comes any more today`);
 
       if (facilities.read.placeOf(traveller) !== undefined) facilities.request.leave(traveller);
@@ -159,6 +160,7 @@ export function createMobility(): DomainModule {
     requires: ['facilities'],
     register(ctx) {
       world = ctx.world;
+      routes = createRoutes(world);
       now = () => ctx.clock.now;
       scheduler = ctx.scheduler;
       bus = busSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['bus']);
