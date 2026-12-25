@@ -10,8 +10,8 @@ in the city and are taken to school by a parent. Friends meet, families go out t
 some days are holidays.
 
 **How sure is this?** I built a throwaway version of the whole phase before writing, on the code of Phase 2 step 5. In it, 10,000
-people lived for a week in each of the three cities. Numbers marked *trial* come from there, measured in the cloud container. None of
-that code is used.
+people lived for a week in each of the three cities, and 1,000 people for 56 days in a town. Numbers marked *trial* come from there, measured
+in the cloud container. None of that code is used.
 
 | What a phase plan must have | Where |
 | --- | --- |
@@ -58,7 +58,7 @@ S1 and S2 change decisions that are written down, so the owner decides on them (
 
 | # | The documents say | This plan | Why it is enough |
 | --- | --- | --- | --- |
-| S1 | Shared plans have invitations and answers as messages, a smallest number of people, meeting points, bookings, and rules for each kind in a registry (ADR-028, `CITIZEN_SYSTEM.md` §12) | Three fixed kinds: the way to school, a family outing, and friends who meet. Who comes is settled at once, when the plan is made at 03:00 | Everybody involved belongs to the same domain, so there is nobody to send a message to. *Trial: 9,000 to 10,600 outings a week, more than 90% of them with company* |
+| S1 | Shared plans have invitations and answers as messages, a smallest number of people, meeting points, bookings, and rules for each kind in a registry (ADR-028, `CITIZEN_SYSTEM.md` §12) | Three fixed kinds: the way to school, a family outing, and friends who meet. Who comes is settled at once, when the plan is made at 03:00 | Everybody involved belongs to the same domain, so there is nobody to send a message to. *Trial: about 10,300 outings a week in each city, 87% of them with company* |
 | S2 | Every ability of a building is a module of code (ADR-017). An `environment` domain has the calendar | Buildings stay data, as in Phase 1. Opening with staff and queues are the same for all types. The calendar is a list of days in the data pack | No building of this phase behaves in its own way. The calendar has no state |
 | S3 | Friendships grow and fade | Who is friends with whom follows from the city and never changes, so it is not saved | Nothing uses a change yet |
 | S4 | A curve of time and place for each need, seven needs, preferences | Hunger stays the only need. Free time is a chance for each day | The owner left the other needs out in Phase 1 (ADR-034) |
@@ -91,17 +91,26 @@ the scope of 3.0, but have no phase. That is for the roadmap, not for this plan.
 
 | Section of `packs/core` | Change |
 | --- | --- |
-| `calendar` (new) | `holidays`: numbers of days, counted from 0 in a year of 364 days. So a holiday is on the same day of the week every year. The first is 3, the Thursday of the first week |
+| `calendar` (new) | `holidays`: numbers of days, counted from 0 in a year of 364 days. So a holiday is on the same day of the week every year. The list is `[3, 94, 185, 276]`: the Thursday of the first week, and then every 13 weeks |
 | `households` | `child` is a new stage of life. Families: 10 with a child and a student, 5 with a child, 5 with a student. The number of people stays 100 |
-| `facilityTypes` | `park` (60 visitors, always open, no staff) and `swimming-pool` (60 visitors, 4 staff). They are added at the end, so the numbers of the others stay |
+| `facilityTypes` | `park` (60 visitors, always open, no staff) and `swimming-pool` (60 visitors, 4 staff, open from 09:00 to 21:00 every day). They are added at the end, so the numbers of the others stay |
 | `dayTemplates.work` | A list of shifts for each type instead of one: `[{"days": "weekday", "hours": ["07:15", "14:15"]}, …]` |
 | `activities` | Any name is allowed. The ones with their own rules must be there (sleep, relax, eat, work, study, shop, walk, and `queue`). |
+| `economy` | A price for `swim` (600), a wage for `swimming-pool` (14,000 a week, as in a grocery), and a `reserve` of 20,000 instead of 10,000 (§5.5). A park costs nothing. A wage belongs to the job, so somebody who works only on days off gets the same for a week |
 | `leisure` (new) | What people do in their free time, the chance for each kind of day, the times and the length (§5.4) |
 | `needs`, `activities` | Sleeping makes people hungry half as fast (−8 instead of −15) |
 
-`packs/cities` gets one pool (twice the capacity) and four parks for each 1,000 people.
+`packs/cities`, for each 1,000 people:
 
-Shifts of the trial. The job number `n` of a place has shift `n` modulo the number of shifts:
+- One pool with twice the capacity, at the end of `businesses`. So it counts as a business: some pools are on the main street, and the
+  measurements include them.
+- Four parks, in a new list `parks`. They are placed after the schools and before the homes, and like schools never on the main street. They have
+  no staff, so they are no businesses.
+
+The generator version becomes 4.
+
+Shifts of the trial. The job number `n` of a place has shift `n` modulo the number of shifts, in the order from left to right. Only the third shift
+of the café on weekdays is the last one in its list:
 
 | Type | From Monday to Friday | On days off |
 | --- | --- | --- |
@@ -125,11 +134,11 @@ Shifts of the trial. The job number `n` of a place has shift `n` modulo the numb
 
 | Domain | Change |
 | --- | --- |
-| Clock | `dayKindOf(day)`. A holiday counts as `weekend`. Opening hours and the bus timetable ask it too, instead of working it out themselves |
+| Clock | `dayKindOf(day)`, where a holiday counts as `weekend`, and `isHoliday(day)`, which only the page asks, through `city.now`. Opening hours and the bus timetable ask `dayKindOf` too, instead of working it out themselves |
 | `mobility` | `start(traveller, to, by, companions)`. Companions leave the building with the traveller, are always at the same point, and take seats in the bus together or not at all. `journeyArrived` comes for each of them, for the traveller last |
 | `facilities` | `offers(facility, activity)`. Requests to wait in the queue of a full place and to give up. The message `placeFree` for the first one in the queue |
-| `economy` | `positionOf` also says which shift |
-| `city.now`, `city.citizen` | Who waits; family, friends, company, and today's plan |
+| `economy` | `positionOf` also says which shift. `hire` is told which shifts are possible |
+| `city.now`, `city.citizen` | Whether it is a holiday; who waits; family, friends, company, and today's plan |
 
 ### 4.4 Old saves end here
 
@@ -149,11 +158,16 @@ The Builder can build from these rules. Where one turns out to be wrong, the sma
 - On a holiday, everything is as on a Sunday: no school, weekend shifts, weekend hours, weekend buses.
 - A person works on the days of their shift. Nobody gets up later than the usual time for days off, so a late shift does not
   mean sleeping until noon.
-- A place with staff places opens when the first of them comes in, within its hours. Until then only staff can enter. It then stays
-  open until its hours end, also while somebody has lunch.
+- A place with staff places opens as soon as its hours have begun and somebody of the staff is inside. It then stays open until its hours
+  end, also while somebody has lunch. Staff can go in from 30 minutes before the hours begin, because some come early by bus. Whoever finds their
+  workplace closed otherwise is done for the day, as today. *Trial: that happens only to people who come back from a meal as it closes.*
 - **Jobs:** as now, people take a job one after the other, each the nearest one. But as long as some business has a shift without
   anybody, only such businesses count. *Trial: without this, 2 to 5 of the 210 businesses had no staff and
   never opened. With it, all open every day. The longest walk to work is 27 minutes.*
+- **Parents:** the second parent of a small child takes no shift on days off if the first one has such a shift, and none that starts before school
+  (08:15) if the first one's does. *Without this, both parents worked at the same time on days off in 5 to 14 families of a city, and
+  in 11 to 14% of the families nobody could take the child to school and be at work in time. Trial: with it, both numbers are 0,
+  everybody has a job, and none of the 660 shifts is empty.*
 
 ### 5.2 Choosing a place
 
@@ -163,7 +177,7 @@ The Builder can build from these rules. Where one turns out to be wrong, the sma
   to do. *Trial: without this rule, 8% of the children came late to school, because a parent went shopping first.*
 - If a place is full on arrival, people wait in front of it, first come, first served, for 15 minutes at most. Then they choose
   again, without this place. *Trial: today, for every ten people who get a meal, five or six
-  arrivals at a full café are turned away. With the queue, 83 to 90% of those who wait get in. Half of them wait less than 10 minutes.*
+  arrivals at a full café are turned away. With the queue, 89 to 94% of those who wait get in. Half of them wait less than 9 minutes.*
 
 ### 5.3 Children
 
@@ -173,9 +187,14 @@ The Builder can build from these rules. Where one turns out to be wrong, the sma
 - **From school:** the parent whose work ends earliest leaves work in time to be there when school ends. Their work is over
   for that day. Until a parent comes, children stay in the school, even if it closes.
 - If the school is closed in the morning, they all go home again, and the parent stays there that day.
-- Children never leave a building without a grown-up of their family. They eat only at home and at school.
-- A parent who is alone at home with a child does not go out, unless there is no food left. *Trial: children are then alone at home
-  for less than a minute a day on average, when shifts overlap.*
+- Children never leave a building without a grown-up of their family. They eat at home, at school, and in a café if the family goes there together.
+- **A small child is never alone at home.** Only a parent counts as company. So:
+  - A parent does not go out if the child would be alone at home, not even if the food is used up. A parent who is out then goes straight home.
+  - They go out only if they are back before the other parent has to leave for work.
+  - They plan nothing with friends for a time when the other parent works.
+
+  *Trial: looked at every five minutes, no child was ever alone at home, in the three cities, in nine towns (seeds 2 to 4), and in a town
+  for 56 days. Nobody went hungry because of it.*
 
 ### 5.4 Free time and shared plans
 
@@ -187,22 +206,37 @@ At 03:00, after planning work and school, everybody except children may plan one
 | Starts, on a half hour | 17:30 to 19:30 | 10:00 to 17:00 |
 | Lasts | 90 minutes | 90 minutes |
 
-1. **Who is free:** somebody without a plan for today, and without work or school from an hour before until an hour after.
+People plan one after the other, in the order of their events at 03:00. The first plan counts: whoever is in a plan already makes none.
+
+1. **Who is free:** somebody who is in no outing of today yet, and whose shift or school of today does not touch the time from an hour before the outing
+   until an hour after it. Shift, school and kind of day are fixed, so this can be answered for people who have not planned their day yet.
 2. **What:** one of the activities of `leisure`: the park, swimming, or eating in a café. **Where:** one of the 12 places nearest to home, by chance
-   and distance as now.
-3. **Who comes:** on days off, in 6 of 10 cases the family, everybody who is free. Otherwise friends: each one who is free says yes
-   in 7 of 10 cases. If nobody comes, the person goes alone.
+   and distance as now. If there is no such place, there is no outing.
+3. **Who comes:** on days off, in 6 of 10 cases the family, everybody who is free. Otherwise, or if nobody of the family is free, friends: each one
+   who is free says yes in 7 of 10 cases. If nobody comes, the person goes alone. A small child comes only if a parent does, not with an older
+   brother or sister alone.
 4. **A family** goes there and back together. If the place has no room for all of them, they go home again.
 5. **Friends** go on their own and meet there.
-6. A plan is dropped if the person cannot set off within 30 minutes after the start. The others still go.
+6. A plan is dropped if the person cannot set off within 30 minutes after the start. The others still go. An outing counts only until it ends: whoever arrives later
+   goes home.
 
-**Friends:** everybody has up to four: people from the same workplace or school, or for retired people from the same
-neighbourhood (a square of 400 m).
+**Friends** are always mutual. The people of one workplace or one school stand in a circle, in the order of their numbers, and so do the retired people
+of one neighbourhood (a square of 400 m). Children are left out. Everybody's friends are the two before and the two after them, except people of
+their own family. So everybody has up to four.
 
-*Trial, a week with 10,000 people: 9,000 to 10,600 outings. 24 to 32% are with the family, and 7 to 8% alone. Up to 5% end at a
-place that is full.*
+*Trial, a week with 10,000 people: about 10,300 outings. A third are with the family, half with friends, and 13% alone. Up to 2% end at a place that is
+full. Because of the rule for parents, some people go alone whose friends stay with their children.*
 
-### 5.5 The page
+### 5.5 Money
+
+- A park is free. Swimming costs 600 and eating in a café 1,400 for each person, children included. Each household pays for its own people when they go in.
+- An outing is planned only if the household can pay for its people from what it has above its reserve. If that is enough for one person but not for the
+  family, the person asks friends. A friend who cannot pay does not come. If the money is gone on arrival, it is as if the place is full.
+- **The reserve doubles to 20,000**, about three times shopping. *Trial, a town for 56 days: with 10,000, a few families with two low wages spent
+  so much in cafés that they had no money for food, for some days. Phase 2 has this too, more rarely. With 20,000, everybody ate at least
+  twice on every day, and after 112 days the poorest household still had 10,600.*
+
+### 5.6 The page
 
 - The clock says "holiday". Children are smaller dots.
 - A person's panel shows the family and the friends as links, who is with them on the way, today's plan, and
@@ -225,31 +259,43 @@ multiple of their type's capacity (step 5).
 
 ## 7. Limits
 
-All on the owner's M1 Pro, for all three characters with seed 1. The first five are those of Phase 2. None gets weaker.
+All on the owner's M1 Pro, for all three characters with seed 1. They are those of Phase 2, and those of gate G2 (`PERFORMANCE_STRATEGY.md` §12), which
+belongs to this phase. None gets weaker.
 
 | 10,000 people | Limit | *Trial, container* |
 | --- | --- | --- |
-| Creating the run | 10 s | 0.8 s |
-| One day, on average over the week | 30 s | 3 to 3.5 s. Today's city, with the changes of Phase 2 step 6: 8 to 9 s |
+| Creating the run | 10 s | 0.9 s |
+| **Tighter (G2):** one day, on average over the week | 10 s instead of 30 s | 3.0 to 3.3 s. Today's city, with the changes of Phase 2 step 6: 8 to 9 s |
 | Saving / loading | 1 s / 2 s | not tried |
-| Memory after a week | 250 MB | not tried |
+| Memory after a week | 250 MB | 67 MB |
 | Safari at 600× | at least 570× | not tried |
-| **New:** one wake-up of a person with its decision, 95% of all (CS-6) | 0.04 ms | 0.05 to 0.06 ms. Phase 2 without S5: 0.12 to 0.14 ms |
+| **New (G2):** one person, in all tables with a row for each person | 0.8 KB | about 0.2 KB, calculated |
+| **New (G2, CS-6):** one wake-up of a person with its decision, 95% of all | 0.04 ms | 0.055 ms. Phase 2 without S5: 0.12 to 0.14 ms |
+| **New (G2, CS-6):** planning the day at 03:00, 95% of all | 0.05 ms | 0.07 ms |
 
-The last one is not safe yet. The container is slower than the M1 Pro, and the trial still looks at all buildings on every arrival, which `offers`
-(§4.3) replaces. If it is missed after that, the owner decides.
+**How the times are measured.** Each city runs in a fresh process, as on the page, where each city gets a new worker. After several runs in the same
+process everything takes two to three times as long, for a reason that Phase 1 and Phase 2 did not find. The times for a wake-up and for planning come from all wake-ups
+of the week. A wake-up is more than the decision that CS-6 means, so this is the stricter reading.
+
+**The last two are not safe yet.** The container is slower than the M1 Pro, and the trial still looks at all buildings on every arrival, which `offers`
+(§4.3) replaces. If one is missed after that, the owner decides.
+
+**50,000 people.** G2 also asks for a day with them, without a limit. No city has this size, and this phase adds none. The bench of step 6 makes one for itself, runs
+a day and reports the time. *Trial: 177 s. The walking distances need more than the 64 MiB that they may use. With 1 GiB, it is 40 s.* What to do
+about it belongs to Phase 9, which has the limit for 50,000 people (gate G8).
 
 **Rules for all phases:** works offline, with no new dependency; runs in Safari on an M1 Pro with 16 GB; safe for a child of 8 (nothing frightening
-happens to anybody, and small children are always looked after on the way); nothing that nobody uses.
+happens to anybody, and small children are always looked after); nothing that nobody uses.
 
 ## 8. Risks
 
 | Risk | Answer |
 | --- | --- |
 | Many rules that act on each other, and golden hashes that change in five steps, can hide a mistake | One set of rules for each step. The checks of §9 look at what people do, not at hashes. They exist from the step that makes them possible, and run in every later step |
-| A child is left behind somewhere | An invariant from step 4 on: outside home and school, a child is with a grown-up of the family |
+| A child is left behind somewhere | An invariant from step 4 on: outside home and school, a child is with a grown-up of the family. At home, the test of the week looks every five minutes |
 | Somebody of a family is left behind at the café. *This happened once in 210,000 days of the trial: they sat there until it closed* | They go home on their own at the end of the outing if the others are gone. For children, the invariant holds |
 | Families need several seats, and the bus is often full | They wait or walk, as everybody does now. *Trial: the latest child came 3 minutes late* |
+| Families slowly run out of money, which a week does not show | A town lives for 56 days (criterion 12) |
 | The numbers of the trial are for one week and few seeds | Step 6 runs the week in all three cities. Towns run with several seeds in each step |
 
 ## 9. Acceptance
@@ -260,15 +306,16 @@ happens to anybody, and small children are always looked after on the way); noth
 | --- | --- | --- |
 | 1 | The week runs without a broken invariant. Everybody is always in exactly one place, and no place holds more people than it can | A3-1, CS-4 |
 | 2 | On each of the four school days, every child is at school at 11:00, at least 99% of them are there when it starts, and every student comes. No school has more pupils than seats | A3-1, CS-2 |
-| 3 | No child is ever on the way or out without a grown-up of the family, at the same point | CS-9 |
+| 3 | No child is ever on the way or out without a grown-up of the family at the same point, or at home without a parent | CS-9 |
 | 4 | 100 people, every hundredth, pass the list below for the week | A3-2, CS-3 |
 | 5 | Every business opens on each of its days, and never before staff is inside | |
 | 6 | Nobody waits longer than 15 minutes in a queue, and nobody is overtaken | |
 | 7 | Everybody who set off for a shared plan is there, was sent home because it was full or closed, or came too late. A family is always together on the way | CS-9 |
 | 8 | A test adds a sauna only with data, and people go there | A3-3, CS-8 |
-| 9 | At every full hour, at most 1% of all people are awake with a hunger level below 10%. *Trial: 0.5% at most; the hungry mornings of Phase 2 are gone* | |
+| 9 | At every full hour, at most 1.5% of all people are awake with a hunger level below 10%. *Trial: 0.9% at most, at 21:00, when the evening shifts end. At 08:00, at most 41 people in the whole week, against up to 76 on one Monday in Phase 2* | |
 | 10 | The limits of §7 | A3-1, CS-6 |
 | 11 | The same choice gives the same state in Node and Chromium, and after saving and loading in the middle of a way to school, a queue and an outing | |
+| 12 | A town lives for 56 days, and everybody eats at least twice on every day | |
 
 **The list for a person** (`CITIZEN_SYSTEM.md` §14): sleeps 6 to 10 hours a night; eats at least twice a day; misses work or school at most
 once; no way takes more than 90 minutes; is never in a closed place, except as staff or as a child who waits for a parent; is never in two places
@@ -284,7 +331,12 @@ The last item of §14, reacting to a disruption within a minute, belongs to Phas
 3. **Which buildings come now** (§3): parks and swimming pools. The others come with the phase that uses them.
 4. **Saves from Phases 1 and 2 end** (§4.4).
 
-With the yes, the plan is merged and step 1 starts. Changes to these four points, to §3, or to the limits of §7 come back to the owner.
+**Two things must both be there before step 1 starts:**
+
+- The owner's yes to this plan. With it, the plan is merged.
+- The end of Phase 2: its report is complete, with the run on the M1 Pro, and the owner has accepted the phase after the final review with ChatGPT.
+
+Changes to these four points, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
@@ -292,12 +344,12 @@ Each step is one pull request. All of them go from this plan straight to code. I
 
 | Step | Changes | Done when |
 | --- | --- | --- |
-| **1 Days off and shifts** | §5.1. Kernel, `sim-host`, `facilities`, `economy`, `citizens`, `mobility` (timetable). The page says "holiday" | Criterion 5 in a town of each character. The bus, schools and shops on the holiday. An old save is refused with a clear message |
-| **2 Free time** | §5.2 without the queue; §5.4 for people who go alone; activities as data; parks and pools; `offers`. ADR-039 is written with S1 to S3 | Criteria 8 and 9 in a town. The time of a decision is measured |
+| **1 Days off and shifts** | §5.1 without the rule for parents. Kernel, `sim-host`, `facilities`, `economy`, `citizens`, `mobility` (timetable). The page says "holiday" | Criterion 5 in a town of each character. The bus, schools and shops on the holiday. An old save is refused with a clear message |
+| **2 Free time** | §5.2 without the queue; §5.4 for people who go alone; §5.5; activities as data; parks and pools; `offers`. ADR-039 is written with S1 to S3. The roadmap gets the wording of §3: the scope of Phase 3, and milestone M3, "every facility type at work" | Criteria 8, 9 and 12 in a town. The time of a decision is measured |
 | **3 Queues** | §5.2, the queue. The page shows it | Criterion 6. A closed place sends its queue away. Saving and loading in the middle of a queue |
-| **4 Children** | §5.3. `mobility` with companions, first with its own tests: on foot, by bus, a bus with too few seats | Criteria 2 and 3 in a town of each character, with several seeds. A school that is closed in the morning, and one that closes at noon |
-| **5 Shared plans** | §5.4 and §5.5 complete | Criterion 7. Saving and loading in the middle of an outing |
-| **6 The week** | The test of the week, which replaces the Monday of Phase 2 step 6. The benches for §7. The report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
+| **4 Children** | §5.3, and the rule for parents in §5.1. `mobility` with companions, first with its own tests: on foot, by bus, a bus with too few seats | Criteria 2 and 3 in a town of each character, with several seeds. A school that is closed in the morning, and one that closes at noon |
+| **5 Shared plans** | §5.4 to §5.6 complete | Criterion 7. Saving and loading in the middle of an outing |
+| **6 The week** | The test of the week, which replaces the Monday of Phase 2 step 6. The benches for §7, with the day of 50,000 people. The report of the phase with everything that the owner's rules ask for | All of §9, with the run on the M1 Pro. Then work stops for the owner's and ChatGPT's review |
 
 **Could a second builder help?** Hardly. Steps 1, 2, 4 and 5 change the same file of `citizens`, and each needs the one before. Only step 3 and
 the first half of step 4 (journeys with companions) could be built side by side, and the second one merged would have to write
