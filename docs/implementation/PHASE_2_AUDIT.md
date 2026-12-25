@@ -40,7 +40,7 @@ In a fresh clone of `34e418c`, in a cloud container (Intel Xeon, 4 cores, Linux 
 **On GitHub's machines, for the same commit:**
 
 - The CI run of the merge, [51752902374](https://github.com/moohalem/MiniatureCity/actions/runs/51752902374), is green.
-- The nightly run [51752963726](https://github.com/moohalem/MiniatureCity/actions/runs/51752963726), started by hand: five of six jobs are green. The sixth, on macOS (ARM), was cancelled after 15 minutes because GitHub had no free machine, so nothing ran there. It was started again. **Open.**
+- The nightly run [51752963726](https://github.com/moohalem/MiniatureCity/actions/runs/51752963726), started by hand: five of six jobs are green. The sixth, the long property tests on macOS (ARM), did not run. GitHub had no free machine, and cancelled the job after 15 minutes, twice. **Open:** the scheduled nightly run tries it again. The benchmark on the owner's M1 Pro did run on a Mac (ARM), and its state hashes are the same as those on Linux, but it does not replace these tests.
 - Its benchmark runs the final code, unlike the file of the M1 Pro (§3). A day with 10,000 people takes 6.4 to 6.8 s there, creating the run 3.0 to 3.2 s, and all limits are met.
 
 ## 3. The criteria
