@@ -1,7 +1,7 @@
 # Phase 4 report: cars and rush hour
 
-**Status:** all four steps are built. All criteria of the plan are met except criterion 8, the speed limits, which only the owner's M1 Pro can decide (§6.2). **The owner accepted the phase on 2026-12-25, before that run,** after ChatGPT's
-[review](https://github.com/moohalem/MiniatureCity/pull/75#issuecomment-8078486009). Criterion 8 stays open, and its numbers are added to §6 when they are there. No work on Phase 5 code has started.
+**Status:** all four steps are built. All criteria of the plan are met, and all 36 limits of the benchmark hold on the owner's M1 Pro. In Safari, the page stays at 600×: a recording shows it from 03:50 to 10:10, and the owner saw it at all other times (§6). **The owner accepted the phase on 2026-12-25, before that run,** after ChatGPT's
+[review](https://github.com/moohalem/MiniatureCity/pull/75#issuecomment-8078486009). Its numbers came the same day, and are in §6. No work on Phase 5 code has started.
 
 Steps are called "Phase 4 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #71, #72 and #74, and this report comes with step 4.
 "Container" is a shared cloud machine (Intel Xeon at 2.10 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -16,7 +16,7 @@ Steps are called "Phase 4 step 1" to "step 4" here. Steps 1 to 3 were the pull r
 | Jams at crossings | Done. In the grid city, a drive that starts between 17:00 and 18:00 waits almost 7 minutes on average, and none at noon |
 | A garden suburb has more cars than an old town | Done. At most 962 are on the road at once in the garden suburb, 683 in the grid city and 561 in the old town |
 | Cars on the map, and on a person's page | Done. They are red where they wait. A click on a car selects its driver |
-| Speed for 10,000 people | The M1 Pro decides (§6) |
+| Speed for 10,000 people | Done. All limits of the benchmark hold on the M1 Pro (§6) |
 
 To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`. Choose the grid city or the garden suburb and 600×, and look at the streets at 08:15 and shortly after 17:00.
 
@@ -60,7 +60,7 @@ All tests named here run on every pull request. `week.test.ts` (in `packages/sim
 | 5 | A drive waits at least 60 s in the morning, at most 10 s at noon. With a car in every household, the evening jam is at least 1.5 times as long | The same test: 133 s in the grid city, 124 s in the garden suburb, and 0 s at noon. "with a car in every household": 888 s instead of 402 s, 2.2 times as long | Met |
 | 6 | At least 97% of all workers come at most 15 minutes late | The same test, for each day: at least 99.2% | Met |
 | 7 | The garden suburb has the most cars on the road at once, the old town the fewest | The same test: 962, 683 and 561 | Met |
-| 8 | The limits of §7 of the plan | §6. In the container, two times are above their limits, as in Phase 3 | **Open.** The run on the M1 Pro decides |
+| 8 | The limits of §7 of the plan | §6: the owner's run on the M1 Pro, all 36 limits of the benchmark pass. For Safari, a recording of Monday from 03:50 to 10:10 shows 600×. The owner says that it was 600× throughout, also after 03:00 and at 17:00 | Met. For Safari outside the morning, by what the owner saw |
 | 9 | The same state in Node and Chromium for a day in a town with cars, and after saving in a jam and on a walk to the car | `pnpm test:e2e`: a day in a garden suburb with 1,000 people, equal after every minute. `week.test.ts`, "saved in the morning jam": the grid city at 08:17, with more than 30 cars waiting and people on foot to their cars. Also `traffic.test.ts` | Met |
 | 10 | The district has no cars, and life there is as before | Every table of Phase 3 had the same hash for a week, before and after steps 2 and 3. The golden hashes of `living-day.test.ts` keep it so | Met |
 | 11 | No small child is alone because of a jam | `drivers.test.ts`: a real line of cars holds up a parent until after the other one should leave for work, and a second one until the shift is over. Without the rule, both fail. In the week, no small child is at home without a parent, looked at every five minutes | Met |
@@ -116,27 +116,30 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 
 | For grid city / old town / garden suburb, 10,000 people | Limit | Phase 3, M1 Pro | Container | M1 Pro |
 | --- | --- | --- | --- | --- |
-| Creating the run | 10 s | 0.8 / 0.8 / 0.8 s | 1.1 / 1.2 / 1.2 s | open |
-| One day, on average over the week | 10 s | 1.2 / 1.2 / 1.2 s | 2.6 / 2.8 / 3.0 s | open |
-| Saving after it | 1 s | 0.04 / 0.04 / 0.04 s | 0.06 / 0.06 / 0.07 s | open |
-| Loading it | 2 s | 0.09 / 0.11 / 0.10 s | 0.16 / 0.19 / 0.18 s | open |
-| Memory after it | 250 MB | 64 / 93 / 70 MB | 67 / 99 / 74 MB | open |
-| One person, in all tables | 0.8 KB | 0.18 KB | 0.19 KB | open |
-| **One wake-up with its decision, 95% of all** | 0.04 ms | 0.021 / 0.021 / 0.021 ms | **0.046 / 0.050 / 0.048 ms, above the limit here** | open |
-| **Planning the day, 95% of all** | 0.05 ms | 0.015 / 0.017 / 0.019 ms | 0.044 / **0.055 / 0.056 ms, above the limit here** | open |
-| **New: asking for a drive, 95% of all** | 2 ms | | 0.06 / 0.11 / 0.08 ms | open |
-| Page at 600× | 570× | 600× all the time (Safari) | 600× from midnight until after 09:00 (Chromium) | open |
+| Creating the run | 10 s | 0.8 / 0.8 / 0.8 s | 1.1 / 1.2 / 1.2 s | 0.7 / 0.8 / 0.7 s |
+| One day, on average over the week | 10 s | 1.2 / 1.2 / 1.2 s | 2.6 / 2.8 / 3.0 s | 1.3 / 1.4 / 1.4 s |
+| Saving after it | 1 s | 0.04 / 0.04 / 0.04 s | 0.06 / 0.06 / 0.07 s | 0.04 / 0.04 / 0.04 s |
+| Loading it | 2 s | 0.09 / 0.11 / 0.10 s | 0.16 / 0.19 / 0.18 s | 0.09 / 0.12 / 0.11 s |
+| Memory after it | 250 MB | 64 / 93 / 70 MB | 67 / 99 / 74 MB | 67 / 99 / 74 MB |
+| One person, in all tables | 0.8 KB | 0.18 KB | 0.19 KB | 0.19 KB |
+| **One wake-up with its decision, 95% of all** | 0.04 ms | 0.021 / 0.021 / 0.021 ms | **0.046 / 0.050 / 0.048 ms, above the limit here** | **0.022 / 0.022 / 0.022 ms** |
+| **Planning the day, 95% of all** | 0.05 ms | 0.015 / 0.017 / 0.019 ms | 0.044 / **0.055 / 0.056 ms, above the limit here** | **0.019 / 0.021 / 0.024 ms** |
+| **New: asking for a drive, 95% of all** | 2 ms | | 0.06 / 0.11 / 0.08 ms | 0.05 / 0.08 / 0.05 ms |
+| Page at 600× | 570× | 600× all the time (Safari) | 600× from midnight until after 09:00 (Chromium) | 600× (Safari, garden suburb, Monday from 03:50 to 10:10, see below) |
 
+- **The M1 Pro decides, and all limits of the benchmark hold there.** The file is [2026-12-25-414f88f.json](../../bench-results/reference-m1pro/2026-12-25-414f88f.json). Its cities end in the same state as on Linux.
+- **Safari:** the owner's recording of the garden suburb is 39 seconds long. "Achieved" is 600× in every picture that shows it, among them all from 06:30 to 08:50 with the morning jam, and the clock goes on evenly in the others.
+  It does not show the hour after 03:00, when all people plan their day, and not the evening jam. Asked about these two, the owner said: "Yes it is 600x throughout" (2026-12-25). There is no recording of them. In Chromium in a container, the page also kept 600× there (seen by the Reviewer until 18:30).
 - **What cars cost,** measured in the garden suburb before and after step 3, on the same machine: a wake-up takes 4% longer, planning the day 20%, and a day 22%. The trial of the plan had up to 6%, up to 11%, and 8 to 14%.
-  So planning and the day cost more than the plan expected. On the M1 Pro, both had less than half of their limit in Phase 3.
+  So planning and the day cost more than the plan expected. On the M1 Pro, planning takes less than half of its limit, and a day a seventh.
 - **A wake-up and planning** are above their limits in the container, as they were in Phase 3 without cars. The other run had 0.042 / 0.045 / 0.044 ms for a wake-up, and 0.037 / 0.043 / 0.049 ms for planning, so the
   shared machine alone makes a difference of up to 28%. The M1 Pro is about twice as fast.
 - **Asking for a drive** is measured in a city that was just loaded and remembers no way yet, which is the slow case.
-- **50,000 people, for information:** No city of the data packs has that size. In the container, creating it takes 28 s, and a day **724 s**, while other tests ran beside it. In Phase 3 it was 523 s there, and 237 s on the M1 Pro. The memory for walking distances is still the reason. The limit for 50,000 people belongs to Phase 9 (gate G8).
+- **50,000 people, for information:** No city of the data packs has that size. In the container, creating it takes 28 s, and a day **724 s**, while other tests ran beside it. In Phase 3 it was 523 s there, and 237 s on the M1 Pro, where it is **365 s** now. The memory for walking distances is still the reason. The limit for 50,000 people belongs to Phase 9 (gate G8).
 
-### 6.2 What the owner runs
+### 6.2 What the owner ran
 
-On the M1 Pro, on mains power, in a fresh clone of the commit that the pull request names, with other programs closed:
+The steps as they were asked for. On the M1 Pro, on mains power, in a fresh clone of the commit that the pull request names, with other programs closed:
 
 1. `pnpm install --frozen-lockfile`, then `pnpm bench:reference`. It writes one file to `bench-results/reference-m1pro/` and prints PASS or FAIL for each of the 36 limits. Please attach the file to the
    pull request. It takes some minutes, and most of them are the day with 50,000 people.
@@ -186,7 +189,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 | Rule | Evidence |
 | --- | --- |
 | Works offline | No new request and no new dependency. The data packs are part of the built page |
-| Safari on an M1 Pro with 16 GB | Open until the owner's run (§6.2) |
+| Safari on an M1 Pro with 16 GB | 600× in the recording and as the owner saw it, and all limits hold (§6.1). The memory of the city is 99 MB at most |
 | Safe for a child of 8 | Nobody is ever hurt in traffic, and there are no accidents. In no test and no run was a small child alone, also not in a jam |
 | No unnecessary complexity | One number for each crossing is the whole traffic model. The simple forms S1 to S7 are built, and nothing more |
 | What worked still works | All tests of the phases before run. Where life in the city changed, they were adapted, and each pull request says which |
@@ -202,9 +205,9 @@ All are corrections or details of a rule, which the Builder may make. None chang
 
 ## 13. What the owner and ChatGPT should judge
 
-This report is also the audit of Phase 4. The owner accepted Phase 4 on 2026-12-25 with these points. That does not say that point 1 is fulfilled: the run on the M1 Pro is still to come.
+This report is also the audit of Phase 4. The owner accepted Phase 4 on 2026-12-25 with these points. The run on the M1 Pro came after that.
 
-1. **The speed on the M1 Pro** (§6.2). It is the only open criterion. If a limit is missed, the owner decides.
+1. **The speed on the M1 Pro** (§6.1). All 36 limits hold. In Safari, the morning is recorded, and the rest is what the owner saw.
 2. **Planning the day costs more than the plan expected** (§6.1): 20% instead of 11%. No limit was changed.
 3. **The deviations** (§7). The Builder holds that none changes the architecture, the scope or a limit.
 4. **Does rush hour feel right?** Only a person can judge that. Look at the grid city at 08:15 and at 17:05, and follow one driver through a day.

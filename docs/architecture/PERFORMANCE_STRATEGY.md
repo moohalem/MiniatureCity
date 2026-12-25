@@ -386,3 +386,15 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | Planning the day, p95 | ≤ 50 µs | 52 µs | 19 µs |
 | Browser at 600×: achieved speed | ≥ 95% | 92% at the lowest, at 03:00, otherwise 100% | 100% (600×, Safari) |
 | One game day, 50,000 people | reported | 523 s (71 s with 1 GiB for the walking distances) | 237 s |
+
+**G3 (Phase 4, 10,000 people with cars for a week, seed 1).** Measured like G2, on the M1 Pro
+(`bench-results/reference-m1pro/2026-12-25-414f88f.json`): all pass, and all targets of G2 still hold. Details in `docs/implementation/PHASE_4_REPORT.md` §6.
+
+| Measurement | Target [T] | Container [M] | M1 Pro [M] |
+| --- | --- | --- | --- |
+| Asking for a drive in a city that was just loaded, p95 | ≤ 2 ms | 0.11 ms | 0.08 ms |
+| One game day with cars, on average over the week | ≤ 10 s | 3.0 s | 1.4 s |
+| One wake-up of a citizen with all it causes at once, p95 | ≤ 40 µs | 50 µs | 22 µs |
+| Planning the day, p95 | ≤ 50 µs | 56 µs | 24 µs |
+| Browser at 600×: achieved speed | ≥ 95% | 100% (Chromium) | 100% (600×, Safari, 03:50 to 10:10) |
+| One game day, 50,000 people | reported | 724 s | 365 s |
