@@ -97,6 +97,8 @@ nothing to Phase 1.
 
 ### Phase 2 — Character-driven city generation and scale
 
+**Built** in six steps. `../implementation/PHASE_2_REPORT.md` has the evidence for each criterion, and says what is still open.
+
 **Goal.** The user picks an urban character and a seed, and gets a coherent city with its own
 identity. Not every city is a grid. The generator stays small and deterministic.
 

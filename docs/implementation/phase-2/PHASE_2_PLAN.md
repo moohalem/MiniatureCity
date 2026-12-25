@@ -1,7 +1,7 @@
 # Phase 2 plan: cities with a character
 
 **Status:** accepted by the owner on 2026-12-25 (revision 2), with ADR-038 (§9). The owner gave the go for the code
-on the same day. PRs 1 (#54), 2 (#56), 3 (#57), 4 (#58) and 5 (#59) are merged.
+on the same day. PRs 1 (#54), 2 (#56), 3 (#57), 4 (#58) and 5 (#59) are merged. Step 6 is in review, with [the report](../PHASE_2_REPORT.md).
 **Written against:** `v3-development` with Phase 1 complete (#52).
 
 **What revision 2 changes**

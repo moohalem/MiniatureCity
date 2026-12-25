@@ -7,7 +7,7 @@ import { WorkerClient, type CityCitizen, type CityMap, type CityNow } from '@cit
 import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
 import { describeCity, describeSelection } from './inspector.js';
-import { drawMap, fitMap, pick, type Selection } from './map.js';
+import { drawGround, drawMap, fitMap, pick, type Selection } from './map.js';
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -52,11 +52,15 @@ async function showMap(): Promise<void> {
   const map = await ask<CityMap>('city.map');
   byId('city').textContent = describeCity(map);
   const ctx = canvas.getContext('2d')!;
+  /** What never moves. It is drawn again only when the size of the map changes. */
+  const ground = document.createElement('canvas');
+  const groundCtx = ground.getContext('2d')!;
+  let view = fitMap(map, 0);
   let selection: Selection | undefined;
   let now = await ask<CityNow>('city.now');
 
   canvas.addEventListener('click', (e) => {
-    selection = pick(fitMap(map, canvas.clientWidth), map, now, { x: e.offsetX, y: e.offsetY });
+    selection = pick(view, map, now, { x: e.offsetX, y: e.offsetY });
     field.value = selection?.kind === 'person' ? String(selection.citizen) : '';
   });
   field.addEventListener('input', () => {
@@ -71,14 +75,17 @@ async function showMap(): Promise<void> {
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
 
-    const view = fitMap(map, canvas.clientWidth);
-    const [width, height] = [view.width, view.height].map((n) => Math.round(n * devicePixelRatio)) as [number, number];
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    if (view.width !== canvas.clientWidth || canvas.width !== Math.round(view.width * devicePixelRatio)) {
+      view = fitMap(map, canvas.clientWidth);
+      for (const c of [canvas, ground]) {
+        c.width = Math.round(view.width * devicePixelRatio);
+        c.height = Math.round(view.height * devicePixelRatio);
+      }
+      groundCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      drawGround(groundCtx, view, map);
     }
     ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    drawMap(ctx, view, map, now, selected, person);
+    drawMap(ctx, view, map, now, selected, person, ground);
     inspector.textContent = describeSelection(selected, map, now, person);
   }
 }

@@ -122,12 +122,12 @@ describe('cityscape run', () => {
     }
   }, SLOW);
 
-  it('finds a home, and work or a school, for all 10,000 people of a city of each character', async () => {
-    // Without room for somebody, no run starts. The built program is much faster than this instrumented one.
+  it('runs a Monday of a city of 10,000 people of each character', async () => {
+    // Without a home, and work or a school, for everybody, no run starts. The built program is much faster than this instrumented one.
     const results = await Promise.all(
-      ['grid-city', 'old-town', 'garden-suburb'].map((character) => runNode(cliEntry(), ['run', '--city', '--seed', '1', '--character', character, '--size', 'city', '--minutes', '1'], { cwd: dir, timeoutMs: SLOW })),
+      ['grid-city', 'old-town', 'garden-suburb'].map((character) => runNode(cliEntry(), ['run', '--city', '--seed', '1', '--character', character, '--size', 'city', '--hours', '24', '--invariants', '60'], { cwd: dir, timeoutMs: SLOW })),
     );
-    expect(results.map(({ code, stderr }) => [code, code === 0 ? '' : stderr])).toEqual([[0, ''], [0, ''], [0, '']]);
+    expect(results.map(({ code, stdout, stderr }) => (code === 0 ? (json(stdout) as { stateHash: string }).stateHash : stderr))).toEqual(['8aa477ce', 'fcc8eed4', '59e92a07']);
   }, SLOW);
 
   it('reports simulation errors with exit code 1 (invariants broken by an injected fault)', async () => {

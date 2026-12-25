@@ -1,6 +1,6 @@
 # PR 6 implementation plan: 10,000 people, the speed limits, and the report
 
-**Status:** proposed.
+**Status:** accepted (#60), and the code is written. The run on the M1 Pro (§6) is open.
 
 **Spec:** PHASE_2_PLAN §6 and §7, row 6; step 2.5, A2-5 and A2-6 of DEVELOPMENT_ROADMAP; the owner's rules for the end of a phase.
 

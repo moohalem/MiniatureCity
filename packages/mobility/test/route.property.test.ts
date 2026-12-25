@@ -65,7 +65,11 @@ it('gives the same routes as a search each time, however few distances it may re
   fc.assert(
     fc.property(fc.constantFrom(...boards), fc.constantFrom(1, 2, 5, undefined), fc.array(fc.tuple(some, some), { minLength: 1, maxLength: 5 }), (world, limit, questions) => {
       const routes = createRoutes(world, limit);
-      for (const [starts, ends] of questions) expect(routes.find(starts, ends)).toEqual(search(world, starts, ends));
+      for (const [starts, ends] of questions) {
+        const route = search(world, starts, ends);
+        expect(routes.length(starts, ends)).toBe(route.length);
+        expect(routes.find(starts, ends)).toEqual(route);
+      }
     }),
   );
 });

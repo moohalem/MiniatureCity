@@ -29,6 +29,7 @@ const NAME = 'citizens';
 const HOUSEHOLD = defineSchema({ name: 'household', version: 2, columns: { home: 'u32', portions: 'u32' } } as const);
 /**
  * `stage` is an index into `LIFE_STAGES`. `school` is 0 without a seat, or the facility's index + 1.
+ * The members of a household stand next to each other.
  * They have done `activity`, an index into `ACTIVITIES`, since the time `since`, when their level was
  * `hunger`. Who is on the way (`walk`, also by bus) will do `goal` on arrival. `getUp`, `leave` and `bedtime` are the plan of the day (`DayPlan`). `wake` is their event.
  */
@@ -228,9 +229,10 @@ export function createCitizens(): DomainModule {
       /** Is the citizen's household short of food, without anybody else getting more? */
       const needsGroceries = (self: number): boolean => {
         const household = get(self, 'household');
+        let first = self;
+        while (first > 0 && get(first - 1, 'household') === household) first -= 1;
         let members = 0;
-        for (let c = 0; c < citizens.count; c++) {
-          if (get(c, 'household') !== household) continue;
+        for (let c = first; c < citizens.count && get(c, 'household') === household; c++) {
           members += 1;
           if (c !== self && (activityOf(c) === 'shop' || (activityOf(c) === 'walk' && goalOf(c) === 'shop'))) return false;
         }

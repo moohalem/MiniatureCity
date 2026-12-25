@@ -277,7 +277,7 @@ change.
 
 ### 10.2 Targets [T]
 
-| Metric | Initial target (3.0 launch, end of Phase 8) | Long-term target (post-3.0) | Gate |
+| Metric | Initial target (3.0 launch, end of Phase 9) | Long-term target (post-3.0) | Gate |
 | --- | --- | --- | --- |
 | Citizens | 10,000 (medium preset 15,000 supported) | 50,000 | G2, G8 |
 | Concurrent micro pedestrians | 1,500 | 3,000 | G3 |
@@ -316,12 +316,13 @@ values from V3.
 | Gate | Phase | What is measured | Pass [T] | Fallback if it fails |
 | --- | --- | --- | --- | --- |
 | G0 | 0 | Scheduler: 10⁶ events drain; per-instant loop overhead; snapshot of synthetic 50k-row stores | ≤ 1.5 s; ≤ 2 µs; save ≤ 1.5 s | Calendar queue instead of heap; column codec tuning |
-| G1 | 1 | Generation time per preset; world memory | medium ≤ 10 s, large ≤ 25 s | Cache generated worlds; simplify W4/W5 |
-| G2 | 2 | Citizen memory per entity; decision and agenda cost; headless day with stub travel (10k, 50k) | ≤ 0.8 KB/citizen; CS-6; ≤ 10 s/day at 10k | Fewer candidates, precomputed considerations |
-| G3 | 3 | Micro cost per entity on M1 Pro; routing p95; headless day with real mobility; 5× interactive with micro region | ≤ 1.2 µs/entity-step; MO-7; ≤ 25 s/day at 10k; achieved ≥ 4.8× | Reduce micro budgets; route workers earlier; CCH |
-| G4 | 4 | RAPTOR p95; transit operations cost; concert egress step cost | MO-7; no budget breach | Cohort thresholds lower; timetable compression |
-| G5 | 5 | Frame time per preset with V3 frames; transfer cost | RA-2; frame handling ≤ 1 ms | Lower publish rate; lower presets |
-| G8 | 8 | 50k headless day; 600× sustained at 10k and 50k; 90-day soak; save/load at 50k | §10.2 | Cap max speed for large cities; long-term targets move to post-3.0 |
+| A2 | 2 | A day with 1,000 and 10,000 people; creating a run, saving, loading and memory with 10,000 (A2-5, A2-6) | ≤ 3 s; ≤ 30 s; ≤ 10 s, ≤ 1 s, ≤ 2 s, ≤ 250 MB | The owner decides |
+| G1 | When larger presets are added | Generation time per preset; world memory | medium ≤ 10 s, large ≤ 25 s | Cache generated worlds; simplify W4/W5 |
+| G2 | 3 | Citizen memory per entity; decision and agenda cost; headless day with stub travel (10k, 50k) | ≤ 0.8 KB/citizen; CS-6; ≤ 10 s/day at 10k | Fewer candidates, precomputed considerations |
+| G3 | 4 | Micro cost per entity on M1 Pro; routing p95; headless day with real mobility; 5× interactive with micro region | ≤ 1.2 µs/entity-step; MO-7; ≤ 25 s/day at 10k; achieved ≥ 4.8× | Reduce micro budgets; route workers earlier; CCH |
+| G4 | 5 | RAPTOR p95; transit operations cost; concert egress step cost | MO-7; no budget breach | Cohort thresholds lower; timetable compression |
+| G5 | 6 | Frame time per preset with V3 frames; transfer cost | RA-2; frame handling ≤ 1 ms | Lower publish rate; lower presets |
+| G8 | 9 | 50k headless day; 600× sustained at 10k and 50k; 90-day soak; save/load at 50k | §10.2 | Cap max speed for large cities; long-term targets move to post-3.0 |
 
 A gate failure is reported in the phase review with measurements and the chosen fallback; it does
 not block the next phase unless the fallback changes an interface.
@@ -355,3 +356,14 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | Browser at 600×: achieved speed | ≥ 95% | 100.0% | 100% (600×, Safari) |
 | One wake-up of a citizen with all it causes at once, p95 | 40 µs (no gate) | 530 µs | 276 µs |
 | Save / load (24 KB) | reported | 1.2 ms / 2.9 ms | 0.63 ms / 1.6 ms |
+
+**A2 (Phase 2, generated cities, seed 1).** The slowest median of the three characters, from 3 samples each. The M1 Pro run decides. Details in
+`docs/implementation/PHASE_2_REPORT.md` §6.
+
+| Measurement | Target [T] | Container [M] | M1 Pro [M] |
+| --- | --- | --- | --- |
+| One game day, 1,000 people | ≤ 3 s | 0.65 s | open |
+| One game day, 10,000 people | ≤ 30 s | 25.9 s (9 s in a fresh start) | open |
+| Creating the run, 10,000 people | ≤ 10 s | 4.8 s | open |
+| Save / load, 10,000 people (4.7 MB) | ≤ 1 s / ≤ 2 s | 0.05 s / 0.22 s | open |
+| Memory after the day, 10,000 people | ≤ 250 MB | 79 MB | open |

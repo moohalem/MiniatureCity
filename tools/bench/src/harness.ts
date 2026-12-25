@@ -32,11 +32,15 @@ export interface Sample {
   readonly facts: Facts;
   /** Machine-dependent extras reported but never compared (e.g. compressed sizes). */
   readonly info?: Readonly<Record<string, number>>;
+  /** In MB. The result has the median as the derived metric `memory`. */
+  readonly memory?: number;
 }
 
 export interface Bench<S = unknown> {
   readonly name: string;
   readonly description: string;
+  /** The most samples that a long bench takes. */
+  readonly atMost?: Method;
   setup(): S | Promise<S>;
   sample(state: S, t: SampleTimer): Sample | Promise<Sample>;
   derive?(medians: Readonly<Record<string, number>>, facts: Facts): Readonly<Record<string, Derived>>;
@@ -102,7 +106,9 @@ export interface Progress {
   (bench: string, phase: 'setup' | 'warmup' | 'sample', i: number, n: number): void;
 }
 
-export async function runBench<S>(bench: Bench<S>, method: Method, progress?: Progress): Promise<BenchResult> {
+export async function runBench<S>(bench: Bench<S>, wanted: Method, progress?: Progress): Promise<BenchResult> {
+  const { atMost = wanted } = bench;
+  const method = { warmup: Math.min(wanted.warmup, atMost.warmup), iterations: Math.min(wanted.iterations, atMost.iterations) };
   if (!(Number.isInteger(method.iterations) && method.iterations >= 1)) throw new RangeError('iterations must be ≥ 1');
   if (!(Number.isInteger(method.warmup) && method.warmup >= 0)) throw new RangeError('warmup must be ≥ 0');
   progress?.(bench.name, 'setup', 0, 1);
@@ -116,6 +122,7 @@ export async function runBench<S>(bench: Bench<S>, method: Method, progress?: Pr
   const laps: Record<string, number[]> = {};
   const gcs: number[] = [];
   const heaps: number[] = [];
+  const memories: number[] = [];
   let facts: Facts | undefined;
   let factsText = '';
   let info: Readonly<Record<string, number>> = {};
@@ -147,6 +154,7 @@ export async function runBench<S>(bench: Bench<S>, method: Method, progress?: Pr
       for (const [k, v] of Object.entries(t.laps)) (laps[k] ??= []).push(v);
       gcs.push(gcTimes.filter((x) => x >= start && x <= end).length);
       heaps.push(heap1 - heap0);
+      if (s.memory !== undefined) memories.push(s.memory);
     }
   } finally {
     obs.disconnect();
@@ -165,7 +173,7 @@ export async function runBench<S>(bench: Bench<S>, method: Method, progress?: Pr
     facts: f,
     info,
     timings,
-    derived: bench.derive?.(medians, f) ?? {},
+    derived: { ...bench.derive?.(medians, f), ...(memories.length === 0 ? {} : { memory: { value: summarize(memories).median, unit: 'MB', better: 'lower' } }) },
     gc: { countMedian: summarize(gcs).median, heapDeltaMedianBytes: Math.round(summarize(heaps).median) },
   };
 }

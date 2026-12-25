@@ -1,6 +1,7 @@
 /**
  * The map on a canvas (ADR-036): how the district fits on it, how it is drawn, and what is at a
- * point of it. Nothing is kept between drawings. North, the larger `y` in the world, is at the top.
+ * point of it. What never moves is drawn once, into a picture that lies under every drawing.
+ * North, the larger `y` in the world, is at the top.
  */
 import type { CityCitizen, CityMap, CityNow, MapPoint } from '@cityscape/sim-host';
 
@@ -79,14 +80,8 @@ const COLOURS: Readonly<Record<string, string>> = {
 };
 const [LOT, LOT_EDGE, FOOTWAY, ROUTE, PERSON, BUS, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#f3c4b8', '#1f4e9e', '#b83a1b', '#1d2430', '#d6006c'];
 
-/** Draws everything. `person` is the answer about the selected person, if there is one. */
-export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap, now: CityNow, selection?: Selection, person?: CityCitizen): void {
-  const line = (points: readonly MapPoint[], colour: string, width: number): void => {
-    trace(points);
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  };
+/** The basic shapes, with points in metres. */
+function pen(ctx: CanvasRenderingContext2D, view: MapView) {
   const trace = (points: readonly MapPoint[]): void => {
     ctx.beginPath();
     for (const point of points) {
@@ -101,6 +96,34 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     ctx.fillStyle = colour;
     ctx.fill();
   };
+  return { trace, dot };
+}
+
+/** Draws what never moves: the lots, the streets, the bus route and its stops. */
+export function drawGround(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap): void {
+  const { trace, dot } = pen(ctx, view);
+  const line = (points: readonly MapPoint[], colour: string, width: number): void => {
+    trace(points);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  ctx.lineJoin = 'round';
+  drawLots(ctx, view, map.lots);
+  line(map.route, ROUTE, 9);
+  for (const ends of map.footways) line(ends, FOOTWAY, 3);
+  for (const stop of map.stops) {
+    dot(stop, 6, BUS);
+    dot(stop, 4, '#fff');
+  }
+}
+
+/**
+ * Draws everything. `person` is the answer about the selected person, if there is one. `ground` is a picture
+ * from `drawGround` with the same view and as many pixels as the canvas. Without it, the ground is drawn anew.
+ */
+export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap, now: CityNow, selection?: Selection, person?: CityCitizen, ground?: CanvasImageSource): void {
+  const { trace, dot } = pen(ctx, view);
   const text = (value: number, { x, y }: MapPoint, colour: string): void => {
     ctx.fillStyle = colour;
     ctx.fillText(String(value), x, y);
@@ -113,12 +136,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
 
-  drawLots(ctx, view, map.lots);
-  line(map.route, ROUTE, 9);
-  for (const ends of map.footways) line(ends, FOOTWAY, 3);
-  for (const stop of map.stops) {
-    dot(stop, 6, BUS);
-    dot(stop, 4, '#fff');
+  if (ground === undefined) drawGround(ctx, view, map);
+  else {
+    // Pixel by pixel.
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(ground, 0, 0);
+    ctx.restore();
   }
 
   map.facilities.forEach(({ type, footprint }, f) => {

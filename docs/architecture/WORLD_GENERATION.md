@@ -68,6 +68,18 @@ say about three size presets, repairs, regenerating with another seed, and which
 it has two sizes of whole blocks, and a failed check is an error. Separate networks for roads and pavements (§3)
 come in Phase 4, from the same planned streets.
 
+### 1.2 What Phase 2 built
+
+- **Code:** `worldgen` has the board and its three patterns, the lots, the buildings with the bus route, the checks and the measurements.
+  `packs/cities` has the characters and sizes. The generator version is 3.
+- **Characters:** `grid-city`, `old-town`, `garden-suburb`. **Sizes:** `town` (700 m, 1,000 people) and `city` (2 km, 10,000).
+- **Parameters of a character:** the pattern, the block size, how often a street ends at another one, and which share of the beds is in
+  apartments and which share of the businesses is on the main street.
+- **Checks (W13):** junctions, crossings, angles, dead ends and lots. A city that fails is an error and is not repaired.
+- **Time:** streets and buildings of a city of 10,000 people take about 0.1 s in the cloud container.
+
+`../implementation/PHASE_2_REPORT.md` has the evidence, the measurements of each city and the known limits.
+
 ---
 
 ## 2. Spatial conventions
