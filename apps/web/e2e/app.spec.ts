@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createSimulation, loadCity, simTime, type CityCitizen, type CityNow } from '@cityscape/sim-host';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -204,6 +205,23 @@ async function coloursIn3d(page: Page): Promise<number> {
   }, png);
 }
 
+/** Who is the first to go to work by car, and who by bus, on the first day of a town? And when are they on the road? */
+function commuters(character: string): { readonly [by in 'car' | 'bus']: { readonly citizen: number; readonly at: number } } {
+  const pack = (name: string): string => readFileSync(new URL(`../../../packs/${name}/pack.json`, import.meta.url), 'utf8');
+  const { config, modules, simulation, queries } = loadCity(pack('core'), 1, { packText: pack('cities'), character, size: 'town' });
+  const sim = createSimulation(config, modules(), { ...simulation, audit: 'off' });
+  const goesToWork = (citizen: number): boolean => (queries['city.citizen']!(sim, { citizen }) as unknown as CityCitizen).goal === 'work';
+  let [car, bus]: ({ citizen: number; at: number } | undefined)[] = [];
+  for (let at = 6 * 3_600_000; car === undefined || bus === undefined; at += 30_000) {
+    sim.advanceTo(simTime(at));
+    const now = queries['city.now']!(sim, {}) as unknown as CityNow;
+    const [driver, rider] = [now.cars.map(({ people }) => people[0]!).find(goesToWork), now.vehicles.flatMap(({ riders }) => riders).find(goesToWork)];
+    if (driver !== undefined) car ??= { citizen: driver, at };
+    if (rider !== undefined) bus ??= { citizen: rider, at };
+  }
+  return { car, bus };
+}
+
 test.describe('in 3D', () => {
   // One after the other: each of them needs the whole processor.
   test.describe.configure({ mode: 'default' });
@@ -268,14 +286,93 @@ test.describe('in 3D', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the camera follows people to work, by car and by bus, at 1×, 30× and 600×', async ({ page }) => {
+    test.setTimeout(600_000);
+    const { car, bus } = commuters('garden-suburb');
+    // A city starts at 600×, and on a slow machine people are at work before the first picture is there.
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (document.getElementById('status')?.dataset['state'] !== 'running') return;
+        observer.disconnect();
+        document.getElementById('speed-1')!.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    const problems = await open(page, { search: '?character=garden-suburb', in3d: true });
+    // The bar at the top must not hide the picture, and a small one is fast enough to follow.
+    await page.setViewportSize({ width: 480, height: 900 });
+    await page.addStyleTag({ content: '#scene { width: 300px !important; height: 300px !important; min-height: 0 !important; }' });
+    const inspector = page.locator('#inspector');
+    // A picture takes seconds here, and a normal click waits for the next one.
+    const speed = (times: number): Promise<void> => page.locator(`#speed-${times}`).dispatchEvent('click');
+    /** Is the mark above the selected person in the middle of the picture? Then the camera is with them. */
+    const isInTheMiddle = async (): Promise<boolean> => {
+      const png = (await page.locator('#scene').screenshot()).toString('base64');
+      return page.evaluate(async (data) => {
+        const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const { width, height } = picture;
+        const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+        ctx.drawImage(picture, 0, 0);
+        const colours = ctx.getImageData(width * 0.4, height * 0.25, width * 0.2, height * 0.4).data;
+        let count = 0;
+        // Magenta, darker in the shade.
+        for (let i = 0; i < colours.length; i += 4) {
+          const [red, green, blue] = [colours[i]!, colours[i + 1]!, colours[i + 2]!];
+          if (red > 60 && green < red * 0.4 && blue > red * 0.3 && blue < red * 0.8) count++;
+        }
+        return count > 10;
+      }, png);
+    };
+    const isFollowed = (): Promise<void> => expect.poll(isInTheMiddle, { timeout: 90_000 }).toBe(true);
+
+    // The flat map leaves the processor to the simulation.
+    await page.locator('#show-map').click();
+    await speed(600);
+    await expect.poll(() => now(page), { timeout: 90_000, intervals: [50] }).toBeGreaterThan(car.at - 40 * 60_000);
+    // At 600×, ten minutes of the city pass in a second, and a busy machine would miss the ride.
+    await speed(30);
+    await expect.poll(() => now(page), { timeout: 120_000, intervals: [50] }).toBeGreaterThan(car.at - 3 * 60_000);
+    await speed(1);
+    await page.locator('#show-3d').click();
+    await page.locator('#person').fill(String(car.citizen));
+    await expect(page.locator('#follow')).toHaveAttribute('aria-pressed', 'true');
+    await isFollowed();
+    await speed(5);
+    await expect(inspector).toContainText(/to work, in a car/, { timeout: 120_000 });
+    await speed(1);
+    await isFollowed();
+    await expect(inspector).toContainText('in a car');
+    await speed(30);
+    await expect(inspector).toContainText(/Now: working in building/, { timeout: 60_000 });
+    // The bus leaves soon.
+    await speed(1);
+    await isFollowed();
+
+    await page.locator('#person').fill(String(bus.citizen));
+    await speed(30);
+    await expect(inspector).toContainText(/to work, in bus/, { timeout: 180_000 });
+    await isFollowed();
+    await speed(600);
+    await expect(inspector).toContainText(/Now: working in building/, { timeout: 30_000 });
+    await isFollowed();
+    // Whoever moves the camera away stays where they are.
+    await expect(page.locator('#follow')).toHaveAttribute('aria-pressed', 'true');
+    const { x, y } = (await page.locator('#scene').boundingBox())!;
+    await page.mouse.move(x + 100, y + 100);
+    await page.mouse.down();
+    await page.mouse.move(x + 200, y + 150, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('#follow')).toHaveAttribute('aria-pressed', 'false');
+    expect(problems).toEqual([]);
+  });
+
   test('the speed check flies through a scene and writes a report', async ({ page }) => {
     test.setTimeout(240_000);
     const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
     // Its picture always has 1600 × 1000 points, which is too many for a machine that draws with the processor.
-    await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 200px !important; }' });
+    await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 300px !important; }' });
     await page.locator('#all').click();
     // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
-    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, picture at 2 /, { timeout: 200_000 });
+    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, life [\d.]+, picture at 2 /, { timeout: 200_000 });
     expect(problems).toEqual([]);
   });
 });

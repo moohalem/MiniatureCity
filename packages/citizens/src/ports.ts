@@ -29,6 +29,7 @@ export type CitizensPorts = {
     /** Citizens are the row indexes below this. */
     count(): number;
     describe(citizen: number): CitizenState;
+    isAwake(citizen: number): boolean;
     /** Is it a small child? */
     isChild(citizen: number): boolean;
   };

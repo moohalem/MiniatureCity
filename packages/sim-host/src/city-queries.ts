@@ -7,7 +7,7 @@ import type { CitizensPorts, CitizenState } from '@cityscape/citizens';
 import type { EconomyPorts } from '@cityscape/economy';
 import type { FacilitiesPorts } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
-import type { Light, MobilityPorts, StreetsData } from '@cityscape/mobility';
+import type { Light, MobilityPorts, Moves, StreetsData } from '@cityscape/mobility';
 import type { QueryArgs } from '@cityscape/protocol';
 import { CAPACITY_ROLES, type LineKind } from '@cityscape/world';
 import { measureCity, type CityMeasurements } from '@cityscape/worldgen';
@@ -42,8 +42,8 @@ export type CityNow = {
   readonly now: number;
   /** Is today a holiday? */
   readonly holiday: boolean;
-  /** `inside` is the number of people, and `waiting` how many stand in the queue in front of it. */
-  readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly waiting: number }[];
+  /** `inside` is the number of people, `awake` how many of them do not sleep, `waiting` how many stand in the queue in front of it, and `cars` how many cars stand there. */
+  readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly awake: number; readonly waiting: number; readonly cars: number }[];
   /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true }[];
   /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
@@ -55,6 +55,9 @@ export type CityNow = {
   /** Every car on the road, and the citizens in it, the driver first. `waits`: it stands at a crossing. */
   readonly cars: readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
 };
+
+/** The answer to `city.moves {since}`, with the `now` of the last answer, or 0 for everybody and everything. */
+export type CityMoves = Moves;
 
 /** The answer to `city.citizen {citizen}`. */
 export type CityCitizen = Omit<CitizenState, 'household'> & {
@@ -81,6 +84,7 @@ const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 export function cityQueries(pack: { readonly sections: { readonly facilityTypes: readonly { readonly id: string }[] } }, streets?: StreetsData): {
   readonly 'city.map': Answer<CityMap>;
   readonly 'city.now': Answer<CityNow>;
+  readonly 'city.moves': Answer<CityMoves>;
   readonly 'city.citizen': Answer<CityCitizen>;
 } {
   const map = (sim: Simulation): CityMap => {
@@ -115,20 +119,29 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
   const now = (sim: Simulation): CityNow => {
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
     const mobility = sim.readPorts<MobilityPorts['read']>('mobility');
-    const { count, isChild } = sim.readPorts<CitizensPorts['read']>('citizens');
+    const { count, isAwake, isChild } = sim.readPorts<CitizensPorts['read']>('citizens');
     const cars = mobility.cars();
     const vehicles = mobility.vehicles();
     /** By citizen. `positionOf` would look at every car for each of them. */
     const inside: (MapPoint | undefined)[] = [];
     for (const { x, y, people } of cars) for (const c of people) inside[c] = { x, y };
     for (const { x, y, riders } of vehicles) for (const c of riders) inside[c] = { x, y };
+    const places = upTo(sim.world?.facilityCount ?? 0);
+    const [awake, parked] = [places.map(() => 0), places.map(() => 0)];
+    for (let c = count() - 1; c >= 0; c--) {
+      const [place, car] = [facilities.placeOf(c), mobility.carOf(c)];
+      if (place !== undefined && isAwake(c)) awake[place]!++;
+      if (typeof car === 'number') parked[car]!++;
+    }
     return {
       now: sim.now,
       holiday: sim.clock.isHoliday(sim.clock.day),
-      facilities: upTo(sim.world?.facilityCount ?? 0).map((f) => ({
+      facilities: places.map((f) => ({
         open: facilities.isOpen(f),
         inside: CAPACITY_ROLES.reduce((sum, role) => sum + facilities.occupancy(f, role), 0),
+        awake: awake[f]!,
         waiting: facilities.waiting(f),
+        cars: parked[f]!,
       })),
       travellers: upTo(count()).flatMap((citizen) => {
         const position = inside[citizen] ?? mobility.positionOf(citizen);
@@ -156,6 +169,13 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
   return {
     'city.map': (sim, args) => unknownArguments(args, []) ?? map(sim),
     'city.now': (sim, args) => unknownArguments(args, []) ?? now(sim),
+    'city.moves': (sim, args) => {
+      const wrong = unknownArguments(args, ['since']);
+      if (wrong !== undefined) return wrong;
+      const { since } = args;
+      if (typeof since !== 'number' || since < 0) return 'since must be 0 or the time of the last answer';
+      return sim.readPorts<MobilityPorts['read']>('mobility').moves(since);
+    },
     'city.citizen': (sim, args) => unknownArguments(args, ['citizen']) ?? citizen(sim, args),
   };
 }

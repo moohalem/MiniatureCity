@@ -5,11 +5,13 @@ import type { Point, Rectangle } from './geometry.js';
 export interface CityPlan {
   readonly footways: readonly (readonly [Point, Point])[];
   readonly facilities: readonly { readonly type: string; readonly footprint: readonly Point[] }[];
-  readonly lines: readonly { readonly kind: string; readonly path: readonly Point[] }[];
+  readonly lines: readonly { readonly kind: string; readonly path: readonly Point[]; readonly stops: readonly Point[] }[];
   /** The side between the first two points of a lot is its front. */
   readonly lots: readonly (readonly Point[])[];
   /** From crossing to crossing. */
   readonly streets: readonly { readonly path: readonly Point[]; readonly main: boolean }[];
+  /** With traffic lights: the two ends of the zebra crossing on each of their streets. */
+  readonly crossings: readonly { readonly streets: readonly { readonly zebra: readonly [Point, Point] }[] }[];
 }
 
 export interface House extends Rectangle {
@@ -35,6 +37,23 @@ export interface Ground {
   /** In the lot, behind its front. */
   readonly house?: House;
 }
+
+/** What `city.moves` says about somebody or something outside of the buildings. */
+export interface Moves {
+  readonly now: number;
+  readonly complete: boolean;
+  readonly states: readonly State[];
+}
+
+export type Kind = 'person' | 'car' | 'bus' | 'train';
+
+export type State = { readonly kind: Kind; readonly id: number; readonly from: number } & (
+  /** x, y, time, and again. */
+  | { readonly does: 'moves'; readonly line: readonly number[] }
+  | { readonly does: 'waits'; readonly x: number; readonly y: number; readonly at: { readonly line: number; readonly stop: number } | { readonly facility: number } }
+  | { readonly does: 'comes along'; readonly with: { readonly kind: Kind; readonly id: number } }
+  | { readonly does: 'ends'; readonly facility?: number }
+);
 
 /** Where everything is. */
 export interface Layout extends Decoration {
@@ -91,7 +110,12 @@ export interface Thing extends Rectangle {
   /** How far it goes up, and how far above the ground it begins. */
   readonly height: number;
   readonly from?: number;
+  /** It can be seen from far away. */
+  readonly isLarge?: true;
 }
+
+/** For each building, where cars can stand beside it. */
+export type Parking = readonly (readonly (Point & { readonly angle: number })[])[];
 
 export type Use = 'garden' | 'meadow' | 'courtyard' | 'square' | 'car park' | 'playground';
 
@@ -108,4 +132,5 @@ export interface Decoration {
   readonly trees: readonly Tree[];
   readonly things: readonly Thing[];
   readonly freeLots: readonly FreeLot[];
+  readonly parking: Parking;
 }

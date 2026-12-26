@@ -6,8 +6,8 @@ import type { Vector } from './camera.js';
 import { chance, cornersOf, type Point } from './geometry.js';
 import type { Materials } from './materials.js';
 import { KERB, roofOf, wallsOf } from './pick.js';
-import type { StandIn } from './recording.js';
-import { LOOK } from './shaders.js';
+import { Life } from './life.js';
+import { HOUSES, LOOK } from './shaders.js';
 import { Squares, type Square } from './squares.js';
 import { PATH_WIDTH } from './style.js';
 import { speciesShapes } from './trees.js';
@@ -61,19 +61,11 @@ const WIDE = 250;
 /** The first level of detail where the leaves are solid and not cut out. */
 const SOLID = 2;
 /** The picture is drawn in this order: what has holes comes last, so that nothing behind houses is drawn. The camera can also see one of these alone. */
-export const LAYER = { ground: 1, houses: 2, trees: 3 } as const;
+export const LAYER = { ground: 1, houses: 2, trees: 3, life: 4 } as const;
 /** In every square, the kinds of things. After them come the trees, by species. */
 const KIND = { box: 0, small: 1, roof: 2, gable: 3, tree: 4 } as const;
-/** Boxes in place of people and cars, for the speed check: how large they are, and how many parts each side has. They get about as many triangles as in Version 1. */
-const STAND_INS: Readonly<Record<StandIn['kind'], readonly [size: Colour, colour: Colour]>> = {
-  person: [[0.5, 1.7, 0.4], [0.2, 0.35, 0.6]],
-  car: [[4.4, 1.5, 1.8], [0.7, 0.15, 0.12]],
-  bus: [[12, 3, 2.5], [0.85, 0.6, 0.15]],
-  train: [[60, 3.6, 2.8], [0.8, 0.8, 0.82]],
-};
-const [PERSON_PARTS, CAR_PARTS] = [7, 20];
-/** Further away, a stand-in is one plain box. */
-const STAND_IN_NEAR = 120;
+/** The size of the mark above somebody, in metres. */
+const MARKER = 0.4;
 /** V1's trees are made in units of 3 m. */
 const TREE = 3;
 
@@ -151,14 +143,16 @@ export class CityScene {
   readonly squares: readonly Square[];
   /** For the picture and for the shadows: boxes, roofs, gables, and the trees by species and level of detail. */
   readonly #drawn: Readonly<Record<'picture' | 'shadows', Drawn>>;
-  readonly #standIns: { readonly near: Batch; readonly nearPeople: Batch; readonly far: Batch };
+  /** People, cars, buses and trains. */
+  readonly life: Life;
   readonly #mark: Mesh;
   readonly #marked = new Batch(new BoxGeometry().translate(0, 0.5, 0));
 
-  constructor(layout: Layout, materials: Materials) {
+  /** `lines` is how many lines of buses and trains the city has. */
+  constructor(layout: Layout, lines: number, materials: Materials) {
     this.#layout = layout;
     const [grounds, markings] = [this.#ground(), this.#paint()];
-    const cube = (parts = 1): BufferGeometry => new BoxGeometry(1, 1, 1, parts, parts, parts).translate(0, 0.5, 0);
+    const cube = new BoxGeometry().translate(0, 0.5, 0);
     const [slopes, ends] = roofShapes();
     const species = speciesShapes();
     const squares = new Squares(KIND.tree + species.length);
@@ -166,7 +160,7 @@ export class CityScene {
     for (const house of layout.houses) if (house.floors > 0) build(house, layout.old, squares);
     layout.things.forEach((t, i) => {
       const [colours, look] = THINGS[t.kind];
-      squares.add(KIND.small, t.x, KERB + (t.from ?? 0), -t.y, t.width, t.height, t.depth, t.angle, pick(colours, i), look + chance(i) * 0.9);
+      squares.add(t.isLarge === true ? KIND.box : KIND.small, t.x, KERB + (t.from ?? 0), -t.y, t.width, t.height, t.depth, t.angle, pick(colours, i), look + chance(i) * 0.9);
     });
     for (const { x, y, angle } of layout.lamps) {
       // The arm goes to the left of the lamp, over the road.
@@ -193,10 +187,11 @@ export class CityScene {
         return mergeVertices(geometry);
       }),
     );
-    const batches = (first: number): Drawn => ({ boxes: new Batch(cube()), roofs: new Batch(slopes), gables: new Batch(ends), trees: shapes.map((levels) => levels.slice(first).map((shape) => new Batch(shape))) });
+    const batches = (first: number): Drawn => ({ boxes: new Batch(cube), roofs: new Batch(slopes), gables: new Batch(ends), trees: shapes.map((levels) => levels.slice(first).map((shape) => new Batch(shape))) });
     // Nobody sees the shape of a leaf in a shadow.
     this.#drawn = { picture: batches(0), shadows: batches(SOLID) };
-    this.#standIns = { near: new Batch(cube(CAR_PARTS)), nearPeople: new Batch(cube(PERSON_PARTS)), far: new Batch(cube()) };
+    this.life = new Life(layout.parking, lines, materials, this);
+    for (const mesh of this.life.meshes) mesh.layers.set(LAYER.life);
     this.#mark = this.#marked.mesh(materials.city);
     this.#mark.visible = false;
     const ground = grounds.map((geometry, i) => meshOf(geometry, materials.ground[i]!));
@@ -206,7 +201,7 @@ export class CityScene {
     for (const mesh of [...ground, paint]) mesh.layers.set(LAYER.ground);
     this.lamps.add(lights.mesh(materials.lamp));
     for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.treeShadow, SOLID]] as const) {
-      const houses = [boxes, roofs, gables, ...Object.values(this.#standIns)].map((batch) => batch.mesh(city));
+      const houses = [boxes, roofs, gables].map((batch) => batch.mesh(city));
       const all = trees.flatMap((levels) => levels.map((batch, i) => {
         const solid = first + i >= SOLID;
         const mesh = batch.mesh(solid ? farTree : tree);
@@ -277,24 +272,13 @@ export class CityScene {
     for (const batch of all) batch.finish();
   }
 
-  /** Puts boxes where people, cars, buses and trains are. Only for the speed check. */
-  standIns(list: readonly StandIn[], eye: Vector): void {
-    const { near, nearPeople, far } = this.#standIns;
-    for (const batch of [near, nearPeople, far]) batch.clear();
-    for (const { kind, x, y, angle } of list) {
-      const [[length, height, width], colour] = STAND_INS[kind];
-      const batch = Math.hypot(x - eye.x, y - eye.y, eye.up) > STAND_IN_NEAR ? far : kind === 'person' ? nearPeople : near;
-      batch.add(x, kind === 'person' ? KERB : 0.02, -y, length, height, width, angle, colour, LOOK.plain);
-    }
-    for (const batch of [near, nearPeople, far]) batch.finish();
-  }
-
-  /** Marks a building, or none. */
-  mark(facility: number | undefined): void {
-    const house = this.#layout.houses.find((h) => h.facility === facility);
-    this.#mark.visible = house !== undefined;
-    if (house === undefined) return;
+  /** Marks a building, or a point above somebody or something, or nothing. */
+  mark(what: number | Vector | undefined): void {
+    const house = typeof what === 'number' ? this.#layout.houses[what] : undefined;
+    this.#mark.visible = what !== undefined;
     this.#marked.clear();
+    if (typeof what === 'object') this.#marked.add(what.x, what.up, -what.y, MARKER, MARKER * 1.6, MARKER, Math.PI / 4, MARK, LOOK.shining);
+    if (house === undefined) return void this.#marked.finish();
     this.#marked.add(house.x, KERB, -house.y, house.width + 0.3, wallsOf(house) + 0.35, house.depth + 0.3, house.angle, MARK, LOOK.shining);
     this.#marked.finish();
   }
@@ -313,7 +297,8 @@ export class CityScene {
 function build(house: House, old: boolean, squares: Squares): void {
   const { x, y, angle, width, depth, facility: i, type, floors, pitched } = house;
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
-  const [seed, height] = [0.05 + chance(i + 900_000) * 0.9, wallsOf(house)];
+  // The shader finds the light in the windows with this number.
+  const [seed, height] = [(i + 0.5) / HOUSES, wallsOf(house)];
   /** A box from the middle of the house to the right and to the back, `up` metres above the ground. */
   const put = (right: number, back: number, up: number, [w, h, d]: Colour, colour: Colour, look: number, turn = 0, kind: number = KIND.box): void => squares.add(kind, x + right * c - back * s, KERB + up, -(y + right * s + back * c), w, h, d, angle + turn, colour, look);
   const tower = type === 'office' && floors > 4;

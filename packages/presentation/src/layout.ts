@@ -5,6 +5,7 @@
 import { decorate } from './decoration.js';
 import { areaOf, chance, contains, cornersOf, cutAway, distanceTo, bestRectangle, least, middleOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
 import { PAVEMENT_WIDTH, ROAD_WIDTH, styleOf, type Style } from './style.js';
+import { belowTrack, buildTrack, isAtTrack } from './track.js';
 import type { Block, CityPlan, Ground, House, Layout } from './types.js';
 
 /** Between a house and the next lot. */
@@ -24,6 +25,8 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
   const style = styleOf(character);
   const { houses, grounds } = housesOf(plan, roads, style, bounds);
   const paths = plan.streets.length > 0 ? [] : plan.footways.flatMap((path) => besideRoads(path, roads));
+  const decoration = decorate({ streets, crossings: plan.crossings, roads, grounds, houses, paths, bounds, ...outside }, style);
+  const isBelow = isAtTrack(plan);
   return {
     ...bounds,
     blocks: faces.filter((face) => face !== around).map(blockIn),
@@ -32,7 +35,9 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
     houses,
     ground: style.ground,
     old: style.old ?? false,
-    ...decorate({ streets, roads, grounds, houses, paths, bounds, ...outside }, style),
+    ...decoration,
+    trees: decoration.trees.filter((tree) => !isBelow(tree)),
+    things: [...decoration.things, ...buildTrack(plan, roads, houses)],
   };
 }
 
@@ -129,7 +134,7 @@ function besideRoads([from, to]: readonly [Point, Point], roads: readonly Strip[
   return first < last ? [[at(first), at(last)]] : [];
 }
 
-function housesOf({ facilities, lots }: CityPlan, roads: readonly Strip[], style: Style, { west, east, south, north }: Pick<Layout, 'west' | 'east' | 'south' | 'north'>): { readonly houses: House[]; readonly grounds: Ground[] } {
+function housesOf({ facilities, lots, lines }: CityPlan, roads: readonly Strip[], style: Style, { west, east, south, north }: Pick<Layout, 'west' | 'east' | 'south' | 'north'>): { readonly houses: House[]; readonly grounds: Ground[] } {
   const lotsNear = nearby(lots, (lot) => lot, 0);
   // Every road that can reach into a lot is near the middle of the lot.
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 60);
@@ -137,7 +142,7 @@ function housesOf({ facilities, lots }: CityPlan, roads: readonly Strip[], style
   const radius = Math.max(east - west, north - south) / 2;
 
   const built = new Map<readonly Point[], House>();
-  const houses = facilities.map(({ type, footprint }, facility) => {
+  const tall = facilities.map(({ type, footprint }, facility) => {
     const [centre, look] = [middleOf(footprint), style.houses[type] ?? style.other];
     const lot = lotsNear(centre).find((outline) => contains(outline, centre));
     const place = lot === undefined ? onFootprint(footprint, roads) : inLot(lot, roadsNear(middleOf(lot)), look);
@@ -149,10 +154,11 @@ function housesOf({ facilities, lots }: CityPlan, roads: readonly Strip[], style
     if (lot !== undefined) built.set(lot, house);
     return house;
   });
+  const houses = belowTrack(tall, { lines });
   const grounds = lots.map((lot) => {
     const house = built.get(lot);
     const outline = freePart(lot, roadsNear(middleOf(lot)).map((road) => ({ ...road, reach: road.reach + PAVEMENT_WIDTH })), 0);
-    return { outline, ...(house === undefined ? {} : { house }) };
+    return { outline, ...(house === undefined ? {} : { house: houses[house.facility]! }) };
   });
   return { houses, grounds: grounds.filter(({ outline }) => outline.length > 2) };
 }

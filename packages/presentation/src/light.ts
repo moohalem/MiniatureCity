@@ -20,8 +20,6 @@ export interface Light {
   /** 0 by day, and 1 when all lamps are on. */
   readonly lamps: number;
   readonly stars: number;
-  /** The share of the windows that shine. */
-  readonly windows: number;
 }
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -32,9 +30,6 @@ const smooth = (from: number, to: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Hours, and the share of the windows that shine. Until step 5, it does not ask who is awake. */
-const WINDOWS = [[0, 0.45], [2, 0.22], [5, 0.14], [7, 0.35], [17, 0.5], [19.5, 0.72], [22, 0.62], [24, 0.45]] as const;
-
 export function lightAt(hour: number): Light {
   // The sun rises in the east at six, and is in the south at noon.
   const a = ((hour - 6) / 24) * 2 * Math.PI;
@@ -44,8 +39,6 @@ export function lightAt(hour: number): Light {
   const dusk = (1 - smooth(0.02, 0.42, Math.abs(sun.up))) * smooth(-0.22, 0.02, sun.up);
   const tint = scaled(mixed([1, 0.5, 0.24], [1, 0.96, 0.9], smooth(0, 0.42, sun.up)), 1.15);
   const night = sun.up < 0;
-  const next = WINDOWS.findIndex(([h]) => h >= hour);
-  const [[h0, w0], [h1, w1]] = [WINDOWS[Math.max(0, next - 1)]!, WINDOWS[Math.max(1, next)]!];
   return {
     sun,
     from: night ? { x: -sun.x, y: sun.y, up: -sun.up } : sun,
@@ -58,7 +51,6 @@ export function lightAt(hour: number): Light {
     below: mixed([0.025, 0.025, 0.04], [0.28, 0.25, 0.2], day),
     lamps: 1 - smooth(-0.06, 0.2, sun.up),
     stars: 1 - day,
-    windows: mix(w0, w1, (hour - h0) / (h1 - h0)),
   };
 }
 

@@ -8,6 +8,7 @@ import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type
 
 interface Site extends Pick<Layout, 'houses' | 'paths'> {
   readonly streets: CityPlan['streets'];
+  readonly crossings: CityPlan['crossings'];
   /** The same streets in straight pieces. */
   readonly roads: readonly Strip[];
   readonly grounds: readonly Ground[];
@@ -17,56 +18,65 @@ interface Site extends Pick<Layout, 'houses' | 'paths'> {
 
 /** Metres between two lamps, which stand on the two sides in turn, and from the edge of the road to a lamp. */
 const [LAMP_GAP, BESIDE] = [27, 0.6];
+/** From the middle of a zebra crossing to the front of the first car that waits. The white line is right in front of it, and then come the stripes. */
+const STOP_LINE = 1.5;
+const [LINE_WIDTH, ZEBRA_WIDTH] = [0.3, 2.3];
+/** Without a zebra crossing, the lines of a street begin this far from the middle of the crossing. */
+const CORNER = 8;
 /** A trunk keeps this far away from houses, and from the edge of its lot. */
 export const TREE_ROOM = 2;
+/** The room for a parked car, and how many are shown at a building. In a full car park of an office, the others are inside. */
+const [CAR_PLACE, MOST_PARKED] = [[5, 2.3], 6] as const;
 /** A row of trees this wide grows around the city. */
 const FOREST = 160;
 
 export function decorate(site: Site, style: Style): Decoration {
   const { lamps, markings } = streetsOf(site);
-  const { patches, things, trees, freeLots, bays } = groundsOf(site, style);
-  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots };
+  const { patches, things, trees, freeLots, bays, parking } = groundsOf(site, style);
+  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parking };
 }
 
-function streetsOf({ streets, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
+function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
   const lamps: Lamp[] = [];
   const markings: Marking[] = [];
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
   const housesNear = nearby(houses, cornersOf, 1);
   const key = ({ x, y }: Point): string => `${x},${y}`;
-  /** The streets that leave each crossing. */
-  const leaving = new Map<string, { angle: number; reach: number }[]>();
+  /** How many streets leave each crossing. */
+  const leaving = new Map<string, number>();
   const reachOf = (path: readonly Point[]): number => roads.find((r) => (r.a === path[0] && r.b === path[1]))!.reach;
   const ways = streets.flatMap(({ path, main }) => {
     const reach = reachOf(path);
     return [{ path, main, reach }, { path: [...path].reverse(), main, reach }];
   });
-  for (const { path, reach } of ways) leaving.set(key(path[0]!), [...(leaving.get(key(path[0]!)) ?? []), { angle: along(path, 0).angle, reach }]);
+  for (const { path } of ways) leaving.set(key(path[0]!), (leaving.get(key(path[0]!)) ?? 0) + 1);
 
-  /** From the middle of a crossing along one of its streets to where the last kerb of the others ends. */
-  const kerbAt = (path: readonly Point[], reach: number): number => {
-    const { angle } = along(path, 0);
-    const others = leaving.get(key(path[0]!))!.filter((way) => way.angle !== angle);
-    return others.reduce((far, way) => {
-      const [sin, cos] = [Math.abs(Math.sin(way.angle - angle)), Math.cos(way.angle - angle)];
-      return sin < 0.3 ? far : Math.max(far, (way.reach + reach * cos) / sin);
-    }, 0);
+  // Each of them goes from the middle of one pavement to the middle of the other one.
+  const zebras = crossings.flatMap((crossing) => crossing.streets.map(({ zebra: [a, b] }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x), width: Math.hypot(b.x - a.x, b.y - a.y) - PAVEMENT_WIDTH - 0.6, depth: ZEBRA_WIDTH, pattern: 'zebra' as const })));
+  markings.push(...zebras);
+  const zebrasNear = nearby(zebras, (p) => [p], 25);
+  /** How far along a way its first zebra crossing is, where people walk and cars stop. */
+  const zebraOn = (path: readonly Point[]): number | undefined => {
+    const [start] = path as [Point];
+    const farTo = (p: Point): number => Math.hypot(p.x - start.x, p.y - start.y);
+    const isOn = (p: Point): boolean => {
+      const { x, y } = along(path, farTo(p));
+      return Math.hypot(p.x - x, p.y - y) < 0.1;
+    };
+    const found = zebrasNear(start).filter(isOn).map(farTo);
+    return found.length === 0 ? undefined : Math.min(...found);
   };
 
   for (const { path, main, reach } of ways) {
     const length = lengthOf(path);
-    const crossing = leaving.get(key(path[0]!))!.length > 2;
-    const kerb = kerbAt(path, reach);
     // Of each street, this is the first half. The other half belongs to the way back.
-    const zebra = crossing && kerb + 9 < length / 2;
-    if (zebra) {
-      const { x, y, angle } = along(path, kerb + 3);
-      markings.push({ x, y, angle: angle + Math.PI / 2, width: 2 * reach - 0.6, depth: 3, pattern: 'zebra' });
+    const zebra = zebraOn(path);
+    if (zebra !== undefined && zebra + STOP_LINE < length / 2) {
       // Cars come to the crossing on the right side of the way back, which is the left side here.
-      const stop = along(path, kerb + 5.6);
-      markings.push({ x: stop.x - (Math.sin(angle) * reach) / 2, y: stop.y + (Math.cos(angle) * reach) / 2, angle: angle + Math.PI / 2, width: reach - 0.6, depth: 0.4, pattern: 'line' });
+      const { x, y, angle } = along(path, zebra + STOP_LINE - LINE_WIDTH / 2);
+      markings.push({ x: x - (Math.sin(angle) * reach) / 2, y: y + (Math.cos(angle) * reach) / 2, angle: angle + Math.PI / 2, width: reach - 0.6, depth: LINE_WIDTH, pattern: 'line' });
     }
-    let from = crossing ? kerb + 6 : 0;
+    let from = zebra !== undefined ? zebra + STOP_LINE : leaving.get(key(path[0]!))! > 2 ? CORNER : 0;
     let start = 0;
     for (let i = 1; i < path.length && from < length / 2; i++) {
       const [a, b] = [path[i - 1]!, path[i]!];
@@ -107,8 +117,9 @@ function treeAt({ x, y }: Point, next: () => number, big = 1): Tree {
 }
 
 /** What is on the ground of all lots, with and without a building. */
-function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots'> & { readonly bays: Marking[] } {
+function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots' | 'parking'> & { readonly bays: Marking[] } {
   const bays: Marking[] = [];
+  const parking: Rectangle[][] = houses.map(() => []);
   const [patches, things, trees, freeLots]: [Patch[], Thing[], Tree[], FreeLot[]] = [[], [], [], []];
   const housesNear = nearby(houses.filter(({ floors }) => floors > 0), cornersOf, TREE_ROOM + 1);
   for (const [i, { outline, house }] of grounds.entries()) {
@@ -196,9 +207,13 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
         // From the door to the street, up to the pavement.
         const reach = outline.map((p) => (p.x - house.x) * s - (p.y - house.y) * c).reduce((x, y) => Math.max(x, y), 0) - house.depth / 2;
         if (reach > 1) place({ x: house.x + s * (house.depth / 2 + reach / 2), y: house.y - c * (house.depth / 2 + reach / 2), angle: front, width: 1.6, depth: reach }, 'paving');
+        park(house);
         if (style.hedges && house.pitched) hedge();
         grow(style.hedges ? 75 : 95);
-      } else grow(260);
+      } else {
+        park(house);
+        grow(260);
+      }
       continue;
     }
 
@@ -274,6 +289,25 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       grow(70);
     }
 
+    /** Places for cars beside, in front of and behind a house. */
+    function park(home: Rectangle & { readonly facility: number }): void {
+      const [wide, deep, [long, broad]] = [home.width / 2, home.depth / 2, CAR_PLACE];
+      const row = (count: number, at: (k: number) => readonly [right: number, back: number]): (readonly [number, number])[] => Array.from({ length: Math.max(0, Math.floor(count)) }, (_, k) => at(k));
+      const places = [
+        ...[1, -1].flatMap((side) => row((2 * deep) / long, (k) => [side * (wide + broad / 2 + 0.3), (k + 0.5) * long - deep])),
+        ...[-1, 1].flatMap((side) => row((2 * wide) / broad, (k) => [(k + 0.5) * broad - wide, side * (deep + long / 2 + 0.3)])),
+      ];
+      const [c, s] = [Math.cos(home.angle), Math.sin(home.angle)];
+      for (const [right, back] of places) {
+        if (parking[home.facility]!.length === MOST_PARKED) return;
+        const place = { x: home.x + right * c - back * s, y: home.y + right * s + back * c, angle: home.angle + Math.PI / 2, width: long, depth: broad };
+        const isFree = cornersOf(place).every((p) => contains(outline, p)) && taken.slice(1).every((other) => cornersOf(other).every((p) => besides(place, p) > 0) && cornersOf(place).concat(place).every((p) => besides(other, p) > 0)) && housesNear(place).every((other) => other === home || cornersOf(place).concat(place).every((p) => besides(other, p) > 0));
+        if (!isFree) continue;
+        parking[home.facility]!.push(place);
+        taken.push(place);
+      }
+    }
+
     function fountain(well: Rectangle): void {
       const [w, edge] = [well.width, 0.35];
       patches.push({ outline: cornersOf({ ...well, width: w - edge, depth: w - edge }), surface: 'water', over: true });
@@ -285,7 +319,7 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       put(well, 0, 0, 1.3, 1.3, 0.15, 'stone', 1.1);
     }
   }
-  return { patches, things, trees, freeLots, bays };
+  return { patches, things, trees, freeLots, bays, parking };
 }
 
 /** A rectangle that goes from side to side of a lot, through its own middle, and never out of the lot. */

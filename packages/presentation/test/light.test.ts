@@ -18,9 +18,9 @@ describe('lightAt', () => {
 
   it('changes slowly, also at midnight', () => {
     const numbers = (hour: number): number[] => {
-      const { from, colour, zenith, horizon, above, below, lamps, windows } = lightAt(hour);
+      const { from, colour, zenith, horizon, above, below, lamps } = lightAt(hour);
       // When the sun or the moon goes down, its light is gone before the other one comes.
-      return [...colour.flatMap((c) => [c * from.x, c * from.y, c * from.up]), ...colour, ...zenith, ...horizon, ...above, ...below, lamps, windows];
+      return [...colour.flatMap((c) => [c * from.x, c * from.y, c * from.up]), ...colour, ...zenith, ...horizon, ...above, ...below, lamps];
     };
     for (let hour = 0; hour < 24; hour += 0.05) {
       const [before, after] = [numbers(hour), numbers((hour + 0.05) % 24)];

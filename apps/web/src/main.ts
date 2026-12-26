@@ -3,8 +3,9 @@
  * shows the clock, the city in 3D or as a flat map, and the inspector. The page only asks questions and sends commands; the
  * simulation runs in the worker.
  */
-import { CityView, layoutCity } from '@cityscape/presentation';
-import { WorkerClient, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
+import { CityView, layoutCity, type Picked, type Target } from '@cityscape/presentation';
+import { WorkerClient, type CityCitizen, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
+import { buildingsOf } from './buildings.js';
 import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
 import { describeCity, describeSelection, peopleAround } from './inspector.js';
@@ -45,12 +46,16 @@ const field = byId<HTMLInputElement>('person');
 const inspector = byId<HTMLElement>('inspector');
 const holiday = byId('holiday');
 const people = byId('people');
+const follow = byId<HTMLButtonElement>('follow');
 
-async function ask<T>(kind: string): Promise<T> {
-  const r = await client.query(kind);
+async function ask<T>(kind: string, args?: Parameters<typeof client.query>[1]): Promise<T> {
+  const r = await client.query(kind, args);
   if (!r.ok) throw new Error(`${kind}: ${r.error.message}`);
   return r.result as unknown as T;
 }
+
+/** In 3D, the page asks this often who moves where, and how it is in the buildings, in ms. In between, the view moves everybody by itself. */
+const [MOVES, BUILDINGS] = [100, 500];
 
 const city3d = byId('city-3d');
 /** Shows the city in 3D or the flat map. The other one is not drawn. */
@@ -64,9 +69,9 @@ byId('show-3d').addEventListener('click', () => show(true));
 byId('show-map').addEventListener('click', () => show(false));
 
 /** The city in 3D with its buttons, or nothing if the browser cannot draw it. Then the flat map is there. */
-function start3d(map: CityMap, onPick: ConstructorParameters<typeof CityView>[2]): CityView | undefined {
+function start3d(map: CityMap, onPick: ConstructorParameters<typeof CityView>[3]): CityView | undefined {
   try {
-    const view = new CityView(byId<HTMLCanvasElement>('scene'), layoutCity(map, readChoice(location.search).character), onPick);
+    const view = new CityView(byId<HTMLCanvasElement>('scene'), map, layoutCity(map, readChoice(location.search).character), onPick);
     const buttons: Readonly<Record<string, () => void>> = {
       'turn-left': () => view.turn(-1 / 12),
       'turn-right': () => view.turn(1 / 12),
@@ -75,6 +80,7 @@ function start3d(map: CityMap, onPick: ConstructorParameters<typeof CityView>[2]
       nearer: () => view.zoom(0.6),
       further: () => view.zoom(1 / 0.6),
       'whole-city': () => view.home(),
+      follow: () => view.follow(!view.follows),
     };
     for (const [id, move] of Object.entries(buttons)) byId(id).addEventListener('click', move);
     return view;
@@ -84,6 +90,21 @@ function start3d(map: CityMap, onPick: ConstructorParameters<typeof CityView>[2]
     byId('no-3d').textContent = `This browser cannot show the city in 3D: ${e instanceof Error ? e.message : String(e)}`;
     return undefined;
   }
+}
+
+/** A car stands for its driver. A bus or a train has a number made of its line and the start of its trip. */
+function selectionOf(picked: Exclude<Picked, { kind: 'lot' }>, lines: number): Selection {
+  if (picked.kind === 'building') return picked;
+  if (picked.kind === 'person' || picked.kind === 'car') return { kind: 'person', citizen: picked.id };
+  const line = picked.id % lines;
+  return { kind: 'vehicle', line, start: (picked.id - line) / lines };
+}
+
+function targetOf(selected: Selection | undefined, person: CityCitizen | undefined, lines: CityMap['lines']): Target | undefined {
+  if (selected === undefined || selected.kind === 'building') return selected;
+  if (selected.kind === 'vehicle') return { kind: lines[selected.line]!.kind, id: selected.start * lines.length + selected.line };
+  const inside = person?.place;
+  return person === undefined ? undefined : { kind: 'person', id: selected.citizen, ...(inside === undefined ? {} : { inside }) };
 }
 
 async function showMap(): Promise<void> {
@@ -98,18 +119,23 @@ async function showMap(): Promise<void> {
   let now = await ask<CityNow>('city.now');
   /** An empty lot that was clicked last, unless something else is selected. */
   let freeLot: string | undefined;
-  const view3d = start3d(map, (facility, use) => {
-    selection = facility === undefined ? undefined : { kind: 'building', facility };
-    freeLot = use;
-    field.value = '';
+  /** Whom the camera follows as soon as the view has the answer about them. */
+  let goTo: Selection | undefined;
+  const select = (to: Selection | undefined): void => {
+    selection = goTo = to;
+    freeLot = undefined;
+    field.value = to?.kind === 'person' ? String(to.citizen) : '';
+  };
+  const view3d = start3d(map, (picked) => {
+    select(picked === undefined || picked.kind === 'lot' ? undefined : selectionOf(picked, map.lines.length));
+    if (picked?.kind === 'lot') freeLot = picked.use;
   });
 
   canvas.addEventListener('click', (e) => {
-    selection = pick(view, map, now, { x: e.offsetX, y: e.offsetY });
-    field.value = selection?.kind === 'person' ? String(selection.citizen) : '';
+    select(pick(view, map, now, { x: e.offsetX, y: e.offsetY }));
   });
   field.addEventListener('input', () => {
-    selection = field.value === '' ? undefined : { kind: 'person', citizen: field.valueAsNumber };
+    selection = goTo = field.value === '' ? undefined : { kind: 'person', citizen: field.valueAsNumber };
   });
 
   /** The people around the selected person, as buttons that select them. They are made again only when they change. */
@@ -125,10 +151,7 @@ async function showMap(): Promise<void> {
         for (const citizen of citizens) {
           const button = document.createElement('button');
           button.textContent = `Person ${citizen}`;
-          button.addEventListener('click', () => {
-            field.value = String(citizen);
-            selection = { kind: 'person', citizen };
-          });
+          button.addEventListener('click', () => select({ kind: 'person', citizen }));
           line.append(button, ' ');
         }
         return line;
@@ -136,17 +159,35 @@ async function showMap(): Promise<void> {
     );
   };
 
+  let [askedMoves, askedNow]: [number, number] = [-Infinity, -Infinity];
+  let shownFor: Selection | undefined;
   for (;;) {
-    await new Promise(requestAnimationFrame);
+    const frame = await new Promise(requestAnimationFrame);
     const selected = selection;
+    if (view3d !== undefined && !city3d.hidden) {
+      if (frame - askedMoves >= MOVES) {
+        askedMoves = frame;
+        const moves = await ask<CityMoves>('city.moves', { since: view3d.heard });
+        view3d.hear(moves);
+        view3d.time((moves.now / 3_600_000) % 24);
+      }
+      if (frame - askedNow < BUILDINGS && selected === shownFor) continue;
+    }
+    [askedNow, shownFor] = [frame, selected];
     const [latest, answer] = await Promise.all([ask<CityNow>('city.now'), selected?.kind === 'person' ? client.query('city.citizen', { citizen: selected.citizen }) : undefined]);
     now = latest;
     holiday.hidden = !now.holiday;
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
 
-    view3d?.time((now.now / 3_600_000) % 24);
-    view3d?.mark(selected?.kind === 'building' ? selected.facility : person?.place);
+    view3d?.city(buildingsOf(map, now));
+    view3d?.mark(targetOf(selected, person, map.lines));
+    if (goTo !== undefined && goTo === selected) {
+      if (goTo.kind !== 'building') view3d?.follow();
+      goTo = undefined;
+    }
+    follow.hidden = selected === undefined || selected.kind === 'building';
+    follow.ariaPressed = String(view3d?.follows ?? false);
     if (!canvas.hidden) {
       if (view.width !== canvas.clientWidth || canvas.width !== Math.round(view.width * devicePixelRatio)) {
         view = fitMap(map, canvas.clientWidth);
@@ -160,7 +201,7 @@ async function showMap(): Promise<void> {
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
       drawMap(ctx, view, map, now, selected, person, ground);
     }
-    inspector.textContent = selected === undefined && freeLot !== undefined && !city3d.hidden ? `A ${freeLot}. It is only decoration: nobody in the city goes there.` : describeSelection(selected, map, now, person);
+    inspector.textContent = selected === undefined && freeLot !== undefined && !city3d.hidden ? `A ${freeLot}. It is only decoration: nobody in the city goes there.` : describeSelection(selected, map, now, person, city3d.hidden ? undefined : (view3d?.mover?.inside ?? view3d?.mover)?.hidden);
     showPeople(person);
   }
 }

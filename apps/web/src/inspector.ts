@@ -1,4 +1,5 @@
 /** The texts about the city, and about what is selected on the map. */
+import type { Mover } from '@cityscape/presentation';
 import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
 import { formatClock } from './clock-view.js';
 import { minutesLate, type Selection } from './map.js';
@@ -17,8 +18,8 @@ export function describeCity({ measurements }: CityMap): string {
 /** `Bus 2`, or `Train 4`: the lines of a city have numbers that count from 1. */
 const nameOf = ({ lines }: CityMap, line: number): string => `${lines[line]!.kind === 'train' ? 'Train' : 'Bus'} ${line + 1}`;
 
-/** `person` is the answer about the selected person; it is missing if there is nobody with that number. */
-export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen): string {
+/** `person` is the answer about the selected person; it is missing if there is nobody with that number. `hidden` says why their car is not in the picture. */
+export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen, hidden?: Mover['hidden']): string {
   if (selection === undefined) return 'Click on a person, a building, a bus, a train or a car.';
   const building = (f: number): string => `building ${f} (${map.facilities[f]!.type})`;
 
@@ -44,7 +45,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   const inCar = now.cars.find((c) => c.people.includes(selection.citizen));
   const vehicle = now.vehicles.find((v) => v.riders.includes(selection.citizen));
   const name = (l: number): string => nameOf(map, l).toLowerCase();
-  const riding = vehicle !== undefined ? `, in ${name(vehicle.line)}` : line !== undefined ? `, will take ${name(line)}` : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
+  const riding = vehicle !== undefined ? `, in ${name(vehicle.line)}` : line !== undefined ? `, will take ${name(line)}` : inCar === undefined ? '' : hidden === 'behind a full street' ? ', in a car that waits behind a full street' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
   return [
     `Person ${selection.citizen}: ${stage}`,
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,
