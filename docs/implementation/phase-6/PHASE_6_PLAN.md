@@ -457,8 +457,8 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 3 | **The view changes nothing.** The state hash after a day is the same without the view, with it, with a camera that flies around, and after closing and opening the view. From step 6 on, also in each of the four levels of quality, and when the level changes during the day | RA-4, WG-7 |
 | 4 | `presentation` imports no code of the simulation | RA-3 |
 | 5 | For 100 seeds of each character: every building has a house of at least 6 × 6 m; no house, tree or lamp stands on a road; no two houses overlap | WG-6 |
-| 6 | **Everybody is where the simulation says.** For a whole day, at random moments: (a) every person, car, bus and train of the simulation has exactly one state in the view, and it is the same one; (b) whoever walks is at most 1 m from `positionOf`, and whoever waits stands at most 10 m from it; (c) a car, bus or train is at the same point along its street, up to one car length, and in its lane; (d) every car is either drawn or held back, and held back only if its street is full, in the order in which they came, or on its way past a line to its building | MO-3, without the border between two models |
-| 7 | Nobody walks on a road, except on a zebra crossing or straight across to a door. No car passes a red light. **No car and no person are on the same zebra crossing at the same moment.** In the view, no two cars stand or drive inside each other | replaces A4-1, MO-4, CS-7 |
+| 6 | **Everybody is where the simulation says.** For a whole day, at random moments: (a) every person, car, bus and train of the simulation has exactly one state in the view, and it is the same one; (b) whoever walks is at most 1 m from `positionOf`, and whoever waits stands at most 10 m from it; (c) a car, bus or train is at the same point along its street, up to one car length, and in its lane; (d) every car is either drawn or held back, and held back only if its street is full, in the order in which they came, or on its way past a line to its building. *For (c) and (d), a few exceptions are accepted, see below* | MO-3, without the border between two models |
+| 7 | Nobody walks on a road, except on a zebra crossing or straight across to a door. No car passes a red light. **No car and no person are on the same zebra crossing at the same moment.** In the view, no two cars stand or drive inside each other. *A few exceptions are accepted, see below* | replaces A4-1, MO-4, CS-7 |
 | 8 | Between 08:00 and 09:00, and between 17:00 and 18:00, at most 6% of the cars find a line longer than their street, in each city | |
 | 9 | All criteria of Phases 3 to 5 still hold, with the changes of §9.1 and no others. The week runs with six seeds of each character | |
 | 10 | The number of shining windows of a building follows from the people who are awake in it | |
@@ -467,6 +467,15 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
 | 14 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
 | 15 | **Four levels (§5.5).** The menu changes the level at once, the camera stays, the page remembers it, and no level changes by itself. The report has the speed and the memory of each level on the M1 Pro. The owner finds that all four look like the same city | R-6 |
+
+**The exceptions in criteria 6 and 7.** The owner accepted them on 2026-12-26, after step 5 had measured them. The simulation has one line for all lanes of a street, with 7.5 m for each car. In the picture, each lane empties at its own speed, and a bus needs 15 m. So, over a whole day in each city:
+
+- **6 (c):** at most 5% of the cars and buses are further than one car length from their place. *Measured in the large cities: 0.5 to 4.2%, and none in towns.*
+- **6 (d):** a car may also be held back at the door of a building, until there is a gap in its lane.
+- **7, cars inside each other:** the pairs of cars and buses that touch are at most 0.5% of all cars and buses looked at. *Measured: at most 0.3%.*
+- **7, cars and people:** a car that comes out of a building or goes into one may drive through people on the pavement. On a zebra crossing, it stays a rare exception. *Measured in the evening rush hour: 1 to 10 cars or buses in a city in 21 minutes, and at most 12 of 15,500 cars that started while people had green.*
+
+Everybody is still in the picture exactly once, in the right state and in the right order. `life.test.ts` checks both percentages. Real lanes in the simulation would make it exact, but they need a new plan.
 
 ### 9.1 Accepted criteria that change
 
