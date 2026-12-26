@@ -295,7 +295,7 @@ export function createCitizens(): DomainModule {
         if (duty !== undefined) go(c, at, duty, student ? 'study' : 'work');
         else if (outingNow && get(c, 'out') > 0) goOnOuting(c, at);
         else if (now >= bedtime) go(c, at, homeOf(c), 'sleep');
-        else if (wantsSnack(c)) go(c, at, homeOf(c), 'eat');
+        else if (wantsSnack(c) && !isExpected) go(c, at, homeOf(c), 'eat');
         else if (student || !needsGroceries(c) || !goOut(c, 'shop', at)) go(c, at, homeOf(c), 'relax');
       };
 

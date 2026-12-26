@@ -200,11 +200,11 @@ export function createPeople(ctx: RegisterContext) {
     const there = partyOf(c).filter((m) => whereIs(m) === at);
     return there.some(isAdult) ? there : there.filter((m) => stageOf(m) !== 'child');
   };
-  /** When they have to be at home again, to leave for work, school or an outing. Food for the family is worth more than their own snack before it, unless others of the family come along: they do not wait for a shopper. */
+  /** When they have to be at home again, to leave for work, school or an outing. Food for the family is worth more than their own snack before it. */
   const nextLeaving = (c: number, activity: Activity): number => {
     const { now } = ctx.clock;
     const [leave, out] = [get(c, 'leave'), get(c, 'out')];
-    const snack = out > 0 && (activity !== 'shop' || partyOf(c).length > 1) && outingActivity(c) !== 'eat' && out - SNACK > now ? out - SNACK : out;
+    const snack = out > 0 && activity !== 'shop' && outingActivity(c) !== 'eat' && out - SNACK > now ? out - SNACK : out;
     const times = [leave, snack, get(c, 'take'), get(c, 'fetch')];
     // Unless all small children are at school, they have to be back before the other parent leaves. One who is out can come home before that.
     const { parents, children } = familyOf(c);
