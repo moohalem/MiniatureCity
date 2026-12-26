@@ -178,6 +178,7 @@ describe('the bus of a town', () => {
       ],
     });
     const city = createTown(play, {}, setup);
+    city.sim.advanceTo(simTime(trip - 31 * MINUTE));
     const stood: number[] = [];
     follow(city, trip + 30 * MINUTE, [0, 1], (time, { start, x: at, riders, late }, moved) => {
       if (start !== trip || moved || Math.abs(at - x(SECOND_STOP)) > 25 || time < trip + timeTo(world, 0, 2)) return;

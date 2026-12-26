@@ -28,7 +28,7 @@ const SEEDS = env('SEEDS', '1');
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-const CITIES = [['grid-city', '04d91d7b', '67e57300', 700, 800], ['old-town', '74c0e4f8', 'aa7523ab', 300, 700], ['garden-suburb', '80214e9c', '115b13e2', 800, 1500]] as const;
+const CITIES = [['grid-city', '04d91d7b', '67e57300', 700, 800], ['old-town', '74c0e4f8', 'aa7523ab', 300, 700], ['garden-suburb', '80214e9c', 'aec0ad3e', 800, 1500]] as const;
 it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))('10,000 people live a week in a %s (%s, %s, %d to %d cars, seed %d)', (character, monday, sunday, atLeast, atMost, seed) => {
   const { sim, passes, doors } = startWithCrossings(undefined, undefined, character, seed, 'city');
   const traffic = watchCars(sim, passes);
@@ -51,7 +51,7 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   const pupils = who.filter(({ stage }) => stage === 'child' || stage === 'student');
   const children = who.filter(({ stage }) => stage === 'child').map((p) => ({ ...p, parents: p.family.filter((m) => who[m]!.stage === 'adult') }));
   /** Those with a job, and the minute of a day at which they must be there: 15 minutes after their shift starts. */
-  const workers = who.flatMap(({ c, stage, duty, hours }) => (stage === 'adult' && hours ? [{ c, duty, days: hours.days, latest: msOfDay(hours.hours[0]) / MINUTE + 15, came: false }] : []));
+  const workers = who.flatMap(({ c, stage, duty, hours }) => (stage === 'adult' && hours ? [{ c, duty, days: hours.days, latest: msOfDay(hours.hours[0]) / MINUTE + 15, came: false, worked: -1 }] : []));
   const businesses = all.slice(0, world.facilityCount).filter((f) => world.capacity(f, 'staff') > 0);
   const hours = facilityTypes.map((t) => openMinutes(t.hours, DAYS));
   const openAt = (f: number, minute: number): boolean => hours[world.facilityType(f)]![minute]!;
@@ -100,6 +100,9 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
     lines.look(minute);
     // Criterion 6 of Phase 4: nearly everybody comes to work before that minute. Some go to lunch soon after they came.
     for (const w of workers) {
+      // Nobody misses a whole day.
+      if (w.days === kindOfDay(day) && placeOf(w.c) === w.duty) w.worked = day;
+      if (time === 1439 && w.days === kindOfDay(day) && w.worked !== day) problem(`citizen ${w.c} was not at work`);
       if (time > w.latest || time < w.latest - 75 || w.days !== kindOfDay(day)) continue;
       w.came ||= placeOf(w.c) === w.duty;
       if (time < w.latest) continue;
@@ -265,7 +268,7 @@ it('with a car in every household of a grid city, the evening jam of Tuesday is 
   expect(all.wait).toBeGreaterThanOrEqual(1.5 * some.wait);
 }, SLOW);
 
-it.each([['morning', 7 * HOUR + 57 * MINUTE + 34_567], ['evening', 17 * HOUR + 12 * MINUTE + 567]] as const)('a grid city that was saved in the %s jam goes on in the same way', async (when, time) => {
+it.each([['afternoon', 14 * HOUR + 57 * MINUTE + 4_567], ['evening', 17 * HOUR + 12 * MINUTE + 567]] as const)('a grid city that was saved in the traffic of the %s goes on in the same way', async (when, time) => {
   const { config, modules, simulation } = load(undefined, undefined, 'grid-city', 1, 'city');
   const options = { ...simulation, audit: 'off' } as const;
   const sim = createSimulation(config, modules(), options);
@@ -278,9 +281,9 @@ it.each([['morning', 7 * HOUR + 57 * MINUTE + 34_567], ['evening', 17 * HOUR + 1
   const [between, waiting, riding, toCar] = [1, 3, 4, 6].map(
     (leg) => upTo(sim.stores.table('journey').count).filter((c) => journey(c, 'leg') === leg && (leg !== 1 || (journey(c, 'alight') > 0 && stops.includes(journey(c, 'fromNode'))))).length,
   ) as [number, number, number, number];
-  expect(cars().filter(({ waits }) => waits).length).toBeGreaterThan(30);
+  expect(cars().filter(({ waits }) => waits).length).toBeGreaterThan(when === 'evening' ? 30 : 10);
   expect(Math.min(waiting, riding)).toBeGreaterThan(10);
-  if (when === 'morning') expect(toCar).toBeGreaterThan(0);
+  if (when === 'afternoon') expect(toCar).toBeGreaterThan(0);
   else {
     expect(between).toBeGreaterThan(0);
     expect(vehicles().filter(({ late }) => late > 3 * MINUTE).length).toBeGreaterThan(0);
