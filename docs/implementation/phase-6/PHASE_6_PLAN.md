@@ -1,8 +1,8 @@
 # Phase 6 plan: the city in 3D
 
-**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them; step 1 is finished. **Steps 4 to 7 and all other points are not approved.** They are checked against the finished Phase 5 and corrected after two reviews (§12), and the owner decides about them next.
+**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them; step 1 is finished. **Steps 4 to 7 and all other points are not approved.** They are checked against the finished Phase 5, corrected after two reviews (§12), and cleared by the Reviewer. The owner decides about them next.
 
-**The base is the finished Phase 5**, which the owner accepted on 2026-12-26: its code with all four steps, its [plan](../phase-5/PHASE_5_PLAN.md), and its report with the times of the M1 Pro ([PR 81](https://github.com/moohalem/MiniatureCity/pull/81)).
+**The base is the finished Phase 5**, which the owner accepted on 2026-12-26: its code with all four steps, its [plan](../phase-5/PHASE_5_PLAN.md), and its report with the times of the M1 Pro ([PHASE_5_REPORT.md](../PHASE_5_REPORT.md)).
 
 **Goal.** Today, a city is a flat map with dots. After Phase 6, you fly over a living miniature city in 3D: with the look of Version 1, by day, at night and in the rain, with every person, car, bus and train of the
 simulation in it, moving smoothly. Cars stop at red lights, and people walk on pavements and cross on zebra crossings. The simulation still decides everything; the 3D view only shows it.
@@ -201,6 +201,7 @@ type State = Thing & { readonly from: number } & (
 - **`mobility` keeps the states of the last ten minutes of the city in a list**, because its table holds only the present one. At 600×, a tenth of a second is a minute in the city, and more than half of all pieces of drives begin and end within one minute. The list is not saved and is not part of the state, like the
   walking distances that are remembered today.
 - If the page asks for something older than the list, the answer is complete. That happens after a pause of the page in the background (at 600×, ten minutes of the city are one second). After loading, the list is empty, and `mobility` remembers from when on it is complete.
+- **A complete answer says how things are, and not always since when.** The tables do not hold when somebody boarded, or when a waiting car came to its crossing, and that is not saved only for the view. So a state that began earlier may have `now` as its `from`. A car that waits in a line stands at the crossing, together with its next state. The order in the line follows from the moments when the cars pass.
 - **After opening the view, a new city or a loaded run, the page asks with 0** and gets a complete answer. So there is only one way to begin, and it is also the way out of every problem.
 - The view shows the city **0.2 seconds late** (on the clock on your wall), so that it always knows what comes next. After a complete answer, it begins at the `now` of that answer.
 - *Trial: a day has about 40,000 walks. In the busiest hour, cars pass crossings 16,000 to 27,000 times. That is up to about 50 new lines a second at 5×, and about 5,000 at 600×, so 500 in one answer. How long the page needs for that is not proven; step 5 measures it.*
@@ -213,7 +214,7 @@ Clicking somebody gives the number of the citizen, and the person's page of toda
 
 | Domain | Change |
 | --- | --- |
-| `mobility` | §5.1 and §5.2. The table `crossing` gets one time for each street that ends there, instead of one for the whole crossing. A vehicle gets one more event: it passes the crossing, and then opens its doors |
+| `mobility` | §5.1 and §5.2. The table `crossing` gets one time for each street that ends there, instead of one for the whole crossing. A vehicle gets one more event: it passes the crossing, and then opens its doors. The table `journey` also keeps the building where a walk began, because the way on the pavements depends on both doors, and must be the same after loading |
 | `citizens` | People leave work spread over some minutes (§5.1) |
 | Packs | The program of the lights, the lanes, the widths of §4.1, and the minutes of §5.1 |
 
@@ -263,6 +264,8 @@ The simulation has no limit for the cars in a street (S4). So three things are k
 2. **In the view,** the cars of a line stand one behind the other, from the crossing back to the start of the street, in the order in which they came. On a main street, they fill two lanes in turn.
 3. **Held back** are the cars at the end of the line for which the street has no room. They are in the city, but not drawn. As soon as there is room, the first of them appears at the start of the street. A car that comes from a building in this street stays there until then.
 
+**One rare case:** a car whose building is in this street drives past the line in the simulation and parks on time (7 to 103 times a day in a city). The view cannot draw that without one car inside another. So such a car is not drawn from the end of the line until it stands at its building.
+
 Whether a car is drawn or held back follows only from the states of §4.2 and the moment, and it is always one or the other. So no car can be there twice or get lost. If you follow somebody in a car that is held back, the camera waits at the start of the street, and the page says that they wait behind a full street.
 
 *How many are they? Trial, Monday and Tuesday, 6 cities of each character:*
@@ -274,7 +277,7 @@ Whether a car is drawn or held back follows only from the states of §4.2 and th
 | The longest | 2.7 min | 1.1 min | **5.8 min** |
 | Minutes a day with 20 or more | 3 to 7 | 0 | 16 to 24 |
 
-The worst moment is a few minutes after 17:00. **Most of them come over a crossing, so close up you would see a car leave the crossing and fade away, and appear again later.** From above, you see a full street. That is the price of S4, and point 5 of §10 asks about it.
+The Reviewer counted again in 18 cities, from the moment when a car enters the street, and gets nearly the same: up to 67, 18 and 219 cars, and at most 6 minutes. The worst moment is a few minutes after 17:00. **Most of them come over a crossing, so close up you would see a car leave the crossing and fade away, and appear again later.** From above, you see a full street. That is the price of S4, and point 5 of §10 asks about it.
 
 ### 5.2 Pavements and zebra crossings (simulation, step 4)
 
@@ -401,7 +404,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 3 | **The view changes nothing.** The state hash after a day is the same without the view, with it, with a camera that flies around, and after closing and opening the view | RA-4, WG-7 |
 | 4 | `presentation` imports no code of the simulation | RA-3 |
 | 5 | For 100 seeds of each character: every building has a house of at least 6 × 6 m; no house, tree or lamp stands on a road; no two houses overlap | WG-6 |
-| 6 | **Everybody is where the simulation says.** For a whole day, at random moments: (a) every person, car, bus and train of the simulation has exactly one state in the view, and it is the same one; (b) whoever walks is at most 1 m from `positionOf`, and whoever waits stands at most 10 m from it; (c) a car, bus or train is at the same point along its street, up to one car length, and in its lane; (d) every car is either drawn or held back, and held back only if its street is full, in the order in which they came | MO-3, without the border between two models |
+| 6 | **Everybody is where the simulation says.** For a whole day, at random moments: (a) every person, car, bus and train of the simulation has exactly one state in the view, and it is the same one; (b) whoever walks is at most 1 m from `positionOf`, and whoever waits stands at most 10 m from it; (c) a car, bus or train is at the same point along its street, up to one car length, and in its lane; (d) every car is either drawn or held back, and held back only if its street is full, in the order in which they came, or on its way past a line to its building | MO-3, without the border between two models |
 | 7 | Nobody walks on a road, except on a zebra crossing or straight across to a door. No car passes a red light. **No car and no person are on the same zebra crossing at the same moment.** In the view, no two cars stand or drive inside each other | replaces A4-1, MO-4, CS-7 |
 | 8 | Between 08:00 and 09:00, and between 17:00 and 18:00, at most 6% of the cars find a line longer than their street, in each city | |
 | 9 | All criteria of Phases 3 to 5 still hold, with the changes of §9.1 and no others. The week runs with six seeds of each character | |
@@ -426,7 +429,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 
 **How it is tested:**
 
-- **The states of §4.2:** for a day at 1× and at 600×, with random pauses of the page, the sum of all answers is always the same as a complete answer at that moment. The same after loading a run.
+- **The states of §4.2:** for a day at 1× and at 600×, with random pauses of the page, the sum of all answers says the same as a complete answer at that moment: who does what, where and with whom, from then on. The same after loading a run.
 - **The bus, in small worlds with fixed choices**, first on the flat map (step 4) and then in the view (step 5): it comes while cars wait in line; it takes its place in the line and passes the crossing; it drives into its bay and out again; people get on and off, and it is full; **its last stop, while cars still wait in the line**; and the last trip of the day, with people at the stops. In each one: it never jumps back, it is never there twice, and everybody is at the stop, in the bus or on foot.
 - `layout` and `motion` are pure functions and get normal unit tests, for all three characters.
 - **Recorded movements are the test data** for the view before step 5. A small script runs the simulation of today, writes down two minutes at 08:30 in the form of §4.2 for a part of each city, and stores it as a file below 1 MB, clearly named as a recording. The view never invents traffic to test itself.
@@ -447,7 +450,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 4. **Jams and late buses stay, but milder** (§5.1): people leave work spread over 5 minutes, and up to 6% of the cars may find a line that is longer than their street. In the grid city, the morning jam almost disappears, and the one in the evening stays. A bus stops behind the crossing instead of before it, which changes a rule of the Phase 5 plan that you approved (§5.1, rule 4).
    **For this, two criteria of Phase 4 change that you accepted, and one of Phase 5 gets an addition** (§9.1).
    *Alternative:* 15 minutes. The traffic flows, and hardly any bus is late.
-5. **Streets have no limited room** (S4). ADR-040, which you accepted with Phase 4, says that streets need their real room before cars are shown close up. This plan takes that back. What you would see (§5.1.1): for some minutes after 17:00, cars at the end of very long lines are not drawn until there is room. In the garden suburb, that is up to about 220 cars at the worst moment, and one of them for almost 6 minutes; in the grid city up to about 60, and in the old town hardly any. They are not lost: the simulation counts every one, and they drive on in the right order.
+5. **Streets have no limited room** (S4). ADR-040, which you accepted with Phase 4, says that streets need their real room before cars are shown close up. This plan takes that back. What you would see (§5.1.1): for some minutes after 17:00, cars at the end of very long lines are not drawn until there is room. In the garden suburb, that is up to about 220 cars at the worst moment, and one of them for 6 minutes; in the grid city up to almost 70, and in the old town hardly any. They are not lost: the simulation counts every one, and they drive on in the right order.
    *Alternative:* a full street blocks the crossing behind it. Then every car is always visible, but a city can block itself, and needs more rules against that. It is the largest piece of work that this plan leaves out. You can still ask for it after step 5, when you have seen it.
 6. **Rain is only a look** (§5.4), and the people do not notice it.
    *Alternative:* no rain in this phase, until the city has real weather.
