@@ -43,8 +43,8 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   const heading = goal === undefined ? '' : ` to ${goal}`;
   const inCar = now.cars.find((c) => c.people.includes(selection.citizen));
   const vehicle = now.vehicles.find((v) => v.riders.includes(selection.citizen));
-  const name = line === undefined ? '' : nameOf(map, line).toLowerCase();
-  const riding = vehicle !== undefined ? `, in ${name}` : name !== '' ? `, will take ${name}` : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
+  const name = (l: number): string => nameOf(map, l).toLowerCase();
+  const riding = vehicle !== undefined ? `, in ${name(vehicle.line)}` : line !== undefined ? `, will take ${name(line)}` : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
   return [
     `Person ${selection.citizen}: ${stage}`,
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,

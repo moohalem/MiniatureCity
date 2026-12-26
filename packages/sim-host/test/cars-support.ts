@@ -1,10 +1,10 @@
 /** Watches every car of a run, for the tests of Phase 4: where it is, how long it waits, and who passes a crossing when. */
 import { HOUR } from '@cityscape/kernel';
-import type { WorldView } from '@cityscape/world';
+import type { LineKind, WorldView } from '@cityscape/world';
 import type { MobilityPorts } from '@cityscape/mobility';
 import { createSimulation, type Simulation } from '../src/index.js';
 import { loadCore } from './city-support.js';
-import { cells, citizensOf, facilitiesOf, load } from './town-support.js';
+import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load } from './town-support.js';
 
 const { facilityTypes, traffic } = loadCore().sections;
 export const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
@@ -16,6 +16,15 @@ const CAR_COMES = 6003;
 /** `comes` and `leaves` in `mobility`: a bus reaches a crossing, or leaves a stop, which can be at one. */
 const [STARTS, COMES, OPENS, LEAVES] = [6002, 6004, 6005, 6006];
 const BUS_EVENTS = [COMES, LEAVES];
+
+const [transport] = (JSON.parse(CITIES_TEXT) as { sections: { transport: Record<LineKind, { speed: number; dwell: number }>[] } }).sections.transport;
+/** From the start of a trip in a city to one of its stops by the timetable, in ms. */
+export function timeTo(world: WorldView, line: number, stop: number): number {
+  const { speed, dwell } = transport![world.lineKind(line)];
+  let seconds = 0;
+  for (let s = 1; s <= stop; s++) seconds += dwell + Math.ceil(((world.stopDistance(line, s) - world.stopDistance(line, s - 1)) * 3.6) / speed);
+  return seconds * 1000;
+}
 
 /** Hears when a vehicle has opened its doors: the row `vehicle` at the stop number `stop` of its trip. */
 export type Doors = { opened?: (doors: { readonly vehicle: number; readonly line: number; readonly stop: number; readonly late: number; readonly isLast: boolean }) => void };
@@ -34,8 +43,8 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
   const passes = { all: 0, waited: 0, buses: 0, wrong: [] as string[] };
   const last = new Map<number, number>();
   const doors: Doors = {};
-  /** The next stop of each vehicle, by its row. */
-  const nextStop = new Map<number, number>();
+  /** The trip of each vehicle by its row, with its next stop. The row is empty when the trip is over. */
+  const trips = new Map<number, { line: number; start: number; stop: number }>();
   /** After an event of a vehicle: did it open its doors? It has not if it only passed a crossing, or came too early. */
   const lookAtDoors = (kind: number, target: number): void => {
     if (doors.opened === undefined || ![STARTS, COMES, OPENS].includes(kind)) return;
@@ -44,12 +53,14 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
     const live: number[] = [];
     vehicles.forEachLive((row) => live.push(row));
     const row = kind === STARTS ? live.find((r) => vehicle(r, 'line') === target && vehicle(r, 'start') === sim.now)! : target;
-    if (kind === STARTS) nextStop.set(row, 0);
+    if (kind === STARTS) trips.set(row, { line: target, start: sim.now, stop: 0 });
     const isLast = !live.includes(row);
     if (!isLast && !(vehicle(row, 'arrives') === 0 && vehicle(row, 'leaves') > sim.now)) return;
-    const stop = nextStop.get(row)!;
-    nextStop.set(row, stop + 1);
-    doors.opened({ vehicle: row, line: vehicle(row, 'line'), stop, late: vehicle(row, 'late'), isLast });
+    const { line, start, stop } = trips.get(row)!;
+    trips.set(row, { line, start, stop: stop + 1 });
+    const late = sim.now - start - timeTo(sim.world!, line, stop);
+    if (!isLast && late !== vehicle(row, 'late')) throw new Error(`the bus or train of line ${line} is ${late} ms late at stop ${stop}, and says ${vehicle(row, 'late')}`);
+    doors.opened({ vehicle: row, line, stop, late, isLast });
   };
   const watched = modules().map((m): typeof m =>
     m.name !== 'mobility'
