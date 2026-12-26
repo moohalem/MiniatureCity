@@ -39,7 +39,7 @@ flowchart LR
 | 3 | Citizens and facilities complete: commitments, children and escort, all capabilities, holidays and calendar | 2 | L |
 | 4 | Cars and rush hour: household cars, crossings that let one car through at a time, jams, by events only (ADR-040) | 3 | L |
 | 5 | Public transport: three bus lines and a train, changes, late and full buses, jobs in the whole city (ADR-041) | 4 | L |
-| 6 | Presentation parity: V2-level visuals on V3 contracts (6a static city can start once Phase 2 places buildings), and the close-up model of traffic | 2, 4 | XL |
+| 6 | The city in 3D: the look of Version 1 on V3 contracts (ADR-042, steps 1 to 3 approved), and traffic with lights and lanes (not approved yet) | 2, 4 | XL |
 | 7 | City events, hazards, impositions, emergency services, gatherings, disrupted buses | 5 | L |
 | 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5 | M |
 | 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 8 | L |
@@ -177,6 +177,10 @@ Not here any more: A5-2 (a broken bus) is in Phase 7, and tickets are in Phase 8
 until a phase needs them.
 
 ### Phase 6 — Presentation parity (6a: static city may start after step 2.4)
+
+**The plan is [PHASE_6_PLAN.md](../implementation/phase-6/PHASE_6_PLAN.md).** The owner has approved its steps 1 to 3 (ADR-042): the city stands in 3D, the look
+of Version 1, and the speed check. They replace 6a below. The rest of the plan proposes simpler ways for most of the scope and
+acceptance below, and waits for the owner's second yes.
 
 **Scope.** 6a: static scene builder (networks, terrain once it exists, recipes ported from V2,
 props, chunking), camera controller, day/night lighting, sky. 6: frames + interpolation, visual

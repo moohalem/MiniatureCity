@@ -74,6 +74,12 @@
       "path": "packages/testkit/test"
     },
     {
+      "path": "packages/presentation"
+    },
+    {
+      "path": "packages/presentation/test"
+    },
+    {
       "path": "apps/headless"
     },
     {

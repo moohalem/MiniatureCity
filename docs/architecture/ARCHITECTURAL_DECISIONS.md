@@ -48,6 +48,7 @@ a new ADR that references it.
 | 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
 | 040 | Traffic by events only: simple crossings, and one car with one driver for a household | Accepted (2026-12-25) |
 | 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25) |
+| 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26) for steps 1 to 3 of Phase 6. The other points are open |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -554,3 +555,25 @@ RAPTOR and real-time adjustments. Changes to these points come back to the owner
 sharply about 16 times in a garden suburb; a few taxis, for about 15 rides a day.
 
 **Consequences.** The train is mostly empty in a city of this size. RAPTOR can come back when a city has many more lines.
+
+## ADR-042 The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots
+
+**Status.** Accepted by the owner on 2026-12-26 for steps 1 to 3 of Phase 6 (#78), before Phase 5 is accepted. It has only the points 1, 7, 8
+and 10 of §10 of the plan. All other points, and steps 4 to 7, wait for a second yes after Phase 5. Changes to these points come back to the owner.
+
+**Context.** The documents name Version 2 as the look to match (RA-1), and limit the number of draw calls. The owner prefers the
+rendering of Version 1. On the M1 Pro, a test page with that look showed about 60 pictures a second, with too many late ones in 7 of 18 scenes.
+
+**Decision.** The details are in [PHASE_6_PLAN.md](../implementation/phase-6/PHASE_6_PLAN.md) §1.1, §2, §7 and §10.
+1. **Version 1 is the look to match,** and Version 2 lends its methods where they are faster. The parts of Version 1 that are used
+   (shaders, textures, models) come into this repository as normal code. The file of Version 1 does not.
+2. **Smooth before sharp** (point 7). 95% of the pictures come at most 20 ms after the one before, at a sharpness of at least 1.25 pixels for each point.
+   The time counts, and not the number of draw calls, and it is measured in the real city. This replaces the limit of 400 draw calls and the test scene of RA-2.
+3. **Empty lots become gardens, courtyards and car parks** (point 8). They are decoration, and nobody goes there.
+4. **A second builder** builds steps 1 to 3 beside Phase 5 (point 10).
+
+**Alternatives.** Version 2 as it was, plainer and already proven in Three.js; always as sharp as the screen, with late pictures; more people
+in the same area, which would be another city.
+
+**Consequences.** `packages/presentation` draws the city from the answer to `city.map`, and gets no code of the simulation. The world does not change:
+each house of the view is the best rectangle that fits into its lot, and not the outline on the flat map.

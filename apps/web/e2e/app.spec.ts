@@ -17,6 +17,8 @@ async function open(page: Page, search = '', state = 'running'): Promise<string[
   if (!existsSync(join(app, 'index.html'))) throw new Error('apps/web/dist/app is missing: run `pnpm build` first');
   const problems: string[] = [];
   page.on('console', (m) => {
+    // A note about the speed of the software that draws in place of a graphics chip. It comes with every picture that a test takes.
+    if (m.text().includes('GPU stall due to ReadPixels')) return;
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
@@ -61,6 +63,7 @@ test('the simulation runs in the worker, not on the page thread', () => {
 test('A0-5: clock, speeds 1×/5×/600× with achieved speed within ±10%, pause and resume', async ({ page }) => {
   test.setTimeout(60_000);
   const problems = await open(page);
+  await page.locator('#show-map').click();
   await expect(page.locator('#requested')).toHaveText('600×');
 
   for (const speed of [1, 5, 600] as const) {
@@ -95,6 +98,7 @@ test('A0-5: clock, speeds 1×/5×/600× with achieved speed within ±10%, pause 
 
 test('the map shows the district, and the inspector a person and a building', async ({ page }) => {
   const problems = await open(page);
+  await page.locator('#show-map').click();
   await page.locator('#pause').click();
   await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
   const map = page.locator('#map');
@@ -149,6 +153,8 @@ test('the form opens a generated city, and the address keeps the choice', async 
   // The run starts at midnight.
   await page.locator('#person').fill('999');
   await expect(page.locator('#inspector')).toContainText(/^Person 999: \w+\nNow: sleeping at home/);
+  await page.locator('#show-map').click();
+  await expect.poll(() => page.locator('#map').evaluate((c) => (c as HTMLCanvasElement).width)).toBeGreaterThan(300);
   // Streets fill the whole width of the map: something is drawn close to both sides.
   const drawn = await page.locator('#map').evaluate((c) => {
     const { width, height } = c as HTMLCanvasElement;
@@ -170,4 +176,81 @@ test('an address with a wrong choice shows why there is no city, and the form is
     await expect(page.locator('#status')).toContainText(why);
     await expect(page.getByRole('button', { name: 'Open' })).toBeEnabled();
   }
+});
+
+/** How many colours the 3D view shows, counted on a picture of it. */
+async function coloursIn3d(page: Page): Promise<number> {
+  const png = (await page.locator('#scene').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const ctx = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!;
+    ctx.drawImage(picture, 0, 0);
+    return new Set(new Uint32Array(ctx.getImageData(0, 0, picture.width, picture.height).data.buffer)).size;
+  }, png);
+}
+
+for (const search of ['', ...['grid-city', 'old-town', 'garden-suburb'].flatMap((character) => ['town', 'city'].map((size) => `?character=${character}&size=${size}`))]) {
+  test(`the city is there in 3D: ${search || 'the district'}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const problems = await open(page, search);
+    await page.locator('#pause').click();
+    await expect.poll(() => coloursIn3d(page), { timeout: 30_000 }).toBeGreaterThan(20);
+    await expect(page.locator('#no-3d')).toHaveText('');
+    expect(problems).toEqual([]);
+  });
+}
+
+test('in 3D, a click selects a building, and "Whole city" always leads back', async ({ page }) => {
+  test.setTimeout(60_000);
+  const problems = await open(page, '?character=old-town');
+  await page.locator('#pause').click();
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
+  const scene = page.locator('#scene');
+  const picture = async (): Promise<string> => (await scene.screenshot()).toString('base64');
+  /** The picture when the camera has stopped. */
+  const still = async (): Promise<string> => {
+    let [before, now] = ['', await picture()];
+    while (before !== now) [before, now] = [now, await picture()];
+    return now;
+  };
+  await expect.poll(() => coloursIn3d(page)).toBeGreaterThan(20);
+  const start = await still();
+
+  const { width, height } = (await scene.boundingBox())!;
+  const inspector = page.locator('#inspector');
+  for (let k = 0; k < 40 && !(await inspector.textContent())!.startsWith('Building'); k++) {
+    await scene.click({ position: { x: width * (0.3 + 0.01 * k), y: height / 2 } });
+    await page.waitForTimeout(50);
+  }
+  await expect(inspector).toContainText(/^Building \d+: /);
+  // The building is marked, until a click on the land around the city.
+  await expect.poll(picture).not.toBe(start);
+  await scene.click({ position: { x: 5, y: height / 2 } });
+  await expect(inspector).toHaveText('Click on a person, a building, a bus, a train or a car.');
+
+  // As far away as a hand can bring it.
+  await scene.hover();
+  for (const [x, y] of [[0, -400], [90, 0], [0, 900], [0, -3000]] as const) await page.mouse.wheel(x, y);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 4 });
+  await page.mouse.up();
+  for (const button of ['turn-left', 'look-flat', 'look-flat', 'nearer', 'look-down', 'turn-right', 'further']) await page.locator(`#${button}`).click();
+  expect(await still()).not.toBe(start);
+  await page.locator('#whole-city').click();
+  // The mouse is no longer on the picture.
+  await expect.poll(still, { timeout: 20_000 }).toBe(start);
+  expect(problems).toEqual([]);
+});
+
+test('without WebGL, the page says so and shows the flat map', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
+      return kind.startsWith('webgl') ? null : (original as (...args: unknown[]) => unknown).call(this, kind, ...more);
+    } as typeof original;
+  });
+  await open(page);
+  await expect(page.locator('#no-3d')).toContainText('This browser cannot show the city in 3D');
+  await expect(page.locator('#show-3d')).toBeDisabled();
+  await expect(page.locator('#map')).toBeVisible();
 });
