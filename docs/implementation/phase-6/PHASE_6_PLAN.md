@@ -1,6 +1,6 @@
 # Phase 6 plan: the city in 3D
 
-**Status:** draft. Nothing of it is built. It goes to the owner and ChatGPT when Phase 5 is finished and the plan is checked against it, or earlier for steps 1 to 3 only (§10, point 10). Merging it and building from it wait for the owner's approval.
+**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them beside Phase 5. **Steps 4 to 7 and all other points are not approved.** They are checked against the finished Phase 5, and then the owner and ChatGPT decide about them.
 
 **Written against** the code of Phase 4 with step 1 of Phase 5, and the [plan of Phase 5](../phase-5/PHASE_5_PLAN.md).
 
