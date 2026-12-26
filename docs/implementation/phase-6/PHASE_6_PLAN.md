@@ -40,7 +40,7 @@ This plan uses four words for how sure something is: **decided** (by the owner, 
 | 3 The speed check | The same city, smooth on the M1 Pro, also with recorded traffic in it. The numbers of a run are on the page |
 | 4 Streets with rules | On the flat map: lanes, traffic lights, and people on pavements and zebra crossings |
 | 5 Life in the city | Everybody and everything that moves, in 3D. Windows shine where people are awake. You click somebody and the camera follows |
-| 6 Rain and lens | Rain, people with umbrellas, and others who run or stand under a roof. Wet streets with reflections, glow, and the blur that makes a city look like a model |
+| 6 Rain and lens | Rain, people with umbrellas, and others who run or stand under a roof. Wet streets with reflections, glow, and the blur that makes a city look like a model. A menu with four levels of quality |
 | 7 The whole | A week in each city, all checks of the phase, and the report |
 
 ### 1.1 The look: which version leads?
@@ -111,7 +111,7 @@ These are files in one package, not layers with interfaces of their own. There i
 | S3 | Ten times a second, a list with the place of everybody near the camera, in shared memory, with matching from one list to the next (ADR-004) | **Each change is sent once: a movement as a line of points with times, and also who waits, rides or has gone in (§4.2).** The view knows where somebody is at any moment until the end | Less to send, smooth at every speed, and no invented places between two lists |
 | S4 | Streets have limited room, and a full street blocks the crossing behind it | **Not built.** With lights, two lanes on main streets and people who do not all leave work in the same second, most lines fit into their streets (*trial*, §5.1). The view holds back the cars that find no room (§5.1.1) | A city cannot block itself, so no rules are needed that solve this |
 | S5 | A second network for people on foot, with pavements and crossings (ADR-038) | **The way is found as now, along the middle of the streets, and then laid on the pavements** (§5.2) | About half as many points to remember, and the search does not change |
-| S6 | Four levels of quality, from Low to Ultra | **One look, and the sharpness adapts by itself.** A switch turns the effects of step 6 off | One machine is the target |
+| S6 | Four levels of quality with six kinds of settings each, and other limits for each level | **Four levels as one small table** (§5.5). The limits of §7 count for one of them, High | One machine is the target today, and a stronger one gets a better picture later |
 | S7 | A package for the user interface, photo mode, camera flights, WebGPU, model files, hills | **None of them** (§3) | Nothing in this phase needs them |
 
 ## 3. Scope
@@ -327,6 +327,31 @@ A roof has room for everybody who stands there, and nobody gets wet, tired or il
 *Trial on the code of Phase 5, with the times only and not the places, and the longest wait for everybody without an umbrella: rain from 07:50 to 08:50, from 17:03 to 18:05 and from 22:00 to 23:00, on a Monday and a Tuesday, in 6 cities of each character.* 640 to 1,640 people are on foot when the rain starts in the morning, and 280 to 750 of them look for a roof. In the evening, it is 1,130 to 1,570 and about 200 to 280.
 *No small child was late or alone. 0.2 to 0.4% of the workers were more than 15 minutes late, as many as without rain. The buses were as punctual as before, up to one or two of 100. At 22:00, nobody was on foot. So the Reviewer forced the case of the last bus, with lines that end at 17:30: 42 people came too late, all of them decided again, and all checks held. It gets a test with fixed choices.*
 
+### 5.5 Four levels of quality (view, step 6)
+
+A menu on the page has Low, Medium, High and Ultra. They are one table in `presentation`, and nothing else in the program asks which level is on.
+
+| | Low | Medium | **High** | Ultra |
+| --- | --- | --- | --- | --- |
+| Sharpness: drawn pixels for each point | 1 | 1.5 to 1.25 | **2 to 1.25** | as the screen, 2 on the Mac |
+| Shadow picture | 1024 | 2048 | **4096** | 4096 |
+| Trees and small things keep their details up to | half as far | three quarters as far | **as far as in step 3** | twice as far |
+| Reflections in wet streets | none, only shine | none, only shine | **the mirror, at half the size** | the mirror, at full size |
+| Glow | no | yes | **yes** | yes |
+| Blur at the edges | no | no | **yes** | yes |
+
+The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is probably a little below 2.
+
+1. **High is the look of this plan, with everything on.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
+2. **The level never changes by itself,** and the page remembers it on this computer. In Medium and High, only the sharpness goes down and up again within the range of the table, as point 7 of §10 says. The page shows the sharpness of the moment. In Low and Ultra it is fixed.
+3. **Ultra may be slower than 60 pictures a second** on the M1 Pro, and may need more than 500 MB. The page then shows how many pictures come, and does not change anything. Both numbers are reported. It is meant for stronger computers.
+4. All levels have the same textures, colours, light, people and traffic. So Low is simpler, and still the same city.
+5. **The levels cannot change the city.** They are only in `presentation`, which cannot do that (§2).
+6. The page can change the level at any time, and the camera stays where it is.
+
+**Not in this phase:** the ray effects of Version 1, a program that finds out which computer it is, and own settings for each effect. A later effect is one more row in the table.
+**Still open:** the darker corners of Version 1 (step 3 measures them as a trial). If the owner wants them, they are one more row: in Ultra, and also in High if the limits still hold.
+
 ## 6. Dependencies
 
 | From | What this plan needs | There? |
@@ -346,7 +371,7 @@ A roof has room for everybody who stands there, and nobody gets wet, tired or il
 
 ### 7.1 The numbers
 
-On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with everything on that the step has.
+On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with everything on that the step has. From step 6 on, that is the level High (§5.5).
 
 | | Limit | What is known |
 | --- | --- | --- |
@@ -401,7 +426,10 @@ Each scene runs for 20 seconds, and one of them for ten minutes. The page writes
 - **the work of the page** (processor) alone, and the time until the graphics chip is done, which is measured by reading back one pixel. Only the second one shows how much room is left, because Safari usually shows at most 60 a second;
 - draw calls, triangles, memory, sharpness, and how long the city took to build.
 
-**If a scene is too slow**, the most expensive part that step 3 finds is made cheaper first. The means are: a smaller shadow picture, or one that is not drawn again for every picture; simpler models and trees nearer to the camera; smaller reflections; a sharpness down to 1.25; no blur at first.
+**From step 6 on, High is measured in all scenes.** The other three levels run in the three hardest scenes only, and their numbers are reported: the whole grid city, a street in the garden suburb, and 1,000 people in one place in the grid city, all three on a rainy night. So the owner's run gets about three minutes longer, and not four times as long.
+
+**If a scene is too slow**, the most expensive part that step 3 finds is made cheaper first. The means are: a smaller shadow picture, or one that is not drawn again for every picture; simpler models and trees nearer to the camera; smaller reflections; a sharpness down to 1.25; until step 6 is finished, no blur.
+With these means, sizes and distances in the level High (§5.5) may shrink, and the report names each one. **To leave an effect out of High is the owner's decision.**
 If it is still too slow, work stops and the owner decides between fewer effects and 30 pictures a second.
 
 ## 8. Risks
@@ -425,7 +453,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | --- | --- | --- |
 | 1 | **The owner likes it.** Pictures of each city by day, at sunset, at night and in the rain, from above, from the middle and from the street, next to Version 1 | RA-1, with Version 1 in place of Version 2, and without heavy rain, fog and events |
 | 2 | The limits of §7.1, in all scenes of §7.2 and in all three cities, on the M1 Pro in Safari | RA-2, RA-5 and RA-7, with the scenes of §7.2 |
-| 3 | **The view changes nothing.** The state hash after a day is the same without the view, with it, with a camera that flies around, and after closing and opening the view | RA-4, WG-7 |
+| 3 | **The view changes nothing.** The state hash after a day is the same without the view, with it, with a camera that flies around, and after closing and opening the view. From step 6 on, also in each of the four levels of quality, and when the level changes during the day | RA-4, WG-7 |
 | 4 | `presentation` imports no code of the simulation | RA-3 |
 | 5 | For 100 seeds of each character: every building has a house of at least 6 × 6 m; no house, tree or lamp stands on a road; no two houses overlap | WG-6 |
 | 6 | **Everybody is where the simulation says.** For a whole day, at random moments: (a) every person, car, bus and train of the simulation has exactly one state in the view, and it is the same one; (b) whoever walks is at most 1 m from `positionOf`, and whoever waits stands at most 10 m from it; (c) a car, bus or train is at the same point along its street, up to one car length, and in its lane; (d) every car is either drawn or held back, and held back only if its street is full, in the order in which they came, or on its way past a line to its building | MO-3, without the border between two models |
@@ -437,6 +465,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light. A save from before step 4 is refused with the message of §4.3 | |
 | 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
 | 14 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
+| 15 | **Four levels (§5.5).** The menu changes the level at once, the camera stays, the page remembers it, and no level changes by itself. The report has the speed and the memory of each level on the M1 Pro. The owner finds that all four look like the same city | R-6 |
 
 ### 9.1 Accepted criteria that change
 
@@ -464,7 +493,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 
 ## 10. What the owner decides
 
-**The owner decided all points on 2026-12-26, as this plan proposes them.** Point 6 was different at first, and has its new form here.
+**The owner decided all points on 2026-12-26, as this plan proposes them.** Point 6 was different at first, and has its new form here. Point 12 came last.
 
 1. **Version 1 is the look to match**, and Version 2 lends faster methods (§1.1). The documents say Version 2. **For this, parts of Version 1's code become public:** its shaders, textures and models would be in this repository, as normal code. Until now, the file of Version 1 was kept out of it on purpose.
    *Alternative:* Version 2 as it was. It is already proven in Three.js, and plainer.
@@ -491,8 +520,10 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
     *Alternative:* one builder, and everything after Phase 5. It is calmer and costs less, and you see the city in 3D later.
 11. **Two builders for a little longer** (§11): the first builder starts step 4 now, while Builder 3D finishes steps 2 and 3. Step 4 needs nothing from the 3D view, and it is not lost if the speed check fails. From step 5 on, one builder is enough.
     *Alternative:* one after the other: step 4 begins only when step 3 has passed on your Mac. It is calmer, and takes longer.
+12. **Four levels of quality** (§5.5), decided later on the same day. Point 7 stays: in Medium and High, the picture gets softer before it gets slower.
+    *Alternatives:* two levels, or one look with a switch for the effects, as this plan had it first.
 
-These points become ADR-042. It holds the points 1, 7, 8 and 10 now, and step 4 adds the others. Changes to them, to §3, or to the limits of §7 come back to the owner.
+These points become ADR-042. It holds all of them. Changes to them, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
@@ -505,7 +536,7 @@ Each step is one pull request, except step 6, which has two. All of them go from
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
 | **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up on the M1 Pro, before and after (§7.1). Then criteria 7, 8, 9 and 12. A criterion that fails goes to the owner, and its number is not changed. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
 | **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, the tests of the states and of the bus (§9), and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
-| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon | Criterion 14, and the time when the rain starts (§8). Then criterion 2 again, with everything on. The owner chooses how strong the blur is |
+| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon, and the levels of §5.5 | Criteria 14 and 15, and the time when the rain starts (§8). Then criterion 2 again, in High. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation and the flat map. Step 5 needs both.

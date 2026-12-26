@@ -581,6 +581,8 @@ rendering of Version 1. On the M1 Pro, a test page with that look showed about 6
 9. **People react to the rain, within limits** (point 6, §5.4, built in step 6): umbrellas, hurrying, and a roof on their own way for at most
    5 minutes. They can come a few minutes early or late, or miss a bus. Timetables, traffic, ways and plans do not change.
 10. **Saves from before step 4 no longer load** (point 9, §4.3). The program refuses them with a message.
+11. **Four levels of quality** (point 12, §5.5, built in step 6): Low, Medium, High and Ultra, as one table of settings in `presentation`. The limits
+    of the plan count for High on the M1 Pro. The level never changes by itself, and it cannot change the city.
 
 **Alternatives.** Version 2 as it was, plainer and already proven in Three.js; always as sharp as the screen, with late pictures; more people
 in the same area, which would be another city; cars that move in small steps near the camera, which is several times the work and depends on where the

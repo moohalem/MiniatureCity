@@ -215,6 +215,8 @@ Ported from V2 Phases 7A–7D with these changes:
 
 ## 10. Quality presets and budgets (reference: M1 Pro, 1600×1000 CSS px, DPR 2)
 
+**Replaced by §5.5 (the four levels) and §7.1 (the limits) of the [Phase 6 plan](../implementation/phase-6/PHASE_6_PLAN.md), ADR-042.** The table below is the older idea.
+
 | Preset | Render scale | Shadows | Reflections | Post | Lights | Target |
 | --- | --- | --- | --- | --- | --- | --- |
 | Low | 0.6 | 1×2048 | — | — | 16 | 60 fps p95 |
