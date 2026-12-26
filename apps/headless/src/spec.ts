@@ -66,7 +66,7 @@ export const DEFAULT_SEED = 42;
 export const SPEC_HELP = `Run options:
   --seed <u32>            seed (default ${DEFAULT_SEED})
   --city                  run the city (packs/core/pack.json) instead of the toy; not together with
-                          --agents, --no-micro, --synthetic-rows or --log
+                          --agents, --no-micro or --synthetic-rows
   --character <id> --size <id>
                           with --city: a generated city of packs/cities/pack.json, such as
                           --character old-town --size town
@@ -90,7 +90,9 @@ export function intOption(raw: string | undefined, name: string, dflt: number, m
 
 type SpecValues = { [K in keyof typeof SPEC_OPTIONS]?: (typeof SPEC_OPTIONS)[K]['type'] extends 'boolean' ? boolean : string };
 
-const TOY_ONLY = ['agents', 'no-micro', 'synthetic-rows', 'log'] as const;
+const TOY_ONLY = ['agents', 'no-micro', 'synthetic-rows'] as const;
+/** What a visitor can do in the city. */
+const CITY_COMMANDS = ['setFacilityOpen', 'setRain'];
 
 export function parseSpec(v: SpecValues, cwd: string): RunSpec {
   const toyOnly = v.city === true ? TOY_ONLY.find((name) => v[name] !== undefined) : undefined;
@@ -161,7 +163,7 @@ export function readCommandLog(spec: RunSpec): CommandLog | undefined {
   } catch (e) {
     throw new UsageError(`cannot read --log ${spec.logFile}: ${(e as Error).message}`);
   }
-  const log = commandLogFromNdjson(text, TOY_COMMANDS.names);
+  const log = commandLogFromNdjson(text, spec.city ? CITY_COMMANDS : TOY_COMMANDS.names);
   if (!log.ok) throw new UsageError(`--log ${spec.logFile} line ${log.error.line}: ${log.error.message}`);
   return log.value;
 }

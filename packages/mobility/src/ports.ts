@@ -45,6 +45,9 @@ export type MobilityPorts = {
     waiting(): readonly (readonly number[])[];
     /** The crossings with traffic lights, and for each of their streets the two ends of the zebra crossing, in metres, and to which direction it belongs. It never changes during a run. */
     crossings(): readonly { readonly streets: readonly { readonly zebra: readonly [Position, Position]; readonly direction: 0 | 1 }[] }[];
+    isRaining(): boolean;
+    /** Half of the people have an umbrella, and those who come along are under that of the one who leads. Whoever has none hurries. */
+    isUnderUmbrella(traveller: number): boolean;
     /** Who has green now at each of them. */
     lights(): readonly Light[];
   };
@@ -73,7 +76,7 @@ export type MobilityMessages = {
    */
   journeyArrived: { readonly traveller: number; readonly facility: number };
   /**
-   * The bus or train was full, and the traveller on the way to `facility` still waits at the stop. They keep their
+   * The bus or train was full, or none comes any more today because the rain made them late. The traveller on the way to `facility` still waits at the stop. They keep their
    * place in the queue, or set off again with `start`. After the last one of the day, they must set off.
    */
   boardingDenied: { readonly traveller: number; readonly facility: number };

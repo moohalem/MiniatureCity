@@ -9,11 +9,17 @@ export interface Place extends Point {
   readonly arm?: number;
 }
 
-/** From `now` on, the points of the way with their times in ms: x, y, time, and again. Between two of them, people walk in a straight line. Two times at one place: they wait there. */
-export type Pavement = (nodes: readonly number[], from: Place, to: Place, now: number) => number[];
+/** From `now` on, the points of the way with their times in ms: x, y, time, and again. Between two of them, people walk in a straight line. Two times at one place: they wait there. The zebra crossings on it are added to `zebras`. */
+export type Pavement = (nodes: readonly number[], from: Place, to: Place, now: number, zebras?: Zebra[]) => number[];
+
+/** A zebra crossing on a way, from the point with this number to the next one, at the crossing `node`. */
+export interface Zebra {
+  readonly point: number;
+  readonly node: number;
+}
 
 /** Metres for each ms. */
-const SPEED = WALKING_SPEED / 1000;
+export const SPEED = WALKING_SPEED / 1000;
 /** Whoever needs the other side goes over a crossing with lights for it, unless that takes this many zebra crossings more. Then they go straight across at a door, not at a stop. */
 const STRAIGHT_ACROSS = 9;
 /** For a side that nobody can change to there. */
@@ -40,7 +46,7 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
     return (world.nodeX(b) - ax) * (place.y - ay) - (world.nodeY(b) - ay) * (place.x - ax) > 0 ? LEFT : RIGHT;
   };
 
-  return (nodes, from, to, now) => {
+  return (nodes, from, to, now, zebras) => {
     const points = [from.x, from.y, now];
     let [x, y, time] = [from.x, from.y, now];
     const go = (point: Point): void => {
@@ -129,6 +135,7 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
           time = starts;
           points.push(x, y, time);
         }
+        zebras?.push({ point: points.length / 3 - 1, node: node[i]! });
         go(counterclockwise ? arm.left : arm.right);
         [corner, crossed] = [next, over];
       }
@@ -143,6 +150,17 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
 /** Where people go in: the middle of the side of each building that faces the street. */
 export const doorsOf = (world: WorldView): Place[] =>
   Array.from({ length: world.facilityCount }, (_, f) => ({ x: (world.footprintX(f, 0) + world.footprintX(f, 1)) / 2, y: (world.footprintY(f, 0) + world.footprintY(f, 1)) / 2 }));
+
+/** The point of the pavement in front of each door, from which people go to it. */
+export const inFrontOfDoors = (world: WorldView, doors: readonly Place[], junctions: readonly Junction[]): Point[] =>
+  doors.map((door, f) => {
+    const node = world.entrance(f, 0);
+    const [here, { arms }] = [{ x: world.nodeX(node), y: world.nodeY(node) }, junctions[node]!];
+    const [arm] = arms;
+    if (arm === undefined) return door;
+    const isLeft = arm.x * (door.y - here.y) - arm.y * (door.x - here.x) > 0;
+    return pointBeside(here, arm, 0, isLeft ? arm.aside : -arm.aside);
+  });
 
 /** Where people wait at a stop: behind the crossing, on the right of the street on which the bus goes on. Under a train, it is one of the streets. */
 export function stopBeside(world: WorldView, { arms }: Junction, line: number, stop: number): Place {

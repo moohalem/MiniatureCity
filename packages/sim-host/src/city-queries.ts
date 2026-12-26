@@ -42,10 +42,11 @@ export type CityNow = {
   readonly now: number;
   /** Is today a holiday? */
   readonly holiday: boolean;
+  readonly raining: boolean;
   /** `inside` is the number of people, `awake` how many of them do not sleep, `waiting` how many stand in the queue in front of it, and `cars` how many cars stand there. */
   readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly awake: number; readonly waiting: number; readonly cars: number }[];
-  /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only. */
-  readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true }[];
+  /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only, and `umbrella` for those under one in the rain. */
+  readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true; readonly umbrella?: true }[];
   /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
   readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
   /** How many people wait at each stop of each line, in the order of the map. */
@@ -135,6 +136,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     }
     return {
       now: sim.now,
+      raining: mobility.isRaining(),
       holiday: sim.clock.isHoliday(sim.clock.day),
       facilities: places.map((f) => ({
         open: facilities.isOpen(f),
@@ -145,7 +147,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       })),
       travellers: upTo(count()).flatMap((citizen) => {
         const position = inside[citizen] ?? mobility.positionOf(citizen);
-        return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}) }];
+        return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}), ...(mobility.isUnderUmbrella(citizen) ? { umbrella: true as const } : {}) }];
       }),
       vehicles,
       waiting: mobility.waiting(),

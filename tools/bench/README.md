@@ -56,6 +56,7 @@ town has at most 1 warm-up and 3 samples, and the others run once. The smoke sui
 | `g2-city-<character>` | Creating the run (`world` is its part for streets and buildings), a game week with the average `day`, saving and loading after it | `create` ≤ 10 s, `day` ≤ 10 s, `save` ≤ 1 s, `load` ≤ 2 s |
 | | Every wake-up of a citizen in the week, as in `g1s-decision`, with the planning at 03:00 apart | `wakeUpP95` ≤ 0.04 ms, `planP95` ≤ 0.05 ms |
 | | `memory`: the heap and all array buffers after the week, once the garbage is collected. `perPerson`: one person in all tables | ≤ 250 MB, ≤ 0.8 KB |
+| | `rainStarts`: the moment on the next morning at 07:50 when the rain starts and everybody on foot without an umbrella gets new times (PHASE_6_PLAN §8) | ≤ 50 ms |
 | `g2-day-50000` | Creating an old town with 50,000 people, and one game day. It takes minutes | reported (gate G8 has the limit) |
 
 Gates are evaluated in every G0 result file and are **decisive only on the reference machine**

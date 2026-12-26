@@ -13,7 +13,9 @@ function distance(p: MapPoint, a: MapPoint, b: MapPoint): number | undefined {
   return part < 0 || part > 1 ? undefined : Math.hypot(a.x + part * dx - p.x, a.y + part * dy - p.y);
 }
 
-it.each(['grid-city', 'old-town', 'garden-suburb'])('nobody walks on a road in the %s, except at green or to a door, also after a save while people wait at the lights', async (character) => {
+/** Steps of 13 s from 07:30 on. The rain starts and stops twice, also while people are on zebra crossings: a shower of a minute, and a longer one. */
+const RAIN = new Map([[40, true], [45, false], [92, true], [200, false]]);
+it.each(['grid-city', 'old-town', 'garden-suburb'])('nobody walks on a road in the %s, except at green or to a door, also in the rain, and after a save while people wait at the lights and under roofs', async (character) => {
   const { config, modules, simulation, queries } = load(undefined, undefined, character, 1, 'city');
   const options = { ...simulation, audit: 'off' } as const;
   const sim = createSimulation(config, modules(), options);
@@ -48,8 +50,10 @@ it.each(['grid-city', 'old-town', 'garden-suburb'])('nobody walks on a road in t
   const wrong: string[] = [];
   const seen = { walkers: 0, onZebra: 0, toDoor: 0 };
   let saved: Uint8Array | undefined;
-  for (let time = 7.5 * HOUR; time < 8.5 * HOUR; time += 13_000) {
+  for (let time = 7.5 * HOUR, step = 0; time < 8.5 * HOUR; time += 13_000, step += 1) {
     sim.advanceTo(simTime(time));
+    const raining = RAIN.get(step);
+    if (raining !== undefined) sim.submit({ k: 'setRain', raining });
     const { lights } = queries['city.now'](sim, {}) as CityNow;
     const [leg, origin, facility, alight] = ['leg', 'origin', 'facility', 'alight'].map((column) => cells(sim, 'journey', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];
     for (let who = 0; who < sim.stores.table('journey').count; who++) {
@@ -81,9 +85,19 @@ it.each(['grid-city', 'old-town', 'garden-suburb'])('nobody walks on a road in t
   const places = (run: typeof sim): unknown => Array.from({ length: 10_000 }, (_, who) => run.readPorts<MobilityPorts['read']>('mobility').positionOf(who));
   rest.advanceTo(simTime(rest.now + 20_000));
   const again = createSimulation(config, modules(), options);
-  again.advanceTo(rest.now);
+  /** Goes on until `time`, with the rain from now on. */
+  const goOn = (run: typeof sim, until: number): void => {
+    for (const [step, raining] of RAIN) {
+      const at = 7.5 * HOUR + step * 13_000;
+      if (at < run.now || at >= until) continue;
+      run.advanceTo(simTime(at));
+      run.submit({ k: 'setRain', raining });
+    }
+    run.advanceTo(simTime(until));
+  };
+  goOn(again, rest.now);
   expect(places(rest)).toEqual(places(again));
-  for (const run of [rest, again]) run.advanceTo(simTime(8.5 * HOUR));
+  for (const run of [rest, again]) goOn(run, 8.5 * HOUR);
   expect(rest.stateHash()).toEqual(again.stateHash());
 }, SLOW);
 

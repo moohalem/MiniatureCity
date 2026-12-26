@@ -139,7 +139,7 @@ const ONCE = { warmup: 0, iterations: 1 };
 /** `size` and `days` are smaller in the tests. */
 export const generatedCityBench = (character: Character, size = 'city', days = 7): Bench<null> => ({
   name: `g2-city-${character}`,
-  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, and how long it takes to ask for a drive and for the best way by bus and train`,
+  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, how long it takes to ask for a drive and for the best way by bus and train, and the moment when the rain starts on the next morning`,
   atMost: ONCE,
   fresh: true,
   setup: () => null,
@@ -193,6 +193,10 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
       t.record(`${label}P50`, quantile(times, 0.5));
       t.record(`${label}P95`, quantile(times, 0.95));
     }
+    // The next morning, when many are on their way.
+    loaded.value.advanceTo(simTime(days * DAY + 7 * HOUR + 50 * MINUTE));
+    loaded.value.submit({ k: 'setRain', raining: true });
+    t.time('rainStarts', () => loaded.value.advanceTo(simTime(loaded.value.now + 1)));
     return { facts: { ...facts(sim), wakeUps: count, kbPerPerson: perPerson(sim) }, info: { bytes: bytes.length }, memory };
   },
   derive: (_m, f) => ({ perPerson: { value: f['kbPerPerson'] as number, unit: 'KB', better: 'lower' } }),

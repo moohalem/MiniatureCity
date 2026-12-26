@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { parseRunRecord, type Checkpoint } from '@cityscape/sim-host';
-import { browserRecordText, cliRunArgs, detailDifferences, districtHashes, generatedHashes, paramsFromEnv, type CityParams, type DistrictHashes, type HarnessParams } from '../src/index.js';
+import { browserRecordText, cliRunArgs, rainLog, detailDifferences, districtHashes, generatedHashes, paramsFromEnv, type CityParams, type DistrictHashes, type HarnessParams } from '../src/index.js';
 
 /**
  * T8.2 / SD-2 / P0-9: the toy simulation run in a headless Chromium Web Worker (through the same
@@ -60,6 +60,11 @@ async function compare(page: Page, info: TestInfo, p: HarnessParams | CityParams
   // Node side: the headless CLI writes its run record.
   const nodeFile = info.outputPath('node.ndjson');
   const runArgs = cliRunArgs(p);
+  if ('city' in p && p.rain) {
+    const log = info.outputPath('rain.ndjson');
+    writeFileSync(log, rainLog(p.rain));
+    runArgs.push('--log', log);
+  }
   const n = node([cli, 'run', ...runArgs, '--record', nodeFile]);
   if (n.status !== 0) throw new Error(`cityscape run failed (exit ${n.status}):\n${n.stderr}`);
   const nodeRecord = parseRunRecord(readFileSync(nodeFile, 'utf8'));
@@ -139,9 +144,9 @@ test('Chromium worker and Node have the same day in a town with cars, minute by 
   expect(c.errors).toEqual([]);
 });
 
-test('Chromium worker and Node have the same morning in a city with several bus lines and a train, minute by minute', async ({ page }, info) => {
+test('Chromium worker and Node have the same morning in a city with several bus lines, a train and rain, minute by minute', async ({ page }, info) => {
   test.setTimeout(120_000);
-  const c = await compare(page, info, { city: true, generated: { character: 'grid-city', size: 'city' }, seed: 1, minutes: 9 * 60 });
+  const c = await compare(page, info, { city: true, generated: { character: 'grid-city', size: 'city' }, seed: 1, minutes: 9 * 60, rain: [7 * 60 + 50, 8 * 60 + 50] });
   if (c.status !== 0) throw new Error(c.report);
   expect(c.minutes).toBe(9 * 60);
   expect(c.errors).toEqual([]);

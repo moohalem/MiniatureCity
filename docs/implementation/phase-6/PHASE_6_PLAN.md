@@ -219,7 +219,7 @@ Clicking somebody gives the number of the citizen, and the person's page of toda
 | Domain | Change |
 | --- | --- |
 | `mobility` | §5.1 and §5.2. The table `crossing` gets one time for each street that ends there, instead of one for the whole crossing. A vehicle gets one more event: it passes the crossing, and then opens its doors. The table `journey` also keeps the building where a walk began, because the way on the pavements depends on both doors, and must be the same after loading |
-| `mobility`, in step 6 | §5.4. The command for rain, one saved value for whether it rains, and in `journey` for each walk: how much of the way is done, how fast it goes on, and until when somebody stands under a roof |
+| `mobility`, in step 6 | §5.4. The command `setRain`, one saved value for whether it rains (the table `weather`), and in `journey` for each walk: how much of the way is done, and how it goes on. Until when somebody stands under a roof follows from these, so it is not saved |
 | `citizens` | People leave work spread over some minutes (§5.1) |
 | Packs | The program of the lights, the lanes, the widths of §4.1, and the minutes of §5.1 |
 

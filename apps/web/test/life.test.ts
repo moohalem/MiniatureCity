@@ -34,8 +34,11 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     const alone = open(character).sim;
     const next = dice(7);
     const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, touching: 0 };
+    let raining = false;
     for (let begin = 5 * HOUR; begin < 24 * HOUR; begin += 10 * 60 * SECOND + Math.floor(next() * 10 * 60 * SECOND)) {
-      sim.advanceTo(simTime(begin));
+      for (const run of [sim, alone]) run.advanceTo(simTime(begin));
+      // Every now and then, the rain starts or stops while the view looks.
+      if (next() < 0.3) for (const run of ((raining = !raining), [sim, alone])) run.submit({ k: 'setRain', raining });
       // A quarter of a minute, as at 1×.
       for (const end = begin + 15 * SECOND; sim.now < end; ) {
         sim.advanceTo(simTime(sim.now + 100));
