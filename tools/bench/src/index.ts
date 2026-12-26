@@ -6,6 +6,6 @@ export { gcExposed, NondeterministicBench, runBench, type Bench, type BenchResul
 export { commitInfo, comparableKey, MACHINE_ID_PATTERN, machineInfo, powerSource, type CommitInfo, type MachineInfo, type PowerSource } from './machine.js';
 export { parseBenchFile, RESULT_FORMAT, RESULT_KIND, resultFileName, type BenchFile } from './result.js';
 export { median, quantile, summarize, type Stats } from './stats.js';
-export { cityBenches, generatedCityBench, generatedCityBenches, townBenches } from './suites/city.js';
+export { cityBenches, generatedCityBench, generatedCityBenches, loadLarge, townBenches } from './suites/city.js';
 export { createChainDomain, createWideDomain, WIDE_ROW, wideRawBytes } from './suites/fixtures.js';
 export { advanceEquivalenceBench, advanceSparseBench, G0_SIZES, hashBench, rngBench, schedBench, SMOKE_SIZES, snapshotBench, suite, SUITE_NAMES, toyBench, type G0Sizes, type SuiteName } from './suites/g0.js';
