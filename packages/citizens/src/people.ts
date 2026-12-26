@@ -10,7 +10,7 @@ import type { MobilityPorts } from '@cityscape/mobility/ports';
 import type { CapacityRole } from '@cityscape/world';
 import { z } from 'zod';
 import { choiceSchema, portionsSchema } from './choice.js';
-import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, msOfDay, needsSchema, type Activity, type DayPlan, type DayTemplates } from './day.js';
+import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, msOfDay, needsSchema, rushHourSchema, type Activity, type DayPlan, type DayTemplates } from './day.js';
 import { householdsSchema, LIFE_STAGES, settingsSchema, type LifeStage } from './households.js';
 import { levelAfter, percent } from './hunger.js';
 import { leisureSchema } from './leisure.js';
@@ -81,6 +81,8 @@ export function createPeople(ctx: RegisterContext) {
   const portions = portionsSchema.parse(sections?.['portions']);
   const weights = choiceSchema.parse(sections?.['choice']);
   const templates = dayTemplatesSchema.parse(sections?.['dayTemplates']);
+  // Without streets, there are no lines of cars.
+  const rushHour = world.streetCount === 0 ? { leave: 0, school: 0 } : rushHourSchema.parse(ctx.packs.get('cities')?.sections['rushHour']);
   const { mustSave } = drivingSchema.parse(sections?.['traffic']);
   const households = ctx.createTable(HOUSEHOLD);
   const citizens = ctx.createTable(CITIZEN);
@@ -234,7 +236,7 @@ export function createPeople(ctx: RegisterContext) {
   };
 
   return {
-    world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates,
+    world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates, rushHour,
     households, citizens, outings, facilities, economy, mobility,
     get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, leaderOf, familyOf,
     schoolOf, whereIs, isNeeded, dutyOf, dutyToday, today, dutyEnds, dutyNow,

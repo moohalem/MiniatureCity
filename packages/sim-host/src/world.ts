@@ -3,7 +3,7 @@
  * city if the config names one. The host builds it before any domain registers, for fresh runs and
  * restores alike; nothing else can supply one.
  */
-import { activitiesSchema, choiceSchema, dayTemplatesSchema, householdsSchema, leisureSchema, needsSchema, portionsSchema } from '@cityscape/citizens';
+import { activitiesSchema, choiceSchema, dayTemplatesSchema, householdsSchema, leisureSchema, needsSchema, portionsSchema, rushHourSchema } from '@cityscape/citizens';
 import { CORE_PACK_ID, type SimConfig } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { economySchema } from '@cityscape/economy';
@@ -51,12 +51,13 @@ export const corePackSchema: PackSchema<{
 const CITIES_PACK_ID = 'cities';
 
 /** Load the `cities` pack with this schema. Only a run of a generated city has this pack. */
-export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema; readonly buildings: typeof buildingsSchema; readonly transport: typeof transportSchema; readonly streets: typeof streetsSchema }> = definePackSchema({
+export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema; readonly buildings: typeof buildingsSchema; readonly transport: typeof transportSchema; readonly streets: typeof streetsSchema; readonly rushHour: typeof rushHourSchema }> = definePackSchema({
   characters: charactersSchema,
   sizes: sizesSchema,
   buildings: buildingsSchema,
   transport: transportSchema,
   streets: streetsSchema,
+  rushHour: rushHourSchema,
 });
 
 type Packs = readonly LoadedPack<SectionSchemas>[];

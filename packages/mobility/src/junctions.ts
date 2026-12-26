@@ -2,6 +2,7 @@
  * The nodes of the streets as people and cars meet there (PHASE_6_PLAN.md §5.1 and §5.2): the streets that come together, the corners of the
  * pavements between them, the zebra crossings, and the program of the lights.
  */
+import { KernelError } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
 import type { Point } from './route.js';
@@ -36,12 +37,26 @@ export interface Arm {
   readonly y: number;
   /** From the middle of the street to the middle of its pavements, in metres. */
   readonly aside: number;
+  /** From the middle of the street to the edge of the road, in metres. */
+  readonly kerb: number;
   /** How far from the node the zebra crossing is, and its two ends in the middle of the pavements. */
   readonly zebra: number;
+  /** How far from the node the first car waits. */
+  readonly stopLine: number;
+  /** How far from the node people wait for a bus that goes on here, and where it stands. */
+  readonly bay: number;
+  /** How far the next node is. */
+  readonly length: number;
   readonly left: Point;
   readonly right: Point;
   /** Which of the two directions it belongs to: cars on all arms with the same number have green together. */
   readonly phase: 0 | 1;
+}
+
+/** The place of the arm to the next node `to`. */
+export function armTo({ arms }: Pick<Junction, 'arms'>, to: number): number {
+  for (let i = 0; i < arms.length; i++) if (arms[i]!.to === to) return i;
+  throw new KernelError('range', `no street to node ${to}`);
 }
 
 export interface Junction {
@@ -53,19 +68,22 @@ export interface Junction {
   readonly hasLights: boolean;
 }
 
-const beside = (node: Point, arm: Pick<Arm, 'x' | 'y'>, along: number, toTheLeft: number): Point => ({ x: node.x + arm.x * along - arm.y * toTheLeft, y: node.y + arm.y * along + arm.x * toTheLeft });
-export const pointBeside = beside;
+/** How far behind the zebra crossing the middle of a bus is that stands at a stop, in metres. */
+const BAY = 10;
+
+/** The point that is `along` metres from the node on the arm, and `toTheLeft` of the middle of the street. */
+export const pointBeside = (node: Point, arm: Pick<Arm, 'x' | 'y'>, along: number, toTheLeft: number): Point => ({ x: node.x + arm.x * along - arm.y * toTheLeft, y: node.y + arm.y * along + arm.x * toTheLeft });
 
 export function createJunctions(world: WorldView, { road, pavement }: StreetsData): Junction[] {
-  const at = Array.from({ length: world.nodeCount }, (): Omit<Arm, 'zebra' | 'left' | 'right' | 'phase'>[] => []);
+  const at = Array.from({ length: world.nodeCount }, (): Omit<Arm, 'zebra' | 'stopLine' | 'bay' | 'left' | 'right' | 'phase'>[] => []);
   const where = (node: number): Point => ({ x: world.nodeX(node), y: world.nodeY(node) });
   for (let street = 0; street < world.streetCount; street++) {
     const main = world.isMainStreet(street);
-    const aside = (road[main ? 'mainStreet' : 'otherStreets'] + pavement) / 2;
+    const kerb = road[main ? 'mainStreet' : 'otherStreets'] / 2;
     const add = (node: number, to: number): void => {
       const [dx, dy] = [world.nodeX(to) - world.nodeX(node), world.nodeY(to) - world.nodeY(node)];
       const length = Math.sqrt(dx * dx + dy * dy);
-      at[node]!.push({ to, street, main, x: dx / length, y: dy / length, aside });
+      at[node]!.push({ to, street, main, x: dx / length, y: dy / length, aside: kerb + pavement / 2, kerb, length });
     };
     for (let i = 1; i < world.streetNodeCount(street); i++) {
       const [a, b] = [world.streetNode(street, i - 1), world.streetNode(street, i)];
@@ -82,7 +100,7 @@ export function createJunctions(world: WorldView, { road, pavement }: StreetsDat
     const corners = arms.map((arm, i) => {
       const next = arms[(i + 1) % arms.length]!;
       const sine = arm.x * next.y - arm.y * next.x;
-      if (Math.abs(sine) < 0.3) return beside(here, arm, 0, arm.aside);
+      if (Math.abs(sine) < 0.3) return pointBeside(here, arm, 0, arm.aside);
       return { x: here.x + (arm.x * next.aside + next.x * arm.aside) / sine, y: here.y + (arm.y * next.aside + next.y * arm.aside) / sine };
     });
     // The two arms that are most nearly opposite have green together. A third one has it alone.
@@ -98,7 +116,7 @@ export function createJunctions(world: WorldView, { road, pavement }: StreetsDat
         const along = (corner: Point): number => (corner.x - here.x) * arm.x + (corner.y - here.y) * arm.y;
         // Behind both corners, so that it goes straight across.
         const zebra = hasLights ? Math.max(0, along(corners[i]!), along(corners[(i + arms.length - 1) % arms.length]!)) : 0;
-        return { ...arm, zebra, left: beside(here, arm, zebra, arm.aside), right: beside(here, arm, zebra, -arm.aside), phase: i === first || i === second ? (0 as const) : (1 as const) };
+        return { ...arm, zebra, stopLine: hasLights ? zebra + pavement / 2 : 0, bay: Math.min(arm.length, zebra + BAY), left: pointBeside(here, arm, zebra, arm.aside), right: pointBeside(here, arm, zebra, -arm.aside), phase: i === first || i === second ? (0 as const) : (1 as const) };
       }),
     };
   });

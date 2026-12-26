@@ -1,6 +1,7 @@
 /** The way of somebody on foot in a world with streets: on the pavements, and over the zebra crossings when the lights allow it (PHASE_6_PLAN.md §5.2). */
 import type { WorldView } from '@cityscape/world';
-import { pointBeside, type Arm, type Junction, type Lights } from './junctions.js';
+import { armTo, pointBeside, type Arm, type Junction, type Lights } from './junctions.js';
+import { nodeAfter } from './lines.js';
 import { WALKING_SPEED, type Point } from './route.js';
 
 /** Where a walk begins or ends. A stop is beside the street to `arm`, on the right of somebody who walks away from the crossing; a door is on one side of its street. */
@@ -25,10 +26,6 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
   const cameFrom: [number[], number[]] = [[], []];
   const sides: number[] = [];
 
-  const armTo = ({ arms }: Junction, to: number): number => {
-    for (let i = 0; i < arms.length; i++) if (arms[i]!.to === to) return i;
-    return 0;
-  };
   /** The place of the corner where somebody walks who comes on this arm, on the left or the right as they see it. */
   const cornerIn = (count: number, arm: number, side: number): number => (side === LEFT ? (arm === 0 ? count : arm) - 1 : arm);
   /** The same for somebody who goes away on the arm. */
@@ -134,4 +131,24 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
     go(to);
     return points;
   };
+}
+
+/** Where people go in: the middle of the side of each building that faces the street. */
+export const doorsOf = (world: WorldView): Place[] =>
+  Array.from({ length: world.facilityCount }, (_, f) => ({ x: (world.footprintX(f, 0) + world.footprintX(f, 1)) / 2, y: (world.footprintY(f, 0) + world.footprintY(f, 1)) / 2 }));
+
+/** Where people wait at a stop: behind the crossing, on the right of the street on which the bus goes on. Under a train, it is one of the streets. */
+export function stopBeside(world: WorldView, { arms }: Junction, line: number, stop: number): Place {
+  const arm = arms[world.lineKind(line) === 'bus' ? armTo({ arms }, nodeAfter(world, line, world.stopAt(line, stop))) : 0]!;
+  const node = world.stopNode(line, stop);
+  return { ...pointBeside({ x: world.nodeX(node), y: world.nodeY(node) }, arm, arm.bay, -arm.aside), arm: arm.to };
+}
+
+/** Where somebody is at `time` who walks along these points. */
+export function atTime(points: readonly number[], time: number): Point {
+  let i = 3;
+  while (i < points.length - 3 && points[i + 2]! < time) i += 3;
+  const [ax, ay, from, bx, by, to] = points.slice(i - 3, i + 3) as [number, number, number, number, number, number];
+  const part = to === from ? 1 : Math.max(0, Math.min(1, (time - from) / (to - from)));
+  return { x: ax + (bx - ax) * part, y: ay + (by - ay) * part };
 }

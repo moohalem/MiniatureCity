@@ -56,7 +56,7 @@ export function createCitizens(): DomainModule {
       scheduler = ctx.scheduler;
       people = createPeople(ctx);
       const {
-        world, URGENT, activities, names, portions, weights, templates, households, citizens, facilities, economy, mobility, get, activityOf, isComing, goalOf, homeOf,
+        world, URGENT, activities, names, portions, weights, templates, rushHour, households, citizens, facilities, economy, mobility, get, activityOf, isComing, goalOf, homeOf,
         portionsOf, hungerNow, randomOf, stageOf, leaderOf, familyOf, schoolOf, isNeeded, dutyOf, today, dutyEnds, dutyNow, isWorthIt, travelTime, placesNear, outing,
         outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
       } = people;
@@ -69,7 +69,7 @@ export function createCitizens(): DomainModule {
         const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, take: Infinity, fetch: Infinity, leave: Infinity, out: Infinity, snack: Infinity, bedtime: Infinity, hungry: Infinity };
         if (isOuting(c, facilities.read.placeOf(c), activity, since)) times.activityEnd = outing(c, 'end');
         else if (activity === 'eat' || activity === 'shop') times.activityEnd = since + activities[activity].minutes * MINUTE;
-        if (activity === 'work' || activity === 'study') times.activityEnd = isChild ? today(templates.study[1]) : dutyEnds(c);
+        if (activity === 'work' || activity === 'study') times.activityEnd = (isChild ? today(templates.study[1]) : dutyEnds(c)) + Math.floor(randomOf(c, DRAWS.leave) * rushHour.leave * MINUTE);
         // At work, only the time to fetch the children can come: they take them before.
         if (activity === 'relax' || activity === 'work') for (const reason of ['take', 'fetch'] as const) if (get(c, reason) > since) times[reason] = get(c, reason);
         if (activity === 'queue') times.activityEnd = since + PATIENCE;

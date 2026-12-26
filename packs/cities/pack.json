@@ -44,6 +44,7 @@
       "gap": 2,
       "lights": {"cycle": 50, "clear": 3, "walk": 15},
       "expected": {"walk": 1.5, "drive": 2, "bus": 15, "early": 60}
-    }
+    },
+    "rushHour": {"leave": 5, "school": 10}
   }
 }

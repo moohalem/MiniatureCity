@@ -9,7 +9,7 @@ import type { People } from './people.js';
 /** Returns what plans the day of one citizen. */
 export function createPlan({ clock }: Pick<RegisterContext, 'clock'>, people: People): (citizen: number) => void {
   const {
-    names, leisure, weights, templates, citizens, outings, economy, mobility, get, homeOf, randomOf, stageOf, isAdult, leaderOf, familyOf, schoolOf, dutyToday, today,
+    names, leisure, weights, templates, rushHour, citizens, outings, economy, mobility, get, homeOf, randomOf, stageOf, isAdult, leaderOf, familyOf, schoolOf, dutyToday, today,
     travelTime, placesNear, outing, dropOuting, friendsOf,
   } = people;
 
@@ -86,7 +86,7 @@ export function createPlan({ clock }: Pick<RegisterContext, 'clock'>, people: Pe
     const [startOf, endOf] = [(p: number) => dutyToday(p)?.hours[0] ?? '24:00', (p: number) => dutyToday(p)?.hours.toReversed().join() ?? ''];
     const taker = parents.reduce((a, b) => (startOf(b) > startOf(a) ? b : a));
     const fetcher = parents.reduce((a, b) => (endOf(b) < endOf(a) ? b : a));
-    const leaves = today(templates.study[0]) - travelTime(taker, home, school) - Math.floor(randomOf(taker, DRAWS.escort) * (60 * templates.early + 1)) * 1000;
+    const leaves = today(templates.study[0]) - travelTime(taker, home, school) - rushHour.school * MINUTE - Math.floor(randomOf(taker, DRAWS.escort) * (60 * templates.early + 1)) * 1000;
     if (c === taker) {
       take[c] = leaves;
       // Work comes after school, even if it starts too soon for that.
