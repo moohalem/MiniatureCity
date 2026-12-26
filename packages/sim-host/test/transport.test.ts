@@ -4,7 +4,7 @@ import type { MobilityPorts } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { timeTo } from './cars-support.js';
-import { clock, createTown, grid, restoreTown, type City } from './city-support.js';
+import { clock, CORE_TEXT, createTown, grid, restoreTown, type City } from './city-support.js';
 
 const SLOW = 120_000;
 const SECOND = 1000;
@@ -59,40 +59,39 @@ it('one journey with everything: on foot, by bus, by train and on foot, right to
     return at;
   };
 
-  // From a house in the east by the bus of the main street, on its way back, to the station in the centre, and by train to the north.
-  const [BUS, TRAIN] = [0, 3];
+  // From a house in the east by bus to the station in the centre, and by train to the north.
   const [from, to] = [1276, 695];
-  const [start, end] = [world.entrance(from, 0), world.entrance(to, 0)];
-  const [on, off, station, north] = [world.stopNode(BUS, 6), world.stopNode(BUS, 7), world.stopNode(TRAIN, 3), world.stopNode(TRAIN, 4)];
-
-  const atStop = NOON + walk(world, start, on);
-  const leaves = next(atStop, BUS, 6);
-  const getsOff = leaves + timeTo(world, BUS, 7) - timeTo(world, BUS, 6);
-  const atStation = getsOff + walk(world, off, station);
-  const trainLeaves = next(atStation, TRAIN, 3);
-  const inNorth = trainLeaves + timeTo(world, TRAIN, 4) - timeTo(world, TRAIN, 3);
-  const arrives = inNorth + walk(world, north, end);
-
   let ride = 0;
   const play: Play = (f, _, m) => ({
     steps: [[NOON - 1, () => f.request.requestEntry(0, from, 'sleep')], [NOON, () => ((ride = m.read.options(0, to).ride!), m.request.start(0, to, 'ride'))]],
   });
   const city = createTown(play, {}, setup);
   const { sim, mobility } = city;
-  const parts: [begins: number, leg: number, vehicle?: number][] = [[NOON, WALK], [atStop, WAIT], [leaves, RIDE, BUS], [getsOff, WALK], [atStation, WAIT], [trainLeaves, RIDE, TRAIN], [inNorth, WALK], [arrives, ARRIVED]];
-  const takes = [BUS, BUS, BUS, TRAIN, TRAIN, TRAIN, undefined, undefined];
-  for (const [i, [begins, leg, line]] of parts.entries()) {
-    sim.advanceTo(simTime(begins - 1));
-    if (i > 0) expect([i, legOf(city, 0)]).toEqual([i, parts[i - 1]![1]]);
-    sim.advanceTo(simTime(begins));
-    expect([i, legOf(city, 0), mobility.read.lineOf(0)]).toEqual([i, leg, takes[i]]);
+  sim.advanceTo(simTime(NOON));
+  /** Every part of the journey, with the moment in which it began, by the clock of the events, and how far the traveller was from their last place. */
+  const parts: { leg: number; begins: number; line: number | undefined; board: number }[] = [];
+  let at = mobility.read.positionOf(0)!;
+  for (let time = NOON; parts.at(-1)?.leg !== ARRIVED; time += SECOND) {
+    sim.advanceTo(simTime(time));
+    const [leg, line, is] = [legOf(city, 0), mobility.read.lineOf(0), mobility.read.positionOf(0)!];
+    // The train drives 60 km/h. From the stop to the seat, it is some metres more.
+    expect(Math.hypot(is.x - at.x, is.y - at.y)).toBeLessThan(60 / 3.6 + 15);
+    at = is;
+    if (leg !== parts.at(-1)?.leg) parts.push({ leg, begins: time, line, board: cell(city, 'journey', 'board', 0) });
     const aboard = mobility.read.vehicles().filter((v) => v.riders.includes(0));
-    expect(aboard.map((v) => [v.line, v.late])).toEqual(line === undefined ? [] : [[line, 0]]);
-    if (line !== undefined) expect(mobility.read.positionOf(0)).toEqual({ x: aboard[0]!.x, y: aboard[0]!.y });
+    expect(aboard.map((v) => v.line)).toEqual(leg === RIDE ? [line] : []);
+    for (const { x, y } of aboard) expect({ x, y }).toEqual(is);
   }
-  expect(NOON + ride).toBe(arrives);
+  expect(parts.map(({ leg, line }) => [leg, line === undefined ? undefined : world.lineKind(line)])).toEqual([[WALK, 'bus'], [WAIT, 'bus'], [RIDE, 'bus'], [WALK, 'train'], [WAIT, 'train'], [RIDE, 'train'], [WALK, undefined], [ARRIVED, undefined]]);
+  // They take the first one after they come to the stop. The train is on time, and red lights hold up the bus a little.
+  const [busCame, trainCame] = [[1, 2], [4, 5]].map(([waits, rides]) => parts[rides!]!.begins - next(parts[waits!]!.begins - 1, parts[rides!]!.line!, parts[rides!]!.board)) as [number, number];
+  expect(trainCame).toBe(0);
+  expect(busCame).toBeGreaterThanOrEqual(0);
+  expect(busCame).toBeLessThan(3 * MINUTE);
+  // They planned with an average wait at each light.
+  expect(Math.abs(parts.at(-1)!.begins - NOON - ride)).toBeLessThan(3 * MINUTE);
   // On the bus, at the station, and on the train.
-  await survives(play, [2, 4, 5].map((i) => parts[i]![0] + SECOND), arrives, setup);
+  await survives(play, [2, 4, 5].map((i) => parts[i]!.begins + SECOND), parts.at(-1)!.begins, setup);
 }, SLOW);
 
 /**
@@ -103,88 +102,177 @@ describe('the bus of a town', () => {
   const [HOUSE, FAR] = [58, 56];
   const setup = grid('town');
   const { world } = createTown(() => [], {}, setup).sim as { world: WorldView };
-  /** On the main street, with 50 km/h, from one node to another in the same street. */
-  const drive = (...nodes: number[]): number =>
-    Math.ceil((nodes.slice(1).reduce((sum, node, i) => sum + Math.hypot(world.nodeX(node) - world.nodeX(nodes[i]!), world.nodeY(node) - world.nodeY(nodes[i]!)), 0) * 3600) / 50);
-  /** The time at the second stop by the timetable, after the start of the trip. */
-  const second = (20 + Math.ceil((world.stopDistance(0, 1) * 3.6) / 25)) * SECOND;
-  /** Without cars, the bus is there after this time. */
-  const early = 20 * SECOND + drive(32, 33) + drive(33, 34) + drive(34, 35);
-  /** Somebody at a home whose door is near the second stop, and the walk from there. */
-  const near = Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => world.capacity(f, 'resident') > 0 && walk(world, world.entrance(f, 0), 35) < 3 * MINUTE)[0]!;
-  const toStop = walk(world, world.entrance(near, 0), 35);
+  const [FIRST, SECOND_STOP, TURN] = [0, 1, 2].map((s) => world.stopNode(0, s)) as [number, number, number];
+  /** With room for one person in a bus. */
+  const FOR_ONE = grid('town', CORE_TEXT.replace(/("bus": \{[^}]*"capacity": )\d+/, '$11'));
+  const x = (node: number): number => world.nodeX(node);
+  const facilities = Array.from({ length: world.facilityCount }, (_, f) => f);
+  /** Somebody at a home whose door is near the second stop. */
+  const near = facilities.filter((f) => world.capacity(f, 'resident') > 0 && walk(world, world.entrance(f, 0), SECOND_STOP) < 3 * MINUTE)[0]!;
   const enter = (f: Facilities, place: number, ...people: number[]): void => people.forEach((who) => f.request.requestEntry(who, place, 'sleep'));
-  const bus = (city: City): ReturnType<MobilityPorts['read']['vehicles']>[number] => city.mobility.read.vehicles()[0]!;
+  /** Before `CARS` people drive from HOUSE at `time`. */
+  const CARS = 100;
+  const homes = facilities.filter((f) => world.capacity(f, 'resident') > 5 && f !== HOUSE && f !== near);
+  const jam = (f: Facilities, m: MobilityPorts, time: number, to: number): [number, () => void][] => [
+    [time - 40 * MINUTE, () => {
+      for (let who = 0; who < CARS; who++) {
+        enter(f, who < 16 ? HOUSE : homes[Math.floor(who / 16)]!, who);
+        m.request.giveCar(who, HOUSE);
+        if (who >= 16) m.request.start(who, HOUSE, 'walk');
+      }
+    }],
+    [time, () => {
+      for (let who = 0; who < CARS; who++) m.request.start(who, to, 'drive');
+    }],
+  ];
+  const linesOfCars = (city: City, street: number, crossing: number): number =>
+    city.mobility.read.cars().filter((car) => car.waits && Math.abs(car.x - x(crossing)) < Math.abs(x(street) - x(crossing)) && Math.sign(car.x - x(crossing)) === Math.sign(x(street) - x(crossing))).length;
+
+  /**
+   * Goes on second by second and looks at each bus and at these people. A bus is there once, drives on without a jump, and turns only at the ends of the line.
+   * Everybody is on foot, at a stop, at a door or in the bus, and at one place with it. `look` sees each trip with where it stands and whether it moved.
+   */
+  const follow = (city: City, until: number, people: readonly number[], look: (time: number, bus: ReturnType<MobilityPorts['read']['vehicles']>[number], moved: boolean) => void = () => undefined): void => {
+    const { vehicles, positionOf } = city.mobility.read;
+    const last = new Map<number, { x: number; y: number; way: number }>();
+    const places = new Map<number, { x: number; y: number }>();
+    for (let time: number = city.sim.now; time <= until; time += SECOND) {
+      city.sim.advanceTo(simTime(time));
+      const buses = vehicles();
+      expect(new Set(buses.map(({ start }) => start)).size).toBe(buses.length);
+      for (const bus of buses) {
+        const before = last.get(bus.start);
+        const way = before === undefined ? 0 : bus.x - before.x;
+        if (before !== undefined) {
+          expect(Math.hypot(way, bus.y - before.y), `the bus of ${bus.start} at ${time}`).toBeLessThan(50 / 3.6 + 5);
+          if (way * before.way < -1e-9) expect(Math.min(...[FIRST, TURN].map((node) => Math.abs(bus.x - x(node)))), `the bus of ${bus.start} turns at ${time}`).toBeLessThan(20);
+        }
+        last.set(bus.start, { x: bus.x, y: bus.y, way: Math.abs(way) > 1e-9 ? way : (before?.way ?? 0) });
+        look(time, bus, Math.abs(way) > 1e-9);
+      }
+      for (const who of people) {
+        const [aboard, at] = [buses.filter(({ riders }) => riders.includes(who)), positionOf(who)];
+        expect(aboard.length).toBe(at !== undefined && legOf(city, who) === RIDE ? 1 : 0);
+        for (const bus of aboard) expect(at).toEqual({ x: bus.x, y: bus.y });
+        const before = places.get(who);
+        if (before && at) expect(Math.hypot(at.x - before.x, at.y - before.y), `${who} at ${time}`).toBeLessThan(50 / 3.6 + 10);
+        if (at) places.set(who, at);
+        else places.delete(who);
+      }
+    }
+  };
 
   it('is the one of this description', () => {
-    expect([world.lineCount, ...[0, 1, 2].map((s) => world.stopNode(0, s))]).toEqual([1, 32, 35, 39]);
-    expect([HOUSE, FAR].map((f) => Math.round(world.nodeX(world.entrance(f, 0))))).toEqual([51, 676]);
-    expect(early).toBeLessThan(second);
+    expect([world.lineCount, FIRST, SECOND_STOP, TURN]).toEqual([1, 32, 35, 39]);
+    expect([HOUSE, FAR].map((f) => Math.round(x(world.entrance(f, 0))))).toEqual([51, 676]);
   });
 
   // The last trip of the day starts at 21:30.
-  it.each([['at noon', NOON], ['on the last trip of the day', clock(0, 21, 30)]])('waits at a stop if it is early, and takes who comes until its time, %s', async (_name, trip) => {
-    // One comes while it stands there, one just before its doors open, and one in this moment, which is too late.
-    const [first, last] = [trip + early + SECOND, trip + second];
+  it.each([['at noon', NOON], ['on the last trip of the day', clock(0, 21, 30)]])('waits in its bay if it is early, and opens its doors at the time of the timetable, %s', async (_name, trip) => {
+    // On the way back, it is early at this stop.
+    const opens = trip + timeTo(world, 0, 3);
     const play: Play = (f, _, m) => ({
       steps: [
-        [trip - 30 * MINUTE, () => enter(f, near, 0, 1, 2)],
-        [first - toStop, () => m.request.start(0, FAR, 'ride')],
-        [last - toStop - 1, () => m.request.start(1, FAR, 'ride')],
-        [last - toStop, () => (expect(m.read.options(2, FAR).ride).toBeUndefined(), m.request.start(2, FAR, 'walk'))],
+        [trip - 30 * MINUTE, () => enter(f, near, 0, 1)],
+        [opens - 7 * MINUTE, () => [0, 1].forEach((who) => m.request.start(who, HOUSE, 'ride'))],
       ],
     });
     const city = createTown(play, {}, setup);
-    city.sim.advanceTo(simTime(trip + early - 1));
-    expect(bus(city).x).toBeLessThan(world.nodeX(35));
-    city.sim.advanceTo(simTime(last - 1));
-    expect([bus(city).x, bus(city).riders, legOf(city, 0)]).toEqual([world.nodeX(35), [], WAIT]);
-    city.sim.advanceTo(simTime(last));
-    expect([bus(city).start, bus(city).late, bus(city).riders, legOf(city, 2)]).toEqual([trip, 0, [0, 1], WALK]);
-    city.sim.advanceTo(simTime(last + 20 * SECOND - 1));
-    expect(bus(city).x).toBe(world.nodeX(35));
-    city.sim.advanceTo(simTime(last + 21 * SECOND));
-    expect(bus(city).x).toBeGreaterThan(world.nodeX(35));
-    await survives(play, [first + 1, last + SECOND], trip + 30 * MINUTE, setup);
+    city.sim.advanceTo(simTime(trip - 31 * MINUTE));
+    const stood: number[] = [];
+    follow(city, trip + 30 * MINUTE, [0, 1], (time, { start, x: at, riders, late }, moved) => {
+      if (start !== trip || moved || Math.abs(at - x(SECOND_STOP)) > 25 || time < trip + timeTo(world, 0, 2)) return;
+      stood.push(time);
+      expect([time, riders]).toEqual([time, time < opens ? [] : [0, 1]]);
+      if (time >= opens) expect(late).toBe(0);
+    });
+    expect(stood[0]).toBeLessThan(opens - 10 * SECOND);
+    expect(stood.at(-1)).toBe(opens + 20 * SECOND);
+    expect(stood).toHaveLength((stood.at(-1)! - stood[0]!) / SECOND + 1);
+    expect([0, 1].map((who) => city.mobility.read.standsAt(who))).toEqual([HOUSE, HOUSE]);
+    await survives(play, [stood[0]! + 1, opens + SECOND], trip + 30 * MINUTE, setup);
   }, SLOW);
 
-  it('stands behind 100 cars, serves its stop late, and takes somebody who comes after its time', async () => {
-    // Everybody leaves at noon. The first car is at the crossing 33 at once, and each one after it 3 seconds later.
-    const gate = world.entrance(HOUSE, 0);
-    const street = Array.from({ length: 5 }, (_, i) => world.streetNode(Array.from({ length: world.streetCount }, (_, s) => s).find((s) => world.streetNode(s, 0) === 32 && world.isMainStreet(s))!, i));
-    const firstCar = NOON + drive(...street.slice(street.indexOf(gate)));
-    const passes = firstCar + 100 * 3 * SECOND;
-    const opens = passes + drive(33, 34) + drive(34, 35);
-    const comes = NOON + second + MINUTE;
-    const homes = Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => world.capacity(f, 'resident') > 5 && f !== HOUSE && f !== near);
+  it('takes its place in a line of cars, is late, and is full: who is left waits for the next one', async () => {
+    const small = FOR_ONE;
+    const [A, B] = [CARS, CARS + 1];
     const play: Play = (f, _, m) => ({
       steps: [
-        [NOON - 40 * MINUTE, () => {
-          for (let who = 0; who < 100; who++) {
-            enter(f, who < 16 ? HOUSE : homes[Math.floor(who / 16)]!, who);
-            m.request.giveCar(who, HOUSE);
-            if (who >= 16) m.request.start(who, HOUSE, 'walk');
-          }
-          enter(f, near, 100);
-        }],
-        [NOON - MINUTE, () => {
-          for (let who = 0; who < 100; who++) m.request.start(who, FAR, 'drive');
-        }],
-        [comes - toStop, () => m.request.start(100, FAR, 'ride')],
+        ...jam(f, m, NOON - MINUTE, FAR),
+        [NOON - 30 * MINUTE, () => enter(f, near, A, B)],
+        [NOON + timeTo(world, 0, 1) - 8 * MINUTE, () => [A, B].forEach((who) => m.request.start(who, FAR, 'ride'))],
+      ],
+    });
+    const city = createTown(play, {}, small);
+    city.sim.advanceTo(simTime(NOON));
+    let [longest, waits, late] = [0, 0, 0];
+    const riders = new Map<number, number>();
+    const times: number[] = [];
+    follow(city, NOON + 30 * MINUTE, [A, B], (time, bus, moved) => {
+      if (bus.start !== NOON) return void bus.riders.forEach((who) => riders.set(who, bus.start));
+      if (bus.x < x(33) && bus.x > x(FIRST) + 30 && !moved) {
+        waits += 1;
+        longest = Math.max(longest, linesOfCars(city, FIRST, 33));
+        times.push(time);
+      }
+      late = Math.max(late, bus.late);
+      bus.riders.forEach((who) => riders.set(who, bus.start));
+    });
+    expect(waits).toBeGreaterThan(10);
+    expect(longest).toBeGreaterThan(10);
+    expect(late).toBeGreaterThan(3 * MINUTE);
+    expect([...riders]).toEqual([[A, NOON], [B, NOON + 10 * MINUTE]]);
+    expect(city.denied.filter(({ traveller }) => traveller >= CARS).map(({ traveller }) => traveller)).toEqual([B]);
+    await survives(play, [times[5]!], NOON + 30 * MINUTE, small);
+  }, SLOW);
+
+  it('ends its last stop behind the crossing, also while cars wait in line there, and lets everybody get off', async () => {
+    // In the west, so that the cars come to the first stop from the same side as the bus, and turn there.
+    const door = (f: number): number => world.entrance(f, 0);
+    const west = facilities.filter((f) => x(door(f)) < x(FIRST) + 30);
+    const target = west.reduce((best, f) => (walk(world, door(f), FIRST) < walk(world, door(best), FIRST) ? f : best));
+    const ends = NOON + timeTo(world, 0, world.stopCount(0) - 1);
+    const P = CARS;
+    const play: Play = (f, _, m) => ({
+      steps: [
+        ...jam(f, m, ends - 4 * MINUTE, target),
+        [NOON - 30 * MINUTE, () => enter(f, FAR, P)],
+        [NOON - MINUTE, () => m.request.start(P, target, 'ride')],
       ],
     });
     const city = createTown(play, {}, setup);
-    const { sim, mobility } = city;
-    sim.advanceTo(simTime(NOON + 2 * MINUTE));
-    // At the end of the line, which is longer than the street. Its cars are at least 7.5 m from each other until then.
-    expect(mobility.read.cars().filter((car) => car.waits).length).toBeGreaterThan(50);
-    expect(bus(city).x).toBeLessThan(5);
-    sim.advanceTo(simTime(passes - 1));
-    expect([bus(city).x, mobility.read.cars().filter((car) => car.waits && car.x < world.nodeX(33)).length]).toEqual([world.nodeX(33), 0]);
-    sim.advanceTo(simTime(opens - 1));
-    expect(legOf(city, 100)).toBe(WAIT);
-    sim.advanceTo(simTime(opens));
-    expect([bus(city).late, bus(city).start, bus(city).riders]).toEqual([opens - NOON - second, NOON, [100]]);
-    await survives(play, [NOON + 2 * MINUTE, passes + 1, opens + SECOND], NOON + 30 * MINUTE, setup);
+    city.sim.advanceTo(simTime(NOON));
+    let [waits, seen, aboard] = [0, 0, false];
+    let middle = 0;
+    follow(city, ends + 15 * MINUTE, [P], (time, bus, moved) => {
+      if (bus.start !== NOON) return;
+      seen = time;
+      aboard ||= bus.riders.includes(P);
+      if (time > NOON + timeTo(world, 0, 3) && !moved && bus.x < x(33) && linesOfCars(city, 33, FIRST) > 5) {
+        waits += 1;
+        middle ||= time;
+      }
+    });
+    expect(aboard).toBe(true);
+    expect(waits).toBeGreaterThan(5);
+    expect(seen).toBeGreaterThan(ends);
+    expect(city.mobility.read.vehicles().map(({ start }) => start)).not.toContain(NOON);
+    expect(city.mobility.read.standsAt(P)).toBe(target);
+    await survives(play, [middle], ends + 15 * MINUTE, setup);
+  }, SLOW);
+
+  it('leaves nobody at a stop after its last trip: who finds it full goes on foot', () => {
+    const trip = clock(0, 21, 30);
+    const city = createTown((f, _, m) => ({
+      steps: [
+        [trip - 30 * MINUTE, () => enter(f, near, 0, 1)],
+        [trip + timeTo(world, 0, 1) - 8 * MINUTE, () => [0, 1].forEach((who) => m.request.start(who, FAR, 'ride'))],
+      ],
+      onDenied: (who, to) => (expect(m.read.options(who, to).ride).toBeUndefined(), m.request.start(who, to, 'walk')),
+    }), {}, FOR_ONE);
+    city.sim.advanceTo(simTime(trip));
+    follow(city, trip + 45 * MINUTE, [0, 1]);
+    expect(city.denied.map(({ traveller }) => traveller)).toEqual([1]);
+    expect([city.mobility.read.vehicles(), city.mobility.read.waiting().flat().filter((n) => n > 0), ...[0, 1].map((who) => city.mobility.read.standsAt(who))]).toEqual([[], [], FAR, FAR]);
   }, SLOW);
 });

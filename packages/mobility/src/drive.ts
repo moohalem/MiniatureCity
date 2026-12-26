@@ -1,11 +1,11 @@
 /**
  * The streets as cars use them (PHASE_4_PLAN.md §4.3 and §5.1): how long a drive takes when they are empty, which crossing
- * comes next, and where a car on the way is. The traffic itself is in `mobility.ts`.
+ * comes next. The traffic itself is in `traffic.ts`.
  */
-import { DetMap, requireRange, type Duration } from '@cityscape/kernel';
+import { requireRange, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
-import { createRoutes, type Point } from './route.js';
+import { createRoutes } from './route.js';
 
 const positive = z.int().min(1);
 
@@ -13,8 +13,6 @@ const positive = z.int().min(1);
 export const trafficSchema = z.strictObject({
   /** In km/h. */
   speed: z.strictObject({ mainStreet: positive, otherStreets: positive }),
-  /** Seconds between two cars at a crossing. */
-  gap: positive,
   /** Minutes for getting into the car, and for parking it. */
   getIn: positive,
   park: positive,
@@ -22,11 +20,6 @@ export const trafficSchema = z.strictObject({
   mustSave: positive,
 });
 export type TrafficData = z.output<typeof trafficSchema>;
-
-/** How far to the right of the middle of the street a car is drawn, in metres. */
-const ASIDE = 2;
-/** The place of a waiting car, with the gap to the one in front, in metres. */
-const CAR_LENGTH = 7.5;
 
 /**
  * Its points are pedestrian nodes: crossings, and the entrances where cars stand. An entrance lies on a street between two crossings.
@@ -123,52 +116,4 @@ export function createDrives(world: WorldView, speed: TrafficData['speed']): Dri
 function between(world: WorldView, a: number, b: number): number {
   const [dx, dy] = [world.nodeX(b) - world.nodeX(a), world.nodeY(b) - world.nodeY(a)];
   return Math.sqrt(dx * dx + dy * dy);
-}
-
-/** The length of the line through these nodes, in metres. */
-export const lineLength = (world: WorldView, nodes: readonly number[]): number => nodes.reduce((sum, node, i) => (i === 0 ? 0 : sum + between(world, nodes[i - 1]!, node)), 0);
-
-/** The point `metres` along the line through these nodes, a little to the right of it, so that a car does not drive through the people. */
-export function onTheRight(world: WorldView, nodes: readonly number[], metres: number): Point {
-  let left = metres;
-  for (let i = 1; i < nodes.length; i++) {
-    const [a, b] = [nodes[i - 1]!, nodes[i]!];
-    const length = between(world, a, b);
-    if (left > length && i < nodes.length - 1) {
-      left -= length;
-      continue;
-    }
-    const [x, y] = [(world.nodeX(b) - world.nodeX(a)) / length, (world.nodeY(b) - world.nodeY(a)) / length];
-    const far = Math.min(left, length);
-    return { x: world.nodeX(a) + x * far + y * ASIDE, y: world.nodeY(a) + y * far - x * ASIDE };
-  }
-  return { x: world.nodeX(nodes[0]!), y: world.nodeY(nodes[0]!) };
-}
-
-/** A car or a bus on the streets: it waits at the end of the street `waitsOn` and passes the crossing at `since`, or it has driven a part of `way`. */
-export type Moving =
-  | { readonly waitsOn: readonly number[]; readonly since: number }
-  /** `joinsLine`: it stops behind those that wait at the end of its way. */
-  | { readonly way: readonly number[]; readonly part: number; readonly joinsLine: boolean };
-
-/** Where they all are. Those that wait at a crossing stand one behind the other, back from it, at most to the start of the street. One that comes stops behind them. */
-export function placesOf(world: WorldView, all: readonly Moving[]): Point[] {
-  /** How many wait in each line, by its crossing and the node before it. */
-  const lines = new DetMap<number, number>();
-  const lineAt = (street: readonly number[]): number => street.at(-2)! * world.nodeCount + street.at(-1)!;
-  const places: Point[] = [];
-  const waiting = all.flatMap((moving, i) => ('waitsOn' in moving ? [{ ...moving, i }] : []));
-  for (const { waitsOn, i } of waiting.sort((a, b) => a.since - b.since || a.i - b.i)) {
-    const before = lines.get(lineAt(waitsOn)) ?? 0;
-    lines.set(lineAt(waitsOn), before + 1);
-    places[i] = onTheRight(world, waitsOn, Math.max(0, lineLength(world, waitsOn) - before * CAR_LENGTH));
-  }
-  all.forEach((moving, i) => {
-    if ('waitsOn' in moving) return;
-    const { way, part, joinsLine } = moving;
-    const length = lineLength(world, way);
-    const inFront = joinsLine ? (lines.get(lineAt(way)) ?? 0) : 0;
-    places[i] = onTheRight(world, way, Math.max(0, Math.min(length * part, length - inFront * CAR_LENGTH)));
-  });
-  return places;
 }

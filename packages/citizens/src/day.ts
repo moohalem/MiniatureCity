@@ -37,13 +37,21 @@ export const dayTemplatesSchema = z.strictObject({
 });
 export type DayTemplates = z.output<typeof dayTemplatesSchema>;
 
+/** The `rushHour` section of the `cities` pack: what people in a world with streets do about the lines of cars (PHASE_6_PLAN.md §5.1). In minutes. */
+export const rushHourSchema = z.strictObject({
+  /** People leave work and school 0 to this many minutes after the end, so that they are not all at the door in the same second. */
+  leave: z.number().min(0),
+  /** How much earlier families set off for school. */
+  school: minutes,
+});
+
 export const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR + Number(hhmm.slice(3)) * MINUTE;
 
 /**
  * Which random number of the day `random` returns. The numbers are part of the random key: never reuse one.
- * The four of an outing are whether, when, what for and where. `escort` is how early a parent brings the children to school. `company` is whether the family comes, and `friend` is the first of four, one for each friend who is asked. `place` is the first of 48, one for each half hour, for choosing a place.
+ * The four of an outing are whether, when, what for and where. `escort` is how early a parent brings the children to school. `company` is whether the family comes, and `friend` is the first of four, one for each friend who is asked. `place` is the first of 48, one for each half hour, for choosing a place. `leave` is how late somebody leaves work or school.
  */
-export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, company: 8, friend: 9, place: 16 });
+export const DRAWS = Object.freeze({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, company: 8, friend: 9, leave: 13, place: 16 });
 
 /** Times in ms since the start of the run. */
 export interface DayPlan {

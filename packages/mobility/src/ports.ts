@@ -2,6 +2,11 @@
 import type { EntryResult } from '@cityscape/facilities/ports';
 import type { Duration } from '@cityscape/kernel';
 
+type Position = { readonly x: number; readonly y: number };
+
+/** Who has green at a crossing: the cars of one of its two directions, everybody on foot, or nobody for a moment. */
+export type Light = 0 | 1 | 'walk' | 'nobody';
+
 /** Facilities are world indexes. A traveller is a citizen's row index, as in `facilities`. */
 export type MobilityPorts = {
   read: {
@@ -10,11 +15,11 @@ export type MobilityPorts = {
     /**
      * The ways to `to` from where the traveller is now, in ms. `ride` is the best way with one or two lines of public transport, from now to the
      * entrance, with walking and waiting. It is missing if it does not save enough time compared with walking, or nothing comes any more today. It is
-     * the time by the timetable: a late or a full bus makes it longer. `drive` is the walk to their car, getting in, the way on empty streets,
-     * and parking; it is missing without a car, and if it stands at `to`. Throws where `start` would.
+     * the time by the timetable: a late or a full bus makes it longer. `drive` is the walk to their car, getting in, the way with an average wait at
+     * the lights, and parking; it is missing without a car, and if it stands at `to`. Throws where `start` would.
      */
     options(traveller: number, to: number): { readonly walk: Duration; readonly ride?: Duration; readonly drive?: Duration };
-    /** How long a drive between two facilities takes for a car that stands at the first one, on empty streets, in ms, with getting in and parking. 0 from a place to itself. */
+    /** How long a drive between two facilities takes for a car that stands at the first one, in ms, with getting in, an average wait at the lights, and parking. 0 from a place to itself. */
     driveTime(from: number, to: number): Duration;
     /** The facility where their car stands, or `'road'` from getting in until it is parked; `undefined` if they have none. */
     carOf(traveller: number): number | 'road' | undefined;
@@ -35,6 +40,10 @@ export type MobilityPorts = {
     lineOf(traveller: number): number | undefined;
     /** How many people wait at each stop of each line. */
     waiting(): readonly (readonly number[])[];
+    /** The crossings with traffic lights, and for each of their streets the two ends of the zebra crossing, in metres, and to which direction it belongs. It never changes during a run. */
+    crossings(): readonly { readonly streets: readonly { readonly zebra: readonly [Position, Position]; readonly direction: 0 | 1 }[] }[];
+    /** Who has green now at each of them. */
+    lights(): readonly Light[];
   };
   request: {
     /**

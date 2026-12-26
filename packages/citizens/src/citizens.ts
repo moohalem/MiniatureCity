@@ -38,7 +38,7 @@ const HALF_HOUR = 30 * MINUTE;
 const PATIENCE = 15 * MINUTE;
 /** A visit to a café or shop: the queue, and 30 minutes inside. */
 const VISIT = PATIENCE + 30 * MINUTE;
-/** A parent who cannot leave the children alone looks again after this time. */
+/** A parent who cannot leave the children alone looks again after this time, and so does whoever stands in front of their work before it opens. */
 const LOOK_AGAIN = 5 * MINUTE;
 /** An outing is dropped if somebody cannot set off within this time after its start. */
 const LATEST = 30 * MINUTE;
@@ -56,9 +56,9 @@ export function createCitizens(): DomainModule {
       scheduler = ctx.scheduler;
       people = createPeople(ctx);
       const {
-        world, URGENT, activities, names, portions, weights, templates, households, citizens, facilities, economy, mobility, get, activityOf, isComing, goalOf, homeOf,
+        world, URGENT, activities, names, portions, weights, templates, rushHour, households, citizens, facilities, economy, mobility, get, activityOf, isComing, goalOf, homeOf,
         portionsOf, hungerNow, randomOf, stageOf, leaderOf, familyOf, schoolOf, isNeeded, dutyOf, today, dutyEnds, dutyNow, isWorthIt, travelTime, placesNear, outing,
-        outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
+        outingActivity, dropOuting, isOuting, partyOf, partyAt, nextLeaving, friendsOf,
       } = people;
       const plan = createPlan(ctx, people);
 
@@ -69,9 +69,10 @@ export function createCitizens(): DomainModule {
         const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, take: Infinity, fetch: Infinity, leave: Infinity, out: Infinity, snack: Infinity, bedtime: Infinity, hungry: Infinity };
         if (isOuting(c, facilities.read.placeOf(c), activity, since)) times.activityEnd = outing(c, 'end');
         else if (activity === 'eat' || activity === 'shop') times.activityEnd = since + activities[activity].minutes * MINUTE;
-        if (activity === 'work' || activity === 'study') times.activityEnd = isChild ? today(templates.study[1]) : dutyEnds(c);
+        if (activity === 'work' || activity === 'study') times.activityEnd = (isChild ? today(templates.study[1]) : dutyEnds(c)) + Math.floor(randomOf(c, DRAWS.leave) * rushHour.leave * MINUTE);
         // At work, only the time to fetch the children can come: they take them before.
         if (activity === 'relax' || activity === 'work') for (const reason of ['take', 'fetch'] as const) if (get(c, reason) > since) times[reason] = get(c, reason);
+        if (activity === 'walk' && mobility.read.standsAt(c) !== undefined && mobility.read.standsAt(c) === dutyNow(c)) times.activityEnd = since + LOOK_AGAIN;
         if (activity === 'queue') times.activityEnd = since + PATIENCE;
         // An earlier `getUp` is from the plan of the day that is ending.
         if (activity === 'sleep' && get(c, 'getUp') > since) times.getUp = get(c, 'getUp');
@@ -146,7 +147,7 @@ export function createCitizens(): DomainModule {
         const price = economy.read.price(activity);
         const budget = activity === 'eat' ? economy.read.discretionaryBudget(household) : economy.read.balance(household);
         const { walkTime } = mobility.read;
-        const timeLeft = nextLeaving(c) - ctx.clock.now;
+        const timeLeft = nextLeaving(c, activity) - ctx.clock.now;
         const staysIn = isNeeded(c);
         const candidates: Candidate[] = [];
         if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
@@ -237,8 +238,9 @@ export function createCitizens(): DomainModule {
         else begin(c, 'relax');
       };
 
-      /** Friends go on their own. Everybody of the family who is here sets off together. */
+      /** Friends go on their own. Everybody of the family who is here sets off together, and waits at home for somebody who is on the way there. */
       const goOnOuting = (c: number, at: number): void => {
+        if (at === homeOf(c) && partyOf(c).some((m) => m !== c && isComing(m) && goalOf(m) === 'relax')) return go(c, at, at, 'relax');
         const party = partyAt(c, at);
         if (party.length > 1) goTogether(party, outing(c, 'place'), () => outingActivity(c));
         else go(c, at, outing(c, 'place'), outingActivity(c));
@@ -286,13 +288,15 @@ export function createCitizens(): DomainModule {
         if (outingNow && at === outing(c, 'place')) dropOuting(c);
         else if (outingNow && outingActivity(c) === 'eat') return goOnOuting(c, at);
         waitForParent(c, at);
-        if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && goOut(c, 'eat', at)) return;
+        // The family waits at home for whoever comes along on an outing, so they do not eat on the way or first.
+        const isExpected = at !== homeOf(c) && partyOf(c).length > 1 && get(c, 'out') - now < VISIT;
+        if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && !isExpected && goOut(c, 'eat', at)) return;
         const duty = dutyNow(c);
         const student = get(c, 'school') > 0;
         if (duty !== undefined) go(c, at, duty, student ? 'study' : 'work');
         else if (outingNow && get(c, 'out') > 0) goOnOuting(c, at);
         else if (now >= bedtime) go(c, at, homeOf(c), 'sleep');
-        else if (wantsSnack(c)) go(c, at, homeOf(c), 'eat');
+        else if (wantsSnack(c) && !isExpected) go(c, at, homeOf(c), 'eat');
         else if (student || !needsGroceries(c) || !goOut(c, 'shop', at)) go(c, at, homeOf(c), 'relax');
       };
 
@@ -316,6 +320,9 @@ export function createCitizens(): DomainModule {
         if (visiting && result === 'full') {
           facilities.request.joinQueue(c, place);
           begin(c, 'queue');
+        } else if (result === 'closed' && place === dutyNow(c) && ctx.clock.now < today(dutyOf(c)!.hours[0])) {
+          // They found a faster way than they thought, and wait at the door.
+          begin(c, 'walk');
         } else if (result !== 'admitted') {
           // Work or school is closed, so it is over for today.
           if (!visiting) citizens.col('leave')[c] = 0;
@@ -356,7 +363,7 @@ export function createCitizens(): DomainModule {
         if (reason === 'plan') {
           plan(target);
           setWake(target);
-        } else decide(target, facilities.read.placeOf(target) ?? facilities.read.waitsAt(target)!, reason === 'getUp');
+        } else decide(target, facilities.read.placeOf(target) ?? facilities.read.waitsAt(target) ?? mobility.read.standsAt(target)!, reason === 'getUp');
       });
       ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, facility } }) => {
         // The first one of a family decides for all.

@@ -64,7 +64,8 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   }
   expect(arrived.size).toBeGreaterThan(0.95 * plans.length);
   const visits = plans.flatMap((plan) => (arrived.has(plan.c) ? [{ ...plan, ...arrived.get(plan.c)! }] : []));
-  expect(visits.filter(({ since, start: from }) => Math.abs(since - from) <= MINUTE).length).toBeGreaterThan(0.9 * visits.length);
+  // They leave with some time for the red lights, so many are a little early.
+  expect(visits.filter(({ since, start: from }) => since - from <= MINUTE && from - since <= 4 * MINUTE).length).toBeGreaterThan(0.9 * visits.length);
   // They eat before they go to a park or a pool.
   expect(visits.filter(({ activity, hunger }) => activity !== 'eat' && hunger < 38)).toEqual([]);
 
@@ -160,6 +161,22 @@ it('people without food go to an open shop, also if twelve closed ones are neare
   expect(shops.length).toBeGreaterThan(0);
   expect(new Set(shops)).toEqual(new Set([placeIn(pack, 'grocery')]));
 });
+
+it('people shop before an outing if they are back in time for it, also if they miss their snack', () => {
+  const sim = start();
+  const [activity, since, out] = ['activity', 'since', 'out'].map((column) => cells(sim, 'citizen', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];
+  const minutesLeft: number[] = [];
+  for (let minute = 10 * 60; minute < 5 * 24 * 60; minute += 30) {
+    sim.advanceTo(simTime(minute * MINUTE));
+    for (let c = 0; c < citizensOf(sim).count(); c++) {
+      if (names[activity.get(c)] !== 'shop' || out.get(c) < sim.now) continue;
+      minutesLeft.push((out.get(c) - since.get(c)) / MINUTE - sections.activities['shop']!.minutes!);
+    }
+  }
+  expect(Math.min(...minutesLeft)).toBeGreaterThan(0);
+  // The snack is 45 minutes before they leave.
+  expect(minutesLeft.filter((left) => left < 45).length).toBeGreaterThan(0);
+}, SLOW);
 
 it('everybody eats at least twice on each of 56 days (criterion 12)', () => {
   const sim = start();

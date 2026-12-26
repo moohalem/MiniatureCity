@@ -1,20 +1,22 @@
 /**
  * Buses and trains on the road (PHASE_5_PLAN.md §5.1). Every trip starts on time. A bus in a world with streets drives like a car, from crossing to
- * crossing, and waits in the same lines as the cars. A train, and the bus of a world without streets, drives by the timetable.
+ * crossing, and waits in the same lines as the cars. It passes a crossing first, and then stops behind it, in a bay beside the road. A train, and the bus of a world without streets, drives by the timetable.
  * Who is aboard is in `mobility.ts`.
  */
 import { DAY, defineSchema, simTime, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
-import type { Drives, Moving } from './drive.js';
-import type { Line } from './lines.js';
+import type { Drives } from './drive.js';
+import { armTo, pointBeside, type Junction } from './junctions.js';
+import { nodeAfter, type Line } from './lines.js';
 import { pointOnLine, type Point } from './route.js';
+import { lineLength, type Moving, type Traffic } from './traffic.js';
 
 /**
  * One row for each vehicle on the road; a row is used again when the trip is over. `start` is the start of its trip, and `point` the last point that it reached,
- * a crossing or a stop. It leaves this point at `leaves`, and reaches the next one at `arrives`. While it stands at a stop, `arrives` is 0, and so is `leaves` until the
- * doors open. `late` is how late they opened the last time, in ms.
+ * a crossing or a stop. It passes the crossing or leaves the stop at `leaves`, and reaches the next one at `arrives`. With a stop at this point, `opened` is 0 until the doors
+ * open there, at `arrives`, and 1 from then on. While they are open, `arrives` is 0. `late` is how late they opened the last time, in ms.
  */
-export const VEHICLE = defineSchema({ name: 'vehicle', version: 1, columns: { line: 'u32', start: 'f64', point: 'u32', leaves: 'f64', arrives: 'f64', late: 'f64' } } as const);
+export const VEHICLE = defineSchema({ name: 'vehicle', version: 2, columns: { line: 'u32', start: 'f64', point: 'u32', leaves: 'f64', arrives: 'f64', late: 'f64', opened: 'u8' } } as const);
 
 /** What a vehicle does next. `start`: the trip `arg` of the day starts on the line `target`. For all others, `target` is the vehicle. */
 export type VehicleEvent = 'start' | 'comes' | 'opens' | 'leaves';
@@ -27,9 +29,9 @@ interface Stage {
   readonly stop: number | undefined;
   /** How long the way to the next one takes, without waiting. */
   readonly time: number;
+  /** At a stop behind a crossing: how long the way over the crossing takes, where the bus stands, and the same place in the middle of the street. */
+  readonly bay?: { readonly time: number; readonly stands: Point; readonly onStreet: Point };
 }
-
-const length = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 
 export interface Vehicles {
   /** Schedules the first trip of each line. */
@@ -51,19 +53,28 @@ export function createVehicles(
   table: Table<typeof VEHICLE, string>,
   now: () => SimTime,
   schedule: (at: SimTime, event: VehicleEvent, target: number, arg?: number) => void,
-  /** From when on a vehicle that comes now can pass the crossing, as for a car. */
-  pass: (crossing: number) => number,
+  /** Only in a world with streets. */
+  streets: { readonly traffic: Traffic; readonly junctions: readonly Junction[]; readonly speed: { readonly mainStreet: number; readonly otherStreets: number } } | undefined,
   /** The doors open: people get off and on. */
   onStop: (vehicle: number, line: number, stop: number) => void,
 ): Vehicles {
   /** For each line, its stops and the crossings between them. */
   const stages = lines.map(({ kind, stops, dwell, timetable: { offsets } }, line): Stage[] => {
-    const isDriven = kind === 'bus' && world.streetCount > 0;
+    const isDriven = kind === 'bus' && streets !== undefined;
+    /** Where it stops behind the crossing at this point of the line. */
+    const bayAt = (at: number, node: number): Stage['bay'] => {
+      const { arms } = streets!.junctions[node]!;
+      const arm = arms[armTo({ arms }, nodeAfter(world, line, at))]!;
+      const here = { x: world.nodeX(node), y: world.nodeY(node) };
+      const time = Math.ceil(((arm.stopLine + arm.bay) * 3600) / streets!.speed[arm.main ? 'mainStreet' : 'otherStreets']);
+      return { time, stands: pointBeside(here, arm, arm.bay, 1 - arm.kerb), onStreet: pointBeside(here, arm, arm.bay, 0) };
+    };
     const stopAt = Array.from({ length: world.linePointCount(line) }, (): number | undefined => undefined);
     stops.forEach((_, stop) => (stopAt[world.stopAt(line, stop)] = stop));
     const points = stopAt
       .map((stop, at) => ({ at, stop, node: world.lineNode(line, at) }))
       .map((point) => ({ ...point, crossing: isDriven ? drives.crossingAt(point.node!) : undefined }))
+      .map((point) => (point.stop !== undefined && point.crossing !== undefined ? { ...point, bay: bayAt(point.at, point.node!)! } : point))
       .filter(({ at, stop, crossing }) => at >= world.stopAt(line, 0) && at <= world.stopAt(line, stops.length - 1) && (stop !== undefined || crossing !== undefined));
     return points.map((point, i) => {
       const next = points[i + 1];
@@ -89,6 +100,8 @@ export function createVehicles(
     const line = get(vehicle, 'line');
     const stop = stageOf(vehicle).stop!;
     set(vehicle, 'late', now() - due(vehicle, stop));
+    set(vehicle, 'opened', 1);
+    set(vehicle, 'arrives', 0);
     onStop(vehicle, line, stop);
     if (stop === lines[line]!.stops.length - 1) {
       let ended: ReturnType<typeof table.alloc> | undefined;
@@ -103,21 +116,29 @@ export function createVehicles(
     schedule(leaves, 'leaves', vehicle);
   };
   const leave = (vehicle: number): void => {
-    const { crossing, time } = stageOf(vehicle);
-    const leaves = crossing === undefined ? now() : pass(crossing);
-    const arrives = simTime(leaves + time);
+    const { stop, time, bay } = stageOf(vehicle);
+    const leaves = stop === undefined ? passes(vehicle) : now();
+    const arrives = simTime(leaves + Math.max(1, time - (bay?.time ?? 0)));
     set(vehicle, 'leaves', leaves);
     set(vehicle, 'arrives', arrives);
     schedule(arrives, 'comes', vehicle);
   };
+  /** When a bus that has come to a crossing passes it. */
+  const passes = (vehicle: number): number => {
+    const { at, node } = stageOf(vehicle);
+    return streets!.traffic.pass(stageOf(vehicle, -1).node!, node!, nodeAfter(world, get(vehicle, 'line'), at), now());
+  };
   const come = (vehicle: number): void => {
     set(vehicle, 'point', get(vehicle, 'point') + 1);
-    const { stop } = stageOf(vehicle);
+    const { stop, crossing, bay } = stageOf(vehicle);
+    set(vehicle, 'opened', 0);
     if (stop === undefined) return leave(vehicle);
-    set(vehicle, 'arrives', 0);
-    set(vehicle, 'leaves', 0);
+    const leaves = crossing === undefined ? now() : passes(vehicle);
     // Early: whoever is there by the timetable does not miss it.
-    if (now() < due(vehicle, stop)) schedule(simTime(due(vehicle, stop)), 'opens', vehicle);
+    const opens = Math.max(leaves + (bay?.time ?? 0), due(vehicle, stop));
+    set(vehicle, 'leaves', leaves);
+    set(vehicle, 'arrives', opens);
+    if (now() < opens) schedule(simTime(opens), 'opens', vehicle);
     else open(vehicle);
   };
 
@@ -131,8 +152,7 @@ export function createVehicles(
     },
     nextStop: (vehicle) => {
       const later = stages[get(vehicle, 'line')]!.slice(get(vehicle, 'point')).filter(({ stop }) => stop !== undefined);
-      const isBefore = stageOf(vehicle).stop !== undefined && get(vehicle, 'arrives') === 0 && get(vehicle, 'leaves') === 0;
-      return (isBefore || stageOf(vehicle).stop === undefined ? later[0] : later[1])!.stop!;
+      return (get(vehicle, 'opened') === 0 ? later[0] : later[1])!.stop!;
     },
     lineOf: (vehicle) => get(vehicle, 'line'),
     all: () => {
@@ -142,21 +162,25 @@ export function createVehicles(
     },
     picture: (vehicle) => {
       const [line, from] = [get(vehicle, 'line'), stageOf(vehicle)];
-      const here = { x: world.lineX(line, from.at), y: world.lineY(line, from.at) };
-      const [leaves, arrives] = [get(vehicle, 'leaves'), get(vehicle, 'arrives')];
+      const here = from.bay?.stands ?? { x: world.lineX(line, from.at), y: world.lineY(line, from.at) };
+      const [leaves, arrives, opened] = [get(vehicle, 'leaves'), get(vehicle, 'arrives'), get(vehicle, 'opened') === 1];
       if (arrives === 0) return here;
-      const to = stageOf(vehicle, 1);
-      if (now() < leaves) {
-        const before = get(vehicle, 'point') === 0 ? undefined : stageOf(vehicle, -1);
-        return before === undefined ? here : { waitsOn: drives.streetTo(before.node!, from.node!), since: leaves };
+      const before = get(vehicle, 'point') === 0 ? undefined : stageOf(vehicle, -1).node!;
+      if (from.crossing !== undefined && !opened && now() < leaves) return { waitsIn: streets!.traffic.lineAt(before!, from.node!), since: leaves };
+      if (from.stop !== undefined && !opened) {
+        if (from.bay === undefined || now() >= leaves + from.bay.time) return here;
+        return { way: [...streets!.traffic.way(before!, from.node!, from.node!), from.bay.onStreet], part: (now() - leaves) / from.bay.time };
       }
+      const to = stageOf(vehicle, 1);
       const part = (now() - leaves) / (arrives - leaves);
-      if (from.node !== undefined && to.node !== undefined && lines[line]!.kind === 'bus' && world.streetCount > 0) {
-        // At a stop, a bus goes past the cars that wait.
-        return { way: drives.along(from.node, to.node), part, joinsLine: to.crossing !== undefined && to.stop === undefined };
+      if (from.crossing !== undefined) {
+        const way = streets!.traffic.way(before ?? from.node!, from.node!, to.node!);
+        const joins = streets!.traffic.lineAt(from.node!, to.node!);
+        // From its stop, it drives on from there.
+        return { way: from.bay === undefined ? way : [from.bay.onStreet, ...way.slice(before === undefined ? 1 : 2)], part, joins, at: arrives };
       }
       const points = Array.from({ length: to.at - from.at + 1 }, (_, i) => ({ x: world.lineX(line, from.at + i), y: world.lineY(line, from.at + i) }));
-      return pointOnLine(points, part * points.slice(1).reduce((sum, p, i) => sum + length(points[i]!, p), 0));
+      return pointOnLine(points, part * lineLength(points));
     },
   };
 }

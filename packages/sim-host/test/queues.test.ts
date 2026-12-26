@@ -6,6 +6,9 @@ import { restoreSimulation, type Simulation } from '../src/index.js';
 import { clock } from './city-support.js';
 import { cells, facilitiesOf, load, SLOW, start } from './town-support.js';
 
+/** Of the first towns, the one in which most people wait. */
+const TOWN = [undefined, undefined, 'old-town', 2] as const;
+
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 const activityOf = (sim: Simulation, c: number): string => ACTIVITIES[cells(sim, 'citizen', 'activity').get(c)] ?? 'something else';
 const sinceOf = (sim: Simulation, c: number): number => cells(sim, 'citizen', 'since').get(c);
@@ -27,7 +30,7 @@ function untilQueue(sim: Simulation, length: number): number {
 }
 
 it('nobody waits longer than 15 minutes, and nobody is overtaken', () => {
-  const sim = start();
+  const sim = start(...TOWN);
   const places = upTo(sim.world!.facilityCount);
   let before = places.map((): { c: number; since: number }[] => []);
   let [admitted, gone] = [0, 0];
@@ -58,9 +61,9 @@ it('nobody waits longer than 15 minutes, and nobody is overtaken', () => {
 }, SLOW);
 
 it('goes on after a save with people in a queue', async () => {
-  const sim = start();
+  const sim = start(...TOWN);
   untilQueue(sim, 5);
-  const { config, modules, simulation } = load();
+  const { config, modules, simulation } = load(...TOWN);
   const rest = unwrap(await restoreSimulation(await sim.save(), config, modules(), simulation));
   const later = simTime(sim.now + 3 * HOUR);
   for (const s of [sim, rest]) s.advanceTo(later);
@@ -68,7 +71,7 @@ it('goes on after a save with people in a queue', async () => {
 }, SLOW);
 
 it('a place that closes sends its queue away, and everybody finds something else to do', () => {
-  const sim = start();
+  const sim = start(...TOWN);
   const place = untilQueue(sim, 5);
   const waiting = queueOf(sim, place);
   sim.submit({ k: 'setFacilityOpen', facility: place, open: false });

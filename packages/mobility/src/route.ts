@@ -3,7 +3,7 @@ import { IntQueue, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 
 /** Metres per second, for everybody (SIMULATION_DESIGN.md). */
-const WALKING_SPEED = 1.35;
+export const WALKING_SPEED = 1.35;
 
 /** In ms. It is in whole seconds, and at least one, so that time passes on every walk. */
 export const walkingTime = (metres: number): Duration => (Math.max(1, Math.ceil(metres / WALKING_SPEED)) * 1000) as Duration;
@@ -65,7 +65,15 @@ export function createRoutes(world: Graph, limit = Math.max(1, Math.floor(MEMORY
   };
 
   return {
-    length: (starts, ends) => Math.min(...ends.map(distanceFrom(starts))),
+    // A plain loop, because each decision asks this for every stop.
+    length: (starts, ends) => {
+      let least = Infinity;
+      for (const start of starts) {
+        const row = rowFrom(start);
+        for (const end of ends) if (row[end]! < least) least = row[end]!;
+      }
+      return least;
+    },
     find: (starts, ends) => {
       const distance = distanceFrom(starts);
       let node = ends.reduce((best, end) => {

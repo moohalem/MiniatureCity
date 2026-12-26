@@ -75,6 +75,6 @@ describe('planDay', () => {
     const slots = (slot: number): number => [0.1, 0.2, 0.3][slot]!;
     expect(planDay(templates, 2, 'student', undefined, slots)).toEqual({ getUp: at(7, 30) + 360_000, leave: 0, bedtime: at(22, 0) + 540_000 });
     expect(planDay(templates, 2, 'student', duty, slots).leave).toBe(at(8, 20) - 90_000);
-    expect(DRAWS).toEqual({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, company: 8, friend: 9, place: 16 });
+    expect(DRAWS).toEqual({ early: 0, getUp: 1, bedtime: 2, outing: 3, outingStart: 4, outingActivity: 5, outingPlace: 6, escort: 7, company: 8, friend: 9, leave: 13, place: 16 });
   });
 });

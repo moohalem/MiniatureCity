@@ -1,4 +1,4 @@
-import { DAY, HOUR, MINUTE, SimClock, simTime, unwrap, type DayOfWeek } from '@cityscape/kernel';
+import { DAY, HOUR, MINUTE, SimClock, simTime, unwrap, type DayOfWeek, type Duration } from '@cityscape/kernel';
 import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { busSchema } from '../src/index.js';
@@ -57,6 +57,19 @@ describe('the timetable', () => {
     expect(timetable({ speed: 35 }).offsets).toEqual([0, 113_000, 134_000, 247_000]);
   });
 
+  it('counts on a wait at each crossing up to the stop, for a bus and not for a train', () => {
+    // A street ends at the nodes 0, 1 and 3. The stop 2 is within a street.
+    const streets = [{ nodes: [0, 4, 1], main: true }, { nodes: [1, 2, 3], main: false }];
+    const nodes = [0, 1, 2, 3, 5].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] }));
+    const [asBus, asTrain] = (['bus', 'train'] as const).map((kind) => {
+      const lines = [{ kind, path: [0, 4, 1, 2, 3].map((node) => ({ ...nodes[node]!, node })), stops: [0, 1, 2, 3].map((node) => ({ at: node === 0 ? 0 : node + 1, node })) }];
+      const other = unwrap(createWorld({ nodes, edges: [[0, 4], [4, 1], [1, 2], [2, 3]].map(([a, b]) => ({ a: a!, b: b! })), facilities: [], streets, lines }));
+      return createTimetable(bus, other, 0, () => 'weekday', 15).offsets;
+    });
+    expect(asBus).toEqual([0, 125_000, 145_000, 270_000]);
+    expect(asTrain).toEqual([0, 110_000, 130_000, 240_000]);
+  });
+
   it('has trips from the first to the last departure, and goes on the next day', () => {
     const t = timetable();
     expect(t.timeAt(0, 2, 1)).toBe(clock(0, 6, 20) + 110_000);
@@ -95,6 +108,13 @@ describe('the best ride', () => {
     const waits = (now: number): number => ride(0, 2, now)!.time;
     expect(waits(clock(0, 6) - 1001)).toBe(1001 + 131_000);
     expect(waits(clock(0, 6) - 1000)).toBe(1000 + 600_000 + 131_000);
+  });
+
+  it('leaves time for the walk to the stop: people want to be there earlier', () => {
+    const early = createWays(createLines(world, { mustSave: 0, bus }, () => 'weekday'), createRoutes(world), (metres) => (2 * Math.ceil(metres) * 1000) as Duration, 60_000);
+    // 60 m take two minutes, and with one more, the bus of 06:10 is too early for who has less.
+    expect(early([4], [2], clock(0, 6, 10) - 180_000)).toMatchObject({ board: 0, time: 180_000 + 600_000 + 130_000 });
+    expect(early([4], [2], clock(0, 6, 10) - 181_000)).toMatchObject({ board: 0, time: 181_000 + 130_000 });
   });
 
   it('does not exist after the last trip', () => {

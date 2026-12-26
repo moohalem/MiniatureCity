@@ -255,9 +255,12 @@ Results are therefore identical with 0 or N workers.
 ## 6. Road traffic
 
 **Phase 4 builds something simpler (ADR-040):** traffic by events only. Each crossing lets one car through every three seconds, in the
-order of arrival, and streets have room for any number of cars. There are no lanes, signals or full car parks. Drivers take the
-fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE_4_PLAN.md` §5. §6.1 to §6.3 come with
-Phase 6, and the taxis of §6.5 when a phase needs them (ADR-041). No phase needs the full car parks of §6.4 yet.
+order of arrival, and streets have room for any number of cars. Drivers take the
+fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE_4_PLAN.md` §5.
+
+**Phase 6 adds the rules of the street (ADR-042):** fixed traffic lights at every crossing, two lanes in each direction on main streets, and
+zebra crossings. It is still one model by events for the whole city, so the micro model of §6.1 and the border of §6.3 are not built. The rules are
+in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 come when a phase needs them (ADR-041). No phase needs the full car parks of §6.4 yet.
 
 ### 6.1 Micro model (attention region)
 
@@ -425,6 +428,10 @@ supply people, places and money through their ports.
 ---
 
 ## 8. Pedestrian movement
+
+**Phase 6 builds something simpler (ADR-042):** people walk on the pavement of one side of the street, and cross at zebra crossings when the
+light allows it. Their whole way with its waits is known when they set off, so a walk stays one event. Nobody steps aside or overtakes.
+The rules are in `../implementation/phase-6/PHASE_6_PLAN.md` §5.2.
 
 ### 8.1 Micro (attention region)
 
