@@ -34,7 +34,7 @@ const apart = (a: readonly Point[], b: readonly Point[]): boolean =>
   }));
 
 /** What is wrong with a city, and how many houses stand on a part of the pavement. */
-function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, parking, freeLots }: Layout): { wrong: string[]; onPavement: number } {
+function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, parking, markings, freeLots }: Layout): { wrong: string[]; onPavement: number } {
   const wrong: string[] = [];
   const roads = map.streets.flatMap(({ path, main }) => path.slice(1).map((b, i) => ({ a: path[i]!, b, half: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
   const cells = new Map<string, { corners: Point[]; house: House }[]>();
@@ -80,6 +80,11 @@ function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, pa
     // In a park, trees are at home.
     if (housesNear(p).some((house) => house.floors > 0 && besides(house, p) <= wall)) wrong.push(`a ${what} at ${p.x}, ${p.y} in a house`);
   }
+  // People and cars keep to the zebra crossings of the simulation, so the paint must be there.
+  const painted = new Set(markings.filter(({ pattern }) => pattern === 'zebra').map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`));
+  const zebras = map.crossings.flatMap(({ streets }) => streets.map(({ zebra: [a, b] }) => `${((a.x + b.x) / 2).toFixed(1)},${((a.y + b.y) / 2).toFixed(1)}`));
+  for (const zebra of zebras) if (!painted.delete(zebra)) wrong.push(`no paint on the zebra crossing at ${zebra}`);
+  for (const zebra of painted) wrong.push(`a painted zebra crossing at ${zebra} without a real one`);
   if (trees.length < 1000 || lamps.length < 100) wrong.push('a bare city');
   if (freeLots.length + houses.length !== map.lots.length) wrong.push('a lot with nothing on it');
   return { wrong, onPavement };

@@ -60,6 +60,8 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         expect(mover, `${kind} ${id} at ${sim.now}`).toBeDefined();
         return mover!;
       };
+      const buses = [...all.values()].filter(({ kind, hidden }) => kind === 'bus' && hidden === undefined);
+      for (const mover of all.values()) if (mover.kind === 'person' && mover.inside === undefined && doesWait(mover)) expect(buses.some((bus) => !bus.moves && touch(mover, bus)), `person ${mover.id} in a bus at ${sim.now}`).toBe(false);
       const cars3d = [...all.values()].filter(({ kind, hidden }) => (kind === 'car' || kind === 'bus') && hidden === undefined);
       cars3d.forEach((a, i) => (seen.touching += cars3d.slice(i + 1).filter((b) => touch(a, b)).length));
       expect(all.size).toBe(travellers.length + cars.length + vehicles.length);

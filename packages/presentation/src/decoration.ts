@@ -8,6 +8,7 @@ import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type
 
 interface Site extends Pick<Layout, 'houses' | 'paths'> {
   readonly streets: CityPlan['streets'];
+  readonly crossings: CityPlan['crossings'];
   /** The same streets in straight pieces. */
   readonly roads: readonly Strip[];
   readonly grounds: readonly Ground[];
@@ -17,6 +18,11 @@ interface Site extends Pick<Layout, 'houses' | 'paths'> {
 
 /** Metres between two lamps, which stand on the two sides in turn, and from the edge of the road to a lamp. */
 const [LAMP_GAP, BESIDE] = [27, 0.6];
+/** From the middle of a zebra crossing to the front of the first car that waits. The white line is right in front of it, and then come the stripes. */
+const STOP_LINE = 1.5;
+const [LINE_WIDTH, ZEBRA_WIDTH] = [0.3, 2.3];
+/** Without a zebra crossing, the lines of a street begin this far from the middle of the crossing. */
+const CORNER = 8;
 /** A trunk keeps this far away from houses, and from the edge of its lot. */
 export const TREE_ROOM = 2;
 /** The room for a parked car, and how many are shown at a building. In a full car park of an office, the others are inside. */
@@ -30,45 +36,47 @@ export function decorate(site: Site, style: Style): Decoration {
   return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parking };
 }
 
-function streetsOf({ streets, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
+function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
   const lamps: Lamp[] = [];
   const markings: Marking[] = [];
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
   const housesNear = nearby(houses, cornersOf, 1);
   const key = ({ x, y }: Point): string => `${x},${y}`;
-  /** The streets that leave each crossing. */
-  const leaving = new Map<string, { angle: number; reach: number }[]>();
+  /** How many streets leave each crossing. */
+  const leaving = new Map<string, number>();
   const reachOf = (path: readonly Point[]): number => roads.find((r) => (r.a === path[0] && r.b === path[1]))!.reach;
   const ways = streets.flatMap(({ path, main }) => {
     const reach = reachOf(path);
     return [{ path, main, reach }, { path: [...path].reverse(), main, reach }];
   });
-  for (const { path, reach } of ways) leaving.set(key(path[0]!), [...(leaving.get(key(path[0]!)) ?? []), { angle: along(path, 0).angle, reach }]);
+  for (const { path } of ways) leaving.set(key(path[0]!), (leaving.get(key(path[0]!)) ?? 0) + 1);
 
-  /** From the middle of a crossing along one of its streets to where the last kerb of the others ends. */
-  const kerbAt = (path: readonly Point[], reach: number): number => {
-    const { angle } = along(path, 0);
-    const others = leaving.get(key(path[0]!))!.filter((way) => way.angle !== angle);
-    return others.reduce((far, way) => {
-      const [sin, cos] = [Math.abs(Math.sin(way.angle - angle)), Math.cos(way.angle - angle)];
-      return sin < 0.3 ? far : Math.max(far, (way.reach + reach * cos) / sin);
-    }, 0);
+  // Each of them goes from the middle of one pavement to the middle of the other one.
+  const zebras = crossings.flatMap((crossing) => crossing.streets.map(({ zebra: [a, b] }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x), width: Math.hypot(b.x - a.x, b.y - a.y) - PAVEMENT_WIDTH - 0.6, depth: ZEBRA_WIDTH, pattern: 'zebra' as const })));
+  markings.push(...zebras);
+  const zebrasNear = nearby(zebras, (p) => [p], 25);
+  /** How far along a way its first zebra crossing is, where people walk and cars stop. */
+  const zebraOn = (path: readonly Point[]): number | undefined => {
+    const [start] = path as [Point];
+    const farTo = (p: Point): number => Math.hypot(p.x - start.x, p.y - start.y);
+    const isOn = (p: Point): boolean => {
+      const { x, y } = along(path, farTo(p));
+      return Math.hypot(p.x - x, p.y - y) < 0.1;
+    };
+    const found = zebrasNear(start).filter(isOn).map(farTo);
+    return found.length === 0 ? undefined : Math.min(...found);
   };
 
   for (const { path, main, reach } of ways) {
     const length = lengthOf(path);
-    const crossing = leaving.get(key(path[0]!))!.length > 2;
-    const kerb = kerbAt(path, reach);
     // Of each street, this is the first half. The other half belongs to the way back.
-    const zebra = crossing && kerb + 9 < length / 2;
-    if (zebra) {
-      const { x, y, angle } = along(path, kerb + 3);
-      markings.push({ x, y, angle: angle + Math.PI / 2, width: 2 * reach - 0.6, depth: 3, pattern: 'zebra' });
+    const zebra = zebraOn(path);
+    if (zebra !== undefined && zebra + STOP_LINE < length / 2) {
       // Cars come to the crossing on the right side of the way back, which is the left side here.
-      const stop = along(path, kerb + 5.6);
-      markings.push({ x: stop.x - (Math.sin(angle) * reach) / 2, y: stop.y + (Math.cos(angle) * reach) / 2, angle: angle + Math.PI / 2, width: reach - 0.6, depth: 0.4, pattern: 'line' });
+      const { x, y, angle } = along(path, zebra + STOP_LINE - LINE_WIDTH / 2);
+      markings.push({ x: x - (Math.sin(angle) * reach) / 2, y: y + (Math.cos(angle) * reach) / 2, angle: angle + Math.PI / 2, width: reach - 0.6, depth: LINE_WIDTH, pattern: 'line' });
     }
-    let from = crossing ? kerb + 6 : 0;
+    let from = zebra !== undefined ? zebra + STOP_LINE : leaving.get(key(path[0]!))! > 2 ? CORNER : 0;
     let start = 0;
     for (let i = 1; i < path.length && from < length / 2; i++) {
       const [a, b] = [path[i - 1]!, path[i]!];

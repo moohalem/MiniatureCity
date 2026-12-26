@@ -25,7 +25,7 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
   const style = styleOf(character);
   const { houses, grounds } = housesOf(plan, roads, style, bounds);
   const paths = plan.streets.length > 0 ? [] : plan.footways.flatMap((path) => besideRoads(path, roads));
-  const decoration = decorate({ streets, roads, grounds, houses, paths, bounds, ...outside }, style);
+  const decoration = decorate({ streets, crossings: plan.crossings, roads, grounds, houses, paths, bounds, ...outside }, style);
   const isBelow = isAtTrack(plan);
   return {
     ...bounds,

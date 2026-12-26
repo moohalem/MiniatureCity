@@ -36,8 +36,8 @@ const [MOVE_UP, CREEP] = [0.0025, 0.008];
 const HURRY = 0.014;
 /** People walk at most this far beside their line, and companions beside the one whom they come along with, in metres. */
 const [OFF_LINE, SIDE] = [0.3, 0.62];
-/** Whoever waits stands in three rows, this far apart, and at most `QUEUE` metres to each side. */
-const [ROW, QUEUE] = [0.8, 7];
+/** Whoever waits stands in three rows, this far apart at a door and at a stop, and at most `QUEUE` metres to each side. */
+const [ROW, STOP_ROW, QUEUE] = [0.8, 0.55, 7];
 
 /** Why a car is not in the picture: it stands at a building, its street is full, or it is on its way past a line of cars to its building (§5.1.1). */
 export type Hidden = 'at a building' | 'behind a full street' | 'past a line';
@@ -356,8 +356,8 @@ export class Motion {
         for (const who of [person, ...person.company]) {
           const [row, column] = [place % 3, Math.floor(place / 3)];
           place += 1;
-          // At a stop in the middle of the pavement, and from a door towards the street.
-          const aside = 'facility' in at ? -0.4 - row * ROW : (row === 0 ? 0 : row === 1 ? 1 : -1) * ROW;
+          // At a stop from the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. At a door towards the street.
+          const aside = 'facility' in at ? -0.4 - row * ROW : row * STOP_ROW;
           const far = Math.ceil(column / 2) * ROW;
           const along = (column % 2 === 1 ? 1 : -1) * QUEUE * (1 - Math.exp(-far / QUEUE));
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);

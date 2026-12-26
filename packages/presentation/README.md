@@ -56,7 +56,7 @@ behind the last answer, so it knows what comes next. `motion` puts people beside
 From the second picture on, each car follows its place smoothly, and never goes back. When more than two seconds of the city lie between two pictures, as at 600×, everything stands at once where it belongs.
 
 **Where the picture is not exact.** The simulation has one line for all lanes of a street, and gives each car 7.5 m in it. In the picture, each lane empties at its own speed, and a bus needs 15 m. So in the rush hour of a large city, some cars stand further back in their line than in the simulation. While many cars go over a crossing, two of them can touch for a moment.
-Over a day (`LIFE_SIZE=city`), 3 to 4% of the cars and buses in the grid city and the garden suburb are more than a car length away from their place, and 0.3% or fewer touch another one. In an old town and in all towns, it is less than 1%.
+Over a day (`LIFE_SIZE=city`), 3 to 4% of the cars and buses in the grid city and the garden suburb are more than a car length away from their place, and 0.3% or fewer touch another one. In an old town and in all towns, it is less than 1%. Cars that come out of a building or go into one also drive through people on the pavement, because the simulation has no rule for it.
 
 **Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes from 2 pixels for each point to 1.75, 1.5 and 1.25. After ten good seconds, it tries more again.
 
