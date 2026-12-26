@@ -306,10 +306,10 @@ a note for the plan of Phase 7, not a plan. Until then, the stations keep the lo
 
 | Today | Where | What it means for this |
 | --- | --- | --- |
-| The place for the stairs is only checked for roads and houses. Nobody asks if they end on a pavement: 15 of 27 end beside it, up to 24 m away. Only one of the two platforms has stairs | `presentation`, `track.ts` | Look for the place along the pavements around the stop instead. The check must count roofs, awnings and doorsteps too: without them, 17 of 53 stairs of the trial touched a building. With them, none did, and 52 of 54 platforms got stairs. The other two need another answer, such as a bridge over the track |
+| The place for the stairs is only checked for roads and houses. Nobody asks if they end on a pavement: 15 of 27 end beside it, up to 24 m away. Only one of the two platforms has stairs | `presentation`, `track.ts` | Look for the place along the pavements around the stop instead. The check must be strict and count walls, roofs, awnings and doorsteps. In the first trial, 17 of 53 stairs touched a building, and 7 of these reached into a wall. After the correction, none did, and 52 of 54 platforms got stairs. The other two need another answer, such as a bridge over the track |
 | Houses under the track have at most two floors | `presentation`, `track.ts` | The new platforms are wider (3.6 m), so this must hold for houses within 6 m of a station. In the trial, 21 houses beside the 27 stations became lower |
 | Stairs need 1.7 m of the 3 m of pavement. People walk along the middle of it and know nothing about stairs | `mobility`, `pavement.ts` | The simulation or the picture must lead them past, together with the item about people and vehicles above |
-| Who waits for a train stands on the street below | `mobility`, `pavement.ts` (`stopBeside`) | Whether they wait on the platform instead is a question for the plan, because the way up takes time |
+| Who waits for a train stands on the pavement below, at the crossing | `mobility`, `pavement.ts` (`stopBeside`) | Whether they wait on the platform instead is a question for the plan, because the way up takes time |
 
 *Limits:* the look belongs to the picture alone, and the simulation does not depend on it. The limits for the speed of the picture stay. All three stations of a
 city together have about 35,000 (glass), 80,000 (brick) or 55,000 (wood) triangles, of 1.1 to 2.4 million in a picture. This is counted, and not yet timed on the
