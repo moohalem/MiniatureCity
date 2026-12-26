@@ -127,7 +127,7 @@ These are files in one package, not layers with interfaces of their own. There i
 | Concerts, fires, ambulances, broken buses, and how they look | Phase 7. The view gets room for crowds: the speed check draws 1,000 people in one place (§7.2) |
 | Weather that comes by itself, or that changes what people plan: they take the bus, or stay at home | No phase has it yet |
 | Cities with more than 10,000 people | Phase 9 |
-| Rooms inside houses, seasons, snow, fog, birds, umbrellas, sound | Later, if the owner wants them |
+| Rooms inside houses, seasons, snow, fog, birds, sound | Later, if the owner wants them |
 | Hills and rivers | They need another world, not another view |
 | WebGPU | Later. Only worth a look if step 3 shows that WebGL is the problem |
 | Drivers who avoid jams, streets that block each other, turning lanes, parking as an event | No phase needs them yet |
@@ -159,6 +159,8 @@ type CityMoves = {
    * False: these are the states that became known after `since`. For all others, nothing has changed.
    */
   readonly complete: boolean;
+  /** Does it rain? From step 6 on. */
+  readonly raining: boolean;
   readonly states: readonly State[];
 };
 
@@ -166,6 +168,8 @@ type Thing = {
   readonly kind: 'person' | 'car' | 'bus' | 'train';
   /** The citizen, or the driver of the car. For a bus or train, a number made of its line and the start of its trip, so every trip has a new one. */
   readonly id: number;
+  /** Of a person who walks or waits, from step 6 on: they have an umbrella. */
+  readonly umbrella?: true;
 };
 
 /** From `from` until the next state of the same thing. A state with the same `from` replaces the earlier one. */
@@ -308,7 +312,7 @@ A button starts the rain and stops it. That is a command to the simulation, like
 1. **Half of the people have an umbrella.** Who has one follows from the number of the citizen, and in a family, from the one who leads. They open it when the rain starts, walk on as before, and close it when it stops.
 2. **Who has none and is on foot when the rain starts, looks for a roof:** the next door or bus stop on their own way, on their side of the street, at most 60 m ahead. They hurry there and wait until the rain stops, but **at most 5 minutes**. If it still rains then, they hurry on.
 3. **Who finds no roof, or is at their goal before it, hurries on.** So does everybody without an umbrella who sets off in the rain: they come from under a roof. Nobody looks for a second roof in the same rain.
-4. Hurrying is 1.6 times as fast as walking. Red lights count as always, and whoever is on a zebra crossing first goes over it.
+4. Hurrying is 1.6 times as fast as walking. Red lights count as always. **Whoever is on a zebra crossing without an umbrella when the rain starts or stops hurries to the other side first,** and the new times begin there. So nobody becomes slow on the road while the cars get green.
 5. When the rain stops, those under a roof walk on, and those who hurry walk normally again.
 6. Who waits at a stop or in front of a door stays there, under its roof.
 
@@ -320,8 +324,8 @@ A button starts the rain and stops it. That is a command to the simulation, like
 
 A roof has room for everybody who stands there, and nobody gets wet, tired or ill.
 
-*Trial on the code of Phase 5, with the times only and not the places, and the longest wait for everybody without an umbrella: rain from 07:50 to 08:50, from 17:03 to 18:05 and from 22:00 to 23:00, on a Monday and a Tuesday, in 6 cities of each character.* 730 to 1,640 people are on foot when the rain starts in the morning, and 320 to 750 of them look for a roof. In the evening, it is 1,130 to 1,570 and about 200 to 280.
-*No small child was late or alone. 0.2 to 0.3% of the workers were more than 15 minutes late, as many as without rain. The buses were as punctual as before, up to one or two of 100. At 22:00, nobody was on foot, so the last bus of the day needs a test with fixed choices.*
+*Trial on the code of Phase 5, with the times only and not the places, and the longest wait for everybody without an umbrella: rain from 07:50 to 08:50, from 17:03 to 18:05 and from 22:00 to 23:00, on a Monday and a Tuesday, in 6 cities of each character.* 640 to 1,640 people are on foot when the rain starts in the morning, and 280 to 750 of them look for a roof. In the evening, it is 1,130 to 1,570 and about 200 to 280.
+*No small child was late or alone. 0.2 to 0.4% of the workers were more than 15 minutes late, as many as without rain. The buses were as punctual as before, up to one or two of 100. At 22:00, nobody was on foot. So the Reviewer forced the case of the last bus, with lines that end at 17:30: 42 people came too late, all of them decided again, and all checks held. It gets a test with fixed choices.*
 
 ## 6. Dependencies
 
@@ -413,7 +417,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | Many people get new times in the moment when the rain starts | Up to about 1,600 in the trial. Step 6 measures it: at most 50 ms on the M1 Pro, so that nobody sees a jerk. If it is more, the work is spread over the next seconds of the city |
 | Safari throws away the graphics memory when the page was in the background | The view builds itself again from `city.map` and `city.moves`. That is the same way as when it starts |
 | Version 1's code is one big file where everything hangs together | The trial took 700 of its 2,144 lines and ran with a few changes. Traffic, people's decisions and events of Version 1 stay behind |
-| Phase 6 gets too big | Every step stands alone. After step 5 the goal is reached; step 6 is beauty, and can be cut without loss |
+| Phase 6 gets too big | Every step stands alone. After step 5 the goal is reached. Of step 6, the effects are beauty and can be cut without loss. The people in the rain are something the owner asked for, so only the owner can cut them |
 
 ## 9. Acceptance and tests
 
