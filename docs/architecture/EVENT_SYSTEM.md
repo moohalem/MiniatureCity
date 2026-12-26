@@ -34,7 +34,7 @@ Three different things are called "events" in a simulation:
 **One table.** Each row is one event: its type, its place, its stage, when it began and when it ends at the latest, and its severity if the type has one. It is saved like every
 other table. Rows of finished events stay for some time, and they are the event log (§6).
 
-**One list of event types,** in a data pack. An entry says how likely the event is on a day, at what hours it can happen, how long it takes, and which of
+**One list of event types,** in a data pack. An entry says how likely the event is on a day, at which types of buildings or places and at what hours it can happen, how long it takes, and which of
 the effects of §4 it has. These are plain values. There are no formulas or conditions in the data.
 
 **Stages.** An event is planned, active or over. An event that needs a service vehicle waits for it while it is active. If the vehicle does not come in time, a
@@ -143,6 +143,14 @@ None of this is promised. It is here so that 3.0 does not make it impossible, an
 | Power outages, storms | Effects on a whole area |
 | Protests, traffic violations | New behaviour, and the owner's decision about the subject |
 | Concerts with tickets in an arena | An arena, booking, and prices |
+
+**Hospitals and venues.** The owner wants hospitals, and venues for sports and concerts, to be easy to add after 3.0. The reduced design allows it, and nothing has to be prepared:
+
+- **A building type is data:** its hours, its activities, and its room for staff, visitors, residents and students. In a trial on the code of Phase 6, a hospital and an arena were added to copies of the data packs
+  only. In two generated cities, staff opened them, visitors came, a command closed the arena, and no invariant was broken.
+- **Events do not know parks.** An event has a place, which can be any building, and the effects of §4 are the same everywhere. That the concert of 3.0 is in a park stands in its entry in the list, and not in the code.
+- **What a real hospital or arena still needs** is added beside what exists: patients who stay overnight (a new role, and what the table says about medical emergencies), work shifts past midnight, a type that stands
+  once in a city (today, numbers count for each 1,000 people), a building larger than one lot, its own look, and tickets.
 
 **Injuries always end in recovery.** Nobody dies in any of these events (ADR-044).
 

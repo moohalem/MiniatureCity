@@ -349,6 +349,9 @@ station = `TransitStation` + `Retail`). Adding a building type is data only. Add
 capability kind means one new module registered in `facilities`; no other domain changes,
 because citizens search by `ActivityKind` and facilities answer through the generic interface.
 
+**Built today is a simpler form (ADR-017 with its Phase 1 amendment, ADR-039):** a type is data that lists hours, activities and room for each role, and one set of rules serves all types. There are no capability modules,
+so `Healthcare` and `Venue` below are names in this design, and not code. A module comes when a building needs rules of its own. What this means for hospitals and venues after 3.0 is in `EVENT_SYSTEM.md` §8.
+
 | Building | Capabilities (default data pack) |
 | --- | --- |
 | House / apartment | Residence(units, bedrooms) |
