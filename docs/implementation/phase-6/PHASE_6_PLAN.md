@@ -342,7 +342,7 @@ On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with every
 - *A test scene with 3,000 people and 1,500 cars near the camera (RA-2).* No Version 3 city has that: at 08:30, up to about 240 people and 190 cars were in view in the trial. This plan measures the real city, and 1,000 people in one place for the events of Phase 7.
 
 **The time to watch in the simulation is again a wake-up of a person** (limit 0.04 ms). **Measured on the M1 Pro in Phase 5:** 0.028 to 0.030 ms. **Estimated for step 4:** laying a way on the pavements takes about 0.007 ms on average in the container, and makes 95% of all wake-ups 15 to 26% longer. So 0.032 to 0.038 ms is expected: under the
-limit, but only just. Step 4 measures it first, before anything else is built on it. If it does not fit, there is a way out: the pavements move into the answer for the view, and walks count on an average wait. Then the simulation has almost no extra work, but people sometimes cross while cars do. That breaks criterion 7, so **the owner decides about it**.
+limit, but only just. Step 4 measures it first, on the M1 Pro, before anything else is built on it. **If it does not fit, step 4 stops, and the owner gets the numbers.** There is a way out, but nobody takes it silently: the pavements move into the answer for the view, and walks count on an average wait. Then the simulation has almost no extra work, but people sometimes cross while cars do. That breaks criterion 7, so **the owner decides about it**.
 
 ### 7.2 Can the Mac do it?
 
@@ -410,7 +410,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 9 | All criteria of Phases 3 to 5 still hold, with the changes of §9.1 and no others. The week runs with six seeds of each character | |
 | 10 | The number of shining windows of a building follows from the people who are awake in it | |
 | 11 | The camera follows a person from home to work, through a bus or a car, at 1×, 30× and 600×, and their page shows what they do | A6-2 |
-| 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light | |
+| 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light. A save from before step 4 is refused with the message of §4.3 | |
 | 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
 
 ### 9.1 Accepted criteria that change
@@ -477,14 +477,14 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **1 The city stands** | The package `presentation` with `layout`, `scene` and `camera`; Three.js; the new parts of `city.map` (§4.1); the page shows 3D, with the flat map behind a button; click on a building. ADR-042, the roadmap, `RENDERING_ARCHITECTURE.md` | Criteria 4, 5 and 13. All cities, towns and the district open in Chromium and in Safari |
 | **2 The look** | §1.1 without rain, reflections and lens: textures, windows (at first, from the time of day), trees, sky, sun, shadows, lamps; gardens and yards | The owner looks at it next to Version 1. Shadows are calm when the camera moves |
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
-| **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up, before and after (§7.1). Then criteria 7, 8, 9 and 12. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
+| **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up on the M1 Pro, before and after (§7.1). Then criteria 7, 8, 9 and 12. A criterion that fails goes to the owner, and its number is not changed. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
 | **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, the tests of the states and of the bus (§9), and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
 | **6 Rain and lens** | §5.4, wet streets, reflections, glow, blur, colours at noon | Criterion 2 again, with everything on. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation. Step 5 needs both.
 
-**Two builders.** Step 1 is finished, and Builder 3D works on step 2. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So with the owner's yes (§10, point 11), **the first builder starts step 4 while the second one finishes steps 2 and 3.** Step 5 needs both, and from there on one builder is enough.
+**Two builders.** Step 1 is finished, and Builder 3D works on step 2. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So with the owner's yes (§10, point 11), **the first builder starts step 4 while the second one finishes steps 2 and 3.** Each one stays in their own files: step 4 in the simulation, the packs and the flat map, and steps 2 and 3 in `presentation` and its place in the page. Step 5 needs both: it begins when steps 3 and 4 are merged and all checks run together. From there on, one builder is enough.
 
 If the speed check in step 3 fails, step 4 is not lost: the lights, lanes and pavements are on the flat map too.
 
