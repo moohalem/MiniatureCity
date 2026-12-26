@@ -287,7 +287,9 @@ export function createCitizens(): DomainModule {
         if (outingNow && at === outing(c, 'place')) dropOuting(c);
         else if (outingNow && outingActivity(c) === 'eat') return goOnOuting(c, at);
         waitForParent(c, at);
-        if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && goOut(c, 'eat', at)) return;
+        // The family waits at home for whoever comes along on an outing, so they do not eat on the way or first.
+        const isExpected = at !== homeOf(c) && partyOf(c).length > 1 && get(c, 'out') - now < VISIT;
+        if ((breakfast || hungerNow(c) <= URGENT) && now < bedtime && !isExpected && goOut(c, 'eat', at)) return;
         const duty = dutyNow(c);
         const student = get(c, 'school') > 0;
         if (duty !== undefined) go(c, at, duty, student ? 'study' : 'work');
