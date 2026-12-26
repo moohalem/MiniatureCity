@@ -110,7 +110,7 @@ it('the same city always gives the same layout, and each character has its own h
   expect(Math.max(...floors)).toBeLessThanOrEqual(31);
   expect(Math.max(...layoutCity(map, 'garden-suburb').houses.map((h) => h.floors))).toBe(3);
   expect(houses.filter((h) => h.type === 'park').map((h) => h.floors)).toContain(0);
-});
+}, 30_000);
 
 it('the district has a road for its bus, paths beside it, and its buildings as they are in the pack', () => {
   const map = mapOf(1);

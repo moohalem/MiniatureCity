@@ -15,7 +15,8 @@ export class Batch {
   #room = 0;
 
   constructor(shape: BufferGeometry) {
-    for (const [name, attribute] of Object.entries(shape.attributes)) this.geometry.setAttribute(name, attribute);
+    // Its own copy: when a batch grows, Three.js deletes the buffers of its shape, and another batch may still need them.
+    for (const [name, attribute] of Object.entries(shape.attributes)) this.geometry.setAttribute(name, attribute.clone());
     this.geometry.setIndex(shape.index);
     this.geometry.instanceCount = 0;
   }

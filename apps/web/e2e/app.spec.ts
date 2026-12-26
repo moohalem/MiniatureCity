@@ -23,7 +23,9 @@ const noWebGl = (page: Page): Promise<unknown> =>
   });
 
 async function open(page: Page, { search = '', state = 'running', in3d = false }: { search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
-  if (!in3d) await noWebGl(page);
+  // The processor draws the 3D view here, so it is small.
+  if (in3d) await page.setViewportSize({ width: 640, height: 480 });
+  else await noWebGl(page);
   if (!existsSync(join(app, 'index.html'))) throw new Error('apps/web/dist/app is missing: run `pnpm build` first');
   const problems: string[] = [];
   page.on('console', (m) => {
@@ -206,17 +208,17 @@ test.describe('in 3D', () => {
 
   for (const search of ['', ...['grid-city', 'old-town', 'garden-suburb'].flatMap((character) => ['town', 'city'].map((size) => `?character=${character}&size=${size}`))]) {
     test(`the city is there in 3D: ${search || 'the district'}`, async ({ page }) => {
-      test.setTimeout(90_000);
+      test.setTimeout(150_000);
       const problems = await open(page, { search, in3d: true });
       await page.locator('#pause').click();
-      await expect.poll(() => coloursIn3d(page), { timeout: 30_000 }).toBeGreaterThan(20);
+      await expect.poll(() => coloursIn3d(page), { timeout: 90_000 }).toBeGreaterThan(20);
       await expect(page.locator('#no-3d')).toHaveText('');
       expect(problems).toEqual([]);
     });
   }
 
   test('a click selects a building, and "Whole city" always leads back', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const problems = await open(page, { search: '?character=old-town', in3d: true });
     await page.locator('#pause').click();
     await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
@@ -228,7 +230,7 @@ test.describe('in 3D', () => {
       while (before !== now) [before, now] = [now, await picture()];
       return now;
     };
-    await expect.poll(() => coloursIn3d(page)).toBeGreaterThan(20);
+    await expect.poll(() => coloursIn3d(page), { timeout: 60_000 }).toBeGreaterThan(20);
     const start = await still();
 
     const { width, height } = (await scene.boundingBox())!;
@@ -239,7 +241,7 @@ test.describe('in 3D', () => {
     }
     await expect(inspector).toContainText(/^Building \d+: /);
     // The building is marked, until a click on the land around the city.
-    await expect.poll(picture).not.toBe(start);
+    await expect.poll(picture, { timeout: 20_000 }).not.toBe(start);
     await scene.click({ position: { x: 5, y: height / 2 } });
     await expect(inspector).toHaveText('Click on a person, a building, a bus, a train or a car.');
     // An empty lot is only decoration.
@@ -260,7 +262,7 @@ test.describe('in 3D', () => {
     expect(await still()).not.toBe(start);
     await page.locator('#whole-city').click();
     // The mouse is no longer on the picture.
-    await expect.poll(still, { timeout: 20_000 }).toBe(start);
+    await expect.poll(still, { timeout: 60_000 }).toBe(start);
     expect(problems).toEqual([]);
   });
 });

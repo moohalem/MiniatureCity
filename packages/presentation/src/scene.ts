@@ -121,7 +121,6 @@ export class CityScene {
   readonly #species: readonly { readonly colours: readonly Colour[]; readonly near: readonly Batch[]; readonly shadow: readonly Batch[] }[];
   readonly #mark: Mesh;
   readonly #marked = new Batch(new BoxGeometry().translate(0, 0.5, 0));
-  readonly #batches: readonly Batch[];
 
   constructor(layout: Layout, materials: Materials) {
     this.#layout = layout;
@@ -163,7 +162,6 @@ export class CityScene {
       this.picture.add(...near.map((batch) => batch.mesh(materials.tree)));
       this.shadows.add(...shadow.map((batch) => batch.mesh(materials.treeShadow)));
     }
-    this.#batches = [boxes, roofs, gables, lights, this.#marked, ...this.#species.flatMap(({ near, shadow }) => [...near, ...shadow])];
   }
 
   /** The ground itself, and what lies on it. */
@@ -231,11 +229,6 @@ export class CityScene {
     this.#marked.clear();
     this.#marked.add(house.x, KERB, -house.y, house.width + 0.3, wallsOf(house) + 0.35, house.depth + 0.3, house.angle, MARK, LOOK.shining);
     this.#marked.finish();
-  }
-
-  dispose(): void {
-    for (const batch of this.#batches) batch.geometry.dispose();
-    for (const mesh of this.picture.children as Mesh[]) mesh.geometry.dispose();
   }
 }
 

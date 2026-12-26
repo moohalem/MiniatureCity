@@ -132,6 +132,12 @@ describe('CityScene', () => {
     expect(shadows(1000)).toEqual([0, all]);
     const [close, far] = shadows(40) as [number, number];
     expect([close > 0, close < all, far]).toEqual([true, true, 0]);
-    scene.dispose();
+  });
+
+  it('shares no shapes between the picture and the shadows, because a batch that grows deletes its own', () => {
+    const attributes = ({ children }: Scene) => (children as Mesh[]).filter((mesh) => mesh.geometry.getAttribute('aPart') !== undefined).flatMap((mesh) => ['position', 'normal', 'aUV', 'aPart'].map((name) => mesh.geometry.getAttribute(name)));
+    const all = [...attributes(scene.picture), ...attributes(scene.shadows)];
+    expect(all).toHaveLength(5 * (3 + 2) * 4);
+    expect(new Set(all).size).toBe(all.length);
   });
 });
