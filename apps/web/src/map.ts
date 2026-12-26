@@ -25,6 +25,8 @@ const MARGIN = 16;
 /** A bus or a train that is later than this shows by how many minutes, in ms. */
 const LATE = 3 * 60_000;
 export const minutesLate = (late: number): number => Math.floor(late / 60_000);
+/** The size of a traffic light, in metres. */
+const LIGHT = 2.5;
 /** How close to a person, a bus or a car a click must be. */
 const REACH = 10;
 
@@ -88,6 +90,8 @@ const COLOURS: Readonly<Record<string, string>> = {
 const BUS_LINES = ['#f3c4b8', '#a9d3f0', '#f0d98a'];
 const [LOT, LOT_EDGE, FOOTWAY, TRAIN, PERSON, BUS, CAR, WAITING_CAR, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#7a4fb5', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#1d2430', '#d6006c'];
 
+const [PAVEMENT, ZEBRA, GREEN, RED] = ['#e3dccb', '#ffffff', '#17a34a', '#e02424'];
+
 /** The basic shapes, with points in metres. */
 function pen(ctx: CanvasRenderingContext2D, view: MapView) {
   const trace = (points: readonly MapPoint[]): void => {
@@ -119,8 +123,20 @@ export function drawGround(ctx: CanvasRenderingContext2D, view: MapView, map: Ci
   ctx.lineJoin = 'round';
   drawLots(ctx, view, map.lots);
   const buses = map.lines.filter(({ kind }) => kind === 'bus');
-  buses.forEach(({ path }, i) => line(path, BUS_LINES[i % BUS_LINES.length]!, 9));
-  for (const ends of map.footways) line(ends, FOOTWAY, 3);
+  const { widths } = map;
+  if (widths === undefined) {
+    buses.forEach(({ path }, i) => line(path, BUS_LINES[i % BUS_LINES.length]!, 9));
+    for (const ends of map.footways) line(ends, FOOTWAY, 3);
+  } else {
+    const roads = map.streets.map(({ path, main }) => ({ path, metres: main ? widths.mainRoad : widths.otherRoad }));
+    // Without the round ends, the pavement would have a gap where streets meet.
+    ctx.lineCap = 'round';
+    for (const { path, metres } of roads) line(path, PAVEMENT, (metres + 2 * widths.pavement) * view.scale);
+    for (const { path, metres } of roads) line(path, FOOTWAY, metres * view.scale);
+    buses.forEach(({ path }, i) => line(path, BUS_LINES[i % BUS_LINES.length]!, widths.otherRoad * view.scale * 0.6));
+    ctx.lineCap = 'butt';
+    for (const { streets } of map.crossings) for (const { zebra } of streets) line(zebra, ZEBRA, widths.pavement * view.scale);
+  }
   // Above the streets.
   const trains = map.lines.filter(({ kind }) => kind === 'train');
   for (const { path } of trains) line(path, TRAIN, 5);
@@ -175,6 +191,11 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     const corners = footprint.map((p) => toCanvas(view, p));
     const middle = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
     text(inside, { x: middle(corners.map((p) => p.x)), y: middle(corners.map((p) => p.y)) }, TEXT);
+  });
+
+  // Beside each zebra crossing, the light for the cars that come there.
+  now.lights.forEach((light, c) => {
+    for (const { zebra: [left], direction } of map.crossings[c]!.streets) dot(left, LIGHT * view.scale, light === direction ? GREEN : RED);
   });
 
   for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, t.child ? 2.25 : 3.5, PERSON);

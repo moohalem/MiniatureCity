@@ -5,6 +5,7 @@
 import { KernelError } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
+import type { Light } from './ports.js';
 import type { Point } from './route.js';
 
 const positive = z.number().positive();
@@ -128,6 +129,8 @@ export interface Lights {
   green(node: number, phase: 0 | 1, time: number): number;
   /** The first moment from `time` on at which somebody can start to cross who takes `needs`, and is on the other side before the cars start. */
   walk(node: number, time: number, needs: number): number;
+  /** Who has green at `time`. */
+  at(node: number, time: number): Light;
 }
 
 export function createLights({ lights }: StreetsData): Lights {
@@ -141,6 +144,10 @@ export function createLights({ lights }: StreetsData): Lights {
   };
   return {
     green: (node, phase, time) => within(node, time, phase * (green + clear), green),
+    at: (node, time) => {
+      const isIn = (from: number, length: number): boolean => within(node, time, from, length) === time;
+      return isIn(0, green) ? 0 : isIn(green + clear, green) ? 1 : isIn(cycle - walk, walk) ? 'walk' : 'nobody';
+    },
     walk: (node, time, needs) => within(node, time, cycle - walk, Math.max(1, walk - needs)),
   };
 }

@@ -10,11 +10,11 @@ import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, defineSchema, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { createDrives, trafficSchema, type Drives, type TrafficData } from './drive.js';
-import { createJunctions, createLights, streetsSchema } from './junctions.js';
+import { createJunctions, createLights, streetsSchema, type Junction } from './junctions.js';
 import { busSchema, createLines, transportSchema, type Line, type TransportData } from './lines.js';
 import { atTime, createPavement, doorsOf, stopBeside, type Place } from './pavement.js';
-import type { MobilityMessages, MobilityPorts } from './ports.js';
-import { createRoutes, pointAlong, walkingTime, type Routes } from './route.js';
+import type { Light, MobilityMessages, MobilityPorts } from './ports.js';
+import { createRoutes, pointAlong, walkingTime, type Route, type Routes } from './route.js';
 import { createTraffic, placesOf, type Moving, type Traffic } from './traffic.js';
 import { createVehicles, VEHICLE, type VehicleEvent, type Vehicles } from './vehicles.js';
 import { createWays, type Way } from './ways.js';
@@ -81,6 +81,10 @@ export function createMobility(): DomainModule {
   let pavement: ((nodes: readonly number[], origin: number, goal: number, start: number) => number[]) | undefined;
   /** In a world with streets: where people go in at each facility, and then where they wait at each stop. */
   let places: readonly Place[] = [];
+  /** The points of the last walk of each traveller, for `positionOf`. Not saved: after loading, they are calculated again. */
+  const walks: (number[] | undefined)[] = [];
+  /** The nodes with traffic lights, and who has green at one of them now. */
+  let lit: { readonly nodes: readonly number[]; readonly junctions: readonly Junction[]; readonly at: (node: number) => Light } | undefined;
 
   /** The nodes of each facility's entrances. */
   let entranceNodes!: readonly (readonly number[])[];
@@ -118,7 +122,11 @@ export function createMobility(): DomainModule {
   const stopPlace = (line: number, stop: number): number => lines.slice(0, line).reduce((sum, { stops }) => sum + stops.length, world.facilityCount) + stop;
   const walk = (traveller: number, starts: readonly number[], ends: readonly number[], origin: number, goal: number): void => {
     const { nodes, length } = routes.find(starts, ends);
-    const end = simTime(pavement === undefined ? now() + walkingTime(length) : Math.max(now() + 1, Math.ceil(pavement(nodes, origin, goal, now()).at(-1)!)));
+    let end = simTime(now() + walkingTime(length));
+    if (pavement !== undefined) {
+      walks[traveller] = pavement(nodes, origin, goal, now());
+      end = simTime(Math.max(now() + 1, Math.ceil(walks[traveller]!.at(-1)!)));
+    }
     journeys.col('origin')[traveller] = origin;
     journeys.col('leg')[traveller] = WALK;
     journeys.col('fromNode')[traveller] = nodes[0]!;
@@ -263,9 +271,10 @@ export function createMobility(): DomainModule {
     const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
     const goal = leg === TO_CAR ? carPlace(traveller)! : leg !== ARRIVED && get(traveller, 'alight') > 0 ? stopPlace(get(traveller, 'line'), get(traveller, 'board')) : get(traveller, 'facility');
     if (pavement !== undefined && (leg === ARRIVED || leg === WAIT)) return { x: places[goal]!.x, y: places[goal]!.y };
-    const route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
-    if (pavement !== undefined) return atTime(pavement(route.nodes, get(traveller, 'origin'), goal, start), now());
-    return pointAlong(world, route, route.length * Math.min(1, (now() - start) / (end - start)));
+    const route = (): Route => routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
+    if (pavement !== undefined) return atTime((walks[traveller] ??= pavement(route().nodes, get(traveller, 'origin'), goal, start)), now());
+    const way = route();
+    return pointAlong(world, way, way.length * Math.min(1, (now() - start) / (end - start)));
   };
 
   const read: MobilityPorts['read'] = {
@@ -297,6 +306,8 @@ export function createMobility(): DomainModule {
       for (const t of withLeg(WAIT)) stops[get(t, 'line')]![get(t, 'board')]! += 1 + companionsOf(t).length;
       return stops;
     },
+    crossings: () => (lit?.nodes ?? []).map((node) => ({ streets: lit!.junctions[node]!.arms.map(({ left, right, phase }) => ({ zebra: [left, right] as const, direction: phase })) })),
+    lights: () => (lit?.nodes ?? []).map((node) => lit!.at(node)),
     leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),
     vehicles: () => {
       const riders: number[][] = [];
@@ -388,6 +399,7 @@ export function createMobility(): DomainModule {
       if (rules !== undefined && junctions !== undefined) {
         const lights = createLights(rules);
         const way = createPavement(world, junctions, lights);
+        lit = { nodes: junctions.flatMap(({ hasLights }, node) => (hasLights ? [node] : [])), junctions, at: (node) => lights.at(node, now()) };
         places = [...doorsOf(world), ...lines.flatMap(({ stops }, line) => stops.map((node, stop) => stopBeside(world, junctions[node]!, line, stop)))];
         pavement = (nodes, origin, goal, start) => way(nodes, places[origin]!, places[goal]!, start);
         const free = { get: (line: number) => crossings.view().col('free').get(line), set: (line: number, time: number) => void (crossings.col('free')[line] = time) };
