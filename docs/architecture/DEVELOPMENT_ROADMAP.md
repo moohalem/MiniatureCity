@@ -277,13 +277,14 @@ tastes, clever search or new model of traffic jams. The same result in every run
 | Why has no car park a way in? | Car parks are decoration (ADR-042, point 3). `presentation` picks them among the lots without a building, and the simulation does not know them. The hedge should leave the side at the street open, but the picture takes the wrong side: **all 377 car parks of the grid city have a hedge at the street** |
 | Why do cars stand on the grass? | In the simulation, a car stands "at a building", and any number fits. The picture finds up to six places beside each building, on whatever ground is there. The others are not drawn: at 11:00, 811 of 2,032 cars that stand in the grid city |
 | Do the streets need other rules? | **Probably not.** Every lot has its front on a street, and every building uses one of three points on it, for people and for cars. A car park can use such a point in the same way. `worldgen` must decide which lots are car parks, instead of the picture. So the generated cities change, and old saves no longer load |
-| Is there enough room? | In the grid city, yes: about 9,000 painted spaces for about 2,000 cars. **The old town and the garden suburb have no car park at all.** At 11:00, up to 22 to 35 cars stand at one office or school |
+| Is there enough room? | In the grid city, yes: about 9,000 painted spaces for about 2,000 cars. **The old town and the garden suburb have no car park at all.** At 11:00, up to 22 to 35 cars stand at one office or school. In the grid city, each of these has a car park at most 154 m away |
 | What does it mean for a journey? | Half of it exists: who has their car elsewhere walks to it first, and then drives (`mobility.ts`). New is the walk from the car to the goal, which bus riders have already after they get off. The time of a drive must count both walks, or people come late |
-| What does it mean for who owns a car? | Nothing changes: each car belongs to one person, and `mobility` knows where it stands. But `citizens` asks in a few places whether the car stands at home or at work, for example for bringing children to school and fetching them. These places must also work with a car that stands nearby |
+| What does it mean for who owns a car? | Nothing changes: each car belongs to one person, and `mobility` knows where it stands. But `citizens` asks in a few places whether the car stands exactly where a way begins: for bringing children to school and fetching them, and in `travelTime` (`people.ts`) for every way, also to work and to outings. With a car that stands nearby, it would count the way as a walk, and people would leave much too early. These places must change too |
 
 *Written down before:* `MOBILITY_SYSTEM.md` §6.4 and `WORLD_GENERATION.md` W11 describe parking for the whole design. It is more than this item needs.
 
-*Questions for the plan:* do cars at home stay beside the house? Does somebody take their space when they leave or when they arrive, and what if the last
+*Questions for the plan:* how do cars at home change? The owner wants a free car park nearby before grass there too, and at night, 1,744 of 2,032 cars
+of the grid city stand at apartment buildings. Does somebody take their space when they leave or when they arrive, and what if the last
 one is gone? Do the old town and the garden suburb get car parks? Cars that drive in and out cross the pavement, so this belongs together with
 the item above. Point 3 of ADR-042 changes, so the owner decides it with the plan.
 
