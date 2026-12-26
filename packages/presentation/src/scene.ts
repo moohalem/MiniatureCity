@@ -55,9 +55,9 @@ const LAMP_HEIGHT = 6.6;
 const LEVELS = [90, 170, 330, 800] as const;
 /** From here on, doors, lamps and what stands in gardens are too small to be missed. Everything else of a house stays. */
 const SMALL = 700;
-/** Shadows of a part of the city that is wider than this have fewer leaves and no small things, in metres from its middle. */
+/** Shadows of a wider part of the city have fewer leaves, from two sizes on, and no small things. In metres from its middle. */
+const SHADOW_LEVELS = [100, 600] as const;
 const WIDE = 250;
-const WIDEST = 600;
 /** The first level of detail where the leaves are solid and not cut out. */
 const SOLID = 2;
 /** The picture is drawn in this order: what has holes comes last, so that nothing behind houses is drawn. The camera can also see one of these alone. */
@@ -259,7 +259,7 @@ export class CityScene {
 
   /** Chooses what throws shadows: everything that the light sees in a box of `half` metres to each side. */
   shadowsFor(sight: Frustum, half: number): void {
-    const how = { level: half < WIDE ? 0 : half < WIDEST ? 1 : 2, small: half < WIDE };
+    const how = { level: SHADOW_LEVELS.filter((end) => half >= end).length, small: half < WIDE };
     this.#choose('shadows', this.squares.filter(({ box }) => sight.intersectsBox(box)).map((square) => ({ square, ...how })));
   }
 

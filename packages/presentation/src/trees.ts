@@ -191,7 +191,7 @@ const BIRCH: Broadleaf = { middle: 1.16, wide: 0.36, high: 0.66, fork: 0.5, lobe
 const levelsOf = (o: Broadleaf, seed: number): readonly TreeShape[] => [
   broadleaf(o, seed, false),
   broadleaf(o, seed, true),
-  broadleaf({ ...o, bunches: 50, bunch: o.bunch * 0.75, solid: true }, seed, true),
+  broadleaf({ ...o, bunches: 50, bunch: o.bunch * 0.85, solid: true }, seed, true),
   broadleaf({ ...o, bunches: 18, bunch: o.bunch * 1.5, lobes: 7, lobe: o.lobe * 1.2, solid: true }, seed, true),
   broadleaf({ ...o, bunches: 10, bunch: o.bunch * 2, lobes: 4, lobe: o.lobe * 1.5, solid: true, tiny: true }, seed, true),
 ];
