@@ -1,6 +1,6 @@
 # Phase 5 report: buses and trains
 
-**Status:** all four steps are built. All 11 criteria of the plan are met. On the owner's M1 Pro, all 39 limits pass, and Safari runs at 600× in a recording from 13:41 to 19:21, with short dips to 594× at the lowest (limit 570×). The morning is not in it (§6.2). The phase waits for the owner's acceptance. The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
+**Status:** all four steps are built. All 11 criteria of the plan are met. On the owner's M1 Pro, all 39 limits pass, and Safari runs at 600× in a recording from 13:41 to 19:21, with short dips to 594× at the lowest (limit 570×). The morning is not in it (§6.2). **The owner accepted Phase 5 on 2026-12-26.** The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
 
 Steps are called "Phase 5 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #77, #79 and #80, and this report comes with step 4.
 "Container" is a shared cloud machine (Intel Xeon at 2.10 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
