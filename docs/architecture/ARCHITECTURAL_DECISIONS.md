@@ -12,17 +12,17 @@ a new ADR that references it.
 | 003 | Simulation in a dedicated Web Worker; same code headless in Node | Proposed |
 | 004 | Frame transport by transferable buffers; shared memory optional | Proposed |
 | 005 | One honest game-time base | Proposed |
-| 006 | Hybrid discrete-event scheduling + fixed micro step | Proposed; in Phase 4, ADR-040 applies |
+| 006 | Hybrid discrete-event scheduling + fixed micro step | Proposed; no steps near the camera (ADR-040, ADR-042) |
 | 007 | Integer time and integer money | Proposed |
 | 008 | Keyed counter-based randomness at runtime; forked streams for generation | Proposed |
 | 009 | Determinism scope and deterministic math | Proposed |
 | 010 | Data-oriented domain stores instead of an ECS framework | Proposed |
 | 011 | Single-owner state; queries, requests, messages, impositions | Proposed |
 | 012 | Citizen AI: agenda + utility + hierarchical FSM (no BT, no GOAP) | Proposed |
-| 013 | Fidelity tiers with conservation; fidelity policy as logged input | Proposed; in Phase 4, ADR-040 applies |
+| 013 | Fidelity tiers with conservation; fidelity policy as logged input | Proposed; one model for all distances (ADR-040, ADR-042) |
 | 014 | Unified multimodal mobility: one Journey/Leg model, one owner | Proposed |
 | 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed; ADR-040 applies to cars, and ADR-041 to public transport |
-| 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed; in Phase 4, ADR-040 applies |
+| 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed; events everywhere, without limited room (ADR-040, ADR-042) |
 | 017 | Facility capability model | Proposed; until Phase 3, facility types are data (Phase 1 amendment, ADR-039) |
 | 018 | City events as entities that act through impositions | Proposed |
 | 019 | General planar road graph from day one | Proposed |
@@ -48,7 +48,7 @@ a new ADR that references it.
 | 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
 | 040 | Traffic by events only: simple crossings, and one car with one driver for a household | Accepted (2026-12-25) |
 | 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25) |
-| 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26) for steps 1 to 3 of Phase 6. The other points are open |
+| 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26). It changes ADR-040: lights, lanes, pavements |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -527,7 +527,7 @@ a map of the whole city, on which a car is a dot.
 **Alternatives.** Both models now (several times the work, and the map does not show the difference); streets that fill up and
 block each other, with drivers who avoid them (a city can then block itself completely, which needs further rules).
 
-**Consequences.** Phase 6 grows from L to XL: before it can show cars close up, streets need their real room and crossings their
+**Consequences.** (ADR-042 changes this: streets get no limited room.) Phase 6 grows from L to XL: before it can show cars close up, streets need their real room and crossings their
 lights, and the jams will change with that. Only then is it known how many close-up cars the M1 Pro can calculate. Saves from
 Phase 3 no longer load.
 
@@ -558,8 +558,8 @@ sharply about 16 times in a garden suburb; a few taxis, for about 15 rides a day
 
 ## ADR-042 The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots
 
-**Status.** Accepted by the owner on 2026-12-26 for steps 1 to 3 of Phase 6 (#78), before Phase 5 is accepted. It has only the points 1, 7, 8
-and 10 of §10 of the plan. All other points, and steps 4 to 7, wait for a second yes after Phase 5. Changes to these points come back to the owner.
+**Status.** Accepted by the owner on 2026-12-26: first the points 1, 7, 8 and 10 of §10 of the plan for steps 1 to 3 of Phase 6 (#78),
+and after Phase 5 all other points and steps 4 to 7 (#83). Changes to these points come back to the owner.
 
 **Context.** The documents name Version 2 as the look to match (RA-1), and limit the number of draw calls. The owner prefers the
 rendering of Version 1. On the M1 Pro, a test page with that look showed about 60 pictures a second, with too many late ones in 7 of 18 scenes.
@@ -570,10 +570,21 @@ rendering of Version 1. On the M1 Pro, a test page with that look showed about 6
 2. **Smooth before sharp** (point 7). 95% of the pictures come at most 20 ms after the one before, at a sharpness of at least 1.25 pixels for each point.
    The time counts, and not the number of draw calls, and it is measured in the real city. This replaces the limit of 400 draw calls and the test scene of RA-2.
 3. **Empty lots become gardens, courtyards and car parks** (point 8). They are decoration, and nobody goes there.
-4. **A second builder** builds steps 1 to 3 beside Phase 5 (point 10).
+4. **A second builder** builds steps 1 to 3 beside Phase 5 (point 10), and the first one builds step 4 while steps 2 and 3 are finished (point 11).
+5. **No second, finer simulation near the camera** (point 2). What is visible close up is exactly what happens, everywhere and at every speed.
+   This replaces ADR-006 and ADR-013 for traffic and people.
+6. **Streets with rules** (point 3, §5.1 and §5.2): traffic lights at every crossing, two lanes on main streets, and people on pavements and
+   zebra crossings. This replaces S2 of ADR-040.
+7. **Jams and late buses stay, but milder** (point 4): people leave work spread over 5 minutes, at most 6% of the cars of a rush hour may find a line
+   that is longer than their street, and a bus stops behind the crossing. The criteria that change for this are in §9.1.
+8. **Streets have no limited room** (point 5). Cars at the end of a line that is too long are not drawn until there is room, and they still count.
+9. **People react to the rain, within limits** (point 6, §5.4, built in step 6): umbrellas, hurrying, and a roof on their own way for at most
+   5 minutes. They can come a few minutes early or late, or miss a bus. Timetables, traffic, ways and plans do not change.
+10. **Saves from before step 4 no longer load** (point 9, §4.3). The program refuses them with a message.
 
 **Alternatives.** Version 2 as it was, plainer and already proven in Three.js; always as sharp as the screen, with late pictures; more people
-in the same area, which would be another city.
+in the same area, which would be another city; cars that move in small steps near the camera, which is several times the work and depends on where the
+camera is; full streets that block the crossing behind them, with which a city can block itself; rain that is only a look.
 
 **Consequences.** `packages/presentation` draws the city from the answer to `city.map`, and gets no code of the simulation. The world does not change:
 each house of the view is the best rectangle that fits into its lot, and not the outline on the flat map.

@@ -10,7 +10,7 @@ import type { MobilityPorts } from '@cityscape/mobility/ports';
 import type { CapacityRole } from '@cityscape/world';
 import { z } from 'zod';
 import { choiceSchema, portionsSchema } from './choice.js';
-import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, msOfDay, needsSchema, type Activity, type DayPlan, type DayTemplates } from './day.js';
+import { activitiesSchema, ACTIVITIES, dayTemplatesSchema, msOfDay, needsSchema, rushHourSchema, type Activity, type DayPlan, type DayTemplates } from './day.js';
 import { householdsSchema, LIFE_STAGES, settingsSchema, type LifeStage } from './households.js';
 import { levelAfter, percent } from './hunger.js';
 import { leisureSchema } from './leisure.js';
@@ -81,6 +81,8 @@ export function createPeople(ctx: RegisterContext) {
   const portions = portionsSchema.parse(sections?.['portions']);
   const weights = choiceSchema.parse(sections?.['choice']);
   const templates = dayTemplatesSchema.parse(sections?.['dayTemplates']);
+  // Without streets, there are no lines of cars.
+  const rushHour = world.streetCount === 0 ? { leave: 0, school: 0 } : rushHourSchema.parse(ctx.packs.get('cities')?.sections['rushHour']);
   const { mustSave } = drivingSchema.parse(sections?.['traffic']);
   const households = ctx.createTable(HOUSEHOLD);
   const citizens = ctx.createTable(CITIZEN);
@@ -198,11 +200,11 @@ export function createPeople(ctx: RegisterContext) {
     const there = partyOf(c).filter((m) => whereIs(m) === at);
     return there.some(isAdult) ? there : there.filter((m) => stageOf(m) !== 'child');
   };
-  /** When they have to be at home again, to leave for work, school or an outing. */
-  const nextLeaving = (c: number): number => {
+  /** When they have to be at home again, to leave for work, school or an outing. Food for the family is worth more than their own snack before it. */
+  const nextLeaving = (c: number, activity: Activity): number => {
     const { now } = ctx.clock;
     const [leave, out] = [get(c, 'leave'), get(c, 'out')];
-    const snack = out > 0 && outingActivity(c) !== 'eat' && out - SNACK > now ? out - SNACK : out;
+    const snack = out > 0 && activity !== 'shop' && outingActivity(c) !== 'eat' && out - SNACK > now ? out - SNACK : out;
     const times = [leave, snack, get(c, 'take'), get(c, 'fetch')];
     // Unless all small children are at school, they have to be back before the other parent leaves. One who is out can come home before that.
     const { parents, children } = familyOf(c);
@@ -234,10 +236,10 @@ export function createPeople(ctx: RegisterContext) {
   };
 
   return {
-    world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates,
+    world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates, rushHour,
     households, citizens, outings, facilities, economy, mobility,
     get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, leaderOf, familyOf,
     schoolOf, whereIs, isNeeded, dutyOf, dutyToday, today, dutyEnds, dutyNow,
-    isWorthIt, travelTime, placesNear, outing, outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
+    isWorthIt, travelTime, placesNear, outing, outingActivity, dropOuting, isOuting, partyOf, partyAt, nextLeaving, friendsOf,
   };
 }

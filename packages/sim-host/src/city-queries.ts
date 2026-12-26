@@ -7,7 +7,7 @@ import type { CitizensPorts, CitizenState } from '@cityscape/citizens';
 import type { EconomyPorts } from '@cityscape/economy';
 import type { FacilitiesPorts } from '@cityscape/facilities';
 import { KernelError } from '@cityscape/kernel';
-import type { MobilityPorts } from '@cityscape/mobility';
+import type { Light, MobilityPorts, StreetsData } from '@cityscape/mobility';
 import type { QueryArgs } from '@cityscape/protocol';
 import { CAPACITY_ROLES, type LineKind } from '@cityscape/world';
 import { measureCity, type CityMeasurements } from '@cityscape/worldgen';
@@ -24,6 +24,10 @@ export type CityMap = {
   readonly facilities: readonly { readonly type: string; readonly people: number; readonly footprint: readonly MapPoint[] }[];
   /** The streets for cars, from crossing to crossing. Only a generated city has them. */
   readonly streets: readonly { readonly path: readonly MapPoint[]; readonly main: boolean }[];
+  /** How wide a road is, and the pavement on each side of it, in metres. Only of a generated city. */
+  readonly widths?: { readonly mainRoad: number; readonly otherRoad: number; readonly pavement: number };
+  /** The crossings with traffic lights, and for each of their streets the two ends of the zebra crossing and its direction. */
+  readonly crossings: readonly { readonly streets: readonly { readonly zebra: readonly [MapPoint, MapPoint]; readonly direction: 0 | 1 }[] }[];
   /** The lines of public transport, the way there and back. */
   readonly lines: readonly { readonly kind: LineKind; readonly path: readonly MapPoint[]; readonly stops: readonly MapPoint[] }[];
   /** The outlines of the building lots. The side between the first two points is the front, on a street. Only a generated city has them. */
@@ -46,6 +50,8 @@ export type CityNow = {
   readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
   /** How many people wait at each stop of each line, in the order of the map. */
   readonly waiting: readonly (readonly number[])[];
+  /** Who has green at each crossing of the map: the cars of a direction, people on foot, or nobody. */
+  readonly lights: readonly Light[];
   /** Every car on the road, and the citizens in it, the driver first. `waits`: it stands at a crossing. */
   readonly cars: readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
 };
@@ -71,13 +77,14 @@ type Answer<T> = (sim: Simulation, args: QueryArgs) => T | string;
 
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
-/** The questions for `WorkerHostOptions.queries`. `pack` is the `core` pack of the run. */
-export function cityQueries(pack: { readonly sections: { readonly facilityTypes: readonly { readonly id: string }[] } }): {
+/** The questions for `WorkerHostOptions.queries`. `pack` is the `core` pack of the run, and `streets` the section of the `cities` pack for a generated city. */
+export function cityQueries(pack: { readonly sections: { readonly facilityTypes: readonly { readonly id: string }[] } }, streets?: StreetsData): {
   readonly 'city.map': Answer<CityMap>;
   readonly 'city.now': Answer<CityNow>;
   readonly 'city.citizen': Answer<CityCitizen>;
 } {
-  const map = ({ world, config }: Simulation): CityMap => {
+  const map = (sim: Simulation): CityMap => {
+    const { world, config } = sim;
     if (world === undefined) throw new KernelError('state', 'this run has no world');
     const node = (n: number): MapPoint => ({ x: world.nodeX(n), y: world.nodeY(n) });
     const footways: [MapPoint, MapPoint][] = [];
@@ -93,6 +100,8 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         path: upTo(world.streetNodeCount(street)).map((i) => node(world.streetNode(street, i))),
         main: world.isMainStreet(street),
       })),
+      ...(streets === undefined ? {} : { widths: { mainRoad: streets.road.mainStreet, otherRoad: streets.road.otherStreets, pavement: streets.pavement } }),
+      crossings: sim.readPorts<MobilityPorts['read']>('mobility').crossings(),
       lines: upTo(world.lineCount).map((line) => ({
         kind: world.lineKind(line),
         path: upTo(world.linePointCount(line)).map((i) => ({ x: world.lineX(line, i), y: world.lineY(line, i) })),
@@ -127,6 +136,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       }),
       vehicles,
       waiting: mobility.waiting(),
+      lights: mobility.lights(),
       cars,
     };
   };

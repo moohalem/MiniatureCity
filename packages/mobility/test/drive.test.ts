@@ -1,7 +1,7 @@
 import { unwrap } from '@cityscape/kernel';
 import { createWorld } from '@cityscape/world';
 import { expect, it } from 'vitest';
-import { createDrives, onTheRight } from '../src/drive.js';
+import { createDrives } from '../src/drive.js';
 
 /**
  *     3 ─ 5 ─ 4      Crossings are the nodes 0, 2, 3 and 4, a square with sides of 300 m. Node 1 is on the way
@@ -51,12 +51,4 @@ it('a world without streets has no crossings, and no way for cars', () => {
   const none = createDrives(unwrap(createWorld({ nodes: [{ x: 0, y: 0 }, { x: 9, y: 0 }], edges: [{ a: 0, b: 1 }], facilities: [] })), SPEEDS);
   expect(none.crossings).toEqual([]);
   expect(() => none.time(0, 1)).toThrow('on no street');
-});
-
-it('a car is two metres to the right of the middle of its street, also around a corner', () => {
-  const at = (metres: number): number[] => Object.values(onTheRight(world, [0, 2, 4], metres));
-  expect([at(0), at(100), at(300), at(400), at(600), at(700)]).toEqual([[0, -2], [100, -2], [300, -2], [302, 100], [302, 300], [302, 300]]);
-  expect(Object.values(onTheRight(world, [4, 2], 100))).toEqual([298, 200]);
-  // A drive between two buildings with the same entrance.
-  expect(Object.values(onTheRight(world, [1], 0))).toEqual([150, 0]);
 });

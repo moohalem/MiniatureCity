@@ -49,6 +49,6 @@ export function loadCity(packText: string, seed: number, choice?: CityChoice) {
     config: { ...defaultSimConfig(seed), ...generated, dataPacks: packs.map(({ manifest: { id, version }, hash }) => ({ id, version, hash })) },
     modules: createCityModules,
     simulation: { packs },
-    queries: cityQueries(core),
+    queries: cityQueries(core, cities?.sections.streets),
   } satisfies WorkerHostOptions;
 }

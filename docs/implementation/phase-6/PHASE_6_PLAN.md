@@ -286,7 +286,7 @@ The Reviewer counted again in 18 cities, from the moment when a car enters the s
 
 ### 5.2 Pavements and zebra crossings (simulation, step 4)
 
-- Everybody walks on the pavement of the side where they come from or want to go, and changes the side only at crossings with lights, with as few zebra crossings as possible. Between two doors in the same street without a crossing between them, they go straight across.
+- Everybody walks on the pavement of the side where they come from or want to go, and changes the side only at crossings with lights, with as few zebra crossings as possible. Between two doors in the same street without a crossing between them, they go straight across, and so they do between a door and a stop on the other side.
 - **One function in `mobility` makes the way**, when somebody leaves: from the way along the middle of the streets, the two doors and the moment, to the points on the pavements and zebra crossings, with their times. `positionOf` reads from these points, and `city.moves` sends the same ones. So there is only one truth about where somebody walks, and the view does not move anybody from the street to the pavement.
 - With lights, people start to cross only if they can reach the other side before the cars start. Cars and people never use a crossing at the same time.
 - The whole way with all its waits is known when somebody leaves, because the lights have a fixed program. So a walk is still **one event**.

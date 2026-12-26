@@ -13,6 +13,7 @@ const map: CityMap = {
   lines: [{ kind: 'bus', path: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }], stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }],
   lots: [],
   streets: [],
+  crossings: [],
 };
 /** Person 1 walks, 2 and 3 ride a bus, and 4 drives and takes 6 along. */
 const now: CityNow = {
@@ -22,6 +23,7 @@ const now: CityNow = {
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }, { citizen: 4, x: 20, y: 0 }, { citizen: 6, x: 20, y: 0 }, { citizen: 7, x: 80, y: 0 }],
   vehicles: [{ line: 0, start: 7 * HOUR, x: 60, y: 0, late: 0, riders: [2, 3] }, { line: 0, start: 8 * HOUR, x: 100, y: 0, late: 239_999, riders: [] }],
   waiting: [[0, 3]],
+  lights: [],
   cars: [{ x: 20, y: 0, waits: true, people: [4, 6] }, { x: 80, y: 0, waits: false, people: [7] }],
 };
 /** 10 pixels per metre, with the margin of 16 pixels. */
@@ -79,7 +81,7 @@ describe('pick', () => {
 
 describe('drawMap', () => {
   /** What was drawn: the numbers, and the colour of each filled shape, dot, box and outline. */
-  function draw(selection?: Selection, person?: CityCitizen, shown = map) {
+  function draw(selection?: Selection, person?: CityCitizen, shown = map, lights: CityNow['lights'] = []) {
     const drawn: string[] = [];
     const ctx: Record<string, unknown> = { globalAlpha: 1 };
     for (const name of ['clearRect', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'arc']) ctx[name] = () => undefined;
@@ -87,7 +89,7 @@ describe('drawMap', () => {
     ctx['fillRect'] = () => drawn.push(`box ${ctx['fillStyle']}`);
     ctx['stroke'] = () => drawn.push(`line ${ctx['strokeStyle']}`);
     ctx['fillText'] = (text: string) => drawn.push(`text ${text}`);
-    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, { ...now, waiting: shown.lines.map(() => [0, 3]) }, selection, person);
+    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, { ...now, lights, waiting: shown.lines.map(() => [0, 3]) }, selection, person);
     return drawn;
   }
   const mark = '#d6006c';
@@ -110,6 +112,17 @@ describe('drawMap', () => {
     expect(drawn.slice(0, 4)).toEqual(['line #f3c4b8', 'line #a9d3f0', 'line #cdd3db', 'line #7a4fb5']);
     // Three lines with two stops each.
     expect(drawn.slice(4, 16).filter((d) => d === 'fill #fff 1')).toHaveLength(6);
+  });
+
+  it('draws roads on their pavements, bus lines on the roads, and a light at each zebra crossing', () => {
+    const [bus] = map.lines;
+    const path = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+    const zebra = [{ x: 50, y: 5 }, { x: 50, y: -5 }] as const;
+    const shown = { ...map, lines: [bus!], streets: [{ path, main: true }], widths: { mainRoad: 13, otherRoad: 7, pavement: 3 }, crossings: [{ streets: [{ zebra, direction: 0 }, { zebra, direction: 1 }] }] } as const;
+    expect(draw(undefined, undefined, shown, ['walk']).slice(0, 5)).toEqual(['line #e3dccb', 'line #cdd3db', 'line #f3c4b8', 'line #ffffff', 'line #ffffff']);
+    // Green for the cars of one direction, of the other one, or of none.
+    const colours = ([0, 1, 'walk', 'nobody'] as const).map((light) => draw(undefined, undefined, shown, [light]).filter((d) => /#17a34a|fill #e02424/.test(d)).map((d) => (d.includes('#17a34a') ? 'green' : 'red')));
+    expect(colours).toEqual([['green', 'red'], ['red', 'green'], ['red', 'red'], ['red', 'red']]);
   });
 
   it('draws all lots under the streets, as one shape', () => {

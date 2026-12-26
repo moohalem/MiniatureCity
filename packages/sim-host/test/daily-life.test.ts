@@ -1,7 +1,7 @@
 /** The citizens' days in the real host: planning, getting up, eating and going to bed (Phase 1 PR 8 and PR 9). */
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, kindOfDay, loadCore, restoreDistrict, type City } from './city-support.js';
+import { clock, createDistrict, editedCore, kindOfDay, loadCore, restoreDistrict, type City } from './city-support.js';
 import { activityOf, cell, dutyOf, follow, goalOf, homeOf, legOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
@@ -156,4 +156,27 @@ it('continues after a save and load in the middle of a meal exactly like an unin
   rest.sim.advanceTo(until);
   expect(rest.minutes).toHaveLength(105);
   expect(rest.minutes).toEqual(whole.minutes.slice(-rest.minutes.length));
+}, SLOW);
+
+it('whoever comes to work before it opens waits at the door, and works that day', () => {
+  // People come up to two hours early, and no place opens that long before the first shift.
+  const early = editedCore((sections) => void ((sections.dayTemplates as unknown as { early: number }).early = 120));
+  const city = createDistrict(early, FAST);
+  const { placeOf } = city.facilities.read;
+  // The school is closed too when parents bring their children, and then one of them stays at home.
+  const withChild = new Set(PEOPLE.filter((c) => stageOf(city, c) === 'child').map((c) => cell(city, c, 'household')));
+  const workers = PEOPLE.filter((c) => !withChild.has(cell(city, c, 'household'))).flatMap((c) => {
+    const duty = dutyOf(early, city, c);
+    return duty?.days === 'weekday' && stageOf(city, c) === 'adult' ? [{ c, place: duty.place }] : [];
+  });
+  const [atTheDoor, worked] = [new Set<number>(), new Set<number>()];
+  for (let minute = 4 * 60; minute < 24 * 60; minute++) {
+    city.sim.advanceTo(simTime(minute * MINUTE));
+    for (const { c, place } of workers) {
+      if (placeOf(c) === place) worked.add(c);
+      else if (city.mobility.read.standsAt(c) === place) atTheDoor.add(c);
+    }
+  }
+  expect(atTheDoor.size).toBeGreaterThan(0);
+  expect(workers.filter(({ c }) => !worked.has(c))).toEqual([]);
 }, SLOW);

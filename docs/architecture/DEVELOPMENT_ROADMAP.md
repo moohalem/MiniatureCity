@@ -178,9 +178,9 @@ until a phase needs them.
 
 ### Phase 6 — Presentation parity (6a: static city may start after step 2.4)
 
-**The plan is [PHASE_6_PLAN.md](../implementation/phase-6/PHASE_6_PLAN.md).** The owner has approved its steps 1 to 3 (ADR-042): the city stands in 3D, the look
-of Version 1, and the speed check. They replace 6a below. The rest of the plan proposes simpler ways for most of the scope and
-acceptance below, and waits for the owner's second yes.
+**The plan is [PHASE_6_PLAN.md](../implementation/phase-6/PHASE_6_PLAN.md).** The owner has approved all its steps (ADR-042). Steps 1 to 3
+(the city stands in 3D, the look of Version 1, the speed check) replace 6a below. The rest of the plan goes simpler ways for most of the scope
+and acceptance below, and where the two differ, the plan counts.
 
 **Scope.** 6a: static scene builder (networks, terrain once it exists, recipes ported from V2,
 props, chunking), camera controller, day/night lighting, sky. 6: frames + interpolation, visual
@@ -188,7 +188,10 @@ dynamics (ported V2 vehicle dynamics), pedestrians, transit and trains, synthesi
 weather, wet surfaces, reflections, optics, quality presets, UI (HUD, inspector, follow, overlays),
 WebGPU evaluation gate.
 
-Moved here from Phase 4 (ADR-040): the close-up model of traffic near the camera (car following, lanes, traffic lights), the shapes
+**ADR-042 replaces parts of this scope:** Version 1 is the look to match, and there is no close-up model beside the events and no border between
+two models. Lights, lanes, pavements and zebra crossings are part of the events.
+
+Moved here from Phase 4 (ADR-040), before ADR-042: the close-up model of traffic near the camera (car following, lanes, traffic lights), the shapes
 of crossings (W5), pavements and pedestrian crossings, close-up pedestrians, the attention region with its command, and runs that are the same for every camera
 position. The events change first: streets with limited room, and crossings with lights. The phase starts with a short trial of how many
 close-up cars the M1 Pro can calculate, before its plan.
