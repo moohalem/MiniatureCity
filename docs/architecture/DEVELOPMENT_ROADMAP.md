@@ -291,6 +291,33 @@ the item above. Point 3 of ADR-042 changes, so the owner decides it with the pla
 *Done when:* cars reach car parks from the street; no car park has more cars than spaces; people park, walk to their goal, and find their car again;
 they prefer a free space nearby to the grass; and the earlier criteria and limits for speed still hold. The plan makes these measurable, with a short order of steps.
 
+**Backlog: new stations for the elevated train.** The owner chose this on 2026-12-26: each city gets its own style, and it is built in Phase 7. It is
+a note for the plan of Phase 7, not a plan. Until then, the stations keep the look and the stairs of Phase 6.
+
+*What the owner saw:* the stations look too simple, and their stairs do not reach the pavement.
+
+*What Phase 7 should reach:*
+- **A style for each city:** glass and steel in the grid city, brick and iron in the old town, wood and a garden roof in the garden suburb. The owner chose them
+  from pictures drawn in the 3D city, by day and at night.
+- **Stairs that people could use:** they end on a pavement, and they never cut into a building. The second part is the owner's own condition.
+- **Room for people on foot:** they walk around the stairs, and not through them.
+
+*What is there today* (code of Phase 6 step 5, and a trial in nine cities: three characters, seeds 1 to 3):
+
+| Today | Where | What it means for this |
+| --- | --- | --- |
+| The place for the stairs is only checked for roads and houses. Nobody asks if they end on a pavement: 15 of 27 end beside it, up to 24 m away. Only one of the two platforms has stairs | `presentation`, `track.ts` | Look for the place along the pavements around the stop instead. The check must count roofs, awnings and doorsteps too: without them, 17 of 53 stairs of the trial touched a building. With them, none did, and 52 of 54 platforms got stairs. The other two need another answer, such as a bridge over the track |
+| Houses under the track have at most two floors | `presentation`, `track.ts` | The new platforms are wider (3.6 m), so this must hold for houses within 6 m of a station. In the trial, 21 houses beside the 27 stations became lower |
+| Stairs need 1.7 m of the 3 m of pavement. People walk along the middle of it and know nothing about stairs | `mobility`, `pavement.ts` | The simulation or the picture must lead them past, together with the item about people and vehicles above |
+| Who waits for a train stands on the street below | `mobility`, `pavement.ts` (`stopBeside`) | Whether they wait on the platform instead is a question for the plan, because the way up takes time |
+
+*Limits:* the look belongs to the picture alone, and the simulation does not depend on it. The limits for the speed of the picture stay. All three stations of a
+city together have about 35,000 (glass), 80,000 (brick) or 55,000 (wood) triangles, of 1.1 to 2.4 million in a picture. This is counted, and not yet timed on the
+M1 Pro.
+
+*Done when:* each city has its own style; all stairs end on a pavement; no stairs cut into a building, in many cities of each character; nobody walks through stairs;
+and the earlier criteria and limits still hold. The plan says what happens at a platform without a good place for stairs.
+
 ### Phase 8 — Economy
 
 **Scope.** Extends the economy core of Phase 1 (ADR-037): ledger compaction, rent, price adjustments
