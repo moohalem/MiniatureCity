@@ -44,8 +44,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts'],
-      // Browser-only entry points (worker and page scripts) are covered by the Playwright tests.
-      exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/worker.ts'],
+      // Browser-only parts (worker and page scripts, and the view that needs WebGL) are covered by the Playwright tests.
+      exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'packages/presentation/src/view.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/worker.ts'],
       reporter: ['text-summary', 'json-summary'],
       thresholds: {
         // PHASE_0_PLAN.md T0.4: kernel ≥ 90% lines. Applies as soon as packages/kernel exists (PR B).
@@ -60,6 +60,7 @@ export default defineConfig({
         'packages/data/src/**/*.ts': { lines: 90 },
         'packages/protocol/src/**/*.ts': { lines: 90 },
         'packages/sim-host/src/**/*.ts': { lines: 90 },
+        'packages/presentation/src/**/*.ts': { lines: 90 },
         'packages/testkit/src/**/*.ts': { lines: 90 },
         'tools/checks/src/**/*.ts': { lines: 90 },
         'apps/headless/src/**/*.ts': { lines: 90 },

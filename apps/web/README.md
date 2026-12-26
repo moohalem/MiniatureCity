@@ -6,7 +6,9 @@ The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module W
   `?character=old-town&size=town&seed=7`. Without a choice, the page shows the authored district with seed 1;
 - the game clock (`#clock[data-now]` holds game ms), with the word "holiday" on a holiday, and buttons for pause, 1×, 5×, 30×, 120× and 600×. It starts at
   600×, because the run starts at midnight;
-- a map: building lots, footways, the lines of the buses and the train with their stops, buildings with the number of people inside (paler when closed),
+- the city in 3D (`#scene`, from `packages/presentation`). One finger or the mouse moves it, two fingers on the trackpad or the wheel go nearer and further (up and
+  down) and turn it (to the side), and the mouse with the right button or shift turns and tilts it. All of that is on buttons too, and "Whole city" leads back. A click selects a building. So far, nothing moves in it;
+- a flat map behind a button. It also shows by itself where the browser has no WebGL. It has building lots, footways, the lines of the buses and the train with their stops, buildings with the number of people inside (paler when closed),
   people on foot or at a stop as dots, buses and trains with their number of riders (and how late they are, from three minutes on), and cars as small squares, which are red while they wait at a crossing;
 - the measurements of a generated city under the map (`#city`): size, length of the streets, blocks, lots, junctions and buildings;
 - an inspector: a click selects a person, a building, a bus, a train or a car (its driver), and the text says how they are doing, and how many wait in front of a building. For a driver, it also says where the car is. Below it, the family, the friends and the company of a person are buttons that select them. People inside a
@@ -21,14 +23,14 @@ speed buttons.
 | File | Contents |
 | --- | --- |
 | `index.html` | The page |
-| `src/main.ts` | Page entry: starts the worker and a `WorkerClient`, asks and draws |
+| `src/main.ts` | Page entry: starts the worker and a `WorkerClient`, asks and draws, and connects the 3D view with the page |
 | `src/choice.ts` | The choice in the page's address |
 | `src/worker.ts` | Worker entry: the chosen city, from `packs/core` and `packs/cities`, which Vite bundles as text |
 | `src/map.ts` | How the city fits on the canvas, how it is drawn, and what is at a point |
 | `src/inspector.ts` | The texts about the city and the selection |
 | `src/clock-view.ts` | The clock, the speeds and the buttons, over small element interfaces |
-| `e2e/` | Playwright: speeds and the map (`app.spec.ts`), dmath and snapshots in Chromium, the harness skeleton |
+| `e2e/` | Playwright: speeds, the map and the 3D view (`app.spec.ts`), dmath and snapshots in Chromium, the harness skeleton |
 
-Imports only `@cityscape/sim-host` (dependency-cruiser `layer-app-web`). Build with `pnpm build` (type check by
+Imports only `@cityscape/sim-host` and `@cityscape/presentation` (dependency-cruiser `layer-app-web`). Build with `pnpm build` (type check by
 `tsc -b` into `dist/tsc`, bundle by Vite into `dist/app`). To look at it: `pnpm --filter @cityscape/web exec vite`, or
 a static server on `apps/web/dist/app`.

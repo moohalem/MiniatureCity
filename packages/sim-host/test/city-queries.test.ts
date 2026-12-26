@@ -93,14 +93,16 @@ it('shows cars and everybody in them, and says where the car of a driver is', ()
 }, SLOW);
 
 it('`city.map` is the district of the pack', () => {
-  const { footways, facilities, lines } = map(createDistrict(core));
+  const { footways, facilities, lines, streets } = map(createDistrict(core));
   const node = (id: string): { x: number; y: number } => {
     const { x, y } = district.nodes.find((n) => n.id === id)!;
     return { x, y };
   };
   const footway = (ends: readonly { x: number; y: number }[]): string => ends.map(({ x, y }) => `${x},${y}`).sort().join(' ');
   expect(footways.map(footway).sort()).toEqual(district.edges.map((e) => footway(e.map(node))).sort());
-  expect(facilities).toEqual(district.facilities.map(({ type, footprint }) => ({ type, footprint: footprint.map(([x, y]) => ({ x, y })) })));
+  const holds = (type: string): number => Object.values(core.sections.facilityTypes.find((t) => t.id === type)!.capacity).reduce((sum, n) => sum + n, 0);
+  expect(facilities).toEqual(district.facilities.map(({ type, footprint }) => ({ type, people: holds(type), footprint: footprint.map(([x, y]) => ({ x, y })) })));
+  expect(streets).toEqual([]);
   const path = district.route.map((p) => ('stop' in p ? node(p.stop) : { x: p[0], y: p[1] }));
   // The way back to the first point is not in the pack.
   expect(lines).toEqual([{ kind: 'bus', path: [...path, path[0]], stops: path.filter((_, i) => 'stop' in district.route[i]!) }]);

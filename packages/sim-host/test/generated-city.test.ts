@@ -77,7 +77,7 @@ describe('a generated city', () => {
   it('answers `city.map` with its measurements and buildings, and `city.now` with people at home', () => {
     const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
     const sim = start(1, OLD_TOWN);
-    const { measurements, footways, lots, facilities, lines } = queries['city.map'](sim, {}) as CityMap;
+    const { measurements, footways, lots, facilities, lines, streets } = queries['city.map'](sim, {}) as CityMap;
     expect(facilities).toHaveLength(189);
     expect(facilities.at(-1)!.type).toBe('house');
     // Nine blocks with four points each, there and back. The bus ends where it began.
@@ -86,6 +86,11 @@ describe('a generated city', () => {
     expect([kind, path.length, stops.length]).toEqual(['bus', 2 * 9 * 4 + 1, 5]);
     expect(stops[4]).toEqual(stops[0]);
     expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 189, beds: 1403, apartmentBeds: 848, businesses: 20, mainStreetBusinesses: 7 });
+    // Each street has four footways. The main street crosses nine blocks, and the bus drives on it.
+    expect(streets).toHaveLength(footways.length / 4);
+    const main = streets.filter((street) => street.main);
+    expect(main.map((street) => street.path.length)).toEqual(Array.from({ length: 9 }, () => 5));
+    expect(path).toEqual(expect.arrayContaining(main.flatMap((street) => street.path)));
     expect(lots.map((outline) => outline.length)).toEqual(lots.map(() => 4));
     expect(lots).toHaveLength(486);
     expect(lots[7]![1]).toEqual({ x: sim.world!.lotX(7, 1), y: sim.world!.lotY(7, 1) });

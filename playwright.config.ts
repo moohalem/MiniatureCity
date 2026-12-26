@@ -18,7 +18,8 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        ...(executablePath ? { launchOptions: { executablePath } } : {}),
+        // The 3D view is drawn by the processor, because the test machines have no graphics chip.
+        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], ...(executablePath ? { executablePath } : {}) },
       },
     },
     {

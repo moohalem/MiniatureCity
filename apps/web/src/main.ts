@@ -1,8 +1,9 @@
 /**
  * The page's entry: starts the simulation worker (ADR-003) with the city of the page's address, and
- * shows the clock, the map and the inspector. The page only asks questions and sends commands; the
+ * shows the clock, the city in 3D or as a flat map, and the inspector. The page only asks questions and sends commands; the
  * simulation runs in the worker.
  */
+import { CityView, layoutCity } from '@cityscape/presentation';
 import { WorkerClient, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
@@ -50,6 +51,40 @@ async function ask<T>(kind: string): Promise<T> {
   return r.result as unknown as T;
 }
 
+const city3d = byId('city-3d');
+/** Shows the city in 3D or the flat map. The other one is not drawn. */
+function show(in3d: boolean): void {
+  city3d.hidden = !in3d;
+  canvas.hidden = in3d;
+  byId('show-3d').ariaPressed = String(in3d);
+  byId('show-map').ariaPressed = String(!in3d);
+}
+byId('show-3d').addEventListener('click', () => show(true));
+byId('show-map').addEventListener('click', () => show(false));
+
+/** The city in 3D with its buttons, or nothing if the browser cannot draw it. Then the flat map is there. */
+function start3d(map: CityMap, onPick: (facility: number | undefined) => void): CityView | undefined {
+  try {
+    const view = new CityView(byId<HTMLCanvasElement>('scene'), layoutCity(map, readChoice(location.search).character), onPick);
+    const buttons: Readonly<Record<string, () => void>> = {
+      'turn-left': () => view.turn(-1 / 12),
+      'turn-right': () => view.turn(1 / 12),
+      'look-down': () => view.turn(0, 1 / 30),
+      'look-flat': () => view.turn(0, -1 / 30),
+      nearer: () => view.zoom(0.6),
+      further: () => view.zoom(1 / 0.6),
+      'whole-city': () => view.home(),
+    };
+    for (const [id, move] of Object.entries(buttons)) byId(id).addEventListener('click', move);
+    return view;
+  } catch (e) {
+    show(false);
+    byId<HTMLButtonElement>('show-3d').disabled = true;
+    byId('no-3d').textContent = `This browser cannot show the city in 3D: ${e instanceof Error ? e.message : String(e)}`;
+    return undefined;
+  }
+}
+
 async function showMap(): Promise<void> {
   const map = await ask<CityMap>('city.map');
   byId('city').textContent = describeCity(map);
@@ -60,6 +95,10 @@ async function showMap(): Promise<void> {
   let view = fitMap(map, 0);
   let selection: Selection | undefined;
   let now = await ask<CityNow>('city.now');
+  const view3d = start3d(map, (facility) => {
+    selection = facility === undefined ? undefined : { kind: 'building', facility };
+    field.value = '';
+  });
 
   canvas.addEventListener('click', (e) => {
     selection = pick(view, map, now, { x: e.offsetX, y: e.offsetY });
@@ -102,17 +141,20 @@ async function showMap(): Promise<void> {
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
 
-    if (view.width !== canvas.clientWidth || canvas.width !== Math.round(view.width * devicePixelRatio)) {
-      view = fitMap(map, canvas.clientWidth);
-      for (const c of [canvas, ground]) {
-        c.width = Math.round(view.width * devicePixelRatio);
-        c.height = Math.round(view.height * devicePixelRatio);
+    view3d?.mark(selected?.kind === 'building' ? selected.facility : person?.place);
+    if (!canvas.hidden) {
+      if (view.width !== canvas.clientWidth || canvas.width !== Math.round(view.width * devicePixelRatio)) {
+        view = fitMap(map, canvas.clientWidth);
+        for (const c of [canvas, ground]) {
+          c.width = Math.round(view.width * devicePixelRatio);
+          c.height = Math.round(view.height * devicePixelRatio);
+        }
+        groundCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+        drawGround(groundCtx, view, map);
       }
-      groundCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-      drawGround(groundCtx, view, map);
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      drawMap(ctx, view, map, now, selected, person, ground);
     }
-    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    drawMap(ctx, view, map, now, selected, person, ground);
     inspector.textContent = describeSelection(selected, map, now, person);
     showPeople(person);
   }

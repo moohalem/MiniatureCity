@@ -5,9 +5,15 @@
 simulation domain package.
 
 The renderer consumes simulation state and presents it. It owns no simulation truth: nothing it
-computes can influence a simulation decision. Version 2 is the visual reference
+computes can influence a simulation decision. **Since ADR-042, Version 1 is the look to match,** and Version 2 lends faster methods.
+Before, Version 2 was the visual reference
 (`assets/v2-reference/screenshots/`); its rendering techniques are ported per
 `../v2-audit/ASSET_AUDIT.md`.
+
+**What is built** is simpler than this document, and is described in [PHASE_6_PLAN.md](../implementation/phase-6/PHASE_6_PLAN.md) §2 and in
+`packages/presentation/README.md`. For the static city (§4), there is no worker, no recipe registry and no terrain: `layout` calculates from the answer to `city.map`
+where everything stands, and `scene` makes the meshes. The limits of §10 are replaced by §7.1 of the plan (ADR-042). What the plan proposes in place of
+frames, interpolation and synthesis (§3, §5) is not approved yet.
 
 ---
 
@@ -246,8 +252,8 @@ main expected wins.
 
 | ID | Criterion |
 | --- | --- |
-| RA-1 | Side-by-side comparison with each V2 reference screenshot category (day, night, rain, heavy rain, fog, sunset, traffic, pedestrians, events) judged equal or better by the owner. |
-| RA-2 | High preset: p95 frame ≤ 16.7 ms on M1 Pro at 1600×1000 with 3,000 micro pedestrians and 1,500 micro vehicles visible-region load (bench scene). |
+| RA-1 | *With Version 1 in place of Version 2 (ADR-042).* Side-by-side comparison with each V2 reference screenshot category (day, night, rain, heavy rain, fog, sunset, traffic, pedestrians, events) judged equal or better by the owner. |
+| RA-2 | *Replaced by §7 of the Phase 6 plan (ADR-042).* High preset: p95 frame ≤ 16.7 ms on M1 Pro at 1600×1000 with 3,000 micro pedestrians and 1,500 micro vehicles visible-region load (bench scene). |
 | RA-3 | No simulation package is imported by presentation or ui (dependency-cruiser). |
 | RA-4 | Killing and recreating the renderer mid-run does not change the simulation state hash. |
 | RA-5 | No per-frame heap growth in steady state (≤ 1 MB/min over 10 min soak). |
