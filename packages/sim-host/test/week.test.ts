@@ -1,5 +1,5 @@
 /**
- * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with the cars of Phase 4 (criteria 1 to 7 of its plan): seven days from Monday, with the holiday on Thursday, and 10,000 people
+ * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with the cars of Phase 4 (criteria 1 to 7 of its plan) and the lines of Phase 5 (criteria 1 and 3 to 6): seven days from Monday, with the holiday on Thursday, and 10,000 people
  * in each of the three cities. It looks every minute.
  *
  * The invariants run every hour. They say that everybody is in exactly one place, that no place holds more people than it can, that a child
@@ -13,6 +13,7 @@ import { expect, it } from 'vitest';
 import { createSimulation, restoreSimulation } from '../src/index.js';
 import { mobilityOf, startWithCrossings, upTo, watchCars } from './cars-support.js';
 import { kindOfDay, loadCore, openMinutes } from './city-support.js';
+import { watchLines } from './lines-support.js';
 import { msOfDay } from './people-support.js';
 import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW } from './town-support.js';
 
@@ -22,9 +23,10 @@ const add = (counts: Map<number, number>, key: number, n = 1): void => void coun
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-it.each([['grid-city', 'e2816c6a', 'ef70a346', 620, 800], ['old-town', '410b9a8c', '2c202cb8', 300, 620], ['garden-suburb', 'bfeacc35', '76846def', 800, 1500]] as const)('10,000 people live a week in a %s', (character, monday, sunday, atLeast, atMost) => {
-  const { sim, passes } = startWithCrossings(undefined, undefined, character, 1, 'city');
+it.each([['grid-city', '97265ac2', '99fdd3e1', 620, 800], ['old-town', 'f54358d0', '6ffffd6a', 300, 620], ['garden-suburb', 'f36fdfec', 'c51c1ff5', 800, 1500]] as const)('10,000 people live a week in a %s', (character, monday, sunday, atLeast, atMost) => {
+  const { sim, passes, doors } = startWithCrossings(undefined, undefined, character, 1, 'city');
   const traffic = watchCars(sim);
+  const lines = watchLines(sim, doors);
   const world = sim.world!;
   const hashOf = (): string => sim.stateHash().global.toString(16).padStart(8, '0');
   const { describe: person } = citizensOf(sim);
@@ -89,6 +91,7 @@ it.each([['grid-city', 'e2816c6a', 'ef70a346', 620, 800], ['old-town', '410b9a8c
     if (time === 11 * 60 && inSchool(pupils) !== (kindOfDay(day) === 'weekday' ? pupils.length : 0)) problem(`${inSchool(pupils)} pupils are at school`);
 
     if (minute > 0) traffic.look(minute);
+    lines.look(minute);
     // Criterion 6 of Phase 4: nearly everybody comes to work before that minute. Some go to lunch soon after they came.
     for (const w of workers) {
       if (time > w.latest || time < w.latest - 75 || w.days !== kindOfDay(day)) continue;
@@ -218,6 +221,17 @@ it.each([['grid-city', 'e2816c6a', 'ef70a346', 620, 800], ['old-town', '410b9a8c
   // Criterion 7.
   expect(traffic.most()).toBeGreaterThan(atLeast);
   expect(traffic.most()).toBeLessThan(atMost);
+  // Phase 5. Criterion 4: punctual on the whole, and late in the jam.
+  expect(lines.lateShare('all')).toBeLessThanOrEqual(0.15);
+  if (character !== 'old-town') expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(0.05);
+  expect(lines.lateShare('bus', 12)).toBe(0);
+  expect(lines.stops.filter(({ line, late }) => late > 0 && world.lineKind(line) === 'train')).toEqual([]);
+  // Criterion 6: people use them.
+  for (const day of days.filter((d) => kindOfDay(d) === 'weekday')) {
+    expect(lines.onDay(day).toWork).toBeGreaterThanOrEqual(0.1);
+    expect(lines.onDay(day).busAndTrain).toBeGreaterThanOrEqual(20);
+  }
+  expect(lines.changeShare()).toBeGreaterThanOrEqual(0.05);
   expect(hashOf()).toBe(sunday);
 }, SLOW);
 

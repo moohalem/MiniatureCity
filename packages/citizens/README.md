@@ -27,8 +27,9 @@ Things to know:
   a place without staff does not open.
 - **People work on the days of their shift.** Weekend shifts are also for holidays. A late shift does not change when they get up.
 - **Homes take turns:** each household moves into the next home, in world order, that has room for all of it.
+- **Where people work:** anywhere in a generated city, and in the district at the nearest place with a vacancy.
 - **Nearest,** for school and work, is a straight line between the first entrances. Ties go to the lower facility index.
-- **Little is random when the people are created:** only who has a car, and where drivers look for work. Their daily plans depend on the seed too.
+- **Little is random when the people are created:** only who has a car, and where people of a generated city look for work. Their daily plans depend on the seed too.
 - **One wake-up each.** After every change, a citizen's only event is set to the first thing that happens next.
 - **Hunger is calculated, not updated.** The table holds its level at `since`, when the current activity began.
 - **`decide` is the only place** that says what comes next. It either starts an activity that lasts, or a journey.

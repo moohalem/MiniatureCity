@@ -19,10 +19,13 @@ const citizen = ({ sim }: City, c: number): CityCitizen => ask['city.citizen'](s
 
 it('`city.now` shows everybody exactly once, all day, and changes nothing', () => {
   const [city, unasked] = [createDistrict(core, { audit: 'off' }), createDistrict(core, { audit: 'off' })];
-  let riders = 0;
+  let [riders, waited] = [0, 0];
+  /** The leg of somebody, or of whoever takes them along. */
+  const leg = (c: number): number => legOf(city, city.mobility.read.leaderOf(c) ?? c);
   for (let minute = 0; minute <= 24 * 60; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
-    const { now: time, holiday, facilities, travellers, vehicles } = now(city);
+    const { now: time, holiday, facilities, travellers, vehicles, waiting } = now(city);
+    const atStops = PEOPLE.filter((c) => leg(c) === 3);
     const away = PEOPLE.filter((c) => city.facilities.read.placeOf(c) === undefined);
     const wrong = [
       time !== minute * MINUTE,
@@ -31,13 +34,17 @@ it('`city.now` shows everybody exactly once, all day, and changes nothing', () =
       facilities.some(({ open, inside }, f) => inside !== PEOPLE.filter((c) => city.facilities.read.placeOf(c) === f).length || open !== city.facilities.read.isOpen(f)),
       vehicles.flatMap((b) => b.riders).sort((a, b) => a - b).join() !== PEOPLE.filter((c) => legOf(city, c) === 4).join(),
       vehicles.some((b) => b.riders.some((c) => !travellers.some((t) => t.citizen === c && t.x === b.x && t.y === b.y))),
+      waiting.flat().reduce((a, b) => a + b, 0) !== atStops.length,
+      [...atStops, ...vehicles.flatMap((b) => b.riders)].some((c) => citizen(city, c).line !== 0),
       // The first bus leaves at 06:00, and the last one, of 21:30, takes 10:53.
       (minute < 6 * 60 || minute > 21 * 60 + 40) !== (vehicles.length === 0),
     ];
     if (wrong.includes(true)) expect([minute, wrong]).toEqual([minute, wrong.map(() => false)]);
     riders += vehicles.reduce((n, b) => n + b.riders.length, 0);
+    waited += atStops.length;
   }
   expect(riders).toBeGreaterThan(100);
+  expect(waited).toBeGreaterThan(100);
   unasked.sim.advanceTo(city.sim.now);
   expect(city.minutes).toEqual(unasked.minutes);
 }, SLOW);
