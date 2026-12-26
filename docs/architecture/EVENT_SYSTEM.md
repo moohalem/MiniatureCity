@@ -25,7 +25,7 @@ Three different things are called "events" in a simulation:
 | E-3 | Events reuse the systems that exist: opening hours, plans for the day, lines, traffic and routes. |
 | E-4 | A new event type that needs only the effects of §4 is an entry in a data file. |
 | E-5 | Random events can be switched on or off for each run. The same seed gives the same events. Any event can also be started by command. |
-| E-6 | Safe for a child of 8: nobody is hurt, and nothing is destroyed. |
+| E-6 | Safe for a child of 8: nobody is hurt, nobody dies (ADR-044), and nothing is destroyed. |
 
 ---
 
@@ -131,14 +131,16 @@ None of this is promised. It is here so that 3.0 does not make it impossible, an
 
 | Event | What it needs first |
 | --- | --- |
-| Medical emergencies | Hospitals, and rules for the job, the family and the small children of somebody who is away for days |
-| Burglary and theft | A form that is right for a child of 8 |
+| Medical emergencies, and accidents with injuries in traffic or at work | The owner's approval, a small health state for citizens (ADR-044), hospitals, and rules for the job, the family and the small children of somebody who is away for days |
+| Burglary, theft and other crime | A form that is right for a child of 8. If somebody is hurt, also what the row above needs |
 | Closed streets, construction, flooding | Another way for buses, whose routes are fixed, and for people on foot, whose whole walk is fixed when they leave |
 | Closed stops and train disruptions, strikes | People who know that a line does not run |
 | Extra buses and taxis | An event so large that the lines are not enough |
 | Power outages, storms | Effects on a whole area |
 | Protests, traffic violations | New behaviour, and the owner's decision about the subject |
 | Concerts with tickets in an arena | An arena, booking, and prices |
+
+**Injuries always end in recovery.** Nobody dies in any of these events (ADR-044).
 
 **More depth:** accident chances that depend on rain and traffic, events that cause other events, fire that spreads, buildings that stay damaged, crews
 with shifts and patrols, onlookers and witnesses who call for help. An earlier version of this document describes these in detail, as a source of ideas:

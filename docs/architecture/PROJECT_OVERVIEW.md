@@ -25,8 +25,8 @@ Three sentences define success:
 
 1. *Citizens have lives:* every person on screen is a persistent individual who can be followed for
    a month, and whose day makes sense.
-2. *Systems have consequences:* a road accident changes traffic, delays buses, makes passengers late
-   for work and occupies an ambulance that is then unavailable elsewhere.
+2. *Systems have consequences:* a jam delays a bus, its passengers come late to work, and a bus that
+   breaks down leaves them looking for another way.
 3. *It looks wonderful:* the visual quality of Version 2 (procedural buildings, detailed vehicles,
    lighting, weather, wet streets, cinematic optics) is the floor, not the ceiling.
 
@@ -97,6 +97,8 @@ Three sentences define success:
 - Detailed indoor simulation (rooms, furniture). Indoors is abstracted to facility occupancy.
 - Bicycles, trams, metros, ferries, air travel. The mobility model must be able to add them as
   new modes without redesign.
+- Death, and everything that follows from it: family trees, inheritance, people who replace others (ADR-044).
+- Injuries and illness. If they come after 3.0, everybody recovers (ADR-044).
 - Medical emergencies, crime, closed streets, outages, strikes and other events of `EVENT_SYSTEM.md` §8.
 - Audio (planned later; the event log is designed so audio can subscribe to it).
 
@@ -164,7 +166,7 @@ The full principles and how each is enforced are in `ARCHITECTURE.md` §2.
 | Horizon | Direction |
 | --- | --- |
 | 3.1 | Bicycles and micromobility; trams; richer social life (dating, family events). |
-| 3.2 | Population dynamics: births, ageing, deaths, migration, household formation. |
+| 3.2 | Population dynamics: births, ageing, migration, household formation. Deaths only after a new decision of the owner (ADR-044). |
 | 3.3 | Urban development: vacancy-driven redevelopment, new buildings on parcels, densification. |
 | 3.4 | Player intervention: zoning, transit editing, road building, policy levers, budgets. |
 | 4.x | Larger regions (several cities), multi-threaded simulation partitions, WebGPU-first rendering. |

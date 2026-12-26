@@ -50,6 +50,7 @@ a new ADR that references it.
 | 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25). No taxis in 3.0 (ADR-043) |
 | 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26). It changes ADR-040: lights, lanes, pavements |
 | 043 | City events in 3.0: one small framework, four effects, and three or four events | Accepted (2026-12-26). It makes ADR-018 smaller |
+| 044 | Nobody dies in 3.0, and injuries can only come later | Accepted (2026-12-26) |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -620,3 +621,29 @@ program for each kind of event.
 
 **Consequences.** More events come after 3.0, mostly as data. A new event type changes a data pack, and today that ends older saves; this needs an answer before types are added
 to a released 3.0. The name `emergency` is still reserved in the list of domains in `packages/contracts`, and nothing uses it.
+
+## ADR-044 Nobody dies in 3.0, and injuries can only come later
+
+**Status.** Accepted by the owner on 2026-12-26. Nothing is built for it.
+
+**Context.** If citizens can die, the simulation also needs family trees, inheritance, new members for households and new people for the city. That is far more than 3.0 needs.
+The documents had no rule for it, and some of them described injured people.
+
+**Decision.**
+1. **Citizens stay.** In 3.0, nobody dies, and no incident removes anybody from the city for good. So there are no family trees, no inheritance or succession of households, and nothing
+   that replaces people.
+2. **3.0 has no injuries either.** The events of ADR-043 hurt nobody, and the scope of Phase 7 does not change.
+3. **After 3.0, injuries are possible,** if the owner approves them: traffic accidents, accidents at work, being the victim of a crime, and sudden illness such as a heart attack.
+   Whoever is hurt or ill always recovers.
+4. **Three things stay apart** if injuries come:
+
+   | Part | Question |
+   | --- | --- |
+   | Incident | What happened to the citizen? |
+   | Health state | How does it affect the citizen? For example healthy, injured, incapacitated, in hospital, recovering |
+   | Recovery | How does the citizen get back to normal days? |
+
+**Alternatives.** Death with everything that follows from it; a general health system now, before anything needs it.
+
+**Consequences.** 3.0 gets no health state, no field and no package in advance. Deaths, which the roadmap named for the time after 3.0, are no longer planned there. They would need a new decision
+of the owner.

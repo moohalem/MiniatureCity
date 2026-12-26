@@ -215,6 +215,7 @@ close-up cars the M1 Pro can calculate, before its plan.
 The detailed plan comes when all steps of Phase 6 are built, and it is reviewed separately. Nothing is built before that.
 
 **Not in 3.0:** medical emergencies, burglaries, closed streets and stops, detours, extra buses, taxis, and a separate `emergency` domain. `EVENT_SYSTEM.md` §8 lists what can come later.
+Nobody is injured, and nobody dies (ADR-044).
 
 **Acceptance.**
 - A7-1 First half: each of the three notes below meets its "Done when". The collision note has none yet, so the plan writes one from its goals and tests.
@@ -356,7 +357,7 @@ determinism across Node/Chrome, UX polish (speed presets, notifications, city re
 
 ### Phase 10+ (post-3.0)
 
-Population dynamics (births, ageing, deaths, migration), urban development (vacancy-driven
+Population dynamics (births, ageing, migration; deaths only after a new decision of the owner, ADR-044), urban development (vacancy-driven
 redevelopment via local regeneration W7–W10), player intervention (zoning, transit editing,
 closures, policies), bicycles/trams, long-term targets (50k).
 

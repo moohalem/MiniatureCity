@@ -306,7 +306,7 @@ per-step need updates exist anywhere.
 4. **Overlays on immutable world data.** E.g. `mobility.network.linkStatus[linkId]` overlays the
    immutable `world.roads.links[linkId]`. Clearing an overlay restores the definition exactly.
 5. **Conservation invariants** are checked per domain (examples): every citizen is in exactly one
-   of {AtFacility, InJourney, Incapacitated}; facility occupancy equals the number of citizens whose
+   of {AtFacility, InJourney} (`Incapacitated` is not in 3.0, ADR-044); facility occupancy equals the number of citizens whose
    location references it; every vehicle is on exactly one link/lane/stop/depot/parking space;
    ledger postings balance (sum of all accounts constant except for external sources/sinks, which
    are explicit accounts).
