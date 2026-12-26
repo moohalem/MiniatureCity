@@ -343,7 +343,7 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 
 The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is probably a little below 2.
 
-1. **High is the look of this plan, with everything on.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
+1. **High is the look of this plan, with everything on except the darker corners.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
 2. **The level never changes by itself,** and the page remembers it on this computer. In Medium and High, only the sharpness goes down and up again within the range of the table, as point 7 of §10 says. The page shows the sharpness of the moment. In Low and Ultra it is fixed.
 3. **Ultra may be slower than 60 pictures a second** on the M1 Pro, and may need more than 500 MB. The page then shows how many pictures come, and does not change anything. Both numbers are reported. It is meant for stronger computers.
 4. All levels have the same textures, colours, light, people and traffic. So Low is simpler, and still the same city.
