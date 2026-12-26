@@ -22,20 +22,20 @@ it('`city.now` shows everybody exactly once, all day, and changes nothing', () =
   let riders = 0;
   for (let minute = 0; minute <= 24 * 60; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
-    const { now: time, holiday, facilities, travellers, buses } = now(city);
+    const { now: time, holiday, facilities, travellers, vehicles } = now(city);
     const away = PEOPLE.filter((c) => city.facilities.read.placeOf(c) === undefined);
     const wrong = [
       time !== minute * MINUTE,
       holiday,
       travellers.map((t) => t.citizen).join() !== away.join(),
       facilities.some(({ open, inside }, f) => inside !== PEOPLE.filter((c) => city.facilities.read.placeOf(c) === f).length || open !== city.facilities.read.isOpen(f)),
-      buses.flatMap((b) => b.riders).sort((a, b) => a - b).join() !== PEOPLE.filter((c) => legOf(city, c) === 4).join(),
-      buses.some((b) => b.riders.some((c) => !travellers.some((t) => t.citizen === c && t.x === b.x && t.y === b.y))),
+      vehicles.flatMap((b) => b.riders).sort((a, b) => a - b).join() !== PEOPLE.filter((c) => legOf(city, c) === 4).join(),
+      vehicles.some((b) => b.riders.some((c) => !travellers.some((t) => t.citizen === c && t.x === b.x && t.y === b.y))),
       // The first bus leaves at 06:00, and the last one, of 21:30, takes 10:53.
-      (minute < 6 * 60 || minute > 21 * 60 + 40) !== (buses.length === 0),
+      (minute < 6 * 60 || minute > 21 * 60 + 40) !== (vehicles.length === 0),
     ];
     if (wrong.includes(true)) expect([minute, wrong]).toEqual([minute, wrong.map(() => false)]);
-    riders += buses.reduce((n, b) => n + b.riders.length, 0);
+    riders += vehicles.reduce((n, b) => n + b.riders.length, 0);
   }
   expect(riders).toBeGreaterThan(100);
   unasked.sim.advanceTo(city.sim.now);
@@ -58,7 +58,7 @@ it('all questions pass the ownership audit, with people on the bus', () => {
   for (let minute = 7 * 60 + 50; minute <= 8 * 60; minute++) {
     city.sim.advanceTo(simTime(minute * MINUTE));
     map(city);
-    riders += now(city).buses.reduce((n, b) => n + b.riders.length, 0);
+    riders += now(city).vehicles.reduce((n, b) => n + b.riders.length, 0);
     for (let c = 0; c < 48; c++) citizen(city, c);
   }
   expect(riders).toBeGreaterThan(0);

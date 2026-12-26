@@ -31,11 +31,11 @@ it('people live a whole day without a bus, also after a save', async () => {
   let journeys = 0;
   for (let minute = 5 * 60; minute <= 24 * 60; minute += 5) {
     city.sim.advanceTo(simTime(clock(0, 0, minute)));
-    expect(city.mobility.read.buses()).toEqual([]);
+    expect(city.mobility.read.vehicles()).toEqual([]);
     for (const c of PEOPLE) {
       const inside = city.facilities.read.placeOf(c);
       if (inside === undefined) journeys += 1;
-      else expect(city.mobility.read.options(c, inside === 0 ? 1 : 0)).not.toHaveProperty('bus');
+      else expect(city.mobility.read.options(c, inside === 0 ? 1 : 0)).not.toHaveProperty('ride');
     }
   }
   expect(journeys).toBeGreaterThan(100);
@@ -91,7 +91,7 @@ describe('a generated city', () => {
     expect(lots[7]![1]).toEqual({ x: sim.world!.lotX(7, 1), y: sim.world!.lotY(7, 1) });
     expect(footways.length).toBe(4 * (2 * 9 * 10 - (81 - 62)));
     const now = queries['city.now'](sim, {}) as CityNow;
-    expect(now).toMatchObject({ now: 0, travellers: [], buses: [] });
+    expect(now).toMatchObject({ now: 0, travellers: [], vehicles: [] });
     expect(now.facilities.reduce((sum, { inside }) => sum + inside, 0)).toBe(1000);
     const district = queries['city.map'](start(1), {});
     expect(district).toMatchObject({ lots: [] });

@@ -38,10 +38,10 @@ export type CityNow = {
   readonly holiday: boolean;
   /** `inside` is the number of people, and `waiting` how many stand in the queue in front of it. */
   readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly waiting: number }[];
-  /** Everybody on a journey or in a queue, those in buses and cars included. `child` is there for small children only. */
+  /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true }[];
-  /** Every bus on the road. `riders` are citizens. */
-  readonly buses: readonly { readonly trip: number; readonly x: number; readonly y: number; readonly riders: readonly number[] }[];
+  /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
+  readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
   /** Every car on the road, and the citizens in it, the driver first. `waits`: it stands at a crossing. */
   readonly cars: readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
 };
@@ -97,9 +97,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     const mobility = sim.readPorts<MobilityPorts['read']>('mobility');
     const { count, isChild } = sim.readPorts<CitizensPorts['read']>('citizens');
     const cars = mobility.cars();
+    const vehicles = mobility.vehicles();
     /** By citizen. `positionOf` would look at every car for each of them. */
-    const inCar: (MapPoint | undefined)[] = [];
-    for (const { x, y, people } of cars) for (const c of people) inCar[c] = { x, y };
+    const inside: (MapPoint | undefined)[] = [];
+    for (const { x, y, people } of cars) for (const c of people) inside[c] = { x, y };
+    for (const { x, y, riders } of vehicles) for (const c of riders) inside[c] = { x, y };
     return {
       now: sim.now,
       holiday: sim.clock.isHoliday(sim.clock.day),
@@ -109,10 +111,10 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         waiting: facilities.waiting(f),
       })),
       travellers: upTo(count()).flatMap((citizen) => {
-        const position = inCar[citizen] ?? mobility.positionOf(citizen);
+        const position = inside[citizen] ?? mobility.positionOf(citizen);
         return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}) }];
       }),
-      buses: mobility.buses(),
+      vehicles,
       cars,
     };
   };
