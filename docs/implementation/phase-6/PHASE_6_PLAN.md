@@ -59,7 +59,7 @@ This plan uses four words for how sure something is: **decided** (by the owner, 
 | Wet streets, puddles, rain | **Version 1** | |
 | Reflections | **Proposed: the mirror of Version 2**, which draws the scene once more, small and upside down | Measured on the M1 Pro, in Version 2: about 1 to 2.5 ms. The "ray tracing" of Version 1 is estimated at 7 ms, for all its parts, and it loses whatever is outside the picture. Only the mirror is built. The other one gets a look only if the owner does not like the mirror |
 | Blur at the edges, glow, colours | The look of **Version 1**, the **method of Version 2**: at half the size | Measured there: about 1 to 1.7 ms |
-| Light shafts and corner shading of Version 1 | **Nobody**, for now | Expensive, and hard to notice. *In the trial, a dry picture at noon changes by about 1% on average when all ray effects are on. On the M1 Pro, they cost 5 to 11 ms for each picture, and in the rain only 42 to 48 pictures a second are left (§7.2)* |
+| Light shafts and corner shading of Version 1 | **Nobody**, for now. Since step 3: the corners, only in the level Ultra (§5.5) | Expensive, and hard to notice. *In the trial, a dry picture at noon changes by about 1% on average when all ray effects are on. On the M1 Pro, they cost 5 to 11 ms for each picture, and in the rain only 42 to 48 pictures a second are left (§7.2)* |
 
 The three characters use the same code, with a table of numbers for each one:
 
@@ -339,18 +339,19 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 | Reflections in wet streets | none, only shine | none, only shine | **the mirror, at half the size** | the mirror, at full size |
 | Glow | no | yes | **yes** | yes |
 | Blur at the edges | no | no | **yes** | yes |
+| Darker corners, and darker ground under trees | no | no | **no** | yes |
 
 The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is probably a little below 2.
 
-1. **High is the look of this plan, with everything on.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
+1. **High is the look of this plan, with everything on except the darker corners.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
 2. **The level never changes by itself,** and the page remembers it on this computer. In Medium and High, only the sharpness goes down and up again within the range of the table, as point 7 of §10 says. The page shows the sharpness of the moment. In Low and Ultra it is fixed.
 3. **Ultra may be slower than 60 pictures a second** on the M1 Pro, and may need more than 500 MB. The page then shows how many pictures come, and does not change anything. Both numbers are reported. It is meant for stronger computers.
 4. All levels have the same textures, colours, light, people and traffic. So Low is simpler, and still the same city.
 5. **The levels cannot change the city.** They are only in `presentation`, which cannot do that (§2).
 6. The page can change the level at any time, and the camera stays where it is.
 
-**Not in this phase:** the ray effects of Version 1, a program that finds out which computer it is, and own settings for each effect. A later effect is one more row in the table.
-**Still open:** the darker corners of Version 1 (step 3 measures them as a trial). If the owner wants them, they are one more row: in Ultra, and also in High if the limits still hold.
+**Not in this phase:** the other ray effects of Version 1, a program that finds out which computer it is, and own settings for each effect. A later effect is one more row in the table.
+**The darker corners of Version 1** are only in Ultra. The owner decided this on 2026-12-26, after step 3 had measured them on the M1 Pro: 0 to 2 ms for a picture at a sharpness of 1.25, and 2 to 4 ms at 2. High keeps this time for glow, blur and rain.
 
 ## 6. Dependencies
 
@@ -536,7 +537,7 @@ Each step is one pull request, except step 6, which has two. All of them go from
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
 | **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up on the M1 Pro, before and after (§7.1). Then criteria 7, 8, 9 and 12. A criterion that fails goes to the owner, and its number is not changed. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
 | **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, the tests of the states and of the bus (§9), and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
-| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon, and the levels of §5.5 | Criteria 14 and 15, and the time when the rain starts (§8). Then criterion 2 again, in High. The owner chooses how strong the blur is |
+| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon, and the levels of §5.5 with the darker corners in Ultra | Criteria 14 and 15, and the time when the rain starts (§8). Then criterion 2 again, in High. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation and the flat map. Step 5 needs both.
