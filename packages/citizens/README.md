@@ -54,7 +54,7 @@ Things to know:
   elsewhere. So every car is at home at night. The plans of 03:00 count with the time by car on empty streets, and a jam can make people late.
 - **A jam never leaves a small child alone:** at the time for work, a parent whose children have nobody else at home stays, and looks again five
   minutes later (`waitForParent`). `leave` has to move. Otherwise two parents who both have to go would wait for each other.
-- **Everybody else takes the bus** if it is faster than walking the whole way. If it is full, they compare again from the stop.
+- **Everybody else takes a bus or a train** if `options` offers a ride. If it is full, they compare again from the stop.
   The activity is `walk` during the whole journey, also while they wait, ride and drive.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own
   food there. Everywhere else they are visitors and pay on entry.

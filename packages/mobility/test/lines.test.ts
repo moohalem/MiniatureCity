@@ -1,14 +1,15 @@
 import { DAY, HOUR, MINUTE, SimClock, simTime, unwrap, type DayOfWeek } from '@cityscape/kernel';
 import { createWorld, type WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
-import { bestRide, busPosition, createTimetable, type BusData } from '../src/bus.js';
 import { busSchema } from '../src/index.js';
+import { createLines, createTimetable, transportSchema, type VehicleData } from '../src/lines.js';
 import { createRoutes } from '../src/route.js';
+import { createWays } from '../src/ways.js';
 
 const clock = (day: number, hour: number, minute = 0): number => day * DAY + hour * HOUR + minute * MINUTE;
 
 /** 10 metres per second, so 100 s for each kilometre, and 10 s at each stop. */
-const bus: BusData = { weekday: ['06:00', '06:25'], weekend: ['08:00', '08:00'], headway: 10, capacity: 2, speed: 36, dwell: 10 };
+const bus: VehicleData = { weekday: ['06:00', '06:25'], weekend: ['08:00', '08:00'], headway: 10, capacity: 2, speed: 36, dwell: 10 };
 
 /**
  * The bus drives 0, 1, 2, 3 and never from 3 to 0. Node 4 is between them, and node 5 halfway between 0 and 1.
@@ -26,9 +27,9 @@ const world: WorldView = unwrap(
     lines: [{ kind: 'bus', path: [0, 1, 2, 3].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] })), stops: [0, 1, 2, 3].map((n) => ({ at: n, node: n })) }],
   }),
 );
-const timetable = (data: Partial<BusData> = {}, start: DayOfWeek = 0, holidays: number[] = []) => {
+const timetable = (data: Partial<VehicleData> = {}, start: DayOfWeek = 0, holidays: number[] = []) => {
   const calendar = new SimClock(simTime(0), start, holidays);
-  return createTimetable({ ...bus, ...data }, world, (day) => calendar.dayKindOf(day));
+  return createTimetable({ ...bus, ...data }, world, 0, (day) => calendar.dayKindOf(day));
 };
 
 describe('busSchema', () => {
@@ -74,29 +75,18 @@ describe('the timetable', () => {
     expect([clock(0, 0), at - 1, at, clock(0, 6, 20) + 109_999, clock(0, 6, 20) + 110_000].map((after) => t.nextTrip(0, 1, after))).toEqual([0, 1, 2, 2, undefined]);
   });
 
-  it('knows which buses are on the road, from the first stop until the last', () => {
-    const t = timetable({ headway: 2 });
-    // A trip takes 4 minutes. Trips start at 06:00, 06:02 and so on until 06:24.
-    expect([clock(0, 6) - 1, clock(0, 6), clock(0, 6, 4) - 1, clock(0, 6, 4), clock(0, 6, 28) - 1, clock(0, 6, 28)].map(t.onRoad)).toEqual([[], [0], [0, 1], [1, 2], [12], []]);
-  });
-
   it('must end before midnight', () => {
     expect(['23:55', '23:56'].map((last) => timetable({ weekend: ['23:55', last], headway: 1 }).endsBeforeMidnight)).toEqual([true, false]);
     expect(timetable({ weekday: ['23:56', '23:56'] }).endsBeforeMidnight).toBe(false);
   });
-
-  it('places the bus at a stop while it waits, and evenly in between', () => {
-    const at = (seconds: number) => busPosition(world, timetable(), bus.dwell, seconds * 1000);
-    expect([0, 10, 60, 110, 125, 240].map(at)).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 500, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 50 }, { x: 0, y: 100 }]);
-  });
 });
 
 describe('the best ride', () => {
-  const ride = (from: number, to: number, now: number) => bestRide(world, createRoutes(world), timetable(), [from], [to], now);
+  const ride = (from: number, to: number, now: number) => createWays(createLines(world, { mustSave: 0, bus }, (day) => new SimClock().dayKindOf(day)), createRoutes(world))([from], [to], now);
 
   it('is not always from the nearest stop, and never against the direction', () => {
     // Stop 3 is nearer, but it is the last one. 45 s of walking, 110 s on the bus, and 1 s at the end.
-    expect(ride(4, 1, clock(0, 6) - 100_000)).toEqual({ board: 0, alight: 1, time: 211_000 });
+    expect(ride(4, 1, clock(0, 6) - 100_000)).toEqual({ line: 0, board: 0, alight: 1, time: 211_000 });
     // From stop 1 back to stop 0: around by stop 3, and 100 m on foot.
     expect(ride(1, 0, clock(0, 6))).toMatchObject({ board: 1, alight: 3 });
   });
@@ -119,4 +109,15 @@ describe('the best ride', () => {
     // Node 5 is 500 m from both stops, and there is time for either.
     expect(ride(5, 2, clock(0, 3))).toMatchObject({ board: 0, alight: 2 });
   });
+});
+
+it('the numbers of a size are there once, and a train needs its own', () => {
+  const row = { size: 'city', mustSave: 5, bus, train: bus };
+  expect(transportSchema.safeParse([row, { ...row, size: 'town' }]).success).toBe(true);
+  expect(transportSchema.safeParse([row, row]).success).toBe(false);
+  expect(transportSchema.safeParse([{ ...row, mustSave: -1 }]).success).toBe(false);
+  const nodes = [{ x: 0, y: 0 }, { x: 900, y: 0 }];
+  const rails = unwrap(createWorld({ nodes, edges: [{ a: 0, b: 1 }], facilities: [], lines: [{ kind: 'train', path: nodes, stops: [{ at: 0, node: 0 }, { at: 1, node: 1 }] }] }));
+  expect(() => createLines(rails, { mustSave: 0, bus }, () => 'weekday')).toThrow('no numbers for the train of line 0');
+  expect(createLines(rails, { mustSave: 0, bus, train: { ...bus, speed: 72 } }, () => 'weekday')[0]!.timetable.offsets).toEqual([0, 55_000]);
 });

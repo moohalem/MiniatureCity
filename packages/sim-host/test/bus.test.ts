@@ -22,7 +22,7 @@ describe('a ride', () => {
     const { sim, stores, mobility } = createCity(core, (f, _, m) => ({
       steps: [
         [0, () => f.request.requestEntry(0, home, 'sleep')],
-        [NOON, () => ((options = m.read.options(0, office)), m.request.start(0, office, 'bus'))],
+        [NOON, () => ((options = m.read.options(0, office)), m.request.start(0, office, 'ride'))],
       ],
       onArrived: () => arrivals.push(sim.now),
     }));
@@ -37,7 +37,7 @@ describe('a ride', () => {
     expect([at(599), at(600), at(620), at(649), at(678), at(690)]).toEqual([[WAIT, 0, 200], [RIDE, 0, 200], [RIDE, 0, 200], [RIDE, 200, 200], [RIDE, 400, 200], [RIDE, 400, 200]]);
     // Four stops later they get off at the entrance itself. That walk takes a second too.
     expect([at(911)[0], at(912), at(913)]).toEqual([RIDE, [WALK, 1600, 200], [ARRIVED, 1600, 200]]);
-    expect(options).toEqual({ walk: 1141 * SECOND, bus: 913 * SECOND });
+    expect(options).toEqual({ walk: 1141 * SECOND, ride: 913 * SECOND });
     expect(arrivals).toEqual([NOON + 913 * SECOND]);
   });
 
@@ -49,11 +49,10 @@ describe('a ride', () => {
   ])('is on the next bus for somebody who comes to the stop in the same moment as one, after %s walk', (_name, from, activity, seconds) => {
     const start = NOON + seconds * SECOND;
     const arrivals: number[] = [];
-    let time = 0;
     const { sim, facilities } = createCity(core, (f, _, m) => ({
       steps: [
         [NOON - 10 * MINUTE, () => (staff(f, grocery), f.request.requestEntry(0, from, activity))],
-        [start, () => ((time = m.read.options(0, office).bus!), m.request.start(0, office, 'bus'))],
+        [start, () => m.request.start(0, office, 'ride')],
       ],
       onArrived: () => arrivals.push(sim.now),
     }));
@@ -62,7 +61,6 @@ describe('a ride', () => {
     sim.advanceTo(simTime(NOON + 30 * MINUTE));
     // The bus of 12:10 is at the fifth stop, outside the office, at 12:15:12.
     expect(arrivals).toEqual([NOON + 913 * SECOND]);
-    expect(arrivals).toEqual([start + time]);
   });
 
   it('cannot start after the last bus, on the way, or to where the traveller is', () => {
@@ -73,10 +71,10 @@ describe('a ride', () => {
         [NOON, () => codes.push(errorCode(() => m.read.options(0, home)), errorCode(() => m.read.options(1, home)), errorCode(() => m.read.options(0, 99)))],
         [clock(0, 23), () => {
           expect(m.read.options(0, office)).toEqual({ walk: 1141 * SECOND });
-          codes.push(errorCode(() => m.request.start(0, office, 'bus')));
+          codes.push(errorCode(() => m.request.start(0, office, 'ride')));
           expect(f.read.placeOf(0)).toBe(home);
         }],
-        [clock(1, 12), () => m.request.start(0, office, 'bus')],
+        [clock(1, 12), () => m.request.start(0, office, 'ride')],
         [clock(1, 12, 11), () => codes.push(errorCode(() => m.request.start(0, home, 'walk')), errorCode(() => m.read.options(0, home)))],
       ],
     }));
@@ -92,7 +90,7 @@ describe('a full bus', () => {
     const { sim } = createCity(withCapacity(1), (f, _, m) => ({
       steps: [
         [NOON, () => (staff(f, school, grocery), f.request.requestEntry(0, school, 'study'), f.request.requestEntry(1, grocery, 'shop'))],
-        [NOON + 5 * MINUTE, () => [grocery, office].forEach((to, who) => m.request.start(who, to, 'bus'))],
+        [NOON + 5 * MINUTE, () => [grocery, office].forEach((to, who) => m.request.start(who, to, 'ride'))],
       ],
       onDenied: () => expect.unreachable('there is room'),
       onArrived: (who) => arrivals.push([who, (sim.now - NOON) / SECOND]),
@@ -108,9 +106,9 @@ describe('a full bus', () => {
       steps: [
         [NOON, () => (staff(f, school), [0, 1, 2, 3].forEach((who) => f.request.requestEntry(who, school, 'study')))],
         // 3 comes first, then 1, then 0 and 2 together. The bus is there at 12:11:18.
-        [NOON + 3 * MINUTE, () => m.request.start(3, office, 'bus')],
-        [NOON + 4 * MINUTE, () => m.request.start(1, office, 'bus')],
-        [NOON + 5 * MINUTE, () => [2, 0].forEach((who) => m.request.start(who, office, 'bus'))],
+        [NOON + 3 * MINUTE, () => m.request.start(3, office, 'ride')],
+        [NOON + 4 * MINUTE, () => m.request.start(1, office, 'ride')],
+        [NOON + 5 * MINUTE, () => [2, 0].forEach((who) => m.request.start(who, office, 'ride'))],
       ],
       onDenied: (who, to) => {
         denied.push([sim.now - NOON, who]);
@@ -133,11 +131,11 @@ describe('a full bus', () => {
     const { sim } = createCity(withCapacity(1), (f, _, m) => ({
       steps: [
         [0, () => [0, 1].forEach((who) => f.request.requestEntry(who, home, 'sleep'))],
-        [evening, () => [0, 1].forEach((who) => m.request.start(who, office, 'bus'))],
+        [evening, () => [0, 1].forEach((who) => m.request.start(who, office, 'ride'))],
       ],
       onDenied: (who, to) => {
         denied.push(who);
-        expect(m.read.options(who, to).bus).toBeUndefined();
+        expect(m.read.options(who, to).ride).toBeUndefined();
         m.request.start(who, to, 'walk');
       },
       onArrived: (who) => arrivals.push(who),
@@ -163,9 +161,9 @@ describe('many travellers', () => {
         const next = (who: number): void => {
           const to = left[who]!.shift();
           if (to === undefined) return;
-          const { walk, bus } = m.read.options(who, to);
-          expected[who] = sim.now + (bus ?? walk);
-          m.request.start(who, to, bus === undefined ? 'walk' : 'bus');
+          const { walk, ride } = m.read.options(who, to);
+          expected[who] = sim.now + (ride ?? walk);
+          m.request.start(who, to, ride === undefined ? 'walk' : 'ride');
         };
         return {
           steps: [[0, () => plans.forEach((_, who) => f.request.requestEntry(who, home, 'sleep'))], ...plans.map(([minute], who): [number, () => void] => [minute * MINUTE + who * 77, () => next(who)])],
@@ -202,9 +200,9 @@ describe('many travellers', () => {
           (m, who, to) => {
             denied += 1;
             // Some walk on, some look for the best ride again, and the others stay while a bus still comes.
-            const { bus } = m.read.options(who, to);
-            if (bus === undefined || who % 3 === 0) m.request.start(who, to, 'walk');
-            else if (who % 3 === 1) m.request.start(who, to, 'bus');
+            const { ride } = m.read.options(who, to);
+            if (ride === undefined || who % 3 === 0) m.request.start(who, to, 'walk');
+            else if (who % 3 === 1) m.request.start(who, to, 'ride');
           },
           () => undefined,
         );
@@ -218,7 +216,7 @@ describe('many travellers', () => {
 
 it('continues after a save and load exactly like an uninterrupted run, with people waiting and aboard', async () => {
   const PEOPLE = Array.from({ length: 12 }, (_, i) => i);
-  const next = (m: MobilityPorts, who: number, at: number): void => m.request.start(who, (at + 5 + who) % FACILITIES.length, 'bus');
+  const next = (m: MobilityPorts, who: number, at: number): void => m.request.start(who, (at + 5 + who) % FACILITIES.length, 'ride');
   // What they do depends only on the state of the city, so that a loaded run continues in the same way.
   const play = (f: FacilitiesPorts, _: unknown, m: MobilityPorts) => ({
     steps: [[0, () => PEOPLE.forEach((who) => f.request.requestEntry(who, home, 'sleep'))], ...PEOPLE.map((who) => [clock(0, 7, who), () => next(m, who, home)])] as [number, () => void][],

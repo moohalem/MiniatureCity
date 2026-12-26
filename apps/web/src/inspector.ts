@@ -1,7 +1,7 @@
 /** The texts about the city, and about what is selected on the map. */
 import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
 import { formatClock } from './clock-view.js';
-import type { Selection } from './map.js';
+import { minutesLate, type Selection } from './map.js';
 
 const DOING: Readonly<Record<string, string>> = { sleep: 'sleeping', relax: 'relaxing', eat: 'eating', work: 'working', study: 'studying', shop: 'shopping', walk: 'on the way', queue: 'waiting', stroll: 'strolling', swim: 'swimming' };
 
@@ -14,29 +14,36 @@ export function describeCity({ measurements }: CityMap): string {
   return `${Math.round(width)} × ${Math.round(height)} m · ${(streets / 1000).toFixed(1)} km of streets · ${blocks} blocks of ${(blockArea / 10_000).toFixed(1)} hectares on average · ${lots} lots${share} · ${buildings} buildings · ${percent(apartmentBeds, beds)} of the beds are in apartments · ${percent(mainStreetBusinesses, businesses)} of the businesses are on the main street`;
 }
 
+/** `Bus 2`, or `Train 4`: the lines of a city have numbers that count from 1. */
+const nameOf = ({ lines }: CityMap, line: number): string => `${lines[line]!.kind === 'train' ? 'Train' : 'Bus'} ${line + 1}`;
+
 /** `person` is the answer about the selected person; it is missing if there is nobody with that number. */
 export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen): string {
-  if (selection === undefined) return 'Click on a person, a building, a bus or a car.';
+  if (selection === undefined) return 'Click on a person, a building, a bus, a train or a car.';
   const building = (f: number): string => `building ${f} (${map.facilities[f]!.type})`;
 
   if (selection.kind === 'building') {
     const { open, inside, waiting } = now.facilities[selection.facility]!;
     return [`Building ${selection.facility}: ${map.facilities[selection.facility]!.type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`, ...(waiting > 0 ? [`Waiting outside: ${waiting}`] : [])].join('\n');
   }
-  if (selection.kind === 'bus') {
-    const bus = now.buses.find((b) => b.trip === selection.trip);
-    if (bus === undefined) return `Bus, trip ${selection.trip}\nNot on the road`;
-    return `Bus, trip ${selection.trip}\nRiders: ${bus.riders.length === 0 ? 'none' : bus.riders.map((c) => `person ${c}`).join(', ')}`;
-  }
-
   /** `14:30` */
   const time = (t: number): string => formatClock(t).slice(-8, -3);
+  if (selection.kind === 'vehicle') {
+    const { line, start } = selection;
+    const title = `${nameOf(map, line)}, the trip of ${time(start)}`;
+    const vehicle = now.vehicles.find((v) => v.line === line && v.start === start);
+    if (vehicle === undefined) return `${title}\nNot on the road`;
+    const { late, riders } = vehicle;
+    return [title, minutesLate(late) < 1 ? 'On time' : `${minutesLate(late)} min late`, `Riders: ${riders.length === 0 ? 'none' : riders.map((c) => `person ${c}`).join(', ')}`].join('\n');
+  }
+
   if (person === undefined) return `There is no person ${selection.citizen}.`;
   const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing, car } = person;
   const where = waitsAt !== undefined ? `, in front of ${building(waitsAt)}` : place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
   const heading = goal === undefined ? '' : ` to ${goal}`;
   const inCar = now.cars.find((c) => c.people.includes(selection.citizen));
-  const riding = now.buses.some((b) => b.riders.includes(selection.citizen)) ? ', in a bus' : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
+  const vehicle = now.vehicles.find((v) => v.riders.includes(selection.citizen));
+  const riding = vehicle !== undefined ? `, in ${nameOf(map, vehicle.line).toLowerCase()}` : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
   return [
     `Person ${selection.citizen}: ${stage}`,
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,

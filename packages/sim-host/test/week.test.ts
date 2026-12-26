@@ -22,7 +22,7 @@ const add = (counts: Map<number, number>, key: number, n = 1): void => void coun
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-it.each([['grid-city', '88132c04', '70a5bbea', 620, 800], ['old-town', 'f3c9862c', 'fcdf2257', 300, 620], ['garden-suburb', '697cce57', 'c41019ca', 800, 1500]] as const)('10,000 people live a week in a %s', (character, monday, sunday, atLeast, atMost) => {
+it.each([['grid-city', 'e2816c6a', 'ef70a346', 620, 800], ['old-town', '410b9a8c', '2c202cb8', 300, 620], ['garden-suburb', 'bfeacc35', '76846def', 800, 1500]] as const)('10,000 people live a week in a %s', (character, monday, sunday, atLeast, atMost) => {
   const { sim, passes } = startWithCrossings(undefined, undefined, character, 1, 'city');
   const traffic = watchCars(sim);
   const world = sim.world!;
@@ -202,6 +202,7 @@ it.each([['grid-city', '88132c04', '70a5bbea', 620, 800], ['old-town', 'f3c9862c
   expect(traffic.problems).toEqual([]);
   expect(passes.wrong).toEqual([]);
   expect(passes.waited).toBeGreaterThan(1000);
+  expect(passes.buses).toBeGreaterThan(20_000);
   // Some walked from work to a café, and brought the car home later.
   expect(traffic.lunches.size).toBeGreaterThan(10);
   // Criterion 4, rush hour on Tuesday.

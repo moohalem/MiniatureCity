@@ -1,5 +1,6 @@
 /** Watches every car of a run, for the tests of Phase 4: where it is, how long it waits, and who passes a crossing when. */
 import { HOUR } from '@cityscape/kernel';
+import type { WorldView } from '@cityscape/world';
 import type { MobilityPorts } from '@cityscape/mobility';
 import { createSimulation, type Simulation } from '../src/index.js';
 import { loadCore } from './city-support.js';
@@ -12,14 +13,20 @@ export const mobilityOf = (sim: Simulation) => sim.readPorts<MobilityPorts['read
 
 /** `carComes` in `mobility`: a car reaches a crossing or its goal. */
 const CAR_COMES = 6003;
+/** `comes` and `leaves` in `mobility`: a bus reaches a crossing, or leaves a stop, which can be at one. */
+const BUS_EVENTS = [6004, 6006];
 
 /**
- * A run in which each car that comes to a crossing is compared with a plain model: it leaves at once, or three seconds after the one that came
- * before it. So nobody is overtaken there. `passes` counts them, and those that waited.
+ * A run in which each car and bus that comes to a crossing is compared with a plain model: it leaves at once, or three seconds after the one that came
+ * before it. So nobody is overtaken there. `passes` counts the cars, those that waited, and the buses.
  */
 export function startWithCrossings(...texts: Parameters<typeof load>) {
   const { config, modules, simulation } = load(...texts);
-  const passes = { all: 0, waited: 0, wrong: [] as string[] };
+  /** The nodes of the crossings, in the order of the table `crossing`. */
+  let nodes: number[] | undefined;
+  const crossingsOf = (world: WorldView): number[] =>
+    (nodes ??= [...new Set(upTo(world.streetCount).flatMap((s) => [world.streetNode(s, 0), world.streetNode(s, world.streetNodeCount(s) - 1)]))].sort((a, b) => a - b));
+  const passes = { all: 0, waited: 0, buses: 0, wrong: [] as string[] };
   const last = new Map<number, number>();
   const watched = modules().map((m): typeof m =>
     m.name !== 'mobility'
@@ -30,13 +37,20 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
             const events: typeof ctx.events = (set, handler) =>
               ctx.events(set, (e) => {
                 const journey = (column: string): number => cells(sim, 'journey', column).get(e.target);
-                const node = e.kind === CAR_COMES ? journey('toNode') : 0;
+                const isBus = BUS_EVENTS.includes(e.kind);
+                const free = (): number[] => (isBus ? crossingsOf(sim.world!).map((_, c) => cells(sim, 'crossing', 'free').get(c)) : []);
+                const [toNode, freeBefore] = [e.kind === CAR_COMES ? journey('toNode') : 0, free()];
                 handler(e);
-                if (e.kind !== CAR_COMES || mobilityOf(sim).carOf(e.target) !== 'road') return;
-                const [came, left, before] = [sim.now, journey('start'), last.get(node) ?? -Infinity];
-                passes.all += 1;
-                if (left > came) passes.waited += 1;
-                if (left !== Math.max(came, before + traffic.gap * 1000)) passes.wrong.push(`${e.target} came to crossing ${node} at ${came} and left at ${left}, the one before at ${before}`);
+                const passed = free().findIndex((time, c) => time !== freeBefore[c]);
+                if (isBus ? passed < 0 : e.kind !== CAR_COMES || mobilityOf(sim).carOf(e.target) !== 'road') return;
+                const node = isBus ? crossingsOf(sim.world!)[passed]! : toNode;
+                const [came, left, before] = [sim.now, isBus ? cells(sim, 'vehicle', 'leaves').get(e.target) : journey('start'), last.get(node) ?? -Infinity];
+                if (isBus) passes.buses += 1;
+                else {
+                  passes.all += 1;
+                  if (left > came) passes.waited += 1;
+                }
+                if (left !== Math.max(came, before + traffic.gap * 1000)) passes.wrong.push(`${isBus ? 'bus' : 'car'} ${e.target} came to crossing ${node} at ${came} and left at ${left}, the one before at ${before}`);
                 last.set(node, left);
               });
             m.register(Object.create(ctx, { events: { value: events } }) as typeof ctx);

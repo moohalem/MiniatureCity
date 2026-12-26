@@ -100,7 +100,7 @@ test('the map shows the district, and the inspector a person and a building', as
   const map = page.locator('#map');
   const inspector = page.locator('#inspector');
   const picture = (): Promise<string> => map.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-  await expect(inspector).toHaveText('Click on a person, a building, a bus or a car.');
+  await expect(inspector).toHaveText('Click on a person, a building, a bus, a train or a car.');
   const colours = await map.evaluate((c) => {
     const { width, height } = c as HTMLCanvasElement;
     return new Set(new Uint32Array((c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height).data.buffer)).size;
