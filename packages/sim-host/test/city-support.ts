@@ -196,14 +196,13 @@ export async function restoreCity(bytes: Uint8Array, pack: CorePack, play: Param
   return { ...city, sim: await city.sim };
 }
 
-/** A generated town, a grid with seed 1, for journeys by car, which the district does not have. */
-const town = () => loadCity(CORE_TEXT, 1, { packText: readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8'), character: 'grid-city', size: 'town' });
-export function createTown(play: Parameters<typeof build>[1], more: SimulationOptions = {}, { config, simulation }: ReturnType<typeof loadCity> = town(), domains = scripted()): City {
+/** A generated grid with seed 1, for journeys by car, which the district does not have. A city also has several lines and a train. */
+export const grid = (size: 'town' | 'city', coreText = CORE_TEXT) => loadCity(coreText, 1, { packText: readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8'), character: 'grid-city', size });
+export function createTown(play: Parameters<typeof build>[1], more: SimulationOptions = {}, { config, simulation }: ReturnType<typeof loadCity> = grid('town'), domains = scripted()): City {
   const city = build(loadCore(), play, domains, (modules, opts) => createSimulation(config, modules, { ...opts, ...simulation, ...more }));
   return { ...city, sim: city.sim as Simulation };
 }
-export async function restoreTown(bytes: Uint8Array, play: Parameters<typeof build>[1]): Promise<City> {
-  const { config, simulation } = town();
+export async function restoreTown(bytes: Uint8Array, play: Parameters<typeof build>[1], { config, simulation }: ReturnType<typeof loadCity> = grid('town')): Promise<City> {
   const city = build(loadCore(), play, scripted(), async (modules, opts) => unwrap(await restoreSimulation(bytes, config, modules, { ...opts, ...simulation })));
   return { ...city, sim: await city.sim };
 }

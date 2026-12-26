@@ -108,7 +108,7 @@ describe('a drive', () => {
         }],
         [START, () => go(m, START, 0, [1])],
         // At noon there is a bus. 2 and 3 come to its stop, and then take the car after all.
-        [clock(0, 12), () => m.request.start(2, to, 'bus', [3])],
+        [clock(0, 12), () => m.request.start(2, to, 'ride', [3])],
         ...Array.from({ length: 120 }, (_, i): [number, () => void] => [
           clock(0, 12) + 5 * i * SECOND,
           () => {

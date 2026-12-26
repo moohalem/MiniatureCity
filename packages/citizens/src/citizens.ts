@@ -106,11 +106,11 @@ export function createCitizens(): DomainModule {
         households.col('portions')[household] = portionsOf(household) - 1;
         begin(c, 'eat');
       };
-      /** Drives if it saves enough time, and always to bring the car home. Otherwise takes the bus if that is faster than walking the whole way. */
+      /** Drives if it saves enough time, and always to bring the car home. Otherwise takes a bus or a train if that saves enough. */
       const setOff = (c: number, place: number, companions?: readonly number[]): void => {
-        const { walk, bus, drive } = mobility.read.options(c, place);
+        const { walk, ride, drive } = mobility.read.options(c, place);
         const isDriving = drive !== undefined && (place === homeOf(c) || isWorthIt(walk, drive));
-        mobility.request.start(c, place, isDriving ? 'drive' : bus !== undefined && bus < walk ? 'bus' : 'walk', companions);
+        mobility.request.start(c, place, isDriving ? 'drive' : ride !== undefined ? 'ride' : 'walk', companions);
       };
       const setGoal = (c: number, goal: Activity): void => {
         citizens.col('goal')[c] = names.indexOf(goal);
@@ -366,7 +366,7 @@ export function createCitizens(): DomainModule {
         // Everybody goes in or leaves the queue, so it ends.
         for (let c = facilities.read.nextVisitor(facility); c !== undefined; c = facilities.read.nextVisitor(facility)) arrive(c, facility);
       });
-      // The bus was full. They wait for the next one if that is still faster, and walk otherwise.
+      // The bus was full. They wait for the next one if that still saves enough, and walk otherwise.
       ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => setOff(traveller, facility));
       ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
         const there: number[] = [];

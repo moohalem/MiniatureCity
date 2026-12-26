@@ -27,8 +27,9 @@ Things to know:
   a place without staff does not open.
 - **People work on the days of their shift.** Weekend shifts are also for holidays. A late shift does not change when they get up.
 - **Homes take turns:** each household moves into the next home, in world order, that has room for all of it.
+- **Where people work:** anywhere in a generated city, and in the district at the nearest place with a vacancy.
 - **Nearest,** for school and work, is a straight line between the first entrances. Ties go to the lower facility index.
-- **Little is random when the people are created:** only who has a car, and where drivers look for work. Their daily plans depend on the seed too.
+- **Little is random when the people are created:** only who has a car, and where people of a generated city look for work. Their daily plans depend on the seed too.
 - **One wake-up each.** After every change, a citizen's only event is set to the first thing that happens next.
 - **Hunger is calculated, not updated.** The table holds its level at `since`, when the current activity began.
 - **`decide` is the only place** that says what comes next. It either starts an activity that lasts, or a journey.
@@ -54,7 +55,7 @@ Things to know:
   elsewhere. So every car is at home at night. The plans of 03:00 count with the time by car on empty streets, and a jam can make people late.
 - **A jam never leaves a small child alone:** at the time for work, a parent whose children have nobody else at home stays, and looks again five
   minutes later (`waitForParent`). `leave` has to move. Otherwise two parents who both have to go would wait for each other.
-- **Everybody else takes the bus** if it is faster than walking the whole way. If it is full, they compare again from the stop.
+- **Everybody else takes a bus or a train** if `options` offers a ride. If it is full, they compare again from the stop.
   The activity is `walk` during the whole journey, also while they wait, ride and drive.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own
   food there. Everywhere else they are visitors and pay on entry.

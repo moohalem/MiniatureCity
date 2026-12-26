@@ -8,7 +8,7 @@ import type { CityCitizen, CityMap, CityNow, MapPoint } from '@cityscape/sim-hos
 export type Selection =
   | { readonly kind: 'person'; readonly citizen: number }
   | { readonly kind: 'building'; readonly facility: number }
-  | { readonly kind: 'bus'; readonly trip: number };
+  | { readonly kind: 'vehicle'; readonly line: number; readonly start: number };
 
 /** Where the district is on a canvas, in CSS pixels. */
 export interface MapView {
@@ -22,6 +22,9 @@ export interface MapView {
 }
 
 const MARGIN = 16;
+/** A bus or a train that is later than this shows by how many minutes, in ms. */
+const LATE = 3 * 60_000;
+export const minutesLate = (late: number): number => Math.floor(late / 60_000);
 /** How close to a person, a bus or a car a click must be. */
 const REACH = 10;
 
@@ -36,9 +39,9 @@ export function fitMap({ footways, facilities, lines }: CityMap, width: number):
 
 export const toCanvas = ({ scale, left, top }: MapView, { x, y }: MapPoint): MapPoint => ({ x: (x - left) * scale, y: (top - y) * scale });
 
-/** People on foot or at a stop. Those in a bus or a car are shown by it. */
-function walkers({ travellers, buses, cars }: CityNow): CityNow['travellers'] {
-  const riding = new Set([...buses.flatMap((b) => b.riders), ...cars.flatMap((c) => c.people)]);
+/** People on foot or at a stop. Those in a bus, a train or a car are shown by it. */
+function walkers({ travellers, vehicles, cars }: CityNow): CityNow['travellers'] {
+  const riding = new Set([...vehicles.flatMap((v) => v.riders), ...cars.flatMap((c) => c.people)]);
   return travellers.filter((t) => !riding.has(t.citizen));
 }
 
@@ -46,7 +49,7 @@ function walkers({ travellers, buses, cars }: CityNow): CityNow['travellers'] {
 export function pick(view: MapView, map: CityMap, now: CityNow, at: MapPoint): Selection | undefined {
   const near: { distance: number; what: Selection }[] = [
     ...walkers(now).map((t) => ({ point: t, what: { kind: 'person', citizen: t.citizen } as const })),
-    ...now.buses.map((b) => ({ point: b, what: { kind: 'bus', trip: b.trip } as const })),
+    ...now.vehicles.map((v) => ({ point: v, what: { kind: 'vehicle', line: v.line, start: v.start } as const })),
     ...now.cars.map((c) => ({ point: c, what: { kind: 'person', citizen: c.people[0]! } as const })),
   ].map(({ point, what }) => {
     const p = toCanvas(view, point);
@@ -135,7 +138,7 @@ export function drawGround(ctx: CanvasRenderingContext2D, view: MapView, map: Ci
  */
 export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityMap, now: CityNow, selection?: Selection, person?: CityCitizen, ground?: CanvasImageSource): void {
   const { trace, dot } = pen(ctx, view);
-  const text = (value: number, { x, y }: MapPoint, colour: string): void => {
+  const text = (value: number | string, { x, y }: MapPoint, colour: string): void => {
     ctx.fillStyle = colour;
     ctx.fillText(String(value), x, y);
   };
@@ -188,12 +191,28 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   // On top, because the end of a long line shares one point.
   for (const car of now.cars) if (isMarked(car)) square(car, 11, MARK);
 
-  for (const bus of now.buses) {
-    const { x, y } = toCanvas(view, bus);
-    const marked = (selection?.kind === 'bus' && selection.trip === bus.trip) || bus.riders.some(isSelected);
-    ctx.fillStyle = marked ? MARK : BUS;
-    ctx.fillRect(x - 11, y - 8, 22, 16);
-    text(bus.riders.length, { x, y }, '#fff');
+  // The way there and the way back have a stop at the same place, and so do several lines.
+  const atStops = new Map<string, { stop: MapPoint; people: number }>();
+  map.lines.forEach(({ stops }, l) =>
+    stops.forEach((stop, s) => {
+      const key = `${stop.x},${stop.y}`;
+      atStops.set(key, { stop, people: (atStops.get(key)?.people ?? 0) + now.waiting[l]![s]! });
+    }),
+  );
+  for (const { stop, people } of atStops.values()) {
+    const { x, y } = toCanvas(view, stop);
+    if (people > 0) text(people, { x: x + 12, y: y - 12 }, BUS);
+  }
+
+  for (const { line, start, late, riders, ...point } of now.vehicles) {
+    const { x, y } = toCanvas(view, point);
+    const marked = (selection?.kind === 'vehicle' && selection.line === line && selection.start === start) || riders.some(isSelected);
+    const isTrain = map.lines[line]!.kind === 'train';
+    const half = isTrain ? 16 : 11;
+    ctx.fillStyle = marked ? MARK : isTrain ? TRAIN : BUS;
+    ctx.fillRect(x - half, y - 8, 2 * half, 16);
+    text(riders.length, { x, y }, '#fff');
+    if (late > LATE) text(`+${minutesLate(late)}`, { x: x + half + 12, y }, MARK);
   }
 }
 

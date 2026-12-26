@@ -22,6 +22,8 @@ This document describes the whole 3.0 design. The first part of it runs since Ph
   traveller has two options, walking and the best ride, and takes the faster.
 - **Not yet:** cars, parking, taxis, trains, freight, transfers, traffic, delays, disruptions and the micro model.
 
+Phase 4 added cars and traffic (ADR-040), and Phase 5 more bus lines, a train, changes and late buses (ADR-041, and §7 below).
+
 Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-035 in
 `../implementation/phase-1/PHASE_1_DECISIONS.md`, and the plans of PR 7, 10 and 11 there.
 

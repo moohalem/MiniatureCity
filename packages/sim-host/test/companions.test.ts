@@ -11,7 +11,7 @@ const NOON = clock(0, 12);
 const SECOND = 1000;
 const withCapacity = (capacity: number): CorePack => editedCore(({ bus }) => (bus['capacity'] = capacity));
 const settle = (f: FacilitiesPorts, ...people: number[]): void => people.forEach((who) => f.request.requestEntry(who, home, 'sleep'));
-const riders = ({ mobility }: City): number[][] => mobility.read.buses().map((b) => [...b.riders]);
+const riders = ({ mobility }: City): number[][] => mobility.read.vehicles().map((v) => [...v.riders]);
 
 it('they leave the building together, are always at the same point, and arrive one after the other, the traveller last', () => {
   const arrivals: [number, number, number][] = [];
@@ -37,9 +37,9 @@ it('they get into the same bus, or wait together for the next one with enough se
     steps: [
       [0, () => settle(f, 0, 1, 2, 3, 4)],
       // 3 is at the stop first. With three seats, the family does not fit, and 4, who comes after them, does.
-      [NOON, () => m.request.start(3, office, 'bus')],
-      [NOON + SECOND, () => m.request.start(0, office, 'bus', [1, 2])],
-      [NOON + 2 * SECOND, () => m.request.start(4, office, 'bus')],
+      [NOON, () => m.request.start(3, office, 'ride')],
+      [NOON + SECOND, () => m.request.start(0, office, 'ride', [1, 2])],
+      [NOON + 2 * SECOND, () => m.request.start(4, office, 'ride')],
     ] as [number, () => void][],
     onDenied: (who: number) => denied.push(who),
     onArrived: (who: number) => arrivals.push([who, (m.read.standsAt(who) === office ? 1 : 0)]),
@@ -65,7 +65,7 @@ it('they get into the same bus, or wait together for the next one with enough se
 it('a party that walks from the stop stays together', () => {
   const arrivals: number[] = [];
   const { sim } = createCity(withCapacity(2), (f, _, m) => ({
-    steps: [[0, () => settle(f, 0, 1, 2)], [NOON, () => m.request.start(0, office, 'bus', [1, 2])]],
+    steps: [[0, () => settle(f, 0, 1, 2)], [NOON, () => m.request.start(0, office, 'ride', [1, 2])]],
     onDenied: (who, to) => m.request.start(who, to, 'walk'),
     onArrived: (who) => arrivals.push(who),
   }));
