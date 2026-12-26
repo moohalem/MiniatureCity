@@ -5,8 +5,8 @@ import type { Vector } from './camera.js';
 import { chance } from './geometry.js';
 import type { LightBox } from './light.js';
 import type { Materials } from './materials.js';
-import { makeModels, WAGON, WHEEL } from './models.js';
-import { LENGTH, type Mover } from './motion.js';
+import { makeModels, WAGON, WHEELS } from './models.js';
+import { LENGTH, MOST_STEER, type Mover } from './motion.js';
 import { KERB } from './pick.js';
 import { HAIRS, SKINS, TROUSERS } from './shaders.js';
 import { TRACK_HEIGHT } from './track.js';
@@ -26,7 +26,7 @@ const NEAR: Readonly<Record<'person' | 'car', number>> = { person: 45, car: 70 }
 const GONE: Readonly<Record<Kind, number>> = { person: 900, car: 3000, bus: Infinity, train: Infinity };
 
 /** What is needed to draw something: `Mover` has all of it. */
-export type Drawn = Pick<Mover, 'kind' | 'id' | 'x' | 'y' | 'angle' | 'way' | 'pace'>;
+export type Drawn = Pick<Mover, 'kind' | 'id' | 'x' | 'y' | 'angle' | 'way' | 'steer' | 'pace'>;
 
 /** How large somebody is. */
 export const sizeOf = (id: number, isChild: boolean): number => (isChild ? CHILD : SMALLEST) + chance(id + 5) * (isChild ? 0.08 : MORE);
@@ -105,7 +105,7 @@ export class Life {
       else train(wagons, thing);
     }
     this.#eachParked((place, id) => {
-      if (isSeen({ kind: 'car', ...place })) car(distance(place.x, place.y, 1) < NEAR.car ? cars[modelOf(id)]! : farCars, { ...place, way: 0 }, id, KERB + 0.06);
+      if (isSeen({ kind: 'car', ...place })) car(distance(place.x, place.y, 1) < NEAR.car ? cars[modelOf(id)]! : farCars, { ...place, way: 0, steer: 0 }, id, KERB + 0.06);
     });
     for (const batch of listOf(this.#picture)) batch.finish();
   }
@@ -123,7 +123,7 @@ export class Life {
         else if (thing.kind === 'bus') this.#bus(buses, thing);
         else train(wagons, thing);
       }
-      this.#eachParked((place, id) => void (isNear(place.x, place.y) && car(farCars, { ...place, way: 0 }, id, KERB + 0.06)));
+      this.#eachParked((place, id) => void (isNear(place.x, place.y) && car(farCars, { ...place, way: 0, steer: 0 }, id, KERB + 0.06)));
     }
     for (const batch of listOf(this.#shadows)) batch.finish();
   }
@@ -141,16 +141,18 @@ export class Life {
     batch.add(x, KERB + 0.03, -y, size, ((way * Math.PI) / (PACE * size)) % (2 * Math.PI), colours, angle, SHIRTS[Math.floor(chance(id + 4) * SHIRTS.length)]!, pace);
   }
 
-  #bus(batch: Batch, { id, x, y, angle, way }: Drawn): void {
-    batch.add(x, 0.01, -y, 1, (way / (WHEEL * 1.22)) % (2 * Math.PI), 0, angle, BUSES[(id % this.#lines) % BUSES.length]!, 0);
+  #bus(batch: Batch, { id, x, y, angle, way, steer }: Drawn): void {
+    batch.add(x, 0.01, -y, 1, (way / WHEELS.bus) % (2 * Math.PI), wheelsOf(steer), angle, BUSES[(id % this.#lines) % BUSES.length]!, 0);
   }
 }
 
 const listOf = ({ people, farPeople, cars, farCars, buses, wagons }: Batches): Batch[] => [...people, farPeople, ...cars, farCars, buses, wagons];
 const modelOf = (id: number): number => Math.floor(chance(id + 11) * 3);
 
-function car(batch: Batch, { x, y, angle, way }: Pick<Drawn, 'x' | 'y' | 'angle' | 'way'>, id: number, up: number): void {
-  batch.add(x, up, -y, 1, (way / WHEEL) % (2 * Math.PI), 0, angle, CARS[Math.floor(chance(id + 12) * CARS.length)]!, 0);
+const wheelsOf = (steer: number): number => Math.max(-MOST_STEER, Math.min(MOST_STEER, steer));
+
+function car(batch: Batch, { x, y, angle, way, steer }: Pick<Drawn, 'x' | 'y' | 'angle' | 'way' | 'steer'>, id: number, up: number): void {
+  batch.add(x, up, -y, 1, (way / WHEELS.cars[modelOf(id)]!) % (2 * Math.PI), wheelsOf(steer), angle, CARS[Math.floor(chance(id + 12) * CARS.length)]!, 0);
 }
 
 function train(batch: Batch, { x, y, angle }: Drawn): void {

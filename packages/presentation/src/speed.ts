@@ -18,6 +18,7 @@ export function crowdAt(time: number, middle: Point, count: number, radius: numb
       y: middle.y + far * Math.sin(around) + circle * Math.sin(turn),
       angle: turn + Math.PI / 2,
       way,
+      steer: 0,
       pace: 1,
     };
   });

@@ -4,6 +4,7 @@
  */
 
 import { SHIN, THIGH } from './models.js';
+import { REAR_STEER } from './motion.js';
 
 /** The number of a look in `iMat`. What is behind the point is a number of the thing itself, which makes it a little different. */
 export const LOOK = {
@@ -34,16 +35,19 @@ in float aPart;in vec3 aUV;
 #endif
 vec3 turned(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
 #ifdef MOVING
-// People, cars, buses and wagons. iScl: how large, how far the legs or the wheels have turned, and the colours. iMat: how much somebody walks.
-in vec4 aPaint;in vec3 aJoint;
+// People, cars, buses and wagons. iScl: how large, how far the legs or the wheels have turned, and the colours, or how far the front wheels are turned to the left. iMat: how much somebody walks.
+in vec4 aPaint,aJoint;
 vec2 spin(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
 /** Version 1's way to walk: the thigh swings, and the knee folds while the leg goes to the front. */
 vec2 leg(float f){float t=(sin(f)+.12*sin(2.*f))*.5*iMat;return vec2(t,t-(.06+.78*pow(max(0.,cos(f-.3)),1.4))*iMat);}
 /** Turns a point, or with 0 a direction, around the joints of its part. */
 vec3 bent(vec3 v,float point){
- int k=int(aJoint.z+.5);if(k==0&&iMat==0.)return v;
+ int k=int(aJoint.w+.5);if(k==0&&iMat==0.)return v;
  vec2 at=aJoint.xy*point;
- if(k==1)v.xy=at+spin(v.xy-at,-iScl.y);
+ if(k==1||k>7){
+  v.xy=at+spin(v.xy-at,-iScl.y);
+  if(k>7){vec3 to=vec3(at,aJoint.z*point);v=to+turned(v-to,k==8?iScl.z:-iScl.z*${glsl(REAR_STEER)});}
+ }
  else if(iMat>0.){
   vec2 l=leg(iScl.y),r=leg(iScl.y+3.14159),m=k==0?l:(k&1)==0?l:r;
   if(k==2||k==3)v.xy=at+spin(v.xy-at,m.x);

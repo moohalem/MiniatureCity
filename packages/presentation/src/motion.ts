@@ -12,6 +12,14 @@ export const BEHIND = 200;
 /** How long they are, in metres. */
 export const LENGTH: Readonly<Record<Kind, number>> = { person: 0.5, car: 4.4, bus: 12, train: 60 };
 const SIZE: Readonly<Record<Kind, readonly [number, number]>> = { person: [0.5, 0.5], car: [LENGTH.car, 1.8], bus: [LENGTH.bus, 2.5], train: [LENGTH.train, 2.8] };
+/** Where the rear and the front wheels are, in metres from the middle of a car or a bus to the front. The models have theirs at most 0.1 m from here. */
+export const AXLES: Readonly<Record<'car' | 'bus', readonly [rear: number, front: number]>> = { car: [-1.38, 1.38], bus: [-3.45, 3.6] };
+/** So far front wheels turn, as an angle: the body has no room for more. */
+export const MOST_STEER = 0.7;
+/** The rear wheels of a bus turn against its front wheels, half as far. So it cuts a corner less, and its rear end stays in its own lane. */
+export const REAR_STEER = 0.5;
+/** The rear wheels follow the front wheels in pieces of at most so many metres. */
+const PIECE = 0.5;
 /** Between two cars that stand in a line. With the length of a car, it is the 7.5 m of the simulation. */
 const GAP = 3.1;
 /** And while they drive off. */
@@ -56,6 +64,8 @@ export interface Mover {
   /** How far it has come in the picture, in metres, and whether it moves now. */
   way: number;
   moves: boolean;
+  /** How far the front wheels of a car or a bus are turned to the left, as an angle. */
+  steer: number;
   /** From 0 for somebody who stands to 1 for somebody who walks. */
   pace: number;
   /** What it does now. */
@@ -92,6 +102,7 @@ class Thing implements Mover {
   hidden: Hidden | undefined;
   way = 0;
   moves = false;
+  steer = 0;
   pace = 0;
   state!: State;
   /** The present state is the first one. */
@@ -444,15 +455,73 @@ function poseOf(thing: Thing, drive: Drive, far: number): Point & { readonly ang
   };
 }
 
-/** Puts a car or a bus with its front `far` metres along the road. Both of its ends follow the way. */
-function put(thing: Thing, drive: Drive, far: number, passed: number): void {
-  const [front, rear] = [poseOf(thing, drive, far), poseOf(thing, drive, far - LENGTH[thing.kind])];
-  const [x, y] = [(front.x + rear.x) / 2, (front.y + rear.y) / 2];
-  const step = thing.isPlaced ? Math.hypot(x - thing.x, y - thing.y) : 0;
+/**
+ * Where on the way the front wheels are when the front is `far` metres along the road: the middle of the car or bus is halfway between its two ends. The curve
+ * over a crossing is longer than the metres that count for it on the road, so something drives faster there. In this way, a long bus does it slowly.
+ */
+function wheelsAt(thing: Thing, { road, curve }: Drive, ahead: number): (far: number) => number {
+  const [length, into] = [LENGTH[thing.kind], Math.max(1, road.mouth)];
+  if (curve === undefined || curve.begin >= into) return (far) => far - length / 2 + ahead;
+  const { begin, from } = curve;
+  const to = besideRoad(road, into, ASIDE + (thing.lane ?? 0) * LANE);
+  // A turn to the side is about a ninth longer than the straight line.
+  const long = Math.hypot(to.x - from.x, to.y - from.y) * (1 + (1 - Math.cos(to.angle - from.angle)) / 9);
+  const wide = into - begin;
+  /** In real metres from the beginning of the curve, and back. */
+  const real = (far: number): number => (far <= begin ? far - begin : far >= into ? long + far - into : ((far - begin) / wide) * long);
+  const counted = (way: number): number => (way <= 0 ? begin + way : way >= long ? into + way - long : begin + (way / long) * wide);
+  return (far) => counted((real(far) + real(far - length)) / 2 + ahead);
+}
+
+/**
+ * Moves a car or a bus until its front is `far` metres along the road. The front wheels follow the way, and the rear wheels only roll after them, as in
+ * Version 1. So a long bus turns with its rear wheels further inside, and its rear end swings out. Those of a bus steer, too. `from` is where its front was, on the same road.
+ */
+function put(thing: Thing, drive: Drive, from: number | undefined, far: number, passed: number): void {
+  const kind = thing.kind === 'bus' ? 'bus' : 'car';
+  const [back, ahead] = AXLES[kind];
+  const base = ahead - back;
+  const [at, wasPlaced] = [wheelsAt(thing, drive, ahead), thing.isPlaced];
+  let { angle } = thing;
+  let front: Point;
+  if (!wasPlaced || from === undefined) {
+    // Nobody saw how it came here, so its rear wheels are on the way too.
+    front = poseOf(thing, drive, at(far));
+    const rear = poseOf(thing, drive, at(far) - base);
+    [angle, thing.steer] = [Math.atan2(front.y - rear.y, front.x - rear.x), 0];
+  } else {
+    let [x, y] = [thing.x + Math.cos(angle) * back, thing.y + Math.sin(angle) * back];
+    front = { x: thing.x + Math.cos(angle) * ahead, y: thing.y + Math.sin(angle) * ahead };
+    const pieces = Math.max(1, Math.ceil((far - from) / PIECE));
+    for (let i = 1; i <= pieces; i++) {
+      const [now, piece] = [mix(from, far, i / pieces), (far - from) / pieces];
+      const wheels = at(now);
+      const next = poseOf(thing, drive, wheels);
+      const [dx, dy] = [next.x - front.x, next.y - front.y];
+      if (kind === 'bus' && drive.stops && piece > 0 && wheels > drive.road.mouth) {
+        // It stands straight in its bay, also soon after a turn. So its rear wheels come over to the way, a little on each metre up to the stop.
+        const left = drive.end + LENGTH.bus / 2 - thing.bay * (LENGTH.bus + LEAST_GAP) - now;
+        const [way, part] = [poseOf(thing, drive, wheels - base), piece / (Math.max(0, left) + piece)];
+        [x, y] = [mix(x, way.x, part), mix(y, way.y, part)];
+      }
+      if (kind === 'bus') {
+        // The rear wheels roll to where they look, until they are as far behind the front wheels as before.
+        const looks = angle - REAR_STEER * Math.max(-MOST_STEER, Math.min(MOST_STEER, thing.steer));
+        const [c, s, px, py] = [Math.cos(looks), Math.sin(looks), next.x - x, next.y - y];
+        const along = px * c + py * s;
+        const rolls = along - Math.sqrt(Math.max(0, along * along - px * px - py * py + base * base));
+        [x, y] = [x + c * rolls, y + s * rolls];
+      }
+      angle = Math.atan2(next.y - y, next.x - x);
+      if (Math.hypot(dx, dy) > 0.01) thing.steer = turned(0, Math.atan2(dy, dx) - angle, 1);
+      [x, y, front] = [next.x - Math.cos(angle) * base, next.y - Math.sin(angle) * base, next];
+    }
+  }
+  const [x, y] = [front.x - Math.cos(angle) * ahead, front.y - Math.sin(angle) * ahead];
+  const step = wasPlaced ? Math.hypot(x - thing.x, y - thing.y) : 0;
   thing.way += step;
   thing.moves = step > passed * 0.0003;
-  thing.angle = Math.atan2(front.y - rear.y, front.x - rear.x);
-  [thing.x, thing.y, thing.isPlaced, thing.hidden] = [x, y, true, undefined];
+  [thing.x, thing.y, thing.angle, thing.isPlaced, thing.hidden] = [x, y, angle, true, undefined];
 }
 
 function hide(thing: Thing, why: Hidden, { x, y }: Point): void {
@@ -526,7 +595,7 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       const isStillThere = ({ front, drive, left, kind }: Thing): boolean => front !== undefined && Math.abs(left!.drive.end + front - drive!.begin - LENGTH[kind] / 2 - begin + length / 2) < (length + LENGTH[kind]) / 2 + LEAST_GAP;
       if (isFull || cars.some(isInTheWay) || gone.some(isStillThere) || (!isBus && isBay(begin - length, begin + SHIFT))) {
         if (!isFull) for (let other = lane; other < road.lanes; other++) entering.push({ lane: other, begin, limit: begin - length - GAP });
-        if (isBus) put(car, drive, (car.front ??= begin), passed);
+        if (isBus) put(car, drive, isNew ? undefined : car.front, (car.front ??= begin), passed);
         else hide(car, isFull ? 'behind a full street' : 'at a building', besideRoad(road, begin, road.half + PAVEMENT_WIDTH));
         continue;
       }
@@ -561,7 +630,9 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       car.front = Math.max(before ?? -Infinity, Math.min(car.front, Math.min(...rear.slice(lane, comes(before) ? road.lanes : lane + 1)) - LEAST_GAP));
       // Beside a bus in its bay, there is less room.
       const near = bays.reduce((most, bay) => Math.max(most, Math.min(smooth((car.front! - bay + LENGTH.bus + 10) / 8), smooth((bay + length + 10 - car.front!) / 8))), 0);
-      car.squeeze += (near * (lane === road.lanes - 1 ? 1.5 : 0.8) - car.squeeze) * (1 - Math.exp(-passed / EASE));
+      const change = (near * (lane === road.lanes - 1 ? 1.5 : 0.8) - car.squeeze) * (1 - Math.exp(-passed / EASE));
+      // It comes back to the middle of its lane only while it drives.
+      car.squeeze += Math.max(change, ((before ?? car.front) - car.front) / 3);
     }
     if (over !== undefined && before !== undefined && before <= begin && car.left !== undefined) {
       const { left } = car;
@@ -571,10 +642,11 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       const isInTheWay = (other: Thing): boolean => other !== car && other.front! > other.drive!.begin && other.front! < other.drive!.road.mouth + LENGTH[other.kind] && !(other.drive!.stops && time >= other.drive!.arrives) && !(other.left?.drive.road === left.drive.road && other.left.lane === left.lane) && doCross(car, other);
       if (car.front > begin && crossings.get(crossingOf(drive))?.some(isInTheWay)) car.front = begin;
     }
-    put(car, drive, car.front, passed);
+    const { x, y, angle, way, steer } = car;
+    put(car, drive, before, car.front, passed);
     // In the curve, it also waits for a car that it would touch.
     const wouldTouch = (other: Thing): boolean => other !== car && other.isPlaced && other.drive!.leaves <= drive.leaves && touch(car, other);
-    if (over !== undefined && before !== undefined && car.front < road.mouth + length && wanted.get(car)! - before < 2 * LAG && crossings.get(crossingOf(drive))?.some(wouldTouch)) put(car, drive, (car.front = before), passed);
+    if (over !== undefined && before !== undefined && car.front < road.mouth + length && wanted.get(car)! - before < 2 * LAG && crossings.get(crossingOf(drive))?.some(wouldTouch)) Object.assign(car, { x, y, angle, way, steer, front: before, moves: false });
     if (isInBay) continue;
     for (let other = lane; other < (comes(car.front) ? road.lanes : lane + 1); other++) rear[other] = Math.min(rear[other]!, car.front - length);
   }

@@ -4,6 +4,7 @@
  */
 import type { BufferGeometry } from 'three';
 import type { Colour } from './batch.js';
+import { AXLES } from './motion.js';
 import { JOINT, PAINT, Shape, type At } from './shape.js';
 
 const UNIT = 3;
@@ -13,8 +14,10 @@ const PERSON = 3.3;
 export const [THIGH, SHIN] = [0.12 * PERSON, 0.13 * PERSON];
 /** The length of a wagon in metres. A train has as many as fit on its length. */
 export const WAGON = 15;
-/** The radius of a wheel in metres. */
-export const WHEEL = 0.115 * UNIT;
+/** The radius of a wheel with the size 1, in Version 1's units. */
+const WHEEL = 0.115;
+/** Of a bus: the size of its wheels. */
+const BUS_WHEEL = 1.22;
 
 const [BLACK, RIM, WHITE]: Colour[] = [[0.05, 0.05, 0.055], [0.55, 0.56, 0.58], [0.86, 0.86, 0.84]];
 const [SHOE, PLATE]: Colour[] = [[0.13, 0.11, 0.1], [0.85, 0.84, 0.75]];
@@ -49,12 +52,12 @@ const CARS: readonly CarModel[] = [
   },
 ];
 
-/** Four wheels on two axles, `half` metres from the middle to each side. */
-function wheels(shape: Shape, axles: readonly number[], half: number, size: number): void {
-  const r = 0.115 * size;
-  for (const x of axles) {
+/** Four wheels on the rear and the front axle, `half` metres from the middle to each side. */
+function wheels(shape: Shape, axles: readonly number[], half: number, size: number, rear: number = JOINT.wheel): void {
+  const r = WHEEL * size;
+  for (const [i, x] of axles.entries()) {
     for (const side of SIDES) {
-      shape.joint(JOINT.wheel, x, r).paint(PAINT.own, BLACK).turn(x, r, [[r * 0.94, side * (half - 0.045)], [r, side * (half - 0.034)], [r, side * (half + 0.034)], [r * 0.94, side * (half + 0.045)]], 16);
+      shape.joint(i === 0 ? rear : JOINT.frontWheel, x, r, side * half).paint(PAINT.own, BLACK).turn(x, r, [[r * 0.94, side * (half - 0.045)], [r, side * (half - 0.034)], [r, side * (half + 0.034)], [r * 0.94, side * (half + 0.045)]], 16);
       shape.paint(PAINT.own, RIM).turn(x, r, [[r * 0.66, side * (half + 0.046)], [r * 0.6, side * (half + 0.04)]], 10);
       shape.paint(PAINT.own, BLACK);
       for (let k = 0; k < 5; k++) {
@@ -96,7 +99,7 @@ function car({ body, glass: [low, high], posts, axles, wheel }: CarModel): Buffe
       const [x, bottom, top, w] = at(part);
       shape.box(x, mix(bottom, top, 0.52), side * w * 0.985, 0.006, (top - bottom) * 0.74, 0.014);
     }
-    for (const x of axles) shape.turn(x, 0.115 * wheel, [[0.115 * wheel + 0.022, side * (at(x)[3] - 0.08)], [0.115 * wheel + 0.022, side * (at(x)[3] + 0.002)]], 14);
+    for (const x of axles) shape.turn(x, WHEEL * wheel, [[WHEEL * wheel + 0.022, side * (at(x)[3] - 0.08)], [WHEEL * wheel + 0.022, side * (at(x)[3] + 0.002)]], 14);
     shape.bar([low[1] - 0.1, low[2] + 0.02, side * (low[3] - 0.01)], [low[1] - 0.1, low[2] + 0.02, side * (widest + 0.03)], 0.012);
     shape.paint(PAINT.body).box(low[1] - 0.1, low[2] + 0.034, side * (widest + 0.04), 0.036, 0.04, 0.056);
     shape.paint(PAINT.headlight, [0.92, 0.93, 0.9]).box(front[0] - 0.024, mix(front[1], front[2], 0.72), side * front[3] * 0.8, 0.07, 0.044, front[3] * 0.42);
@@ -134,6 +137,7 @@ function bus(): BufferGeometry {
   const shape = new Shape();
   // Version 1's bus is 10 m long, and this one 12 m.
   const [long, wide] = [1.98, 0.41];
+  const axles = AXLES.bus.map((x) => x / UNIT);
   shape.paint(PAINT.body).loft(hull(long, wide, 0.1, 0.96));
   shape.paint(PAINT.own, BLACK).box(0, 0.085, 0, long * 1.9, 0.07, wide * 1.8);
   for (const side of SIDES) {
@@ -149,7 +153,7 @@ function bus(): BufferGeometry {
       } else shape.paint(PAINT.cabin).box(x, 0.63, side * wide, 0.345, 0.26, 0.022);
     }
     shape.paint(PAINT.own, BLACK);
-    for (const x of [-1.15, 1.2]) shape.turn(x, 0.14, [[0.165, side * (wide - 0.1)], [0.165, side * (wide + 0.004)]], 14);
+    for (const x of axles) shape.turn(x, 0.14, [[0.165, side * (wide - 0.1)], [0.165, side * (wide + 0.004)]], 14);
     shape.bar([long, 0.82, side * (wide - 0.02)], [long + 0.02, 0.82, side * (wide + 0.05)], 0.014).box(long + 0.02, 0.73, side * (wide + 0.055), 0.03, 0.16, 0.05);
     shape.paint(PAINT.headlight, [0.92, 0.93, 0.9]).box(long, 0.25, side * 0.28, 0.02, 0.06, 0.13);
     shape.paint(PAINT.tailLight, [0.6, 0.05, 0.04]).box(-long, 0.32, side * 0.33, 0.02, 0.14, 0.06);
@@ -158,7 +162,7 @@ function bus(): BufferGeometry {
   shape.paint(PAINT.cabin).box(long + 0.002, 0.56, 0, 0.024, 0.36, 0.66).box(-long + 0.002, 0.7, 0, 0.02, 0.24, 0.6);
   shape.paint(PAINT.headlight, [0.95, 0.65, 0.2]).box(long + 0.004, 0.85, 0, 0.012, 0.06, 0.48).box(1.1, 0.86, wide, 0.4, 0.06, 0.016);
   shape.paint(PAINT.own, WHITE).box(-0.6, 0.985, 0, 0.9, 0.05, 0.42).box(0.7, 0.975, 0, 0.3, 0.03, 0.3);
-  wheels(shape, [-1.15, 1.2], 0.36, 1.22);
+  wheels(shape, axles, 0.36, BUS_WHEEL, JOINT.steeredRearWheel);
   return shape.geometry(UNIT);
 }
 
@@ -242,6 +246,9 @@ function farPerson(): BufferGeometry {
   shape.paint(PAINT.hair).box(-0.006, hips + 0.248, 0, 0.074, 0.03, 0.07);
   return shape.geometry(PERSON);
 }
+
+/** The radius of the wheels of each car and of a bus, in metres. */
+export const WHEELS = { cars: CARS.map(({ wheel }) => WHEEL * wheel * UNIT), bus: WHEEL * BUS_WHEEL * UNIT } as const;
 
 /** Every shape once. The near ones are for the picture from close by. */
 export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson() }) as const;
