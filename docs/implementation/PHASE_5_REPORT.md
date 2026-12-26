@@ -1,6 +1,6 @@
 # Phase 5 report: buses and trains
 
-**Status:** all four steps are built. 10 of the 11 criteria of the plan are met. Criterion 9, the speed, needs the owner's run on the M1 Pro and a look in Safari (§6.2). The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
+**Status:** all four steps are built. All 11 criteria of the plan are met. On the owner's M1 Pro, all 39 limits pass, and Safari runs at 600× in a recording from 13:46 to 19:25. The hours after 03:00 and from 07:00 to 09:00 are not in it (§6.2). The phase waits for the owner's acceptance. The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
 
 Steps are called "Phase 5 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #77, #79 and #80, and this report comes with step 4.
 "Container" is a shared cloud machine (Intel Xeon at 2.10 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -15,7 +15,7 @@ Steps are called "Phase 5 step 1" to "step 4" here. Steps 1 to 3 were the pull r
 | People change between lines | Done. 13 to 20% of the journeys by line have a change |
 | Everybody can work anywhere in the city, and people use the lines for it | Done. On working days, 11 to 15% of the ways to work are by line |
 | Lines, delays and waiting people on the map, and the line on a person's page | Done. A click on a bus or train shows its trip, its delay and who is in it |
-| Speed for 10,000 people | In the container, a wake-up takes about a fifth more than before the lines. The M1 Pro decides (§6) |
+| Speed for 10,000 people | All limits hold on the M1 Pro. A wake-up takes 0.030 ms there, about a third more than before the lines (§6) |
 
 To see it: `pnpm install`, then `pnpm --filter @cityscape/web exec vite`. Choose the garden suburb or the grid city, the size "city" and 600×, and look at the main street at 08:15 and from 17:00 to 17:30.
 
@@ -61,7 +61,7 @@ All tests named here run on every pull request. `week.test.ts` (in `packages/sim
 | 6 | At least 10% of the ways to work by line, 5% of the journeys with a change, and 20 people a working day with a bus and the train | The week: 11.3 to 14.7%, 13 to 20%, and 137 to 320 people | Met |
 | 7 | At least 95% of the beds within 600 m of a stop | `lines.test.ts`, 100 seeds of each character. The Reviewer found at least 96.8% with 200 others | Met |
 | 8 | The best way equals that of a plain search | `ways.property.test.ts`, on random networks. The Reviewer compared 1,199 questions in three real cities, too | Met |
-| 9 | The limits of §7 of the plan | §6: in the container, all hold but the wake-up, which was above its limit there in Phases 3 and 4 too | **Open: the M1 Pro and Safari** |
+| 9 | The limits of §7 of the plan | §6: all hold on the M1 Pro, and Safari shows 600× in the hours of the recording | **Met.** Not seen in Safari: after 03:00, and 07:00 to 09:00 |
 | 10 | The same state in Node and Chromium, and after saving while people wait, ride and change, and buses are late | `pnpm test:e2e`: a day in a town, and a city until 09:00, equal after every minute. `week.test.ts`, "saved in the morning jam" and "evening jam", and the tests in `transport.test.ts` | Met |
 | 11 | People in the district do the same as before | Building, activity and position of everybody, compared once a minute for a week with the build before step 2: the same for seeds 1 and 2, and by the Reviewer for 5 and 6 | Met |
 
@@ -137,24 +137,30 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 
 | For grid city / old town / garden suburb, 10,000 people | Limit | Phase 4, M1 Pro | Container | M1 Pro |
 | --- | --- | --- | --- | --- |
-| Creating the run | 10 s | 0.7 / 0.8 / 0.7 s | 0.8 / 0.9 / 0.8 s | open |
-| One day, on average over the week | 10 s | 1.3 / 1.4 / 1.4 s | 2.8 / 2.9 / 3.2 s | open |
-| Saving after it | 1 s | 0.04 / 0.04 / 0.04 s | 0.06 / 0.06 / 0.06 s | open |
-| Loading it | 2 s | 0.09 / 0.12 / 0.11 s | 0.16 / 0.20 / 0.18 s | open |
-| Memory after it | 250 MB | 67 / 99 / 74 MB | 68 / 100 / 75 MB | open |
-| One person, in all tables | 0.8 KB | 0.19 KB | 0.19 KB | open |
-| **One wake-up with its decision, 95% of all** | 0.04 ms | 0.022 / 0.022 / 0.022 ms | **0.049 / 0.051 / 0.053 ms, above the limit here** | open |
-| Planning the day, 95% of all | 0.05 ms | 0.019 / 0.021 / 0.024 ms | 0.036 / 0.042 / 0.049 ms | open |
-| Asking for a drive, 95% of all | 2 ms | 0.05 / 0.08 / 0.05 ms | 0.06 / 0.11 / 0.07 ms | open |
-| **New: asking for the best way by bus and train, 95% of all** | 5 ms | | 0.25 / 0.37 / 0.27 ms | open |
-| Page at 600× | 570× | 600× (Safari) | not measured | open |
+| Creating the run | 10 s | 0.7 / 0.8 / 0.7 s | 0.8 / 0.9 / 0.8 s | 0.5 / 0.6 / 0.6 s |
+| One day, on average over the week | 10 s | 1.3 / 1.4 / 1.4 s | 2.8 / 2.9 / 3.2 s | 1.6 / 1.8 / 1.8 s |
+| Saving after it | 1 s | 0.04 / 0.04 / 0.04 s | 0.06 / 0.06 / 0.06 s | 0.04 / 0.04 / 0.04 s |
+| Loading it | 2 s | 0.09 / 0.12 / 0.11 s | 0.16 / 0.20 / 0.18 s | 0.10 / 0.13 / 0.12 s |
+| Memory after it | 250 MB | 67 / 99 / 74 MB | 68 / 100 / 75 MB | 68 / 100 / 75 MB |
+| One person, in all tables | 0.8 KB | 0.19 KB | 0.19 KB | 0.19 KB |
+| **One wake-up with its decision, 95% of all** | 0.04 ms | 0.022 / 0.022 / 0.022 ms | **0.049 / 0.051 / 0.053 ms, above the limit here** | **0.028 / 0.030 / 0.030 ms** |
+| Planning the day, 95% of all | 0.05 ms | 0.019 / 0.021 / 0.024 ms | 0.036 / 0.042 / 0.049 ms | 0.020 / 0.023 / 0.025 ms |
+| Asking for a drive, 95% of all | 2 ms | 0.05 / 0.08 / 0.05 ms | 0.06 / 0.11 / 0.07 ms | 0.05 / 0.08 / 0.05 ms |
+| **New: asking for the best way by bus and train, 95% of all** | 5 ms | | 0.25 / 0.37 / 0.27 ms | 0.18 / 0.28 / 0.18 ms |
+| Page at 600× | 570× | 600× (Safari) | not measured | 600× (Safari, garden suburb, 13:46 to 19:25) |
 
 - **What the lines cost,** measured in the garden suburb on the same machine: before step 2, a wake-up took 0.043 ms and a day 2.5 s. Now it is 0.050 to 0.053 ms and 2.9 to 3.2 s, so 16 to 25% and 16 to 27% more. The Reviewer
-  measured 23 to 31% for a wake-up. The plan expected a third. With 0.022 ms on the M1 Pro in Phase 4, that gives 0.028 to 0.029 ms there. This is an estimate, and the run decides.
+  measured 23 to 31% for a wake-up. The plan expected a third. On the M1 Pro it went from 0.022 to 0.030 ms, so about a third too, and a day from 1.4 to 1.8 s. A quarter of the limit for a wake-up is left, for all later phases.
 - **Asking for the best way** is measured in a city that was just loaded and remembers no way yet, and with the comparison of all other ways. Both make it slower than in a running city.
-- **50,000 people, for information:** No city of the data packs has that size. In the container, creating it takes 16 s, and a day **813 s** with four lines, while tests ran beside it. In Phase 4 it was 724 s there, and 365 s on the M1 Pro. The limit for 50,000 people belongs to Phase 9 (gate G8).
+- **50,000 people, for information:** No city of the data packs has that size. In the container, creating it takes 16 s, and a day **813 s** with four lines, while tests ran beside it. In Phase 4 it was 724 s there. On the M1 Pro, creating it takes 11 s and a day 488 s, after 365 s in Phase 4. The limit for 50,000 people belongs to Phase 9 (gate G8).
 
-### 6.2 What the owner runs
+### 6.2 What the owner ran
+
+**The run of 2026-12-26** at `e612897`, on mains power: [`2026-12-26-e612897.json`](../../bench-results/reference-m1pro/2026-12-26-e612897.json). All 39 limits pass. The district, the towns and the three cities end with the same state hashes as on Linux.
+
+**Safari:** the owner's recording shows the garden suburb with seed 1 on Tuesday, for 34 seconds, from about 13:46 to 19:25. "Achieved" is 600× whenever it can be seen, also from 17:00 to 18:00 with the evening jam. Between the first and the last clock time in it, 3.5 hours of the city pass in 21 seconds, and that is 600× too. It does not show 03:00 to 04:00, when everybody plans the day, or 07:00 to 09:00.
+
+**The steps, to repeat it:**
 
 On the M1 Pro, on mains power, in a fresh clone of the commit that the pull request names, with other programs closed:
 
@@ -206,7 +212,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 | Rule | Evidence |
 | --- | --- |
 | Works offline | No new request and no new dependency. The data packs are part of the built page |
-| Safari on an M1 Pro with 16 GB | Open until the owner's run (§6.2). The memory of the city is 100 MB at most in the container |
+| Safari on an M1 Pro with 16 GB | Met: §6.1 and §6.2. The memory of the city is 100 MB at most |
 | Safe for a child of 8 | Nobody is ever hurt. In no test and no run was a small child alone, also not because of a late or full bus |
 | No unnecessary complexity | A line is a list of points and stops, a vehicle one row of six numbers, and the best way a plain function. Nothing that nobody uses |
 | What worked still works | All tests of the phases before run. Where life in the city changed, they were adapted, and each pull request says which |
@@ -223,7 +229,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 
 This report is also the audit of Phase 5.
 
-1. **The speed on the M1 Pro and in Safari** (§6.2). It is the only open criterion, and a wake-up is the time to watch.
+1. **The speed on the M1 Pro and in Safari** (§6.2). All limits hold. A wake-up is the time to watch, and two busy hours were not seen in Safari.
 2. **The deviations** (§7). The Builder holds that none changes the architecture, the scope or a limit.
 3. **Lines that are full in the rush hour and nearly empty otherwise** (§4). The plan said so. Is that good enough for a city of this size?
 4. **Does it feel right?** Only a person can judge that. Look at the garden suburb at 17:15, click on a full bus, and follow one of its riders home.
