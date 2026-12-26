@@ -9,7 +9,7 @@ The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module W
 - the city in 3D (`#scene`, from `packages/presentation`). One finger or the mouse moves it, two fingers on the trackpad or the wheel go nearer and further (up and
   down) and turn it (to the side), and the mouse with the right button or shift turns and tilts it. All of that is on buttons too, and "Whole city" leads back. A click selects a building. So far, nothing moves in it;
 - a flat map behind a button. It also shows by itself where the browser has no WebGL. It has building lots, footways, the lines of the buses and the train with their stops, buildings with the number of people inside (paler when closed),
-  people on foot or at a stop as dots, buses and trains with their number of riders (and how late they are, from three minutes on), and cars as small squares, which are red while they wait at a crossing;
+  people on foot or at a stop as dots, buses and trains with their number of riders (and how late they are, from three minutes on), how many people wait at a stop (in red beside it), and cars as small squares, which are red while they wait at a crossing;
 - the measurements of a generated city under the map (`#city`): size, length of the streets, blocks, lots, junctions and buildings;
 - an inspector: a click selects a person, a building, a bus, a train or a car (its driver), and the text says how they are doing, and how many wait in front of a building. For a driver, it also says where the car is. Below it, the family, the friends and the company of a person are buttons that select them. People inside a
   building are selected by their number. The map marks what is selected until something else is;

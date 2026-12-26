@@ -1,6 +1,6 @@
 /**
  * When a run starts, every household gets a home and its savings, every student a school seat and every adult a job with a
- * shift. Chance only decides who has a car, and where drivers look for work. The rest of a household follows from the pack and the city.
+ * shift. Chance only decides who has a car, and where people of a generated city look for work. The rest of a household follows from the pack and the city.
  */
 import { KernelError, type DayKind } from '@cityscape/kernel';
 import type { CapacityRole } from '@cityscape/world';
@@ -11,7 +11,7 @@ import type { People } from './people.js';
 /** Creates everybody, asleep at home. `setWake` gives each of them their first event. */
 export function settle(people: People, setWake: (citizen: number) => void): void {
   const {
-    world, kinds, householdLists, hasCar, jobOrder, room, shiftsAt, hungerAtStart, portions, templates, households, citizens, outings, facilities, economy, mobility,
+    world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, portions, templates, households, citizens, outings, facilities, economy, mobility,
     dutyOf,
   } = people;
   /** Facilities with room for `role`, in world order. */
@@ -25,9 +25,9 @@ export function settle(people: People, setWake: (citizen: number) => void): void
     };
     return places.toSorted((a, b) => distance(a) - distance(b) || a - b);
   };
-  /** Drivers look for work in the whole city, and everybody else near home. */
-  const inOrder = (citizen: number, isDriver: boolean, home: number, places: readonly number[]): number[] =>
-    isDriver ? places.map((f) => ({ f, order: jobOrder(citizen, f) })).sort((a, b) => a.order - b.order || a.f - b.f).map(({ f }) => f) : nearestFirst(home, places);
+  /** In a generated city, people look for work everywhere, and in the district near home. */
+  const inOrder = (citizen: number, home: number, places: readonly number[]): number[] =>
+    worksAnywhere ? places.map((f) => ({ f, order: jobOrder(citizen, f) })).sort((a, b) => a.order - b.order || a.f - b.f).map(({ f }) => f) : nearestFirst(home, places);
   /** One parent is there for the small children on days off, and one starts work after they are at school. */
   const clashes = (a: { days: DayKind; hours: readonly [string, string] }, b: typeof a): boolean =>
     a.days === b.days && (a.days === 'weekend' || [a, b].every(({ hours }) => hours[0] < templates.study[0]));
@@ -81,8 +81,8 @@ export function settle(people: People, setWake: (citizen: number) => void): void
           const waiting = businesses.filter((f) => possible(f).some((shift) => empty[f]!.includes(shift)));
           const hired =
             waiting.length > 0
-              ? inOrder(citizen, citizen === driver, home, waiting).some((f) => economy.request.hire(citizen, household, f, possible(f).filter((shift) => empty[f]!.includes(shift))) === 'hired')
-              : inOrder(citizen, citizen === driver, home, businesses).some((f) => economy.request.hire(citizen, household, f, possible(f)) === 'hired');
+              ? inOrder(citizen, home, waiting).some((f) => economy.request.hire(citizen, household, f, possible(f).filter((shift) => empty[f]!.includes(shift))) === 'hired')
+              : inOrder(citizen, home, businesses).some((f) => economy.request.hire(citizen, household, f, possible(f)) === 'hired');
           if (!hired) fail('no business has a vacancy');
           const { facility, shift } = economy.read.positionOf(citizen)!;
           partner ??= dutyOf(citizen);

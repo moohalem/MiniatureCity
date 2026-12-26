@@ -38,12 +38,13 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   }
 
   if (person === undefined) return `There is no person ${selection.citizen}.`;
-  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing, car } = person;
+  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing, car, line } = person;
   const where = waitsAt !== undefined ? `, in front of ${building(waitsAt)}` : place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
   const heading = goal === undefined ? '' : ` to ${goal}`;
   const inCar = now.cars.find((c) => c.people.includes(selection.citizen));
   const vehicle = now.vehicles.find((v) => v.riders.includes(selection.citizen));
-  const riding = vehicle !== undefined ? `, in ${nameOf(map, vehicle.line).toLowerCase()}` : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
+  const name = (l: number): string => nameOf(map, l).toLowerCase();
+  const riding = vehicle !== undefined ? `, in ${name(vehicle.line)}` : line !== undefined ? `, will take ${name(line)}` : inCar === undefined ? '' : inCar.waits ? ', in a car that waits at a crossing' : ', in a car';
   return [
     `Person ${selection.citizen}: ${stage}`,
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,

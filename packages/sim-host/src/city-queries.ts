@@ -44,6 +44,8 @@ export type CityNow = {
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true }[];
   /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
   readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
+  /** How many people wait at each stop of each line, in the order of the map. */
+  readonly waiting: readonly (readonly number[])[];
   /** Every car on the road, and the citizens in it, the driver first. `waits`: it stands at a crossing. */
   readonly cars: readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
 };
@@ -56,6 +58,8 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly waitsAt?: number;
   /** The facility where their car stands, or `'road'` while they drive. Missing without a car: only the driver of a household has it. */
   readonly car?: number | 'road';
+  /** The line that they ride on, wait for or walk to. */
+  readonly line?: number;
   /** What the household has, in cents. */
   readonly money: number;
   /** Who of the family is on the way with them. */
@@ -122,6 +126,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}) }];
       }),
       vehicles,
+      waiting: mobility.waiting(),
       cars,
     };
   };
@@ -131,11 +136,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
     const { household, ...state } = citizens.describe(c);
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
-    const { leaderOf, carOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+    const { leaderOf, carOf, lineOf } = sim.readPorts<MobilityPorts['read']>('mobility');
     const leader = leaderOf(c) ?? c;
     const company = state.family.filter((m) => m === leader || leaderOf(m) === leader);
-    const [place, waitsAt, car] = [facilities.placeOf(c), facilities.waitsAt(c), carOf(c)];
-    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
+    const [place, waitsAt, car, line] = [facilities.placeOf(c), facilities.waitsAt(c), carOf(c), lineOf(c)];
+    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), ...(line === undefined ? {} : { line }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
   };
 
   return {

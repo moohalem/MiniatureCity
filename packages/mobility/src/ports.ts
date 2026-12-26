@@ -31,6 +31,10 @@ export type MobilityPorts = {
      * both. `late` is how late it opened its doors the last time, in ms.
      */
     vehicles(): readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
+    /** The line that the traveller rides on, waits for or walks to; `undefined` for everybody else. */
+    lineOf(traveller: number): number | undefined;
+    /** How many people wait at each stop of each line. */
+    waiting(): readonly (readonly number[])[];
   };
   request: {
     /**

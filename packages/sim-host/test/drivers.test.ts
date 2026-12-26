@@ -30,9 +30,11 @@ it.each(CHARACTERS)('in a %s with 10,000 people, %i of 100 households have a car
     expect(family.filter((m) => m < c && people[m]!.stage === stage)).toEqual([]);
     expect(family.map(carOf)).toEqual(family.map(() => undefined));
   }
-  // Drivers work anywhere in the city.
+  // Everybody works anywhere in the city, with a car or without.
   const walk = (some: typeof people): number => average(some.filter(({ stage }) => stage === 'adult').map(({ home, duty }) => walkTime(home, duty!)));
-  expect(walk(drivers)).toBeGreaterThan(2 * walk(people.filter(({ c }) => carOf(c) === undefined)));
+  const [withCar, without] = [walk(drivers), walk(people.filter(({ c }) => carOf(c) === undefined))];
+  expect(without).toBeGreaterThan(10 * MINUTE);
+  expect(Math.abs(withCar / without - 1)).toBeLessThan(0.1);
 }, SLOW);
 
 describe('a parent who is out with the car while the other one has to go to work soon', () => {
@@ -112,7 +114,8 @@ describe('a parent who is out with the car while the other one has to go to work
   };
 
   it('comes home late from a jam, and the other one leaves only then', () => {
-    const { alone, back, gone, atWork, leaves, onFoot, ends } = jam((found) => found.leaves + 20 * MINUTE);
+    // Not so late that the other one gets hungry and eats first.
+    const { alone, back, gone, atWork, leaves, onFoot, ends } = jam((found) => found.leaves + 10 * MINUTE);
     expect(alone).toEqual([]);
     expect(back).toBeGreaterThan(Math.max(leaves, onFoot));
     expect(gone).toBeGreaterThanOrEqual(back);

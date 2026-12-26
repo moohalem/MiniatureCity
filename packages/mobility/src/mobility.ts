@@ -269,6 +269,15 @@ export function createMobility(): DomainModule {
     cars: () => onRoad().cars,
     positionOf,
     standsAt,
+    lineOf: (traveller) => {
+      const leader = legOf(traveller) === ALONG ? get(traveller, 'leader') : traveller;
+      return [WALK, WAIT, RIDE].includes(legOf(leader)) && get(leader, 'alight') > 0 ? get(leader, 'line') : undefined;
+    },
+    waiting: () => {
+      const stops = lines.map(({ stops: { length } }) => Array.from({ length }, () => 0));
+      for (const t of withLeg(WAIT)) stops[get(t, 'line')]![get(t, 'board')]! += 1 + companionsOf(t).length;
+      return stops;
+    },
     leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),
     vehicles: () => {
       const riders: number[][] = [];
