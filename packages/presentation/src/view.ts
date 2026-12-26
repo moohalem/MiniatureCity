@@ -7,7 +7,7 @@ import { boxFor, lightAt, type Light, type LightBox } from './light.js';
 import { LAMP_PIXELS, Materials, SHADOW_PIXELS } from './materials.js';
 import { houseAt } from './pick.js';
 import type { StandIn } from './recording.js';
-import { CityScene } from './scene.js';
+import { CityScene, LAYER } from './scene.js';
 import { aim, near, sightOf, wideSight } from './sight.js';
 import { Sharpness } from './sharpness.js';
 import type { Layout, Use } from './types.js';
@@ -43,8 +43,8 @@ export interface Picture {
   readonly triangles: number;
 }
 
-/** `corners` is the picture once more, with the darker corners of a trial (corners.ts). */
-export const PARTS = ['shadows', 'lamps', 'picture', 'corners'] as const;
+/** Ground, houses and trees are the picture with nothing else in it. `corners` is the picture once more, with the darker corners of a trial (corners.ts). */
+export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'picture', 'corners'] as const;
 export type Part = (typeof PARTS)[number];
 
 export class CityView {
@@ -89,6 +89,7 @@ export class CityView {
     this.#materials.paint(this.#renderer);
     this.#city = new CityScene(layout, this.#materials);
     this.#city.picture.add(this.#materials.sky);
+    this.#camera.layers.enableAll();
     this.#at = this.#goal = wholeCity(layout, this.#aspect);
     new ResizeObserver(() => this.#redraw()).observe(canvas);
     canvas.addEventListener('webglcontextrestored', () => {
@@ -323,7 +324,11 @@ export class CityView {
     const start = performance.now();
     if (part === 'picture') this.#paint();
     else if (part === 'corners') (this.#corners ??= new Corners()).paint(this.#renderer, this.#city.picture, this.#camera);
-    else if (part === 'shadows') this.#look(this.#shadow!.box, this.#light.from, 'shadow', true);
+    else if (part === 'ground' || part === 'houses' || part === 'trees') {
+      this.#camera.layers.set(LAYER[part]);
+      this.#paint();
+      this.#camera.layers.enableAll();
+    } else if (part === 'shadows') this.#look(this.#shadow!.box, this.#light.from, 'shadow', true);
     else this.#look(boxFor(this.#at, DOWN, LAMP_PIXELS, this.#size * 0.75 + 100), DOWN, 'lamps');
     wait();
     return performance.now() - start;

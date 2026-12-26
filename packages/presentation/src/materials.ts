@@ -50,11 +50,14 @@ export class Materials {
   readonly ground = [
     this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 } }),
     this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
-    this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...SOFT }),
+    this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1, PAINT: 1 }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...SOFT }),
   ] as const;
   readonly tree = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { TREE: 1 }, side: DoubleSide, ...SOFT });
+  /** Far away, leaves are not cut out. Then the graphics chip can skip everything that is hidden, which it cannot do behind holes. */
+  readonly farTree = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { TREE: 1, SOLID: 1 }, side: DoubleSide });
   readonly shadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly treeShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { defines: { TREE: 1 }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
+  readonly farTreeShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly lamp = this.#make(LAMP_VERTEX, LAMP_FRAGMENT, { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, depthTest: false, depthWrite: false, side: DoubleSide });
   readonly sky = fullMesh(this.#make(FULL_VERTEX, SKY_FRAGMENT, { depthTest: false, depthWrite: false }));
 

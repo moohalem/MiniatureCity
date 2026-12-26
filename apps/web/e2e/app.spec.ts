@@ -275,7 +275,7 @@ test.describe('in 3D', () => {
     await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 200px !important; }' });
     await page.locator('#all').click();
     // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
-    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, picture at 2 /, { timeout: 200_000 });
+    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, picture at 2 /, { timeout: 200_000 });
     expect(problems).toEqual([]);
   });
 });

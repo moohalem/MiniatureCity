@@ -42,7 +42,7 @@ follow the camera in whole points and in few sizes. Shadows have a soft edge of 
 the sky and the city are drawn, straight onto the canvas.
 
 **Only what is in sight is drawn.** The scene copies the things of all squares in sight into one batch for each shape. So a picture needs about 30 draw calls, however many squares there are. It chooses again only
-when the camera has moved by 3% of its distance or turned by 3 degrees, and once when it stops. Trees have four levels of detail by the distance of their square, and doors, lamps and what stands in gardens end at 700 m. The light changes at most ten times a second.
+when the camera has moved by 3% of its distance or turned by 3 degrees, and once when it stops. Trees have four levels of detail by the distance of their square. From 330 m on, their leaves are solid pieces, because the graphics chip must draw everything behind leaves that are cut out. The signs and roofs of houses are drawn at every distance, and doors, lamps and what stands in gardens end at 700 m. The light changes at most ten times a second.
 
 **Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes from 2 pixels for each point to 1.75, 1.5 and 1.25. After ten good seconds, it tries more again.
 

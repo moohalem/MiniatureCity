@@ -1,4 +1,4 @@
-import { Frustum, Matrix4, OrthographicCamera, Raycaster, Vector3, type InstancedBufferGeometry, type Mesh, type Scene } from 'three';
+import { Frustum, Matrix4, OrthographicCamera, Raycaster, Vector3, type InstancedBufferGeometry, type Material, type Mesh, type Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import { layoutCity } from '../src/layout.js';
 import { houseAt, KERB, wallsOf } from '../src/pick.js';
@@ -90,7 +90,9 @@ describe('CityScene', () => {
   const [ground] = scene.picture.children as [Mesh];
   /** The ground seen from above: how high, and what it looks like. */
   const groundAt = (x: number, y: number): { up: number; look: number } => {
-    const [hit] = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0)).intersectObject(ground);
+    const ray = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
+    ray.layers.enableAll();
+    const [hit] = ray.intersectObject(ground);
     return { up: Math.round(hit!.point.y * 100) / 100, look: ground.geometry.getAttribute('iMat').getX(hit!.face!.a) };
   };
   /** The numbers of all things of a mesh. */
@@ -148,6 +150,14 @@ describe('CityScene', () => {
     for (const up of [2, 100, 1000]) expect(levels(up).reduce((a, b) => a + b)).toBe(all);
     expect(levels(2)[0]).toBeGreaterThan(0);
     expect(levels(1000)).toEqual([0, 0, 0, all]);
+  });
+
+  it('draws what has holes after everything else, and trees far away have none', () => {
+    scene.pictureFor(everything, { x: 50, y: 40, up: 1000 });
+    const meshes = scene.picture.children as Mesh[];
+    const trees = meshes.slice(10);
+    expect(trees.slice(0, 4).map((mesh) => [mesh.renderOrder, (mesh.material as Material).alphaToCoverage])).toEqual([[2, true], [2, true], [0, false], [0, false]]);
+    expect(meshes.slice(0, 4).map((mesh) => mesh.renderOrder)).toEqual([0, 0, 1, 0]);
   });
 
   it('draws only what is in sight, and no small things from far away', () => {

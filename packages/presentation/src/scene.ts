@@ -57,6 +57,10 @@ const SMALL = 700;
 /** Shadows of a part of the city that is wider than this have fewer leaves and no small things, in metres from its middle. */
 const WIDE = 250;
 const WIDEST = 600;
+/** The first level of detail where the leaves are solid and not cut out. */
+const SOLID = 2;
+/** The picture is drawn in this order: what has holes comes last, so that nothing behind houses is drawn. The camera can also see one of these alone. */
+export const LAYER = { ground: 1, houses: 2, trees: 3 } as const;
 /** In every square, the kinds of things. After them come the trees, by species. */
 const KIND = { box: 0, small: 1, roof: 2, gable: 3, tree: 4 } as const;
 /** Boxes in place of people and cars, for the speed check: how large they are, and how many parts each side has. They get about as many triangles as in Version 1. */
@@ -193,10 +197,24 @@ export class CityScene {
     this.#standIns = { near: new Batch(cube(CAR_PARTS)), nearPeople: new Batch(cube(PERSON_PARTS)), far: new Batch(cube()) };
     this.#mark = this.#marked.mesh(materials.city);
     this.#mark.visible = false;
-    this.picture.add(...grounds.map((geometry, i) => meshOf(geometry, materials.ground[i]!)), meshOf(markings, materials.ground[2]), this.#mark);
+    const ground = grounds.map((geometry, i) => meshOf(geometry, materials.ground[i]!));
+    const paint = meshOf(markings, materials.ground[2]);
+    paint.renderOrder = 1;
+    this.picture.add(...ground, paint, this.#mark);
+    for (const mesh of [...ground, paint]) mesh.layers.set(LAYER.ground);
     this.lamps.add(lights.mesh(materials.lamp));
-    for (const [scene, { boxes, roofs, gables, trees }, city, tree] of [[this.picture, this.#drawn.picture, materials.city, materials.tree], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow]] as const) {
-      scene.add(...[boxes, roofs, gables, ...Object.values(this.#standIns)].map((batch) => batch.mesh(city)), ...trees.flat().map((batch) => batch.mesh(tree)));
+    for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.farTreeShadow, 1]] as const) {
+      const houses = [boxes, roofs, gables, ...Object.values(this.#standIns)].map((batch) => batch.mesh(city));
+      const all = trees.flatMap((levels) => levels.map((batch, i) => {
+        const solid = first + i >= SOLID;
+        const mesh = batch.mesh(solid ? farTree : tree);
+        mesh.renderOrder = solid ? 0 : 2;
+        return mesh;
+      }));
+      scene.add(...houses, ...all);
+      if (scene !== this.picture) continue;
+      for (const mesh of houses) mesh.layers.set(LAYER.houses);
+      for (const mesh of all) mesh.layers.set(LAYER.trees);
     }
   }
 
@@ -229,26 +247,25 @@ export class CityScene {
   /** Chooses what is drawn: for the picture what the camera sees from `eye`, with fewer leaves far away. */
   pictureFor(sight: Frustum, eye: Vector): void {
     const from = new Vector3(eye.x, eye.up, -eye.y);
-    this.#choose('picture', sight, (square) => {
+    const all = this.squares.filter(({ box }) => sight.intersectsBox(box)).map((square) => {
       const far = square.middle.distanceTo(from);
-      return { level: far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : far < LEVELS[2] ? 2 : 3, small: far < SMALL };
+      return { square, far, level: far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : far < LEVELS[2] ? 2 : 3, small: far < SMALL };
     });
+    // The nearest first, because they hide others.
+    this.#choose('picture', all.sort((a, b) => a.far - b.far));
   }
 
   /** Chooses what throws shadows: everything that the light sees in a box of `half` metres to each side. */
   shadowsFor(sight: Frustum, half: number): void {
     const how = { level: half < WIDE ? 0 : half < WIDEST ? 1 : 2, small: half < WIDE };
-    this.#choose('shadows', sight, () => how);
+    this.#choose('shadows', this.squares.filter(({ box }) => sight.intersectsBox(box)).map((square) => ({ square, ...how })));
   }
 
-  #choose(which: 'picture' | 'shadows', sight: Frustum, how: (square: Square) => { readonly level: number; readonly small: boolean }): void {
+  #choose(which: 'picture' | 'shadows', chosen: readonly { readonly square: Square; readonly level: number; readonly small: boolean }[]): void {
     const { boxes, roofs, gables, trees } = this.#drawn[which];
     const all = [boxes, roofs, gables, ...trees.flat()];
     for (const batch of all) batch.clear();
-    for (const square of this.squares) {
-      if (!sight.intersectsBox(square.box)) continue;
-      const { things } = square;
-      const { level, small } = how(square);
+    for (const { square: { things }, level, small } of chosen) {
       boxes.copy(things[KIND.box]!);
       if (small) boxes.copy(things[KIND.small]!);
       roofs.copy(things[KIND.roof]!);
