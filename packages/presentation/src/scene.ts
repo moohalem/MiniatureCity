@@ -52,7 +52,7 @@ const AROUND = 9000;
 const LAMP_HEIGHT = 6.6;
 /** Trees up to these distances have more leaves, in metres. */
 const LEVELS = [90, 330, 800] as const;
-/** From here on, small things such as doors and hedges are thinner than a pixel. */
+/** From here on, doors, lamps and what stands in gardens are too small to be missed. Everything else of a house stays. */
 const SMALL = 700;
 /** Shadows of a part of the city that is wider than this have fewer leaves and no small things, in metres from its middle. */
 const WIDE = 250;
@@ -143,7 +143,7 @@ export class CityScene {
   readonly shadows = new Scene();
   readonly lamps = new Scene();
   readonly #layout: Layout;
-  readonly #squares: readonly Square[];
+  readonly squares: readonly Square[];
   /** For the picture and for the shadows: boxes, roofs, gables, and the trees by species and level of detail. */
   readonly #drawn: Readonly<Record<'picture' | 'shadows', Drawn>>;
   readonly #standIns: { readonly near: Batch; readonly nearPeople: Batch; readonly far: Batch };
@@ -177,7 +177,7 @@ export class CityScene {
       const [size, wide] = [tree.size * TREE, 0.9 + chance(i + 50) * 0.2];
       squares.add(KIND.tree + tree.species, tree.x, KERB, -tree.y, size * wide, size, size * wide, chance(i) * 6.28, pick(species[tree.species]!.colours, i + 9), chance(i + 20) * 0.98);
     });
-    this.#squares = squares.finish();
+    this.squares = squares.finish();
     lights.finish();
 
     const shapes = species.map(({ levels }) =>
@@ -245,7 +245,7 @@ export class CityScene {
     const { boxes, roofs, gables, trees } = this.#drawn[which];
     const all = [boxes, roofs, gables, ...trees.flat()];
     for (const batch of all) batch.clear();
-    for (const square of this.#squares) {
+    for (const square of this.squares) {
       if (!sight.intersectsBox(square.box)) continue;
       const { things } = square;
       const { level, small } = how(square);
@@ -296,14 +296,14 @@ function build(house: House, old: boolean, squares: Squares): void {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const [seed, height] = [0.05 + chance(i + 900_000) * 0.9, wallsOf(house)];
   /** A box from the middle of the house to the right and to the back, `up` metres above the ground. */
-  const put = (right: number, back: number, up: number, [w, h, d]: Colour, colour: Colour, look: number, turn = 0, kind: number = KIND.small): void => squares.add(kind, x + right * c - back * s, KERB + up, -(y + right * s + back * c), w, h, d, angle + turn, colour, look);
+  const put = (right: number, back: number, up: number, [w, h, d]: Colour, colour: Colour, look: number, turn = 0, kind: number = KIND.box): void => squares.add(kind, x + right * c - back * s, KERB + up, -(y + right * s + back * c), w, h, d, angle + turn, colour, look);
   const tower = type === 'office' && floors > 4;
   const wood = pitched && !old && type === 'house' && chance(i + 31) < 0.6;
   const wall = type === 'school' ? SCHOOL : pick(tower ? TOWERS : pitched ? PASTELS : BRICKS, i + 5);
-  put(0, 0, 0, [width, height, depth], wall, (tower ? LOOK.glassHouse : wood ? LOOK.woodHouse : old && pitched ? LOOK.plasterHouse : LOOK.brickHouse) + seed, 0, KIND.box);
+  put(0, 0, 0, [width, height, depth], wall, (tower ? LOOK.glassHouse : wood ? LOOK.woodHouse : old && pitched ? LOOK.plasterHouse : LOOK.brickHouse) + seed);
   const front = -depth / 2;
-  put(0, front - 0.04, 0, [tower ? 3 : 1.5, 2.3, 0.16], pick(DOORS, i + 3), LOOK.wood);
-  put(0, front - 0.5, 0, [tower ? 4 : 2, 0.12, 1], [0.6, 0.6, 0.58], LOOK.concrete);
+  put(0, front - 0.04, 0, [tower ? 3 : 1.5, 2.3, 0.16], pick(DOORS, i + 3), LOOK.wood, 0, KIND.small);
+  put(0, front - 0.5, 0, [tower ? 4 : 2, 0.12, 1], [0.6, 0.6, 0.58], LOOK.concrete, 0, KIND.small);
   if (SHOPS.includes(type)) {
     const colour = AWNINGS[i % AWNINGS.length]!;
     put(0, front - 0.7, 2.65, [width * 0.92, 0.16, 1.4], colour, LOOK.plain);
@@ -325,7 +325,7 @@ function build(house: House, old: boolean, squares: Squares): void {
     put(side * (width / 2 - 0.1), 0, height, [0.4, 0.7, depth], edge, LOOK.concrete);
   }
   for (let k = 0; k < 3; k++) put((chance(i * 7 + k) - 0.5) * width * 0.6, (chance(i * 11 + k) - 0.5) * depth * 0.55, height, [1.4 + chance(i + k) * 1.6, 1.1, 1.6], [0.55, 0.56, 0.58], LOOK.concrete);
-  if (tower) put(0, 0, height, [width * 0.45, 3, depth * 0.45], edge, LOOK.concrete, 0, KIND.box);
+  if (tower) put(0, 0, height, [width * 0.45, 3, depth * 0.45], edge, LOOK.concrete);
   else if (chance(i) < 0.3 && floors > 3) {
     // A water tank.
     const [right, back] = [width * 0.2, depth * 0.15];

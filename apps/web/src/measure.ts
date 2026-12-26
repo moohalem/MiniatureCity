@@ -57,11 +57,11 @@ function scenesOf(layout: Layout, map: CityMap, recording: Recording, aspect: nu
 }
 
 /** Flies through a scene, and gives back all pictures and what the page did for each of them. */
-async function fly(view: CityView, scene: Scene, seconds: number): Promise<{ gaps: number[]; work: number[]; last: Picture; slowestLater: number }> {
+async function fly(view: CityView, scene: Scene, seconds: number): Promise<{ gaps: number[]; work: number[]; last: Picture; sharpness: number; slowestLater: number }> {
   const [gaps, work]: [number[], number[]] = [[], []];
   let [last, moving, slowestLater]: [Picture | undefined, number, number] = [undefined, 0, 0];
   const start = await picture();
-  let shown = 0;
+  let [shown, sharpness] = [0, Infinity];
   view.onPicture = (p) => {
     // The first second is for shaders and buffers.
     if (last !== undefined && p.at - start > Math.min(1000, seconds * 200)) {
@@ -70,6 +70,7 @@ async function fly(view: CityView, scene: Scene, seconds: number): Promise<{ gap
       if (p.at - start > 5000) slowestLater = Math.max(slowestLater, p.at - last.at);
     }
     last = p;
+    sharpness = Math.min(sharpness, p.sharpness);
     if (p.at - shown > 500 && gaps.length > 0) {
       shown = p.at;
       const { half, p95, slowest } = summary(gaps);
@@ -85,7 +86,7 @@ async function fly(view: CityView, scene: Scene, seconds: number): Promise<{ gap
   }
   view.onPicture = undefined;
   if (last === undefined) throw new Error('nothing was drawn. Was the window hidden?');
-  return { gaps, work, last, slowestLater };
+  return { gaps, work, last, sharpness, slowestLater };
 }
 
 /** What each part costs alone, until the graphics chip is done. */
@@ -146,10 +147,10 @@ async function open(character: string): Promise<{ view: CityView; scenes: Scene[
   };
 }
 
-function writeScene(name: string, { gaps, work, last, slowestLater }: Awaited<ReturnType<typeof fly>>): boolean {
+function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }: Awaited<ReturnType<typeof fly>>): boolean {
   const [g, w] = [summary(gaps), summary(work)];
-  const good = gaps.length > 0 && g.p95 <= 20 && w.p95 <= 8 && last.sharpness >= Math.min(1.25, devicePixelRatio) && slowestLater <= 100;
-  write(`  ${good ? 'ok  ' : 'LATE'} ${name.padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles`);
+  const good = gaps.length > 0 && g.p95 <= 20 && w.p95 <= 8 && sharpness >= Math.min(1.25, devicePixelRatio) && slowestLater <= 100;
+  write(`  ${good ? 'ok  ' : 'LATE'} ${name.padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles`);
   return good;
 }
 

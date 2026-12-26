@@ -156,8 +156,29 @@ describe('CityScene', () => {
     expect(boxes(above(5000, 5000, 100), 100)).toBe(0);
     const part = boxes(above(10, 10, 5), 100);
     expect([part > 0, part < all]).toEqual([true, true]);
-    // Only the walls of the one house.
-    expect(boxes(everything, 1000)).toBe(1);
+    // The door, the step, the lamps and the things are gone.
+    expect(all - boxes(everything, 1000)).toBe(2 + 3 * layout.lamps.length + layout.things.length);
+  });
+
+  it('has everything inside the box of its square, also a house that is wider than the square', () => {
+    const wide = { ...layout, houses: layout.houses.map((h) => ({ ...h, width: 90, depth: 50, angle: 0.7 })) };
+    for (const { squares, picture } of [scene, new CityScene(wide, new Materials())]) {
+      const shapes = (picture.children.slice(4) as Mesh[]).filter((_, i) => i < 3 || i >= 6);
+      for (const { box, things } of squares) {
+        // In the order of the kinds: boxes twice, roofs, gables, and every tree with its nearest level.
+        const places = [shapes[0]!, shapes[0]!, shapes[1]!, shapes[2]!, ...shapes.slice(3).filter((_, i) => i % 4 === 0)].map((mesh) => mesh.geometry.getAttribute('position'));
+        things.forEach((numbers, kind) => {
+          for (let i = 0; i < numbers.length; i += 11) {
+            const [x, up, z, w, h, d, turn] = numbers.slice(i, i + 7) as unknown as [number, number, number, number, number, number, number];
+            const place = places[kind]!;
+            for (let k = 0; k < place.count; k++) {
+              const at = new Vector3(place.getX(k) * w, place.getY(k) * h, place.getZ(k) * d).applyAxisAngle(new Vector3(0, 1, 0), turn).add(new Vector3(x, up, z));
+              if (!box.containsPoint(at)) expect.fail(`kind ${kind} at ${x}, ${z} is outside of its box`);
+            }
+          }
+        });
+      }
+    }
   });
 
   it('throws only the shadows that are in the box, and close up with more leaves', () => {

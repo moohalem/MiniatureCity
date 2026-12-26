@@ -257,7 +257,9 @@ export class CityView {
     aim(this.#camera, at, aspect);
     // The whole city is far away, and must not be hidden in the haze.
     this.#materials.shine(this.#light, 0.7 / (at.distance + 2000));
-    if (this.#chosen?.aspect === aspect && near(this.#chosen.at, at)) return;
+    // Where the camera stops, everything is chosen for exactly this place. So the picture does not depend on the way there.
+    const stops = at === this.#goal && !this.#moving;
+    if (this.#chosen?.aspect === aspect && (stops ? this.#chosen.at === at : near(this.#chosen.at, at))) return;
     this.#chosen = { at, aspect };
     this.#city.pictureFor(wideSight(at, aspect), eyeOf(at));
   }
