@@ -209,7 +209,7 @@ export function createMobility(): DomainModule {
       const driving = end - start - (joinsLine ? 0 : traffic.park * MINUTE);
       const moving: Moving = waits
         ? { waitsIn: streets!.lineAt(cameFrom, from), since: start }
-        : { way: streets!.way(cameFrom, from, to), part: driving === 0 ? 0 : Math.max(0, Math.min(1, (now() - start) / driving)), ...(joinsLine ? { joins: streets!.lineAt(from, to) } : {}) };
+        : { way: streets!.way(cameFrom, from, to), part: driving === 0 ? 0 : Math.max(0, Math.min(1, (now() - start) / driving)), ...(joinsLine ? { joins: streets!.lineAt(from, to), at: end } : {}) };
       return { waits, people: [driver, ...companionsOf(driver)], moving };
     });
     const pictures = vehicles.all().map((vehicle) => ({ vehicle, picture: vehicles.picture(vehicle) }));

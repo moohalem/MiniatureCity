@@ -8,7 +8,7 @@ import { clock, createTown, loadCore, withStrangers, type City } from './city-su
 import { msOfDay } from './people-support.js';
 import { CITIES_TEXT, citizensOf, load, SLOW, start } from './town-support.js';
 
-const { facilityTypes, dayTemplates, traffic } = loadCore().sections;
+const { facilityTypes, dayTemplates } = loadCore().sections;
 const CHARACTERS = [['grid-city', 50], ['old-town', 40], ['garden-suburb', 70]] as const;
 const peopleOf = (sim: Simulation) => upTo(citizensOf(sim).count()).map((c) => ({ c, ...citizensOf(sim).describe(c) }));
 /** The hours of somebody's job. */
@@ -82,7 +82,8 @@ describe('a parent who is out with the car while the other one has to go to work
   const jam = (untilOf: (found: ReturnType<typeof findCase>) => number) => {
     const { driver, other, children, home, leaves, crossing, left, walk, work, ends } = (found ??= findCase());
     const until = untilOf(found);
-    const cars = Math.ceil((until - left) / (traffic.gap * 1000));
+    // A street with one lane has 14.5 s of green in 50 s, which is enough for eight cars.
+    const cars = Math.ceil(((until - left) / (50 * 1000)) * 8);
     const city = town([
       [left - 2 * MINUTE, ({ sim: { world }, facilities, mobility }) => {
         const streets = upTo(world!.streetCount).map((s) => upTo(world!.streetNodeCount(s)).map((i) => world!.streetNode(s, i)));

@@ -240,6 +240,6 @@ export function createPeople(ctx: RegisterContext) {
     households, citizens, outings, facilities, economy, mobility,
     get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, leaderOf, familyOf,
     schoolOf, whereIs, isNeeded, dutyOf, dutyToday, today, dutyEnds, dutyNow,
-    isWorthIt, travelTime, placesNear, outing, outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
+    isWorthIt, travelTime, placesNear, outing, outingActivity, dropOuting, isOuting, partyOf, partyAt, nextLeaving, friendsOf,
   };
 }

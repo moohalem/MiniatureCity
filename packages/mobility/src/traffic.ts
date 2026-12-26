@@ -26,8 +26,8 @@ export interface CarLine {
 /** A car or a bus on the streets: it waits in a line and passes the crossing at `since`, or it has driven a part of `way`. */
 export type Moving =
   | { readonly waitsIn: CarLine; readonly since: number }
-  /** `joins`: it stops behind those that wait in this line. */
-  | { readonly way: readonly Point[]; readonly part: number; readonly joins?: CarLine };
+  /** `joins`: it comes to this line at `at`, and stops behind those that are there or come before it. */
+  | { readonly way: readonly Point[]; readonly part: number; readonly joins?: CarLine; readonly at?: number };
 
 export interface Traffic {
   /** How many streets end at crossings, which is the number of lines. */
@@ -106,9 +106,9 @@ export function onTheRight(points: readonly Point[], metres: number, aside = ASI
   return points[0]!;
 }
 
-/** Where they all are. Those that wait at a crossing stand one behind the other in their lanes, back from it, at most to the start of the street. One that comes stops behind them. */
+/** Where they all are. Those that wait at a crossing stand one behind the other in their lanes, back from it, at most to the start of the street. Whoever comes stops behind them, and behind those who come before. */
 export function placesOf(all: readonly Moving[]): Point[] {
-  /** How many wait in each line. */
+  /** How many are in each line. */
   const waiting = new DetMap<number, number>();
   const places: Point[] = [];
   const inLines = all.flatMap((moving, i) => ('waitsIn' in moving ? [{ ...moving, i }] : []));
@@ -117,12 +117,12 @@ export function placesOf(all: readonly Moving[]): Point[] {
     waiting.set(row, before + 1);
     places[i] = onTheRight(way, Math.max(0, lineLength(way) - Math.floor(before / lanes) * CAR_LENGTH), ASIDE + (before % lanes) * LANE);
   }
-  all.forEach((moving, i) => {
-    if ('waitsIn' in moving) return;
-    const { way, part, joins } = moving;
+  const driving = all.flatMap((moving, i) => ('way' in moving ? [{ ...moving, i }] : []));
+  for (const { way, part, joins, i } of driving.sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || a.i - b.i)) {
     const length = lineLength(way);
-    const inFront = joins ? Math.floor((waiting.get(joins.row) ?? 0) / joins.lanes) : 0;
-    places[i] = onTheRight(way, Math.max(0, Math.min(length * part, length - inFront * CAR_LENGTH)));
-  });
+    const before = joins ? (waiting.get(joins.row) ?? 0) : 0;
+    if (joins) waiting.set(joins.row, before + 1);
+    places[i] = onTheRight(way, Math.max(0, Math.min(length * part, length - Math.floor(before / (joins?.lanes ?? 1)) * CAR_LENGTH)));
+  }
   return places;
 }

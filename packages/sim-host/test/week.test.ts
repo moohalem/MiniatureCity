@@ -18,7 +18,7 @@ import { watchLines } from './lines-support.js';
 import { msOfDay } from './people-support.js';
 import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW } from './town-support.js';
 
-const { facilityTypes, dayTemplates, traffic: { speed } } = loadCore().sections;
+const { facilityTypes, dayTemplates } = loadCore().sections;
 const [SLEEP, EAT, WORK, STUDY, WALK, QUEUE] = (['sleep', 'eat', 'work', 'study', 'walk', 'queue'] as const).map((a) => ACTIVITIES.indexOf(a)) as [number, number, number, number, number, number];
 const add = (counts: Map<number, number>, key: number, n = 1): void => void counts.set(key, (counts.get(key) ?? 0) + n);
 
@@ -53,7 +53,7 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   /** Those with a job, and the minute of a day at which they must be there: 15 minutes after their shift starts. */
   const workers = who.flatMap(({ c, stage, duty, hours }) => (stage === 'adult' && hours ? [{ c, duty, days: hours.days, latest: msOfDay(hours.hours[0]) / MINUTE + 15, came: false }] : []));
   const businesses = all.slice(0, world.facilityCount).filter((f) => world.capacity(f, 'staff') > 0);
-  const hours = facilityTypes.map((t) => openMinutes(t.hours));
+  const hours = facilityTypes.map((t) => openMinutes(t.hours, DAYS));
   const openAt = (f: number, minute: number): boolean => hours[world.facilityType(f)]![minute]!;
 
   /** How long each of the 100 people slept in the nights, from noon to noon, how often they ate and missed work or school, and where they were. */
@@ -182,8 +182,8 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
       if ((place === undefined) !== (street !== undefined)) problem(`citizen ${p.c} is in two places or nowhere`);
       if (place !== undefined && !isOpen(place) && doing !== WORK && p.stage !== 'child') problem(`citizen ${p.c} is in the closed facility ${place}`);
       const at = street ?? { x: world.nodeX(world.entrance(place!, 0)), y: world.nodeY(world.entrance(place!, 0)) };
-      // Nobody is faster than a car on the main street, which can also change from one side of the street to the other.
-      if (p.at && Math.hypot(at.x - p.at.x, at.y - p.at.y) > (speed.mainStreet * 1000) / 60 + 5) problem(`citizen ${p.c} is suddenly somewhere else`);
+      // Nobody is faster than the train, with 60 km/h. Whoever gets on or off also changes from the street to the pavement.
+      if (p.at && Math.hypot(at.x - p.at.x, at.y - p.at.y) > 1000 + 25) problem(`citizen ${p.c} is suddenly somewhere else`);
       p.at = at;
     }
   }

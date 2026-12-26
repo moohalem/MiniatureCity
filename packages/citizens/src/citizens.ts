@@ -58,7 +58,7 @@ export function createCitizens(): DomainModule {
       const {
         world, URGENT, activities, names, portions, weights, templates, rushHour, households, citizens, facilities, economy, mobility, get, activityOf, isComing, goalOf, homeOf,
         portionsOf, hungerNow, randomOf, stageOf, leaderOf, familyOf, schoolOf, isNeeded, dutyOf, today, dutyEnds, dutyNow, isWorthIt, travelTime, placesNear, outing,
-        outingActivity, dropOuting, isOuting, partyAt, nextLeaving, friendsOf,
+        outingActivity, dropOuting, isOuting, partyOf, partyAt, nextLeaving, friendsOf,
       } = people;
       const plan = createPlan(ctx, people);
 
@@ -237,8 +237,9 @@ export function createCitizens(): DomainModule {
         else begin(c, 'relax');
       };
 
-      /** Friends go on their own. Everybody of the family who is here sets off together. */
+      /** Friends go on their own. Everybody of the family who is here sets off together, and waits at home for somebody who is on the way there. */
       const goOnOuting = (c: number, at: number): void => {
+        if (at === homeOf(c) && partyOf(c).some((m) => m !== c && isComing(m) && goalOf(m) === 'relax')) return go(c, at, at, 'relax');
         const party = partyAt(c, at);
         if (party.length > 1) goTogether(party, outing(c, 'place'), () => outingActivity(c));
         else go(c, at, outing(c, 'place'), outingActivity(c));

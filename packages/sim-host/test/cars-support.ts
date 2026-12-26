@@ -34,7 +34,7 @@ function offsetsOf(world: WorldView, line: number): number[] {
 export const timeTo = (world: WorldView, line: number, stop: number): number => offsetsOf(world, line)[stop]!;
 
 /** The crossings by their nodes, each with the streets that end there. `far` is the angle at which the street leaves. */
-function crossingsOf(world: WorldView): { node: number; ends: { nodes: number[]; main: boolean; far: number }[] }[] {
+export function crossingsOf(world: WorldView): { node: number; ends: { nodes: number[]; main: boolean; far: number }[] }[] {
   const streets = upTo(world.streetCount).map((s) => ({ nodes: upTo(world.streetNodeCount(s)).map((i) => world.streetNode(s, i)), main: world.isMainStreet(s) }));
   const ends = streets.flatMap(({ nodes, main }) => [nodes, [...nodes].reverse()].map((from) => ({ nodes: from, main, far: Math.atan2(world.nodeY(from[1]!) - world.nodeY(from[0]!), world.nodeX(from[1]!) - world.nodeX(from[0]!)) })));
   return [...new Set(ends.map(({ nodes }) => nodes[0]!))].sort((a, b) => a - b).map((node) => ({ node, ends: ends.filter(({ nodes }) => nodes[0] === node) }));
@@ -45,19 +45,17 @@ const metresOf = (world: WorldView, nodes: readonly number[]): number => nodes.s
 export type Doors = { opened?: (doors: { readonly vehicle: number; readonly line: number; readonly stop: number; readonly late: number; readonly isLast: boolean }) => void };
 
 /** Which part of its program a crossing is in at `time`, in ms: green for the first direction, green for the other, or neither. */
-function greenAt(node: number, time: number): 0 | 1 | undefined {
+export function greenAt(node: number, time: number): 0 | 1 | undefined {
   const [cycle, clear, walk] = [lights.cycle * 1000, lights.clear * 1000, lights.walk * 1000];
   const [green, at] = [(cycle - walk) / 2 - clear, (time + node * 7919) % cycle];
   return at < green ? 0 : at >= green + clear && at < 2 * green + clear ? 1 : undefined;
 }
 
 /**
- * A run in which each car and bus that comes to a crossing is compared with the rules of PHASE_6_PLAN.md §5.1: it passes at green, at least two seconds
- * after the one before it in its lane, nobody in its line is overtaken, and nobody waits for nothing. `passes` counts the cars, those that waited in a line, and the buses.
- * `doors` is for `watchLines`.
+ * Compares each car and bus that comes to a crossing with the rules of PHASE_6_PLAN.md §5.1: it passes at green, at least two seconds after the one before it
+ * in its lane, nobody in its line is overtaken, and nobody waits for nothing. `passes` counts the cars, those that waited in a line, and the buses.
  */
-export function startWithCrossings(...texts: Parameters<typeof load>) {
-  const { config, modules, simulation } = load(...texts);
+export function createCrossingCheck(worldOf: () => WorldView) {
   let crossings: ReturnType<typeof crossingsOf> | undefined;
   /** For each hour of the run, how many cars came to a crossing, and how many of them found a line longer than their street. */
   const found: { all: number; tooLong: number }[] = [];
@@ -66,44 +64,54 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
   const lines = new Map<string, number[]>();
   /** For each crossing and direction, the angles of the streets that had green. */
   const directions = new Map<string, Set<number>>();
-  const look = (who: string, driver: number | undefined, node: number, from: number, left: number): void => {
-    crossings ??= crossingsOf(sim.world!);
+  /** Somebody comes to the crossing `node` from the node `from` at `came`, and passes it at `left`. A bus has no driver. Call it in the order in which they come. */
+  const look = (who: string, driver: number | undefined, node: number, from: number, came: number, left: number): void => {
+    crossings ??= crossingsOf(worldOf());
     const { ends } = crossings.find((c) => c.node === node)!;
     const { nodes, main, far } = ends.find((end) => end.nodes.includes(from))!;
-    const wrong = (why: string): void => void passes.wrong.push(`${who} came to crossing ${node} from ${from} at ${sim.now}, left at ${left}: ${why}`);
+    const wrong = (why: string): void => void passes.wrong.push(`${who} came to crossing ${node} from ${from} at ${came}, left at ${left}: ${why}`);
     const count = lanes[main ? 'mainStreet' : 'otherStreets'];
     const key = `${node},${far}`;
     const before = lines.get(key) ?? [];
-    let alone: number = sim.now;
+    /** When it would have passed without anybody else. */
+    let alone = came;
     if (ends.length > 2) {
       const green = greenAt(node, left);
       if (green === undefined) wrong('no green');
       const others = directions.get(`${node},${green}`) ?? new Set<number>();
       directions.set(`${node},${green}`, others.add(far));
       if (others.size > 2 || directions.get(`${node},${1 - green!}`)?.has(far)) wrong('green for a street of the other direction');
-      while (greenAt(node, alone) !== green) alone += 500 - (alone % 500 === 0 ? 0 : alone % 500);
-      // The green begins between two of these steps.
-      while (alone > sim.now && greenAt(node, alone - 1) === green) alone -= 1;
+      while (alone < left && greenAt(node, alone) !== green) alone += 500;
+      // The green began between two of these steps.
+      while (alone > came && greenAt(node, alone - 1) === green) alone -= 1;
     }
-    if (left < sim.now || left < (before.at(-1) ?? 0)) wrong('somebody was overtaken');
+    if (left < came || left < (before.at(-1) ?? 0)) wrong('somebody was overtaken');
     if (left < (before.at(-count) ?? -Infinity) + gap * 1000) wrong('too near to the one before it');
     // Who turns left also waits for those who come the other way.
     const reasons = ends.flatMap((end) => lines.get(`${node},${end.far}`) ?? []);
     if (left > alone && !reasons.some((time) => time >= alone - gap * 1000)) wrong('it waited for nothing');
-    const hour = (found[Math.floor(sim.now / HOUR)] ??= { all: 0, tooLong: 0 });
+    const hour = (found[Math.floor(came / HOUR)] ??= { all: 0, tooLong: 0 });
     if (driver !== undefined) {
       passes.all += 1;
       if (left > alone) passes.waited += 1;
       const waits = passes.waits.get(driver) ?? [];
       passes.waits.set(driver, waits);
-      waits.push({ came: sim.now, waited: left - alone });
+      waits.push({ came, waited: left - alone });
       // The first ones stand behind the zebra crossing, 12 m from the middle.
-      const room = Math.max(1, Math.floor((metresOf(sim.world!, nodes) - 12) / 7.5)) * count;
+      const room = Math.max(1, Math.floor((metresOf(worldOf(), nodes) - 12) / 7.5)) * count;
       hour.all += 1;
-      if (before.filter((time) => time > sim.now).length > room) hour.tooLong += 1;
+      if (before.filter((time) => time > came).length > room) hour.tooLong += 1;
     } else passes.buses += 1;
-    lines.set(key, [...before.filter((time) => time > sim.now - 60_000), left]);
+    lines.set(key, [...before.filter((time) => time > came - 60_000), left]);
   };
+  const isCrossing = (node: number | undefined): boolean => (crossings ??= crossingsOf(worldOf())).some((c) => c.node === node);
+  return { look, passes, isCrossing };
+}
+
+/** A run with `createCrossingCheck` for every car and bus. `doors` is for `watchLines`. */
+export function startWithCrossings(...texts: Parameters<typeof load>) {
+  const { config, modules, simulation } = load(...texts);
+  const { look, passes, isCrossing } = createCrossingCheck(() => sim.world!);
   const doors: Doors = {};
   /** The trip of each vehicle by its row, with its next stop. The row is empty when the trip is over. */
   const trips = new Map<number, { line: number; start: number; stop: number; at: number }>();
@@ -131,14 +139,13 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
     const trip = trips.get(row)!;
     const world = sim.world!;
     if (world.lineKind(trip.line) === 'train') return;
-    crossings ??= crossingsOf(world);
-    const isCrossing = (at: number): boolean => crossings!.some(({ node }) => node === world.lineNode(trip.line, at));
+    const comesToCrossing = (at: number): boolean => isCrossing(world.lineNode(trip.line, at));
     const last = world.stopAt(trip.line, world.stopCount(trip.line) - 1);
     const isStop = (at: number): boolean => upTo(world.stopCount(trip.line)).some((s) => world.stopAt(trip.line, s) === at);
     const from = trip.at;
     do trip.at += 1;
-    while (trip.at < last && !isCrossing(trip.at) && !isStop(trip.at));
-    if (isCrossing(trip.at)) look(`bus ${row}`, undefined, world.lineNode(trip.line, trip.at)!, world.lineNode(trip.line, from)!, cells(sim, 'vehicle', 'leaves').get(row));
+    while (trip.at < last && !comesToCrossing(trip.at) && !isStop(trip.at));
+    if (comesToCrossing(trip.at)) look(`bus ${row}`, undefined, world.lineNode(trip.line, trip.at)!, world.lineNode(trip.line, from)!, sim.now, cells(sim, 'vehicle', 'leaves').get(row));
   };
   const watched = modules().map((m): typeof m =>
     m.name !== 'mobility'
@@ -152,7 +159,7 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
                 const [toNode, isCar] = [e.kind === CAR_COMES ? journey('toNode') : 0, e.kind === CAR_COMES];
                 handler(e);
                 lookAtDoors(e.kind, e.target);
-                if (isCar && mobilityOf(sim).carOf(e.target) === 'road') look(`car ${e.target}`, e.target, toNode, journey('cameFrom'), journey('start'));
+                if (isCar && mobilityOf(sim).carOf(e.target) === 'road') look(`car ${e.target}`, e.target, toNode, journey('cameFrom'), sim.now, journey('start'));
                 if (e.kind === COMES) lookAtBus(e.target);
               });
             m.register(Object.create(ctx, { events: { value: events } }) as typeof ctx);

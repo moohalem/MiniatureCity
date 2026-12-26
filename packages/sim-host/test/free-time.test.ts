@@ -64,7 +64,8 @@ it('people go out on a day off, in time and not hungry, and go on after a save i
   }
   expect(arrived.size).toBeGreaterThan(0.95 * plans.length);
   const visits = plans.flatMap((plan) => (arrived.has(plan.c) ? [{ ...plan, ...arrived.get(plan.c)! }] : []));
-  expect(visits.filter(({ since, start: from }) => Math.abs(since - from) <= MINUTE).length).toBeGreaterThan(0.9 * visits.length);
+  // They leave with some time for the red lights, so many are a little early.
+  expect(visits.filter(({ since, start: from }) => since - from <= MINUTE && from - since <= 4 * MINUTE).length).toBeGreaterThan(0.9 * visits.length);
   // They eat before they go to a park or a pool.
   expect(visits.filter(({ activity, hunger }) => activity !== 'eat' && hunger < 38)).toEqual([]);
 

@@ -116,7 +116,7 @@ it('if the school closes at noon, the children stay there until a parent comes',
 
 it('goes on after a save on the way to school', async () => {
   const sim = start();
-  sim.advanceTo(simTime(clock(0, 8, 3)));
+  sim.advanceTo(simTime(clock(0, 7, 53)));
   const { leaderOf } = sim.readPorts<MobilityPorts['read']>('mobility');
   expect(familiesOf(sim).filter(({ children }) => leaderOf(children[0]!) !== undefined).length).toBeGreaterThan(20);
   const { config, modules, simulation } = load();

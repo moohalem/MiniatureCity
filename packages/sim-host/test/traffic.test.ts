@@ -1,9 +1,10 @@
-/** Cars in the real host, on the streets of a generated town (Phase 4 step 2). The script plays the drivers. */
+/** Cars in the real host, on the streets of a generated town (Phase 4 step 2), with the lights of Phase 6 step 4. The script plays the drivers. */
 import { MINUTE, simTime } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { createCrossingCheck, crossingsOf } from './cars-support.js';
 import { clock, createCity, createTown, errorCode, loadCore, restoreTown, type City } from './city-support.js';
 
 const SLOW = 120_000;
@@ -40,7 +41,7 @@ const settle = (f: Facilities, m: MobilityPorts, count: number, place = home): v
 };
 
 describe('a drive', () => {
-  it('takes getting in, the way and parking, as `options` says, and then the car stands there', () => {
+  it('takes getting in, the way with its red lights, and parking, and then the car stands there', () => {
     const arrivals: number[][] = [];
     let drive = 0;
     const city = createTown((f, _, m) => ({
@@ -58,18 +59,22 @@ describe('a drive', () => {
     expect(Math.hypot(positionOf(0)!.x - world.nodeX(gate(home)), positionOf(0)!.y - world.nodeY(gate(home)))).toBeCloseTo(2, 9);
     // It never goes faster than 50 km/h, and turns at crossings from one side of the street to the other.
     let [before, metres] = [positionOf(0)!, 0];
-    for (let t = START + MINUTE; t < START + drive - MINUTE; t += SECOND) {
-      sim.advanceTo(simTime(t));
+    const passed = new Set<number>();
+    for (let t = START + MINUTE; arrivals.length === 0; t += SECOND) {
       const at = positionOf(0)!;
+      if (crossings.includes(cell(city, 'journey', 'fromNode', 0))) passed.add(cell(city, 'journey', 'fromNode', 0));
+      sim.advanceTo(simTime(t + SECOND));
       metres += Math.hypot(at.x - before.x, at.y - before.y);
       expect(Math.hypot(at.x - before.x, at.y - before.y)).toBeLessThan(50 / 3.6 + 4);
       before = at;
     }
     expect(metres).toBeGreaterThan(away(home, far));
-    sim.advanceTo(simTime(START + drive - 1));
-    expect(Math.hypot(positionOf(0)!.x - world.nodeX(gate(far)), positionOf(0)!.y - world.nodeY(gate(far)))).toBeCloseTo(2, 9);
-    sim.advanceTo(simTime(START + drive));
-    expect(arrivals).toEqual([[0, far, drive]]);
+    // People expect twice the time on empty streets. Nobody else is there, so it can only be less than a red light longer at each crossing.
+    const empty = 2 * MINUTE + (drive - 2 * MINUTE) / 2;
+    const [[, , took]] = arrivals as [number[]];
+    expect(arrivals).toEqual([[0, far, took]]);
+    expect(took).toBeGreaterThanOrEqual(Math.floor(empty));
+    expect(took).toBeLessThan(empty + passed.size * 36 * SECOND);
     expect([carOf(0), mobility.read.standsAt(0), driveTime(home, far), driveTime(home, home)]).toEqual([far, far, drive, 0]);
   }, SLOW);
 
@@ -135,8 +140,10 @@ describe('a drive', () => {
     const due = (who: number): unknown => (log.find((l) => (l as unknown[])[0] === 'due' && (l as unknown[])[1] === who) as unknown[])[2];
     const back = (log.find((l) => (l as unknown[])[0] === 'back') as unknown[])[1];
     const there = (who: number): unknown[] => log.filter((l) => (l as unknown[])[0] === 'there' && (l as unknown[])[1] === who).map((l) => (l as unknown[])[2]);
-    expect([there(1), there(0)]).toEqual([[due(0), back], [due(0), back]]);
-    expect([there(3).at(-1), there(2).at(-1)]).toEqual([due(2), due(2)]);
+    // Companions arrive in the same moment. With the lights, it is not the average on which people count.
+    expect([there(1), there(3).at(-1)]).toEqual([there(0), there(2).at(-1)]);
+    const differences = [[there(0)[0], due(0)], [there(0)[1], back], [there(2).at(-1), due(2)]].map(([is, expected]) => Math.abs((is as number) - (expected as number)));
+    expect(Math.max(...differences)).toBeLessThan(5 * MINUTE);
     expect([mobility.read.carOf(0), mobility.read.carOf(2), facilities.read.placeOf(0)]).toEqual([home, to, undefined]);
   }, SLOW);
 
@@ -181,31 +188,33 @@ describe('a crossing', () => {
     return arrivals;
   };
 
-  it('lets one car through every three seconds. After the first one, nobody has to wait again', () => {
-    expect(queue(2)).toEqual([0, 3]);
-    expect(queue(100)).toEqual(Array.from({ length: 100 }, (_, i) => 3 * i));
-  }, SLOW);
-
-  it('has a line of cars before it, 7.5 m apart, back to the start of the street at most', () => {
-    queue(100, (city) => {
-      const node = streets[streetOf(home)]!;
-      // All of them have come to the first crossing, and the first one has gone.
-      let waiting: { x: number; y: number }[] = [];
-      let moving = 0;
-      for (let t = START; waiting.length === 0 && t < START + 5 * MINUTE; t += SECOND) {
-        city.sim.advanceTo(simTime(t));
-        const cars = city.mobility.read.cars();
-        waiting = cars.filter((c) => c.waits);
-        moving = cars.filter((c) => !c.waits).length;
-      }
-      expect([waiting.length, moving]).toEqual([99, 1]);
-      const gaps = waiting.slice(1).map((c, i) => Math.hypot(c.x - waiting[i]!.x, c.y - waiting[i]!.y));
-      const length = node.slice(1).reduce((sum, n, i) => sum + Math.hypot(world.nodeX(n) - world.nodeX(node[i]!), world.nodeY(n) - world.nodeY(node[i]!)), 0);
-      const room = Math.floor(length / 7.5);
-      expect(room).toBeGreaterThan(5);
-      for (const gap of gaps.slice(0, room)) expect(gap).toBeCloseTo(7.5, 6);
-      for (const gap of gaps.slice(room + 1)) expect(gap).toBe(0);
-    });
+  it('has a line of cars before it, 7.5 m apart in each lane, back to the start of the street at most', () => {
+    const COUNT = 100;
+    const city = createTown((f, _, m) => ({
+      steps: [
+        [0, () => settle(f, m, COUNT)],
+        [START, () => Array.from({ length: COUNT }, (_, who) => m.request.start(who, far, 'drive'))],
+      ],
+    }));
+    const nodes = streets[streetOf(home)]!;
+    const lanes = world.isMainStreet(streetOf(home)) ? 2 : 1;
+    // Until all of them have come to the first crossing.
+    let cars: ReturnType<City['mobility']['read']['cars']> = [];
+    for (let t = START; !cars.some((c) => c.waits) && t < START + 5 * MINUTE; t += 100) {
+      city.sim.advanceTo(simTime(t));
+      cars = city.mobility.read.cars();
+    }
+    const waiting = cars.filter((c) => c.waits);
+    expect(waiting.length).toBeGreaterThan(90);
+    const { ends } = crossingsOf(world).find(({ node }) => node === cell(city, 'journey', 'fromNode', waiting[0]!.people[0]!))!;
+    const { nodes: line } = ends.find((end) => end.nodes.every((n) => nodes.includes(n)))!;
+    const length = line.slice(1).reduce((sum, n, i) => sum + Math.hypot(world.nodeX(n) - world.nodeX(line[i]!), world.nodeY(n) - world.nodeY(line[i]!)), 0);
+    // The first one stands behind the zebra crossing, and the last ones share the start of the street.
+    const room = Math.floor((length - 14) / 7.5);
+    expect(room).toBeGreaterThan(5);
+    const gaps = waiting.slice(lanes).map((c, i) => Math.hypot(c.x - waiting[i]!.x, c.y - waiting[i]!.y));
+    for (const gap of gaps.slice(0, room * lanes)) expect(gap).toBeCloseTo(7.5, 6);
+    for (const gap of gaps.slice((room + 2) * lanes)) expect(gap).toBe(0);
   }, SLOW);
 });
 
@@ -237,18 +246,12 @@ it('cars that meet on the way wait on the street by which they came', () => {
       if (!waits) continue;
       const { before } = pieces.get(people[0]!)!;
       if (crossings.includes(before)) later += 1;
-      expect(toStreet(streets.find((nodes) => nodes.includes(node) && nodes.includes(before))!, x, y)).toBeLessThan(2.001);
+      // In one of the two lanes.
+      expect(toStreet(streets.find((nodes) => nodes.includes(node) && nodes.includes(before))!, x, y)).toBeLessThan(5.001);
     }
   }
   expect(later).toBeGreaterThan(10);
 }, SLOW);
-
-/** One passage of a car: when it came to the crossing, and when it left. */
-interface Pass {
-  readonly who: number;
-  readonly came: number;
-  readonly left: number;
-}
 
 describe('any drives', () => {
   const PEOPLE = 25;
@@ -256,7 +259,7 @@ describe('any drives', () => {
   const PLACES = [...HOMES.slice(0, 3), ...HOMES.slice(-2)];
   const trips = fc.array(fc.record({ gap: fc.nat({ max: 12 }), who: fc.nat({ max: PEOPLE - 1 }), to: fc.constantFrom(...PLACES), by: fc.constantFrom('drive', 'drive', 'drive', 'walk') }), { minLength: 40, maxLength: 80 });
 
-  it('keep every car in one place, and at each crossing three seconds between cars and the order in which they came', async () => {
+  it('keep every car in one place, and each one passes each crossing by its rules', async () => {
     let waited = 0;
     await fc.assert(
       fc.asyncProperty(trips, async (some) => {
@@ -293,34 +296,28 @@ describe('any drives', () => {
           },
         });
         const city: City = createTown(play);
-        const passes: Pass[][] = crossings.map(() => []);
+        const { look, passes } = createCrossingCheck(() => world);
         const last = new Map<number, { from: number; start: number; end: number }>();
         const end = time + 5 * MINUTE;
-        // Every street takes longer than three seconds.
+        // Every street takes longer than three seconds. Those of one step came in another order than that of their numbers.
         for (let t = START; t <= end; t += 3 * SECOND) {
           city.sim.advanceTo(simTime(t));
           const onRoad = city.mobility.read.cars().map(({ people }) => people[0]!);
+          const came: { who: number; node: number; from: number; came: number; left: number }[] = [];
           for (const who of onRoad) {
             const at = (column: string): number => cell(city, 'journey', column, who);
             const piece = { from: at('fromNode'), start: at('start'), end: at('end') };
             const before = last.get(who);
             if (before?.start === piece.start) continue;
             last.set(who, piece);
-            const crossing = crossings.indexOf(piece.from);
             // Their first look is while they get in, and any later piece begins where the one before has ended.
-            if (crossing >= 0) passes[crossing]!.push({ who, came: before!.end, left: piece.start });
+            if (before !== undefined && before.end > START && crossings.includes(piece.from)) came.push({ who, node: piece.from, from: at('cameFrom'), came: before.end, left: piece.start });
           }
+          for (const c of came.sort((a, b) => a.came - b.came || a.left - b.left)) look(`car ${c.who}`, c.who, c.node, c.from, c.came, c.left);
           expect(cars.map((_, who) => city.mobility.read.carOf(who))).toEqual(cars.map((place, who) => (onRoad.includes(who) ? 'road' : place)));
         }
-        for (const list of passes) {
-          list.sort((a, b) => a.left - b.left);
-          list.forEach(({ came, left }, i) => {
-            const before = list[i - 1];
-            expect(left).toBe(before === undefined ? came : Math.max(came, before.left + 3 * SECOND));
-            if (before) expect(came).toBeGreaterThanOrEqual(before.came);
-            waited = Math.max(waited, left - came);
-          });
-        }
+        expect(passes.wrong).toEqual([]);
+        waited += passes.waited;
       }),
       { numRuns: Math.max(6, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)), endOnFailure: true },
     );

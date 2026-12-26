@@ -177,7 +177,7 @@ export function createVehicles(
         const way = streets!.traffic.way(before ?? from.node!, from.node!, to.node!);
         const joins = streets!.traffic.lineAt(from.node!, to.node!);
         // From its stop, it drives on from there.
-        return { way: from.bay === undefined ? way : [from.bay.onStreet, ...way.slice(before === undefined ? 1 : 2)], part, joins };
+        return { way: from.bay === undefined ? way : [from.bay.onStreet, ...way.slice(before === undefined ? 1 : 2)], part, joins, at: arrives };
       }
       const points = Array.from({ length: to.at - from.at + 1 }, (_, i) => ({ x: world.lineX(line, from.at + i), y: world.lineY(line, from.at + i) }));
       return pointOnLine(points, part * lineLength(points));

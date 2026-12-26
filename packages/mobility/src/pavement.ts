@@ -14,9 +14,9 @@ export type Pavement = (nodes: readonly number[], from: Place, to: Place, now: n
 
 /** Metres for each ms. */
 const SPEED = WALKING_SPEED / 1000;
-/** Whoever needs the other side goes over a crossing with lights for it, unless that takes this many zebra crossings more. */
+/** Whoever needs the other side goes over a crossing with lights for it, unless that takes this many zebra crossings more. Then they go straight across at a door, not at a stop. */
 const STRAIGHT_ACROSS = 9;
-/** For a side that nobody can change to, because there are no lights. */
+/** For a side that nobody can change to there. */
 const NEVER = 99;
 const [LEFT, RIGHT] = [0, 1];
 
@@ -67,15 +67,22 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
       count += 1;
     };
     const startsOnWay = from.arm !== undefined && from.arm === nodes[1];
-    const endsOnWay = to.arm !== undefined && last > 0 && to.arm === nodes[last - 1];
+    let endsOnWay = to.arm !== undefined && last > 0 && to.arm === nodes[last - 1];
     if (from.arm !== undefined && !startsOnWay) cross(nodes[0]!, from.arm, nodes[1] ?? to.arm!);
     for (let i = 1; i < last; i++) cross(nodes[i]!, nodes[i - 1]!, nodes[i + 1]!);
     if (to.arm !== undefined && !endsOnWay && last > 0) cross(nodes[last]!, nodes[last - 1]!, to.arm);
 
+    // Between two stops on both sides of a street, they go past the second one to the zebra crossing, and back.
+    if (from.arm !== undefined && endsOnWay && !node.slice(0, count).some((at) => junctions[at]!.hasLights)) {
+      cross(nodes[last]!, to.arm!, to.arm!);
+      endsOnWay = false;
+    }
+
     // The side for each piece between two crossings, with as few zebra crossings as possible.
     const startSide = from.arm === undefined ? sideOf(from, nodes[0]!, nodes[1]!) : startsOnWay ? RIGHT : LEFT;
     const endSide = to.arm === undefined ? sideOf(to, nodes[last - 1]!, nodes[last]!) : endsOnWay ? LEFT : RIGHT;
-    let [onLeft, onRight] = startSide === LEFT ? [0, STRAIGHT_ACROSS] : [STRAIGHT_ACROSS, 0];
+    const [acrossAtStart, acrossAtEnd] = [from, to].map((place) => (place.arm === undefined ? STRAIGHT_ACROSS : NEVER)) as [number, number];
+    let [onLeft, onRight] = startSide === LEFT ? [0, acrossAtStart] : [acrossAtStart, 0];
     for (let i = 0; i < count; i++) {
       const { arms: { length }, hasLights } = junctions[node[i]!]!;
       const cost = (side: number, next: number): number => {
@@ -87,8 +94,8 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
       cameFrom[RIGHT]![i] = rr <= lr ? RIGHT : LEFT;
       [onLeft, onRight] = [Math.min(ll, rl), Math.min(lr, rr)];
     }
-    if (endSide === LEFT) onRight += STRAIGHT_ACROSS;
-    else onLeft += STRAIGHT_ACROSS;
+    if (endSide === LEFT) onRight += acrossAtEnd;
+    else onLeft += acrossAtEnd;
     sides[count] = onLeft <= onRight ? LEFT : RIGHT;
     for (let i = count; i > 0; i--) sides[i - 1] = cameFrom[sides[i] as 0 | 1]![i - 1]!;
 
