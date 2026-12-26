@@ -32,10 +32,10 @@ vec3 place(){
 #endif
 }`;
 
-export const CITY_VERTEX = `precision highp float;precision highp int;
+export const CITY_VERTEX = `precision highp float;precision highp int;precision highp sampler2DShadow;
 ${PLACE}
 uniform mat4 projectionMatrix,viewMatrix,uShadowMatrix;uniform float uShadowPixel;
-out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;
+out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;out float vSun;uniform sampler2DShadow uShadow;
 void main(){
  vC=iCol;vM=iMat;vLN=normal;vPart=0.;vUV=vec3(0.);vWide=1.;
  vec3 p=place(),n=normal;
@@ -52,6 +52,10 @@ void main(){
  vW=p;vN=n;
  // A little in front of the surface, so that nothing throws a shadow on itself.
  vS=(uShadowMatrix*vec4(p+n*(.1+1.5*uShadowPixel),1.)).xyz;
+#if defined(TREE) && !defined(SOLID)
+ // Leaves lie over each other many times, so they look for the sun only at their corners.
+ vSun=texture(uShadow,vS*.5+.5-vec3(0.,0.,.0002));
+#endif
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 
@@ -63,7 +67,7 @@ vec3 finish(vec3 c){c=max(mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.13),0.);vec3
 const SOFT_EDGE = 0.3;
 
 export const CITY_FRAGMENT = `precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler2DArray;
-in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;
+in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;in float vSun;
 uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uWindows,uShadowPixel;
 uniform sampler2DShadow uShadow;uniform sampler2DArray uTextures;uniform sampler2D uLampLight;uniform mat4 uLampMatrix;
 out vec4 o;
@@ -151,7 +155,12 @@ void main(){
   vec3 T=top?vec3(1.,0.,0.):vT,B=top?vec3(0.,0.,1.):cross(n,T);if(!top&&B.y<0.)B=-B;
   vec2 b=(t.ba*2.-1.-.00392)*BUMP[layer]*keep;n=normalize(n+T*b.x+B*b.y);
  }
- float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun=facing>0.||leaf>0.?sunlight(leaf>0.||far>300.):0.;
+ float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun;
+#if defined(TREE) && !defined(SOLID)
+ sun=vSun;
+#else
+ sun=facing>0.||leaf>0.?sunlight(leaf>0.||far>300.):0.;
+#endif
  if(leaf>0.){facing=max((dot(n,uSun)+.55)/1.55,0.);sun=mix(.34,1.,sun);}
  vec3 around=mix(uBelow,uAbove,n.y*.5+.5),col=base*(around+uSunCol*facing*sun)+shine;
  if(uLamps>.01)col+=base*lampLight(vW+flatN*1.35)*7.*exp(-max(vW.y-.4,0.)*.28)*(top?1.:.7)*(leaf>0.?.7:1.);
@@ -167,19 +176,9 @@ void main(){
 /** Only how far away everything is from the sun. */
 export const SHADOW_VERTEX = `precision highp float;
 ${PLACE}
-uniform mat4 projectionMatrix,viewMatrix;out vec3 vUV;flat out float vPart;
-void main(){vUV=vec3(0.);vPart=0.;
-#ifdef TREE
- vUV=aUV;vPart=aPart;
-#endif
- gl_Position=projectionMatrix*viewMatrix*vec4(place(),1.);}`;
-export const SHADOW_FRAGMENT = `precision highp float;precision highp sampler2DArray;
-uniform sampler2DArray uTextures;in vec3 vUV;flat in float vPart;
-void main(){
-#ifdef TREE
- if(vPart>1.5&&texture(uTextures,vec3(vUV.xy,vPart>2.5?13.:4.)).g<.4)discard;
-#endif
-}`;
+uniform mat4 projectionMatrix,viewMatrix;
+void main(){gl_Position=projectionMatrix*viewMatrix*vec4(place(),1.);}`;
+export const SHADOW_FRAGMENT = 'precision highp float;void main(){}';
 
 /** The light of each lamp on the ground, seen from above. */
 export const LAMP_VERTEX = `precision highp float;

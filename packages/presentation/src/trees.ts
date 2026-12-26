@@ -187,10 +187,11 @@ const OAK: Broadleaf = { middle: 1, wide: 0.56, high: 0.46, fork: 0.42, lobes: 1
 const MAPLE: Broadleaf = { middle: 1.06, wide: 0.44, high: 0.6, fork: 0.4, lobes: 11, lobe: 0.215, bunches: 34, bunch: 0.19, trunk: 0.052 };
 const BIRCH: Broadleaf = { middle: 1.16, wide: 0.36, high: 0.66, fork: 0.5, lobes: 12, lobe: 0.165, bunches: 24, bunch: 0.165, trunk: 0.036, birch: true };
 
-/** The same tree for near, further away, far away, and from above the whole city. */
+/** The same tree for near, a little further away, across the street, far away, and from above the whole city. */
 const levelsOf = (o: Broadleaf, seed: number): readonly TreeShape[] => [
   broadleaf(o, seed, false),
   broadleaf(o, seed, true),
+  broadleaf({ ...o, bunches: 50, bunch: o.bunch * 0.75, solid: true }, seed, true),
   broadleaf({ ...o, bunches: 18, bunch: o.bunch * 1.5, lobes: 7, lobe: o.lobe * 1.2, solid: true }, seed, true),
   broadleaf({ ...o, bunches: 10, bunch: o.bunch * 2, lobes: 4, lobe: o.lobe * 1.5, solid: true, tiny: true }, seed, true),
 ];
@@ -205,6 +206,6 @@ export const speciesShapes = (): readonly { readonly levels: readonly TreeShape[
   list[SPECIES.maple] = { levels: levelsOf(MAPLE, 5), colours: GREEN };
   list[SPECIES.autumn] = { levels: levelsOf(MAPLE, 8), colours: [[0.62, 0.36, 0.1], [0.6, 0.24, 0.09], [0.66, 0.48, 0.12]] };
   list[SPECIES.birch] = { levels: levelsOf(BIRCH, 3), colours: [[0.4, 0.5, 0.17], [0.34, 0.46, 0.16], [0.66, 0.54, 0.14]] };
-  list[SPECIES.fir] = { levels: [fir(21, 4, false), fir(21, 4, true), fir(12, 4, true, true), fir(10, 4, true, true, true)], colours: [[0.13, 0.25, 0.14], [0.16, 0.28, 0.15], [0.14, 0.27, 0.19]] };
+  list[SPECIES.fir] = { levels: [fir(21, 4, false), fir(21, 4, true), fir(21, 4, true, true), fir(12, 4, true, true), fir(10, 4, true, true, true)], colours: [[0.13, 0.25, 0.14], [0.16, 0.28, 0.15], [0.14, 0.27, 0.19]] };
   return list;
 };

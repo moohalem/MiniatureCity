@@ -1,5 +1,6 @@
 /** Everything that stands in a city (PHASE_6_PLAN.md §2). In the scene, one unit is a metre, `y` goes up, and the north is at `-z`. */
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Scene, ShapeUtils, Vector2, Vector3, type Frustum, type Mesh } from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Batch, flatShape, meshOf, type Colour } from './batch.js';
 import type { Vector } from './camera.js';
 import { chance, cornersOf, type Point } from './geometry.js';
@@ -51,7 +52,7 @@ const PAINT: Readonly<Record<Marking['pattern'], readonly [Colour, number]>> = {
 const AROUND = 9000;
 const LAMP_HEIGHT = 6.6;
 /** Trees up to these distances have more leaves, in metres. */
-const LEVELS = [90, 330, 800] as const;
+const LEVELS = [90, 170, 330, 800] as const;
 /** From here on, doors, lamps and what stands in gardens are too small to be missed. Everything else of a house stays. */
 const SMALL = 700;
 /** Shadows of a part of the city that is wider than this have fewer leaves and no small things, in metres from its middle. */
@@ -188,12 +189,13 @@ export class CityScene {
       levels.map((level) => {
         const geometry = new BufferGeometry();
         for (const [name, numbers, size] of [['position', level.position, 3], ['normal', level.normal, 3], ['aUV', level.texture, 3], ['aPart', level.part, 1]] as const) geometry.setAttribute(name, new Float32BufferAttribute(numbers, size));
-        return geometry;
+        // Corners that are the same are kept once, so the graphics chip has less to do.
+        return mergeVertices(geometry);
       }),
     );
     const batches = (first: number): Drawn => ({ boxes: new Batch(cube()), roofs: new Batch(slopes), gables: new Batch(ends), trees: shapes.map((levels) => levels.slice(first).map((shape) => new Batch(shape))) });
-    // Nobody sees all leaves in a shadow.
-    this.#drawn = { picture: batches(0), shadows: batches(1) };
+    // Nobody sees the shape of a leaf in a shadow.
+    this.#drawn = { picture: batches(0), shadows: batches(SOLID) };
     this.#standIns = { near: new Batch(cube(CAR_PARTS)), nearPeople: new Batch(cube(PERSON_PARTS)), far: new Batch(cube()) };
     this.#mark = this.#marked.mesh(materials.city);
     this.#mark.visible = false;
@@ -203,7 +205,7 @@ export class CityScene {
     this.picture.add(...ground, paint, this.#mark);
     for (const mesh of [...ground, paint]) mesh.layers.set(LAYER.ground);
     this.lamps.add(lights.mesh(materials.lamp));
-    for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.farTreeShadow, 1]] as const) {
+    for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.treeShadow, SOLID]] as const) {
       const houses = [boxes, roofs, gables, ...Object.values(this.#standIns)].map((batch) => batch.mesh(city));
       const all = trees.flatMap((levels) => levels.map((batch, i) => {
         const solid = first + i >= SOLID;
@@ -249,7 +251,7 @@ export class CityScene {
     const from = new Vector3(eye.x, eye.up, -eye.y);
     const all = this.squares.filter(({ box }) => sight.intersectsBox(box)).map((square) => {
       const far = square.middle.distanceTo(from);
-      return { square, far, level: far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : far < LEVELS[2] ? 2 : 3, small: far < SMALL };
+      return { square, far, level: LEVELS.filter((end) => far >= end).length, small: far < SMALL };
     });
     // The nearest first, because they hide others.
     this.#choose('picture', all.sort((a, b) => a.far - b.far));

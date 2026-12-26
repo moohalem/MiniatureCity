@@ -137,7 +137,7 @@ describe('CityScene', () => {
   /** How many things are drawn as boxes, and how many trees with each level of detail. */
   const drawn = (which: 'picture' | 'shadows'): { boxes: number; trees: number[] } => {
     const meshes = scene[which].children.slice(which === 'picture' ? 4 : 0) as Mesh[];
-    const trees = which === 'picture' ? [0, 0, 0, 0] : [0, 0, 0];
+    const trees = which === 'picture' ? [0, 0, 0, 0, 0] : [0, 0, 0];
     // After the boxes and roofs come the three kinds of stand-ins.
     meshes.slice(6).forEach((mesh, i) => (trees[i % trees.length]! += inside(mesh).length));
     return { boxes: inside(meshes[0]!).length, trees };
@@ -149,14 +149,14 @@ describe('CityScene', () => {
     expect(all).toBeGreaterThan(50);
     for (const up of [2, 100, 1000]) expect(levels(up).reduce((a, b) => a + b)).toBe(all);
     expect(levels(2)[0]).toBeGreaterThan(0);
-    expect(levels(1000)).toEqual([0, 0, 0, all]);
+    expect(levels(1000)).toEqual([0, 0, 0, 0, all]);
   });
 
   it('draws what has holes after everything else, and trees far away have none', () => {
     scene.pictureFor(everything, { x: 50, y: 40, up: 1000 });
     const meshes = scene.picture.children as Mesh[];
     const trees = meshes.slice(10);
-    expect(trees.slice(0, 4).map((mesh) => [mesh.renderOrder, (mesh.material as Material).alphaToCoverage])).toEqual([[2, true], [2, true], [0, false], [0, false]]);
+    expect(trees.slice(0, 5).map((mesh) => [mesh.renderOrder, (mesh.material as Material).alphaToCoverage])).toEqual([[2, true], [2, true], [0, false], [0, false], [0, false]]);
     expect(meshes.slice(0, 4).map((mesh) => mesh.renderOrder)).toEqual([0, 0, 1, 0]);
   });
 
@@ -176,7 +176,7 @@ describe('CityScene', () => {
       const shapes = (picture.children.slice(4) as Mesh[]).filter((_, i) => i < 3 || i >= 6);
       for (const { box, things } of squares) {
         // In the order of the kinds: boxes twice, roofs, gables, and every tree with its nearest level.
-        const places = [shapes[0]!, shapes[0]!, shapes[1]!, shapes[2]!, ...shapes.slice(3).filter((_, i) => i % 4 === 0)].map((mesh) => mesh.geometry.getAttribute('position'));
+        const places = [shapes[0]!, shapes[0]!, shapes[1]!, shapes[2]!, ...shapes.slice(3).filter((_, i) => i % 5 === 0)].map((mesh) => mesh.geometry.getAttribute('position'));
         things.forEach((numbers, kind) => {
           for (let i = 0; i < numbers.length; i += 11) {
             const [x, up, z, w, h, d, turn] = numbers.slice(i, i + 7) as unknown as [number, number, number, number, number, number, number];
@@ -209,9 +209,9 @@ describe('CityScene', () => {
   });
 
   it('shares no shapes between the picture and the shadows, because a batch that grows deletes its own', () => {
-    const attributes = ({ children }: Scene) => (children as Mesh[]).filter((mesh) => mesh.geometry.getAttribute('aPart') !== undefined).flatMap((mesh) => ['position', 'normal', 'aUV', 'aPart'].map((name) => mesh.geometry.getAttribute(name)));
+    const attributes = ({ children }: Scene) => (children as Mesh[]).filter((mesh) => mesh.geometry.getAttribute('aPart') !== undefined).flatMap(({ geometry }) => [geometry.index, ...['position', 'normal', 'aUV', 'aPart'].map((name) => geometry.getAttribute(name))]);
     const all = [...attributes(scene.picture), ...attributes(scene.shadows)];
-    expect(all).toHaveLength(5 * (4 + 3) * 4);
+    expect(all).toHaveLength(5 * (5 + 3) * 5);
     expect(new Set(all).size).toBe(all.length);
   });
 });

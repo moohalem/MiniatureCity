@@ -28,10 +28,9 @@ view.home(); // shows the whole city
 | `src/sight.ts` | What a camera sees, with some room around it |
 | `src/sharpness.ts` | How many pixels are drawn for each point. Less when pictures come late. Pure |
 | `src/batch.ts` | Many things of one shape in one draw call |
-| `src/trees.ts` | The shapes of the trees, each with four levels of detail |
+| `src/trees.ts` | The shapes of the trees, each with five levels of detail |
 | `src/shaders.ts`, `src/materials.ts` | The shaders of Version 1, cut down to what is used, and the textures that they paint when the page starts |
 | `src/recording.ts` | For the speed check: where everybody is in a recording of real movements, until step 5. Pure |
-| `src/corners.ts` | A trial for the speed check: Version 1's darker corners. The page does not use it |
 | `src/view.ts` | The canvas: mouse, trackpad and touch, light, and drawing. It draws only when something has changed |
 
 **A house of the view is not the outline on the flat map.** It is the best rectangle in the lot that is clear of roads and pavements, and at least 6 × 6 m.
@@ -42,7 +41,7 @@ follow the camera in whole points and in few sizes. Shadows have a soft edge of 
 the sky and the city are drawn, straight onto the canvas.
 
 **Only what is in sight is drawn.** The scene copies the things of all squares in sight into one batch for each shape. So a picture needs about 30 draw calls, however many squares there are. It chooses again only
-when the camera has moved by 3% of its distance or turned by 3 degrees, and once when it stops. Trees have four levels of detail by the distance of their square. From 330 m on, their leaves are solid pieces, because the graphics chip must draw everything behind leaves that are cut out. The signs and roofs of houses are drawn at every distance, and doors, lamps and what stands in gardens end at 700 m. The light changes at most ten times a second.
+when the camera has moved by 3% of its distance or turned by 3 degrees, and once when it stops. Trees have five levels of detail by the distance of their square. From 170 m on, their leaves are solid pieces, because the graphics chip must draw everything behind leaves that are cut out. The signs and roofs of houses are drawn at every distance, and doors, lamps and what stands in gardens end at 700 m. The light changes at most ten times a second.
 
 **Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes from 2 pixels for each point to 1.75, 1.5 and 1.25. After ten good seconds, it tries more again.
 

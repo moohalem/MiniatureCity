@@ -1,7 +1,6 @@
 /** The city in 3D on a canvas. It draws only when something has changed. */
 import { OrthographicCamera, PerspectiveCamera, WebGLRenderer, type Camera, type Scene, type WebGLRenderTarget } from 'three';
 import { between, drag, eyeOf, groundAt, keepInside, rayThrough, turn, wholeCity, zoom, type CameraState, type Vector } from './camera.js';
-import { Corners } from './corners.js';
 import { contains, type Point } from './geometry.js';
 import { boxFor, lightAt, type Light, type LightBox } from './light.js';
 import { LAMP_PIXELS, Materials, SHADOW_PIXELS } from './materials.js';
@@ -43,8 +42,8 @@ export interface Picture {
   readonly triangles: number;
 }
 
-/** Ground, houses and trees are the picture with nothing else in it. `corners` is the picture once more, with the darker corners of a trial (corners.ts). */
-export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'picture', 'corners'] as const;
+/** Ground, houses and trees are the picture with nothing else in it. */
+export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'picture'] as const;
 export type Part = (typeof PARTS)[number];
 
 export class CityView {
@@ -67,7 +66,6 @@ export class CityView {
   #chosen: { readonly at: CameraState; readonly aspect: number } | undefined;
   /** Something moves, so its shadows do too. */
   #moving = false;
-  #corners: Corners | undefined;
   readonly #sharpness = new Sharpness(devicePixelRatio);
   #at: CameraState;
   /** Where the camera goes. */
@@ -323,7 +321,6 @@ export class CityView {
     wait();
     const start = performance.now();
     if (part === 'picture') this.#paint();
-    else if (part === 'corners') (this.#corners ??= new Corners()).paint(this.#renderer, this.#city.picture, this.#camera);
     else if (part === 'ground' || part === 'houses' || part === 'trees') {
       this.#camera.layers.set(LAYER[part]);
       this.#paint();

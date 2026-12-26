@@ -102,7 +102,7 @@ async function partsOf(view: CityView, night: boolean): Promise<string> {
   };
   for (const part of PARTS) {
     if (part === 'lamps' && !night) continue;
-    for (const sharpness of part === 'picture' || part === 'corners' ? SHARPNESS : [SHARPNESS[0]]) texts.push(`${part}${part === 'picture' || part === 'corners' ? ` at ${sharpness}` : ''} ${(await measure(part, sharpness)).toFixed(1)}`);
+    for (const sharpness of part === 'picture' ? SHARPNESS : [SHARPNESS[0]]) texts.push(`${part}${part === 'picture' ? ` at ${sharpness}` : ''} ${(await measure(part, sharpness)).toFixed(1)}`);
   }
   return texts.join(', ');
 }
@@ -155,7 +155,7 @@ function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }:
 }
 
 async function run(what: () => Promise<void>): Promise<void> {
-  for (const id of ['all', 'long']) byId<HTMLButtonElement>(id).disabled = true;
+  for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
   write(`Speed check, Phase 6 step 3, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
@@ -168,19 +168,19 @@ async function run(what: () => Promise<void>): Promise<void> {
     write(`STOPPED: ${e instanceof Error ? e.message : String(e)}`);
     say('It stopped. The report says why.');
   }
-  for (const id of ['all', 'long']) byId<HTMLButtonElement>(id).disabled = false;
+  for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = false;
   byId('copy').hidden = false;
 }
 
 byId('wrong').hidden = SAFARI;
 
-byId('all').addEventListener('click', () => void run(async () => {
+const check = (characters: readonly string[]) => (): void => void run(async () => {
   let [good, all] = [0, 0];
-  for (const character of Object.keys(CITIES)) {
+  for (const character of characters) {
     const { view, scenes, close } = await open(character);
     for (const scene of scenes) {
       const name = `${scene.name}, ${scene.hour === NIGHT ? 'night' : 'day'}`;
-      say(`${character}: ${name} (${++all} of ${scenes.length * 3})`);
+      say(`${character}: ${name} (${++all} of ${scenes.length * characters.length})`);
       view.time(scene.hour);
       if (writeScene(name, await fly(view, scene, SECONDS))) good++;
       write(`       alone: ${await partsOf(view, scene.hour === NIGHT)}`);
@@ -188,7 +188,9 @@ byId('all').addEventListener('click', () => void run(async () => {
     close();
   }
   write(`\n${good} of ${all} scenes keep the limits.`);
-}));
+});
+byId('all').addEventListener('click', check(Object.keys(CITIES)));
+byId('garden').addEventListener('click', check(['garden-suburb']));
 
 /** The size of the memory of the page, where the browser tells it (not in Safari). */
 const heap = (): number | undefined => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
