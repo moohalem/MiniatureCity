@@ -1,8 +1,8 @@
 # Phase 6 plan: the city in 3D
 
-**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them beside Phase 5. **Steps 4 to 7 and all other points are not approved.** They are now checked against the code of Phase 5 (all four steps), and the owner and ChatGPT decide about them next. What this check changed is in §12.
+**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them; step 1 is finished. **Steps 4 to 7 and all other points are not approved.** They are checked against the finished Phase 5 and corrected after two reviews (§12), and the owner decides about them next.
 
-**Written against** the code of Phase 5 with all four steps, and its [plan](../phase-5/PHASE_5_PLAN.md).
+**The base is the finished Phase 5**, which the owner accepted on 2026-12-26: its code with all four steps, its [plan](../phase-5/PHASE_5_PLAN.md), and its report with the times of the M1 Pro ([PR 81](https://github.com/moohalem/MiniatureCity/pull/81)).
 
 **Goal.** Today, a city is a flat map with dots. After Phase 6, you fly over a living miniature city in 3D: with the look of Version 1, by day, at night and in the rain, with every person, car, bus and train of the
 simulation in it, moving smoothly. Cars stop at red lights, and people walk on pavements and cross on zebra crossings. The simulation still decides everything; the 3D view only shows it.
@@ -108,15 +108,15 @@ These are files in one package, not layers with interfaces of their own. There i
 | --- | --- | --- | --- |
 | S1 | Near the camera, a second, finer simulation of cars and people runs in steps of 0.1 seconds, and hands them over to the coarse one (ADR-006, ADR-013) | **None.** Every person and car is already a real one with exact times. The view calculates the smooth way in between | No border between two models, no handing over, and nothing depends on the camera. MO-4 and CS-7 have nothing left to compare |
 | S2 | At 600×, invented traffic fills the streets (RA-6) | **None.** The real cars are there at every speed | |
-| S3 | Ten times a second, a list with the place of everybody near the camera, in shared memory, with matching from one list to the next (ADR-004) | **Each movement is sent once, as a line of points with times.** The view knows where somebody is at any moment until the end | Less to send, smooth at every speed, and no invented places between two lists |
-| S4 | Streets have limited room, and a full street blocks the crossing behind it | **Not built.** With lights, two lanes on main streets and people who do not all leave work in the same second, the lines fit into their streets (*trial*, §5.1) | A city cannot block itself, so no rules are needed that solve this |
+| S3 | Ten times a second, a list with the place of everybody near the camera, in shared memory, with matching from one list to the next (ADR-004) | **Each change is sent once: a movement as a line of points with times, and also who waits, rides or has gone in (§4.2).** The view knows where somebody is at any moment until the end | Less to send, smooth at every speed, and no invented places between two lists |
+| S4 | Streets have limited room, and a full street blocks the crossing behind it | **Not built.** With lights, two lanes on main streets and people who do not all leave work in the same second, most lines fit into their streets (*trial*, §5.1). The view holds back the cars that find no room (§5.1.1) | A city cannot block itself, so no rules are needed that solve this |
 | S5 | A second network for people on foot, with pavements and crossings (ADR-038) | **The way is found as now, along the middle of the streets, and then laid on the pavements** (§5.2) | About half as many points to remember, and the search does not change |
 | S6 | Four levels of quality, from Low to Ultra | **One look, and the sharpness adapts by itself.** A switch turns the effects of step 6 off | One machine is the target |
 | S7 | A package for the user interface, photo mode, camera flights, WebGPU, model files, hills | **None of them** (§3) | Nothing in this phase needs them |
 
 ## 3. Scope
 
-**In:** §1. For all three characters, in both sizes, and for the district of Phase 1 (without cars and lights, as today).
+**In:** §1. For all three characters, in both sizes, and for the district of Phase 1 (without cars, lights and pavements, as today).
 
 **The flat map stays**, behind a button. It exists, it shows lines and delays well, and it is the way out where 3D does not work.
 
@@ -148,30 +148,64 @@ New in the answer, all from the world as it is today:
 
 ### 4.2 What the view gets all the time: `city.moves` (new) and `city.now`
 
+**Everybody and everything outside of a building has exactly one state at every moment**, and keeps it until its next one. `mobility` already works like this: its table `journey` has one row for each person, with what they do right now. `city.moves` passes these states on.
+
 ```ts
-/** The question `city.moves {since}`: every movement that began or changed after `since`; with 0, all that are under way. */
+/** The question `city.moves {since}`, with the `now` of the last answer, or 0. */
 type CityMoves = {
   readonly now: number;
-  readonly moves: readonly {
-    readonly kind: 'person' | 'car' | 'bus' | 'train';
-    /** The citizen, the driver, or the vehicle. */
-    readonly id: number;
-    /** x, y, time, and again: a straight line at an even speed between two points. Two times at one place: they wait there. */
-    readonly line: readonly number[];
-    /** Of a car or bus that comes to a crossing: when it may pass. Missing until it is there. */
-    readonly passes?: number;
-    /** Who else is in it, or walks along. */
-    readonly people?: readonly number[];
-  }[];
+  /**
+   * True: these are the states of everybody and everything that is not inside a building or parked. The view forgets all it knew.
+   * False: these are the states that became known after `since`. For all others, nothing has changed.
+   */
+  readonly complete: boolean;
+  readonly states: readonly State[];
 };
+
+type Thing = {
+  readonly kind: 'person' | 'car' | 'bus' | 'train';
+  /** The citizen, or the driver of the car. For a bus or train, a number made of its line and the start of its trip, so every trip has a new one. */
+  readonly id: number;
+};
+
+/** From `from` until the next state of the same thing. A state with the same `from` replaces the earlier one. */
+type State = Thing & { readonly from: number } & (
+    /** x, y, time, and again: a straight line at an even speed between two points. Two times at one place: it stands there. At the end of the line, it waits for its next state. */
+    | { readonly does: 'moves'; readonly line: readonly number[] }
+    /** At a stop of a line, or in front of a door, alone or in a queue. */
+    | { readonly does: 'waits'; readonly x: number; readonly y: number; readonly at: { readonly line: number; readonly stop: number } | { readonly facility: number } }
+    /** Sits in a car, bus or train, or walks and waits beside somebody. */
+    | { readonly does: 'comes along'; readonly with: Thing }
+    /** A person has gone in, a car is parked, or the trip of a bus or train has ended. */
+    | { readonly does: 'ends'; readonly facility?: number }
+  );
 ```
 
-- The page asks about ten times a second.
-- **`mobility` keeps a short list of the movements that began lately**, because its tables hold only what is under way right now. At 600×, a tenth of a second is a minute in the city, and more than half of all pieces of drives begin and end within one minute. The list is not saved and is not part of the state, like the
-  walking distances that are remembered today. It keeps the last ten minutes of the city, and older entries are dropped. If the page asks for something older, it gets everything that is under way. After loading, the list is empty, so it also remembers from when on it is complete.
-- The view shows the city **0.2 seconds late** (on the clock on your wall), so that it always knows what comes next.
+**A whole life, state by state.** The simulation says each of these changes, and the view never guesses one because something is missing:
+
+| What happens | New states |
+| --- | --- |
+| Somebody sets off, alone or with a child | The person `moves`, the child `comes along` with them |
+| They come to a stop | `waits` at the stop. The child still comes along |
+| The bus opens its doors | At the same moment: whoever gets off `moves` or `waits`, and whoever gets on `comes along` with the bus. So nobody is at the stop and in the bus at once, and nobody is in neither |
+| The bus is full | Nothing changes, or the person `moves`, if they decide to walk |
+| They walk to their car and get in | The car `moves`, and everybody in it `comes along` with it |
+| The car comes to a crossing | It waits at the end of its line. Its next state is known right away: it `moves` on from the moment when it may pass |
+| The car is parked | The car `ends`, and its people `wait` at the door |
+| They go in, at once or after a queue | The person `ends`, with the building |
+| A bus or train comes to its last stop | Everybody gets off, and the vehicle `ends`. The next trip is a new vehicle, with a new number |
+
+**How the page asks, and what happens if it misses something:**
+
+- It asks about ten times a second, always with the `now` of the last answer. So an answer cannot get lost: whoever asks again with the same number gets the same states again.
+- **`mobility` keeps the states of the last ten minutes of the city in a list**, because its table holds only the present one. At 600×, a tenth of a second is a minute in the city, and more than half of all pieces of drives begin and end within one minute. The list is not saved and is not part of the state, like the
+  walking distances that are remembered today.
+- If the page asks for something older than the list, the answer is complete. That happens after a pause of the page in the background (at 600×, ten minutes of the city are one second). After loading, the list is empty, and `mobility` remembers from when on it is complete.
+- **After opening the view, a new city or a loaded run, the page asks with 0** and gets a complete answer. So there is only one way to begin, and it is also the way out of every problem.
+- The view shows the city **0.2 seconds late** (on the clock on your wall), so that it always knows what comes next. After a complete answer, it begins at the `now` of that answer.
 - *Trial: a day has about 40,000 walks. In the busiest hour, cars pass crossings 16,000 to 27,000 times. That is up to about 50 new lines a second at 5×, and about 5,000 at 600×, so 500 in one answer. How long the page needs for that is not proven; step 5 measures it.*
-- `city.now` stays for the numbers of each building: how many are inside, and, new, **how many of them are awake** (for the windows) and how many cars stand there.
+
+`city.now` stays for the numbers of each building: how many are inside, and, new, **how many of them are awake** (for the windows) and how many cars stand there. Its number of people at each stop stays too, for the flat map. The view does not need it, because it knows each person who waits.
 
 Clicking somebody gives the number of the citizen, and the person's page of today opens.
 
@@ -183,7 +217,10 @@ Clicking somebody gives the number of the citizen, and the person's page of toda
 | `citizens` | People leave work spread over some minutes (§5.1) |
 | Packs | The program of the lights, the lanes, the widths of §4.1, and the minutes of §5.1 |
 
-Saves from Phase 5 no longer load, and the message says why. The hashes change once, in step 4.
+**The district stays as it is.** It has no streets for cars, so it gets no lights and no pavements, and the 5 and the 10 minutes of §5.1 do not count there. People there do the same as at the end of Phase 5 (its criterion 11).
+
+**Old saves.** Every save that was made before step 4 stops loading with step 4: people live by other rules then, so an older run cannot go on. That is how it was with every phase, and the message exists already: "the snapshot was made with version … of the 'core' data pack, and this build has version …". Nothing is converted.
+**Nobody loses a city by this:** the page has no button for saving yet; so far, only tests and scripts save. Steps 1 to 3 change nothing here, and steps 5 to 7 change no rule of the simulation, so saves from step 4 on keep loading in this phase. The hashes change once, in step 4.
 
 ## 5. The rules
 
@@ -214,23 +251,47 @@ Saves from Phase 5 no longer load, and the message says why. The hashes change o
 One city of each character also lived a whole week, with the same picture: no small child alone or late, and every car at home at 03:00. **Point 6 is needed:** without it, up to 2.3% of the small children in the garden suburb are late, because of a full bus or a line of cars.
 
 **How much jam stays is a choice** (§10, point 4). With 5 minutes, evenings still have jams and late buses, and up to 5% of the cars find a line that is longer than their street. With 10 minutes or more, hardly any bus is late, and nearly all lines fit. There is no number in between that gives both in every city.
-So this plan takes 5 minutes, and allows 6% too long lines (criterion 8). Some grid cities then have fewer late buses than the 5% that Phase 5 asks for in every city. So criterion 4 of Phase 5 counts the average of six seeds from now on.
+*With 8 minutes, the buses of the grid city are on time (0 to 0.7% late), and the garden suburb still has long lines.* So this plan takes 5 minutes, and allows 6% too long lines (criterion 8).
 
-A line that is still longer than its street is drawn up to the start of the street. The cars behind it appear when there is room. A car that leaves a building does not wait for a gap in the traffic, so the view moves it back a little until it has room.
+**What gets lost:** in the grid city, the jam of the morning almost disappears. Cars wait 9 to 17 seconds in the line on average there, and 72 to 122 in the evening. In the garden suburb, both stay: 32 to 67 and 114 to 201 seconds (*the Reviewer's trial, 12 cities of each, without the time at the red light itself*).
+
+#### 5.1.1 When a line is longer than its street
+
+The simulation has no limit for the cars in a street (S4). So three things are kept apart:
+
+1. **In the simulation,** every car is there exactly once, with its place in the line and the moment when it passes.
+2. **In the view,** the cars of a line stand one behind the other, from the crossing back to the start of the street, in the order in which they came. On a main street, they fill two lanes in turn.
+3. **Held back** are the cars at the end of the line for which the street has no room. They are in the city, but not drawn. As soon as there is room, the first of them appears at the start of the street. A car that comes from a building in this street stays there until then.
+
+Whether a car is drawn or held back follows only from the states of §4.2 and the moment, and it is always one or the other. So no car can be there twice or get lost. If you follow somebody in a car that is held back, the camera waits at the start of the street, and the page says that they wait behind a full street.
+
+*How many are they? Trial, Monday and Tuesday, 6 cities of each character:*
+
+| | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- |
+| Most cars held back at one moment, in the whole city | 36 to 63 | 3 to 17 | **46 to 218** |
+| How long, for half of them | at most 40 s | at most 19 s | at most 74 s |
+| The longest | 2.7 min | 1.1 min | **5.8 min** |
+| Minutes a day with 20 or more | 3 to 7 | 0 | 16 to 24 |
+
+The worst moment is a few minutes after 17:00. **Most of them come over a crossing, so close up you would see a car leave the crossing and fade away, and appear again later.** From above, you see a full street. That is the price of S4, and point 5 of §10 asks about it.
 
 ### 5.2 Pavements and zebra crossings (simulation, step 4)
 
 - Everybody walks on the pavement of the side where they come from or want to go, and changes the side only at crossings with lights, with as few zebra crossings as possible. Between two doors in the same street without a crossing between them, they go straight across.
+- **One function in `mobility` makes the way**, when somebody leaves: from the way along the middle of the streets, the two doors and the moment, to the points on the pavements and zebra crossings, with their times. `positionOf` reads from these points, and `city.moves` sends the same ones. So there is only one truth about where somebody walks, and the view does not move anybody from the street to the pavement.
 - With lights, people start to cross only if they can reach the other side before the cars start. Cars and people never use a crossing at the same time.
 - The whole way with all its waits is known when somebody leaves, because the lights have a fixed program. So a walk is still **one event**.
 
-*Trial: a walk has 3 to 4 zebra crossings and 50 to 75 seconds of waiting. It takes about 7 minutes on average, instead of 5.5 to 6 on the same way today. People plan about 1.5 minutes more than they need, so they are rarely late. More people take a line or the car: 7 to 9% of all ways are by line, instead of 5 to 6%. Long walks become more common: people plan
+*Trial: a walk has 3 to 4 zebra crossings and 50 to 75 seconds of waiting. It takes about 7 minutes on average, instead of 5.5 to 6 on the same way today: 1.1 minutes longer in the garden suburb, 1.3 in the old town and 1.5 in the grid city. People plan for a little more than they need, so they are rarely late. More people take a line or the car: 7 to 9% of all ways are by line, instead of 5 to 6%. Long walks become more common: people plan
 about 340 to 780 of the 40,000 walks a day with more than 30 minutes, instead of 5 to 14.*
 
 ### 5.3 How everything moves (view, step 5)
 
-- People follow their line. The way they walk, their clothes and their size come from the number of the citizen and their age.
+- People follow their line, at most half a metre beside it, so that two do not walk inside each other. The way they walk, their clothes and their size come from the number of the citizen and their age.
+- **Everybody who waits is a real person, and not a number.** At a stop and in front of a door, they stand in rows, in the order in which they came. When somebody leaves, the others move up. So the same states always give the same places, also after the page was closed. The view keeps a list for each stop, which changes only when a new state comes, and not for every picture.
 - A car drives along its lane, slows down for the line in front of it, stands behind the last car, and drives on when the first one passes. Who passes when, the simulation has decided.
+- A bus stops in its bay behind the crossing, and drives back into its lane. At its first stop, it appears in the bay, and at the last one it disappears there when all are out, because Phase 5 has no depots.
 - The train runs on pillars, above the houses under it, which stay lower. Stations have stairs. Who waits, stands at the foot of them.
 - Cars at a building stand on up to six places next to it. The others are in a garage that you do not see.
 - **At 120× and 600×, everything races.** Nothing is invented and nothing is hidden.
@@ -246,7 +307,7 @@ A button makes it rain. That is only a look: nobody in the city notices, and the
 | --- | --- | --- |
 | Phase 2 | Streets, lots and buildings | Yes, `city.map` and `world` |
 | Phase 4 | Every drive as a chain of pieces with times | Yes, the tables `journey` and `crossing` |
-| Phase 5 | Lines, stops, vehicles with their times, a train on a straight track | Yes, the table `vehicle`, `lines` in the world, and `city.now`. Steps 4 to 7 need it |
+| Phase 5 | Lines, stops, vehicles with their times, a train on a straight track | Yes. The owner accepted Phase 5 on 2026-12-26. The table `vehicle`, `lines` in the world, and `city.now`. Steps 4 to 7 need it |
 | Version 1 | Its shaders, textures and models | Yes. The owner's file is not in the repository. Steps 2, 5 and 6 bring over the parts that are used, as normal code |
 | Three.js | WebGL 2, instancing, shadow pictures | *Trial with 0.188: nothing was missing* |
 
@@ -270,14 +331,14 @@ On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with every
 | From choosing a city to the first picture, without creating the run | 5 s (documents: 8 s) | *Test page on the M1 Pro: under 0.1 s for the city itself, without painting the textures* |
 | Memory on the graphics chip, added up by the page | 500 MB, as in the documents for 10,000 people | *Calculated from the trial without the ray effects, for pictures, shadows and textures: about 350 MB at a sharpness of 1.25, and 520 MB at 2. So step 3 saves a little, or the sharpness stops at about 1.9* |
 | Memory of the page after ten minutes | Grows by at most 1 MB a minute | not known |
-| All limits of Phases 3 to 5 for the simulation | **None gets weaker** | See below |
+| All limits of Phases 3 to 5 for the simulation | **None gets weaker** | On the M1 Pro, Phase 5 keeps all 39. In Safari, 600× is recorded from 13:41 to 19:21 (594× at the lowest); that the morning keeps it too is what the owner saw, and not a measurement |
 
 **Two limits of the documents change, and the owner decides about them (§10, point 7):**
 
 - *400 draw calls for one picture.* The trial needs 290 to 1,200 for picture, shadows and lamp light together, with 2 to 4.4 million triangles, before any tuning. Step 3 brings them down, but the limit is the time, and the draw calls are only reported.
 - *A test scene with 3,000 people and 1,500 cars near the camera (RA-2).* No Version 3 city has that: at 08:30, up to about 240 people and 190 cars were in view in the trial. This plan measures the real city, and 1,000 people in one place for the events of Phase 7.
 
-**The time to watch in the simulation is again a wake-up of a person** (limit 0.04 ms). Phase 5 took 0.028 to 0.030 ms on the M1 Pro. Laying a way on the pavements takes about 0.007 ms on average in the container, and makes 95% of all wake-ups 17 to 26% longer. So 0.034 to 0.038 ms is expected: under the
+**The time to watch in the simulation is again a wake-up of a person** (limit 0.04 ms). **Measured on the M1 Pro in Phase 5:** 0.028 to 0.030 ms. **Estimated for step 4:** laying a way on the pavements takes about 0.007 ms on average in the container, and makes 95% of all wake-ups 15 to 26% longer. So 0.032 to 0.038 ms is expected: under the
 limit, but only just. Step 4 measures it first, before anything else is built on it. If it does not fit, there is a way out: the pavements move into the answer for the view, and walks count on an average wait. Then the simulation has almost no extra work, but people sometimes cross while cars do. That breaks criterion 7, so **the owner decides about it**.
 
 ### 7.2 Can the Mac do it?
@@ -340,19 +401,33 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 3 | **The view changes nothing.** The state hash after a day is the same without the view, with it, with a camera that flies around, and after closing and opening the view | RA-4, WG-7 |
 | 4 | `presentation` imports no code of the simulation | RA-3 |
 | 5 | For 100 seeds of each character: every building has a house of at least 6 × 6 m; no house, tree or lamp stands on a road; no two houses overlap | WG-6 |
-| 6 | **Everybody is where the simulation says.** For a whole day and at random moments, everybody in the view is at the same place as in `positionOf`, up to one metre, and up to one car length for cars in a line. Nobody is missing or there twice | MO-3, without the border between two models |
+| 6 | **Everybody is where the simulation says.** For a whole day, at random moments: (a) every person, car, bus and train of the simulation has exactly one state in the view, and it is the same one; (b) whoever walks is at most 1 m from `positionOf`, and whoever waits stands at most 10 m from it; (c) a car, bus or train is at the same point along its street, up to one car length, and in its lane; (d) every car is either drawn or held back, and held back only if its street is full, in the order in which they came | MO-3, without the border between two models |
 | 7 | Nobody walks on a road, except on a zebra crossing or straight across to a door. No car passes a red light. **No car and no person are on the same zebra crossing at the same moment.** In the view, no two cars stand or drive inside each other | replaces A4-1, MO-4, CS-7 |
 | 8 | Between 08:00 and 09:00, and between 17:00 and 18:00, at most 6% of the cars find a line longer than their street, in each city | |
-| 9 | All criteria of Phases 3 to 5 still hold over the week, with six seeds of each character. Criterion 4 of Phase 5 (late buses) counts the average of the six | |
+| 9 | All criteria of Phases 3 to 5 still hold, with the changes of §9.1 and no others. The week runs with six seeds of each character | |
 | 10 | The number of shining windows of a building follows from the people who are awake in it | |
 | 11 | The camera follows a person from home to work, through a bus or a car, at 1×, 30× and 600×, and their page shows what they do | A6-2 |
 | 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light | |
 | 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
 
+### 9.1 Accepted criteria that change
+
+These come from Phases 4 and 5, and the owner has accepted them. So they are part of point 4 of §10, and nothing else changes silently.
+
+| Accepted | With lights | Why |
+| --- | --- | --- |
+| **Phase 4, criterion 3:** at least three seconds between two cars at a crossing, and nobody is overtaken by somebody who came later | At least **two seconds in each lane**. Nobody is overtaken in their own lane by somebody who goes the same way | A crossing with lights lets several lanes drive at once, and who turns left waits for a gap |
+| **Phase 4, criterion 5:** in the grid city and the garden suburb, a drive waits at least 60 s on average between 08:00 and 09:00, and at most 10 s at noon | Only **the wait in the line** counts, without the red light that the car would have had alone: at least 60 s between **17:00 and 18:00**, and at most 10 s at noon. *Trial: 72 to 201 s, and 0 to 1 s.* The part with a car in every household stays | Red lights alone cost 71 to 109 s for each drive at noon, so the old number would prove nothing. The jam of the morning is almost gone in the grid city (§5.1) |
+| **Phase 5, criterion 4:** in the grid city and the garden suburb, on Tuesday between 17:00 and 18:00, at least 5% of the stops of the buses are reached more than 3 minutes late | **It stays for the week in which it was accepted (seed 1).** *Trial: 10% and 14%.* **New, and in addition:** seeds 1 to 6, for each of these two characters on its own. The mean of the six numbers is at least 5%, and no single city is below 1%. *Trial: grid city 3 to 10%, mean 5.9%; garden suburb 2 to 22%, mean 10%* | Phase 5 never promised it for other seeds. This is a lower limit: it makes sure that jams are felt. So a "bad" city is one where the buses are too punctual |
+
+**So that no bad city hides behind the others,** everything else in criterion 4 of Phase 5 counts in every single city, without a mean: at least 85% of all stops at most 3 minutes late (*trial: 98.7 to 100%*), none late at noon, and the train always on time. The report lists all single numbers. The mean of the grid city has little room, so a small change in step 4 can break it. Then the owner hears about it, and the number does not just change.
+
 **What ends:** RA-6 (invented traffic at 600×), MO-4 and CS-7 (two models that agree), because S1 and S2 leave nothing to check. The trial of close-up cars on the M1 Pro, which the roadmap wants before this plan, falls away with them.
 
 **How it is tested:**
 
+- **The states of §4.2:** for a day at 1× and at 600×, with random pauses of the page, the sum of all answers is always the same as a complete answer at that moment. The same after loading a run.
+- **The bus, in small worlds with fixed choices**, first on the flat map (step 4) and then in the view (step 5): it comes while cars wait in line; it takes its place in the line and passes the crossing; it drives into its bay and out again; people get on and off, and it is full; **its last stop, while cars still wait in the line**; and the last trip of the day, with people at the stops. In each one: it never jumps back, it is never there twice, and everybody is at the stop, in the bus or on foot.
 - `layout` and `motion` are pure functions and get normal unit tests, for all three characters.
 - **Recorded movements are the test data** for the view before step 5. A small script runs the simulation of today, writes down two minutes at 08:30 in the form of §4.2 for a part of each city, and stores it as a file below 1 MB, clearly named as a recording. The view never invents traffic to test itself.
 - In Chromium, a test opens each city, by day, at night and in the rain, and checks that there is no error, that something is drawn, and that draw calls and triangles stay near the last known number. Pictures are kept for people to look at. They do not fail a test, because every graphics chip draws a little differently.
@@ -360,18 +435,20 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 
 ## 10. What the owner decides
 
-**Already decided on 2026-12-26: points 1, 7, 8 and 10. Still open: points 2, 3, 4, 5, 6 and 9, and the start of steps 4 to 7.**
+**Already decided on 2026-12-26: points 1, 7, 8 and 10. Still open: points 2, 3, 4, 5, 6, 9 and 11, and the start of steps 4 to 7.**
 
 1. **Version 1 is the look to match**, and Version 2 lends faster methods (§1.1). The documents say Version 2. **For this, parts of Version 1's code become public:** its shaders, textures and models would be in this repository, as normal code. Until now, the file of Version 1 was kept out of it on purpose.
    *Alternative:* Version 2 as it was. It is already proven in Three.js, and plainer.
 2. **No second, finer simulation near the camera** (S1, S2). What you see close up is exactly what happens, everywhere and at every speed. This replaces ADR-006 and ADR-013 for traffic and people.
    *Alternative:* the model of the documents, with cars that overtake and people who step aside. It is several times the work, and the result would depend on where the camera is.
-3. **Traffic lights at every crossing, two lanes on main streets, people on pavements and zebra crossings** (§5.1, §5.2). A walk gets about one and a half minutes longer on average, and 1 to 2% of all walks are planned to take more than 30 minutes. Today it is almost none.
+3. **Traffic lights at every crossing, two lanes on main streets, people on pavements and zebra crossings** (§5.1, §5.2). This changes how people live, and not only how it looks: a walk takes 1 to 1.5 minutes longer (about 7 minutes instead of 5.5 to 6), and 340 to 780 of the 40,000 walks a day are planned to take more than 30 minutes, instead of 5 to 14.
+   More people take a line or the car. In return, fewer people are late than today.
    *Alternative:* everybody gives way, as today, and people walk through the cars. From above, that looks fine; from the street, it looks broken.
-4. **Jams and late buses stay, but milder** (§5.1): people leave work spread over 5 minutes, and up to 6% of the cars may find a line that is longer than their street. Late buses are then an average over several cities, and not a must in each one. A bus stops behind the crossing instead of before it, which changes a rule of the Phase 5 plan that you approved (§5.1, rule 4).
+4. **Jams and late buses stay, but milder** (§5.1): people leave work spread over 5 minutes, and up to 6% of the cars may find a line that is longer than their street. In the grid city, the morning jam almost disappears, and the one in the evening stays. A bus stops behind the crossing instead of before it, which changes a rule of the Phase 5 plan that you approved (§5.1, rule 4).
+   **For this, two criteria of Phase 4 change that you accepted, and one of Phase 5 gets an addition** (§9.1).
    *Alternative:* 15 minutes. The traffic flows, and hardly any bus is late.
-5. **Streets have no limited room** (S4). ADR-040, which you accepted with Phase 4, says that streets need their real room before cars are shown close up. This plan takes that back. What you would see: at the end of a very long line, some cars are missing until there is room.
-   *Alternative:* a full street blocks the crossing behind it. Then a city can block itself, and needs more rules against that.
+5. **Streets have no limited room** (S4). ADR-040, which you accepted with Phase 4, says that streets need their real room before cars are shown close up. This plan takes that back. What you would see (§5.1.1): for some minutes after 17:00, cars at the end of very long lines are not drawn until there is room. In the garden suburb, that is up to about 220 cars at the worst moment, and one of them for almost 6 minutes; in the grid city up to about 60, and in the old town hardly any. They are not lost: the simulation counts every one, and they drive on in the right order.
+   *Alternative:* a full street blocks the crossing behind it. Then every car is always visible, but a city can block itself, and needs more rules against that. It is the largest piece of work that this plan leaves out. You can still ask for it after step 5, when you have seen it.
 6. **Rain is only a look** (§5.4), and the people do not notice it.
    *Alternative:* no rain in this phase, until the city has real weather.
 7. **Smooth before sharp.** If the Mac cannot do both, the picture gets a little softer before it gets slower than 60 a second. The time counts, not the number of draw calls, and it is measured in the real city (§7.1).
@@ -379,11 +456,14 @@ If it is still too slow, work stops and the owner decides between fewer effects 
    *Alternative:* always as sharp as the screen, and sometimes a picture comes late.
 8. **Empty lots become gardens, courtyards and car parks** that nobody visits (§1.1).
    *Alternative:* more people in the same area. That would be another city, with new numbers for all earlier phases.
-9. **Saves from Phase 5 end** (§4.3).
+9. **Saves from before step 4 no longer load** (§4.3). The page has no button for saving yet, so no city of yours gets lost. The program refuses them with a message, and nothing is converted.
+   *Alternative:* convert them. That is work for files that only tests have.
 10. **A second builder for steps 1 to 3, beside Phase 5?** (§11) Decided: yes. So far, your rule was that only one thread writes code. The numbers from your Mac are good enough for this (§7.2). It needs a yes that names steps 1 to 3. **Phase 6 would then begin before Phase 5 is accepted**, and your rules ask for your clear yes to that too. The early yes covers steps 1 to 3 and the points 1, 7 and 8, which these steps need. All other points, and steps 4 to 7, wait for the end of Phase 5 and for a second yes.
     *Alternative:* one builder, and everything after Phase 5. It is calmer and costs less, and you see the city in 3D later.
+11. **Two builders for a little longer** (§11): the first builder starts step 4 now, while Builder 3D finishes steps 2 and 3. Step 4 needs nothing from the 3D view, and it is not lost if the speed check fails. From step 5 on, one builder is enough.
+    *Alternative:* one after the other: step 4 begins only when step 3 has passed on your Mac. It is calmer, and takes longer.
 
-These points become ADR-042. After an early yes, it holds only the points 1, 7, 8 and 10, and the others are added after the second yes. Changes to them, to §3, or to the limits of §7 come back to the owner.
+These points become ADR-042. It holds the points 1, 7, 8 and 10 now, and the others are added after the second yes. Changes to them, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
@@ -395,24 +475,27 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **2 The look** | §1.1 without rain, reflections and lens: textures, windows (at first, from the time of day), trees, sky, sun, shadows, lamps; gardens and yards | The owner looks at it next to Version 1. Shadows are calm when the camera moves |
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
 | **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up, before and after (§7.1). Then criteria 7, 8, 9 and 12. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
-| **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
+| **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, the tests of the states and of the bus (§9), and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
 | **6 Rain and lens** | §5.4, wet streets, reflections, glow, blur, colours at noon | Criterion 2 again, with everything on. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation. Step 5 needs both.
 
-**Two builders.** The second builder works on steps 1 to 3 since 2026-12-26. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So with the owner's yes, **the first builder can start step 4 when Phase 5 is accepted, while the second one finishes steps 2 and 3.** Step 5 needs both, and from there on one builder is enough.
+**Two builders.** Step 1 is finished, and Builder 3D works on step 2. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So with the owner's yes (§10, point 11), **the first builder starts step 4 while the second one finishes steps 2 and 3.** Step 5 needs both, and from there on one builder is enough.
 
 If the speed check in step 3 fails, step 4 is not lost: the lights, lanes and pavements are on the flat map too.
 
-## 12. The check against Phase 5
+## 12. The check against Phase 5, and two reviews
 
-Steps 4 to 7 were first tried on throwaway buses. Now the same rules ran on the real code of Phase 5.
+Steps 4 to 7 were first tried on throwaway buses. Then the same rules ran on the real code of Phase 5, and the Reviewer and ChatGPT looked at the plan again.
 
 | What | Result |
 | --- | --- |
-| Lines, stops, vehicles, `city.map` and `city.now` | They are as this plan expected. Nothing in steps 5 to 7 changes |
+| Lines, stops, vehicles, `city.map` and `city.now` | They are as this plan expected |
 | The traffic rules of §5.1 | They hold without any change. The numbers in §5.1 are new |
-| **A mistake in the first trial** | People who got off a bus began their walk at the door of somebody else. So walks looked longer, and more people were late than in truth. A walk takes 1.5 minutes longer, and not 2.5 |
-| The time of a wake-up | Measured on the M1 Pro now, 0.028 to 0.030 ms. The estimate with pavements stays at up to 0.038 ms (limit 0.04) |
+| **A mistake in the first trial** | People who got off a bus began their walk at the door of somebody else. So walks looked longer, and more people were late than in truth. A walk takes 1 to 1.5 minutes longer, and not 2.5 |
+| The time of a wake-up | Measured on the M1 Pro now, 0.028 to 0.030 ms. The estimate with pavements stays at up to 0.038 ms (limit 0.04). The Reviewer measured it too, and gets 0.032 to 0.037 |
 | A bus that jumps back on the map | A known limit in the report of Phase 5. Step 4 solves it (§5.1, rule 4) |
+| **What the view gets** (ChatGPT) | Corrected: only movements were described. Now everybody and everything has a state, from the first moment to the last, with one way to begin and to recover (§4.2) |
+| **Cars that find no room** (ChatGPT) | Counted for the first time. In the garden suburb, there are more than expected: up to about 220 at the worst moment (§5.1.1, §10 point 5) |
+| **Accepted criteria** (Reviewer and ChatGPT) | Two of Phase 4 cannot hold with lights, which the plan did not say. All changes are in §9.1 and in point 4 of §10 |
