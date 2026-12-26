@@ -1,8 +1,8 @@
 # Cityscape 3.0: Mobility System
 
 **Status:** Proposed · **Package:** `packages/mobility` · **Depends on:** kernel, data, world,
-environment. **Used by:** citizens, economy (freight), emergency (unit dispatch), cityevents
-(through impositions only).
+environment. **Used by:** citizens, economy (freight).
+**Reads:** the active effects of city events (ADR-043).
 
 Mobility is the critical subsystem. It owns **all movement in the city**: every network's
 runtime status, every journey, every vehicle (private, taxi, bus, train, freight, emergency),
@@ -260,7 +260,7 @@ fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE
 
 **Phase 6 adds the rules of the street (ADR-042):** fixed traffic lights at every crossing, two lanes in each direction on main streets, and
 zebra crossings. It is still one model by events for the whole city, so the micro model of §6.1 and the border of §6.3 are not built. The rules are
-in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 come when a phase needs them (ADR-041). No phase needs the full car parks of §6.4 yet.
+in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 are not in 3.0 (ADR-043). No phase needs the full car parks of §6.4 yet.
 
 ### 6.1 Micro model (attention region)
 
@@ -331,7 +331,7 @@ idle. Event demand (concert egress) concentrates taxis via a simple rebalancing 
 **Phase 5 builds something simpler (ADR-041):** a line is a way there and back with stops, for a bus or a train. The train goes straight
 from station to station above the city, without signals, platforms and depots. Every trip starts on time, buses are late because of the
 traffic of Phase 4, and people know only the timetable. A plain function finds the best way with at most one change, and whoever gets off decides again. The rules
-are in `../implementation/phase-5/PHASE_5_PLAN.md` §5. Disruptions (§7.2) come with Phase 7, and fares (§7.4) with Phase 8. No phase needs the rest of §7.5 yet.
+are in `../implementation/phase-5/PHASE_5_PLAN.md` §5. The broken bus comes with Phase 7 in a simpler form than in §7.2 (ADR-043), and fares (§7.4) with Phase 8. No phase needs the rest of §7.5 yet.
 
 ### 7.1 Supply model
 
@@ -468,6 +468,9 @@ with position interpolated on demand.
 
 ## 10. Disruption handling (how events reach journeys)
 
+**3.0 builds something simpler (ADR-043, `EVENT_SYSTEM.md` §4):** a bus can be out of service, a street can be slower, and a service vehicle drives to an event and
+back. There are no closed streets and stops, no detours, no extra trips and no taxis. The rest of this section, the emergency vehicles of §9 and MO-5 can come after 3.0.
+
 Mobility registers handlers for imposition kinds:
 
 | Imposition | Mobility reaction |
@@ -492,8 +495,7 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | citizens | `options()`, `start()`, `JourneyArrived`, `JourneyDisrupted`, ETAs | journey choices, cancellations |
 | facilities | arrivals at entrances | `leave` and `requestEntry`: mobility calls them when a journey starts and when the traveller goes in; station capability state (concourse capacity) |
 | economy | `FreightDelivered`, fare events, fuel use per car-km | `FreightOrder` |
-| emergency | `dispatch()` results, unit positions, ETAs | dispatch requests |
-| cityevents | link/edge/vehicle facts for hazard models (vehicle-km, speeds, densities); `VehicleBrokeDown`/`CollisionOccurred` *detections* in micro | impositions |
+| cityevents | when the service vehicle arrives | the active effects (ADR-043) |
 | environment | — | weather, visibility, wetness |
 | presentation (via host) | frame data: micro vehicles/pedestrians/trains; meso link densities, stop crowding | attention region |
 
@@ -507,7 +509,7 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | MO-2 | A journey Home → walk → bus → train → walk → Work is planned by RAPTOR + access/egress and executed with correct boarding/alighting and timestamps (scenario test). |
 | MO-3 | Conservation: vehicles and travellers counted per container (lane, queue, stop, vehicle, parking) equal totals at every invariant check, including across micro↔meso boundaries (fuzz test, 10⁵ transitions). |
 | MO-4 | Meso vs micro calibration: link travel times agree within ±10% at flows below 80% capacity; queue discharge rate within ±10% of capacity. |
-| MO-5 | A link closure on a bus route causes a detour at the same instant, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. |
+| MO-5 | A link closure on a bus route causes a detour at the same instant, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. *Not in 3.0 (ADR-043).* |
 | MO-6 | Transit KPIs reported per day: on-time performance, average load, denied boardings, average wait. Default city: ≥ 85% of departures within 3 min of schedule on an undisrupted weekday. |
 | MO-7 | Transit query p95 ≤ 5 ms; drive ALT query p95 ≤ 2 ms; walk query p95 ≤ 1 ms (M1 Pro, large preset). |
 | MO-8 | Results identical with 0, 1 and 4 route workers (hash test). *Not needed yet (ADR-041).* |

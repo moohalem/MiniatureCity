@@ -1,330 +1,148 @@
-# Cityscape 3.0: Event System and Emergency Simulation
+# Cityscape 3.0: Event System
 
-**Status:** Proposed · **Packages:** `packages/cityevents`, `packages/emergency` · **Depends on:**
-kernel, data, world, environment; `emergency` also uses mobility and facilities ports.
+**Status:** Accepted by the owner on 2026-12-26 (ADR-043), not built yet · **Package:** `packages/cityevents` · **Built in:** the second half of
+Phase 7 (`DEVELOPMENT_ROADMAP.md`)
 
-Two different things are called "events" in a simulation. This document keeps them apart:
+Sections 1 to 7 say what 3.0 builds. Section 8 lists what can come later; nothing in it belongs to 3.0. The detailed plan of Phase 7 comes after
+Phase 6 is built, and it decides the details that are left open here.
+
+Three different things are called "events" in a simulation:
 
 | Term | What it is | Owner |
 | --- | --- | --- |
-| **City event** | Something that happens in the city with a lifecycle and consequences: a concert, a fire, an accident, a breakdown, a storm. An entity with state. | `cityevents` |
-| **Message** | A notification between domains (`JourneyDisrupted`, `FacilityClosed`). Fire-and-forget. | sending domain (`SIMULATION_DESIGN.md` §3, `ARCHITECTURE.md` §7.1) |
-| **DES event** | A scheduled callback in the kernel scheduler. | kernel |
-
-City events cause consequences in other domains only through **impositions**: declarative
-effects that the affected domain implements. That is the core mechanism that prevents the event
-system from becoming a web of direct calls into every subsystem.
+| **City event** | Something that happens in the city, with a beginning, an end and consequences: a concert, a fire alarm, a bus breakdown | `cityevents` |
+| **Message** | A notification from one domain to others (`SIMULATION_DESIGN.md` §3, `ARCHITECTURE.md` §7.1) | The domain that sends it |
+| **DES event** | A scheduled callback in the scheduler | kernel |
 
 ---
 
-## 1. Requirements
+## 1. Requirements for 3.0
 
 | ID | Requirement |
 | --- | --- |
-| E-1 | Support gatherings (concerts, festivals, markets, sports), incidents (traffic accidents, building fires, medical emergencies, crime, vehicle breakdowns), transit disruptions, weather disruptions and infrastructure failures. |
-| E-2 | Each city event has an explicit lifecycle, an owner, propagation rules and a resolution. |
-| E-3 | Consequences reach multiple systems (traffic, transit, journeys, facilities, citizens, emergency services, economy). |
-| E-4 | New event types are added as data templates plus, where needed, one new imposition kind or behaviour module. |
-| E-5 | Incidents arise from hazard models driven by simulation state (not random scripts); the player can also trigger them. |
-| E-6 | Emergency services dispatch, travel through real traffic, act on scene and resolve incidents. |
+| E-1 | Three events: bus breakdown, park concert and fire alarm. A fourth, the small car bump, is optional and the first to be removed if Phase 7 exceeds its budget. |
+| E-2 | Each event has a place, a severity where it matters, stages, a beginning and an end. It always ends, and leaves nothing behind. |
+| E-3 | Events reuse the systems that exist: opening hours, plans for the day, lines, traffic and routes. |
+| E-4 | A new event type that needs only the effects of §4 is an entry in a data file. |
+| E-5 | Random events can be switched on or off for each run. The same seed gives the same events. Any event can also be started by command. |
+| E-6 | Safe for a child of 8: nobody is hurt, and nothing is destroyed. |
 
 ---
 
-## 2. City event model
+## 2. The framework
 
-```ts
-interface CityEvent {
-  id: CityEventId;
-  template: EventTemplateId;          // data pack, e.g. "incident.traffic.collision"
-  category: 'gathering'|'incident'|'disruption'|'weather'|'infrastructure';
-  phase: Phase;                       // see §3
-  phaseSince: SimTime;
-  location: EventLocation;            // facility | site | link+offset | area polygon | vehicle | network element
-  severity: u8;                       // 0–255, template-defined meaning
-  params: ArenaRef<number>;           // template-specific (attendance target, fire intensity…)
-  causes: ArenaRef<CityEventId>;      // parent events (a collision causing a fire)
-  impositions: ArenaRef<ImpositionId>;
-  responders: ArenaRef<UnitId>;       // emergency units assigned
-  awareness: { radius: number; broadcast: boolean };
-  createdBy: 'hazard'|'schedule'|'player'|'cascade';
-}
-```
+**One table.** Each row is one event: its type, its place, its stage, when it began and when it ends at the latest, and its severity if the type has one. It is saved like every
+other table. Rows of finished events stay for some time, and they are the event log (§6).
 
-### 2.1 Event templates (data)
+**One list of event types,** in a data pack. An entry says how likely the event is on a day, at what hours it can happen, how long it takes, and which of
+the effects of §4 it has. These are plain values. There are no formulas or conditions in the data.
 
-```jsonc
-{
-  "id": "incident.traffic.collision",
-  "category": "incident",
-  "phases": ["triggered","reported","responding","onScene","clearing","resolved"],
-  "severity": { "dist": "weighted", "values": [[60,0.6],[140,0.3],[220,0.1]] },
-  "impositions": {
-    "triggered":  [{ "kind": "LinkClosure", "target": "event.link", "lanes": "severity>100 ? all : 1" },
-                   { "kind": "VehicleDisabled", "target": "event.vehicles" }],
-    "clearing":   [{ "kind": "LinkClosure", "target": "event.link", "lanes": 1 }],
-    "resolved":   []
-  },
-  "casualties": { "probBySeverity": [[100,0.1],[200,0.6]] , "spawns": "incident.medical.trauma" },
-  "response": [{ "service": "police", "units": 1 }, { "service": "ambulance", "units": "casualties" },
-               { "service": "tow", "units": "event.vehicles.count" }],
-  "durations": { "clearing": { "min": "10m", "max": "40m" } },
-  "awareness": { "radius": 80, "broadcast": "severity>140" }
-}
-```
+**Stages.** An event is planned, active or over. An event that needs a service vehicle waits for it while it is active. If the vehicle does not come in time, a
+time limit ends the event anyway.
 
-Behaviour that cannot be expressed as data (fire spread, crowd arrival profile) lives in a small
-**event behaviour module** registered by template id (`FireBehaviour`, `GatheringBehaviour`).
+**Where events come from:**
+
+- **Dice:** once a day for each type, with keyed random numbers from the seed, the day and the type. So a new type does not change when the
+  others happen. A concert is known before people plan their day at 03:00.
+- **A command** starts an event of a type at a place. Commands are recorded, so a replay gives the same run.
+
+**The switch.** Each run says in its configuration whether random events happen. Without them, commands still work, and everybody lives exactly as before Phase 7
+added events. The tests and benchmarks of earlier phases run without random events, so they keep their meaning.
 
 ---
 
-## 3. Lifecycle
+## 3. Ownership
 
-Generic phases (templates choose a subset and may add custom ones between `active` and
-`resolving`):
+- `cityevents` owns the events. It knows the world, and imports no other domain (`ARCHITECTURE.md` §5.1).
+- `facilities`, `citizens` and `mobility` read which effects are active now, through a read port, and hear by message when that changes. Each of them decides what
+  the effect means for its own state.
+- `mobility` owns the service vehicle, like every other vehicle.
+- There is no separate `emergency` domain. The nearest station sends its vehicle, and that needs no dispatcher.
 
-```mermaid
-stateDiagram-v2
-  [*] --> Proposed: schedule / hazard / player / cascade
-  Proposed --> Scheduled: validated (venue booked, preconditions)
-  Proposed --> Rejected: invalid (venue unavailable)
-  Scheduled --> Preparing: start - setup lead time
-  Scheduled --> Cancelled: weather / precondition lost
-  Preparing --> Active
-  Active --> Active: template phases (e.g. reported → responding → onScene)
-  Active --> Resolving: resolution condition met
-  Resolving --> Resolved: all impositions lifted, responders released
-  Resolved --> Archived: summary written to event log
-  Active --> Escalated: spawns child event (cascade)
-  Escalated --> Active
-```
+---
 
-Incident-specific phases (used by templates in the `incident` category):
+## 4. The four effects
 
-| Phase | Meaning | Typical exit |
+| Effect | Who reads it | What happens |
 | --- | --- | --- |
-| `triggered` | It happened (state changed in the world) | detection |
-| `reported` | Emergency services know (call placed by a witness, sensor, or self-report) | dispatch |
-| `responding` | Units en route | first unit arrives |
-| `onScene` | Units working | procedure complete |
-| `clearing` | Scene being cleared, residual effects | timer |
-| `resolved` | Over | — |
+| **A building is closed** | `facilities` | Everybody inside leaves and decides what to do next, as when a building closes today. Nobody goes in |
+| **A crowd is invited** | `citizens`, `facilities` | Going there is one of the outings that people can choose for the day. The place has room for more people |
+| **A bus is out of service** | `mobility` | Its trip ends at a stop. Everybody aboard gets off and looks for another way. The next trip is not affected |
+| **A street is slower** | `mobility` | Cars and buses pass one line at a crossing with larger gaps. Nobody looks for another way |
 
-- **Detection:** most incidents are reported by citizens who become aware (proximity channel,
-  `CITIZEN_SYSTEM.md` §11.3): the first aware citizen places a call after a short delay (1–3 min,
-  keyed RNG). Some are auto-detected (fire alarms in large facilities, transit operators for
-  breakdowns). An incident in an empty area at night may go unreported for longer, which is
-  emergent and intended.
-- **Phase transitions** are DES events (timers) or condition checks triggered by messages
-  (e.g. `UnitArrived`, `FireExtinguished`). There is no per-step polling of events.
+In the other documents, such an effect is called an *imposition*.
+
+**Effects are read, not applied and undone.** A building is closed if its hours say so, or if an active event says so. When the event is over, nothing has to be
+repaired, so nothing can be forgotten. If two events close the same building, it opens after the last of them.
+
+**The service vehicle** drives from its station to a place, stays there, and drives back. It uses the streets and drive times of the cars, and it may pass waiting cars and red lights.
+Its look is the only difference between a fire engine and a police car. Nobody of the city is its crew.
 
 ---
 
-## 4. Ownership
+## 5. The events of 3.0
 
-- `cityevents` owns every `CityEvent` and every `Imposition`. Only it creates, updates or lifts
-  them. It imports no other domain (`ARCHITECTURE.md` §5.1); everything reaches it through its
-  request API (`schedule`, `report`, `cancel`, `markPhase`).
-- Other domains own their reaction to impositions. They cannot modify the event.
-- Other domains *report* facts (requests): `cityevents.report(kind, location, details)` (e.g. a
-  micro collision detected by mobility, a medical collapse from citizens' health need), or
-  `cityevents.schedule(template, params)` (a venue capability in facilities scheduling a concert).
-- `emergency` owns units, stations, the dispatch queue and on-scene procedures. It updates
-  incidents only via `cityevents` requests (`markOnScene`, `markContained`, `requestResolve`).
-
----
-
-## 5. Impositions (propagation mechanism)
-
-```ts
-interface Imposition {
-  id: ImpositionId;
-  event: CityEventId;
-  kind: ImpositionKind;          // registered by the domain that handles it
-  target: ImpositionTarget;      // links, lanes, edges, stops, trips, facility, vehicle, area, citizens
-  params: ArenaRef<number>;
-  from: SimTime; until: SimTime | null;   // null = until lifted by the event
-}
-```
-
-| Kind | Handler | Effect |
+| Event | Course | Effects |
 | --- | --- | --- |
-| `LinkClosure`, `LaneClosure`, `SpeedFactor`, `TurnBan` | mobility | Network overlays, rerouting, detours (`MOBILITY_SYSTEM.md` §10) |
-| `PedEdgeClosure`, `AreaAvoid` | mobility | Pedestrian costs, cordons |
-| `VehicleDisabled` | mobility | Vehicle stops, trip cancelled, passengers stranded |
-| `StopClosure`, `TripCancellation`, `BlockSectionFailure` | mobility | Transit disruptions |
-| `FacilityClosure`, `FacilityCapacityFactor`, `FacilityDamage` | facilities | Closed/limited; occupants told to leave |
-| `Evacuation` | facilities → citizens | Occupants leave to assembly point (an `Emergency` interrupt) |
-| `HazardZone` | citizens (perception), mobility (costs) | Nearby citizens react; routes avoid |
-| `DemandAttractor` | citizens (via awareness) + facilities (venue capability) | Makes a gathering a candidate destination with ticketing/capacity |
-| `ServiceSuspension` | facilities/economy | E.g. power outage closes shops in an area, stops production |
-| `WeatherSeverity` | environment-derived; mobility (speed factors), citizens (outdoor utility) | Storm/heavy snow effects |
+| **Bus breakdown** | A bus has a problem at a stop. All get off and take the next bus or another way. The bus is gone after a while | A bus is out of service |
+| **Park concert** | On some days, a park has a concert in the evening. People choose it when they plan their day, alone, with family or with friends. A stage and the audience can be seen in the park. It is free | A crowd is invited |
+| **Fire alarm,** in a shop, a café or an office | Smoke and an alarm. Everybody inside walks out. A fire engine comes and stays for a while. When it is over, the building opens again by itself | A building is closed, and a service vehicle comes |
+| **Small car bump** (optional) | Two cars stop on a street, and the traffic there is slower. A police car comes, and all drive on | A street is slower, and a service vehicle comes |
 
-Rules:
+**Limits of these events:**
 
-1. **Registration:** each domain registers the kinds it handles at startup. An event template
-   referencing an unregistered kind fails data-pack validation (no silent no-ops).
-2. **Application:** in pipeline phase 5 (`SIMULATION_DESIGN.md` §3.3), new and ended impositions
-   are routed to handlers in deterministic order (imposition id).
-3. **Lifting:** when an event leaves the phase that applied an imposition (or `until` passes), the
-   imposition ends and the handler restores the overlay. Overlays are additive (several events may
-   close the same link); the handler keeps a count/max per element so lifting one does not reopen
-   a link another event still closes.
-4. **Downstream reactions** are messages from the handling domain (e.g. mobility's
-   `JourneyDisrupted`), never more impositions. Cascades into new *city events* go through
-   `cityevents.report`, which keeps causality explicit (`causes`).
-
-```mermaid
-flowchart LR
-  HZ["Hazard model\n(accident rate on link)"] -->|report| CE["cityevents:\nCityEvent collision"]
-  CE -->|"LinkClosure, VehicleDisabled"| MOB["mobility handlers"]
-  MOB -->|"JourneyDisrupted"| CIT["citizens"]
-  MOB -->|"TripDelayed"| CIT
-  CE -->|"IncidentReported"| EM["emergency: dispatch"]
-  EM -->|"dispatch(vehicle)"| MOB
-  CE -->|"casualty → report"| CE2["CityEvent medical"]
-  EM -->|"markOnScene/Resolve"| CE
-  CE -->|"lift impositions"| MOB
-```
+- **Fire alarm:** no fire that spreads, no injuries, no lasting damage, and no detailed work of the fire brigade. Homes and schools have none: homes never close, and small
+  children wait in the school for a parent.
+- **Car bump:** it is always an event with its own dice or command. It never follows from two vehicles that overlap in the picture. Keeping people and vehicles
+  apart is a separate piece of work, in the first half of Phase 7, and must prevent every contact that no event has asked for.
+- **How often:** about one to three events a day in the whole city. The plan sets the numbers.
 
 ---
 
-## 6. Event sources
+## 6. Event log
 
-### 6.1 Scheduled gatherings
-
-- **Programme:** venues (capability `Venue`, park/plaza sites with event zones) have programmes from
-  the data pack (e.g. concert hall: Thu–Sat 20:00; stadium: Sat 15:00 matches in season; market:
-  Wed & Sat 08:00–13:00 on a plaza; festival: holidays). The venue capability (owned by
-  facilities) reserves its own slot 7–14 days ahead (DES daily) and calls `cityevents.schedule()`;
-  cityevents owns the event from then on and announces it (`CityEventAnnounced`) with lead time.
-  cityevents never calls facilities: venue cancellations reach it through `cityevents.cancel()`.
-- **Demand:** citizens become aware (broadcast with reach by traits, social invitations), evaluate
-  attendance in agenda planning (utility: culture trait, price vs. budget, travel time, companions),
-  buy tickets (economy posting, capacity-limited by the venue). Attendance is an *outcome*.
-- **Execution phases:** `preparing` (staff/crew arrive, props set; stalls/stage layouts from data,
-  V2 layouts ported as data), `active` with sub-phases `gatesOpen → show → egress`, `resolving`
-  (teardown). `GatheringBehaviour` drives arrival/egress profiles only through the attendees'
-  own agendas (they choose when to leave home based on gate time), and optionally a
-  `DemandAttractor` for walk-ins.
-- **Weather:** outdoor gatherings check forecast at `preparing` (cancel above rain threshold, V2's
-  rule as data) and may end early.
-
-### 6.2 Hazard models (incidents)
-
-Rates are evaluated as **Poisson processes** in DES: each model computes the expected rate λ over
-the next interval (e.g. 10 game minutes) from state, draws the next occurrence time with keyed
-RNG, and re-evaluates when state changes materially. No per-entity per-step rolls.
-
-| Hazard | Rate driver (data-pack coefficients) | Location selection |
-| --- | --- | --- |
-| Traffic collision | vehicle-km per link class × wetness × visibility × night × congestion density | Link weighted by vehicle-km in interval; micro: an actual pair of vehicles on that link; meso: vehicles in queue |
-| Vehicle breakdown | vehicle-km × vehicle age class (buses tracked individually) | Random active vehicle weighted by km |
-| Building fire | facility type risk per day × occupancy × time-of-day (kitchens) × season | Facility weighted |
-| Medical emergency | per citizen-day × age band × activity (sport, heat) | Citizen weighted (wherever they are) |
-| Crime (theft, burglary, disturbance) | per area × time × crowding × lighting | Site/facility/area |
-| Infrastructure failure | per element-day: signal controller fault, power substation, rail signal, water main | Element weighted |
-| Weather disruption | environment state thresholds (storm, flood level near river) | Area/links |
-
-Hazard parameters are calibrated so the default city sees roughly: 3–6 collisions/day, 1–3
-breakdowns/day, 0.2–0.5 building fires/day, 5–15 medical calls/day, 3–8 crime reports/day (tunable).
-
-### 6.3 Player-triggered events
-`Command triggerEvent(template, params)` → `cityevents.schedule` with `createdBy:'player'`. The same
-lifecycle and impositions apply; the command is logged, so replays reproduce it.
+The table of §2 answers which events there are and were, with place, time and whether they are over. The page shows them as a simple list. Nothing in
+the simulation waits for this list. Notifications and filters are not part of Phase 7.
 
 ---
 
-## 7. Emergency services (`packages/emergency`)
-
-### 7.1 Model
-
-```ts
-interface Station { id: StationId; facility: FacilityId; service: 'police'|'fire'|'ambulance'|'tow'; bays: u8; }
-interface Unit {
-  id: UnitId; service: Service; station: StationId; vehicle: VehicleId;
-  crew: ArenaRef<CitizenId>;            // employed citizens on shift
-  state: 'available'|'dispatched'|'enRoute'|'onScene'|'transporting'|'returning'|'outOfService';
-  incident?: CityEventId;
-}
-```
-
-- Crews are citizens with jobs at stations (shift work); units are staffed only when crews are on
-  shift, so staffing levels matter.
-- Patrol units (police) drive patrol journeys between incidents (mobility journeys with purpose
-  `patrol`).
-
-### 7.2 Dispatch
-
-1. `IncidentReported` → dispatch queue (priority by severity).
-2. For each required unit type: candidates = available units (+ patrolling police); estimate ETA
-   by drive routing with emergency speed factor; choose min ETA; tie-break by unit id.
-3. If none available: queue; escalate to mutual-aid policy (none in 3.0) and log a KPI breach.
-4. `fleets.dispatch(unit.vehicle, destination=incident location, priority=emergency)`.
-5. Coverage: after dispatch, if a station's area has no available unit of a type, a policy may move
-   a unit to a standby point (later; designed as a pluggable policy).
-
-### 7.3 On-scene procedures (template-defined FSMs)
-
-| Incident | Procedure |
-| --- | --- |
-| Collision | Police secures scene (lane closure kept), ambulance treats casualties (on-scene time by severity), transports patients to hospital (Healthcare capability admission), tow removes disabled vehicles → `clearing` → resolved. |
-| Building fire | Fire units suppress: fire intensity decreases by suppression rate per unit; when contained, overhaul timer; facility damage state persists (closure for days by damage). |
-| Medical | Ambulance treats; transport to hospital (bed admission; hospital full → next hospital). Patient citizen becomes `Incapacitated(hospital)` for a stay drawn by severity. |
-| Crime | Police respond; on-scene report time; optional arrest (citizen removed from agendas for a period: future). |
-| Breakdown | Tow (or bus operator recovery vehicle); passengers already handled by mobility. |
-| Infrastructure | City maintenance crew (service `maintenance`, same unit model) repairs. |
-
-### 7.4 Fire behaviour (example of a behaviour module)
-
-State per burning facility: `intensity` 0–1, `damage` 0–1. DES every 30 s game time:
-`dI = growth(type, fuel) − Σ suppression(units)`, `damage += k·I·dt`. Spread: if `I > 0.6` for
-> 5 min, neighbouring facilities within 6 m (adjacent walls) get an ignition hazard rate
-(wind-weighted from environment). `HazardZone` radius grows with intensity (smoke), causing
-perception and avoidance. `Evacuation` imposition at ignition detection (alarm) or report.
-
----
-
-## 8. Consequence matrix
-
-| City event | Mobility | Transit | Journeys | Facilities | Citizens | Emergency | Economy |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Collision | lane/link closure, disabled vehicles | detours, delays | reroutes, lateness | — | onlookers, casualties | police, ambulance, tow | vehicle repair costs (abstract), lost work time |
-| Building fire | street closure near site | stop closure if adjacent | reroutes | closure, damage, evacuation | evacuation, workers/residents displaced | fire, ambulance, police | business lost revenue, temporary housing costs |
-| Medical | — | — | patient's journey cancelled | hospital bed | patient incapacitated, companion reacts | ambulance | — |
-| Crime | — | — | — | (store) brief closure | victims' mood/avoid area | police | loss posting |
-| Breakdown (bus) | blocked lane | trip cancelled, replacement | stranded riders replan | — | lateness | tow/recovery | operator cost |
-| Rail signal failure | — | block closed, train holds | mass replanning (bus alternatives) | station crowding | lateness | maintenance | — |
-| Concert | demand surge, parking | crowding, extra demand | many journeys | venue capacity, F&B | attendance, social ties strengthened | police presence (template) | ticket revenue, F&B spend |
-| Storm | speed factors | delays | more transit/car use | outdoor sites closed | outdoor activities dropped | more collisions (rate) | retail footfall down |
-| Power outage (area) | signals dark → all-way stop rules | — | — | shops/offices closed | agendas rebuilt | maintenance | lost revenue |
-
----
-
-## 9. Interfaces
-
-```ts
-// cityevents ports
-schedule(template: EventTemplateId, params: EventParams, at: SimTime): Result<CityEventId, Refusal>;
-cancel(id: CityEventId, reason: CancelReason, now: SimTime): void;
-report(kind: IncidentKind, loc: EventLocation, details: ReportDetails, now: SimTime): CityEventId;
-get(id: CityEventId): Readonly<CityEventView>;
-activeNear(area: Area, categories?: Category[]): CityEventId[];
-// requests used by emergency
-markPhase(id, phase: Phase, now): void;   // validated against template transitions
-// messages emitted
-CityEventAnnounced, CityEventPhaseChanged, IncidentReported, HazardNearby, CityEventResolved
-```
-
----
-
-## 10. Acceptance criteria
+## 7. Acceptance criteria
 
 | ID | Criterion |
 | --- | --- |
-| EV-1 | Each listed event type exists as a template and has a passing scenario test exercising its full lifecycle. |
-| EV-2 | Every imposition applied is lifted by resolution (invariant: no impositions referencing resolved events). |
-| EV-3 | Overlapping impositions on one element combine correctly (two closures, lift one → still closed). |
-| EV-4 | Road-accident scenario: affected drive legs rerouted ≤ 1 game min after `triggered`; buses detoured; ambulance arrives with ETA consistent with routing (±10%); link reopened after `clearing` (see `ARCHITECTURE_VALIDATION.md` §4). |
-| EV-5 | Default city, 30 canonical days: hazard counts within configured bands; median emergency response time ≤ 8 min; no incident unresolved > 6 h. |
-| EV-6 | Adding a new template that uses existing imposition kinds requires data only (test fixture). |
-| EV-7 | Event processing cost ≤ 0.2 ms of CPU per game second on average with 20 active events (M1 Pro). |
+| EV-1 | Each event type of 3.0 passes a scenario test from its beginning to its end (`ARCHITECTURE_VALIDATION.md`, scenarios 3 to 6). |
+| EV-2 | When an event is over, no effect of it is left: buildings follow their hours, streets and lines work as before, and the service vehicle is back at its station. |
+| EV-3 | Two events at one place work together: a building that two of them close opens after the last one. |
+| EV-4 | The same seed gives the same events in Node and Chromium, and after saving and loading in the middle of an event. A further event type does not change when the others happen. |
+| EV-5 | 30 days with events in each city: their number fits the chances in the data, and every event ends within its time limit. |
+| EV-6 | A new event type with the effects of §4 needs only data (test fixture). |
+| EV-7 | Event processing takes at most 0.2 ms of CPU per game second on average with 20 active events (M1 Pro). The limits of earlier phases for the speed of the simulation also hold with events, and at the end of a concert. |
+| EV-8 | With random events off, and without a command, none happens, and people and vehicles do exactly the same as in a build without events. |
+
+---
+
+## 8. Possible after 3.0
+
+None of this is promised. It is here so that 3.0 does not make it impossible, and nothing in 3.0 is built for it in advance.
+
+**More events with the effects that exist.** These should mostly be data: street markets, festivals and seasonal celebrations, sports, community celebrations.
+
+**Events that need something new:**
+
+| Event | What it needs first |
+| --- | --- |
+| Medical emergencies | Hospitals, and rules for the job, the family and the small children of somebody who is away for days |
+| Burglary and theft | A form that is right for a child of 8 |
+| Closed streets, construction, flooding | Another way for buses, whose routes are fixed, and for people on foot, whose whole walk is fixed when they leave |
+| Closed stops and train disruptions, strikes | People who know that a line does not run |
+| Extra buses and taxis | An event so large that the lines are not enough |
+| Power outages, storms | Effects on a whole area |
+| Protests, traffic violations | New behaviour, and the owner's decision about the subject |
+| Concerts with tickets in an arena | An arena, booking, and prices |
+
+**More depth:** accident chances that depend on rain and traffic, events that cause other events, fire that spreads, buildings that stay damaged, crews
+with shifts and patrols, onlookers and witnesses who call for help. An earlier version of this document describes these in detail, as a source of ideas:
+[EVENT_SYSTEM.md before ADR-043](https://github.com/moohalem/MiniatureCity/blob/b5000a5/docs/architecture/EVENT_SYSTEM.md).
+
+**Saves.** Today, a save is refused as soon as a data pack has changed, so every new event type would end all older saves. Before event types are added to a
+released 3.0, that rule needs an answer. Until then, each type gets a fixed number that never changes.

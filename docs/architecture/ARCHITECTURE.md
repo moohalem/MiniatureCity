@@ -16,7 +16,7 @@ Domain documents refine it; they may not contradict it. Decisions are recorded i
 | `CITIZEN_SYSTEM.md` | Citizen data, needs, agendas, decisions, reactions, social ties. |
 | `MOBILITY_SYSTEM.md` | Networks, routing, journeys, traffic, transit, rail, passengers. |
 | `WORLD_GENERATION.md` | Terrain to validated city: the generation pipeline and world model. |
-| `EVENT_SYSTEM.md` | City events, incidents, impositions, emergency response. |
+| `EVENT_SYSTEM.md` | City events: the small framework of 3.0, and what can come later. |
 | Economy contract (this document §6.7; household side in `CITIZEN_SYSTEM.md` §10; `ECONOMY_SYSTEM.md` refines it in Phase 7) | Entities, ownership, ports, messages and phasing for jobs, wages, budgets, purchases, inventory and freight. |
 | `RENDERING_ARCHITECTURE.md` | Presentation pipeline, synchronization, assets, visuals. |
 | `PERFORMANCE_STRATEGY.md` | Fidelity tiers, indexing, budgets, M1 Pro feasibility, benchmarks. |
@@ -110,7 +110,7 @@ flowchart LR
   end
   subgraph Worker["Simulation worker (one thread)"]
     HOST["sim-host\n(orchestrator, pipeline,\nfidelity governor, save/load)"]
-    DOM["domain packages\n(world, environment, facilities,\ncitizens, mobility, economy,\ncityevents, emergency)"]
+    DOM["domain packages\n(world, environment, facilities,\ncitizens, mobility, economy,\ncityevents)"]
     K["kernel\n(time, DES, RNG, stores,\nmessages, serialization)"]
     HOST --> DOM --> K
   end
@@ -151,10 +151,9 @@ packages/
   citizens/       population synthesis, citizens, households, social graph, needs, agenda,
                   decision making, behaviour execution
   mobility/       networks, route-service, journey planner, journey manager, leg executors:
-                  walk, road (micro + meso), transit ops, rail ops, parking, taxis
+                  walk, road (micro + meso), transit ops, rail ops, parking
   economy/        accounts, ledger, jobs, wages, prices, businesses, inventory, freight orders
-  cityevents/     city-event lifecycle, templates, impositions, hazard models (accidents, fires…)
-  emergency/      stations, units, dispatch, on-scene procedures, patient transport
+  cityevents/     city events: one table, a list of event types as data, four effects (ADR-043)
   sim-host/       composition root: builds domains, owns the pipeline, fidelity governor,
                   save/load, snapshot publisher, inspection API, worker + node adapters
   protocol/       commands, frame layouts (typed-array schemas), queries, event-log records
@@ -170,7 +169,8 @@ tools/            bench harnesses, determinism diff, verify-dist, profiling help
 
 **After Phase 1** these packages exist: `kernel`, `data`, `contracts`, `world`, `worldgen`, `facilities`, `citizens`,
 `mobility`, `economy`, `sim-host`, `protocol` and `testkit`, and both apps. The map of the district is part of `apps/web`.
-Phase 6 adds `presentation`. `environment`, `cityevents`, `emergency` and `ui` come with later phases.
+Phase 6 adds `presentation`. `cityevents` comes with Phase 7, and `environment` and `ui` with later phases.
+There is no `emergency` package in 3.0 (ADR-043).
 
 ### 5.1 Layering
 
@@ -183,13 +183,10 @@ flowchart TB
     HOST["sim-host"]; PRES["presentation"]; UI["ui"]
   end
   subgraph L2["Simulation domains"]
-    EM["emergency"] --> CE["cityevents"]
-    EM --> MOB
-    EM --> FAC
     CIT["citizens"] --> MOB["mobility"]
     CIT --> FAC["facilities"]
     CIT --> ECO["economy"]
-    CIT --> CE
+    CIT --> CE["cityevents"]
     MOB --> FAC
     MOB --> ECO
     MOB --> CE
@@ -224,8 +221,8 @@ flowchart TB
 2. Domains depend on other domains only through the target's `ports.ts` interfaces (queries and
    request APIs), never on its internals. The arrows above are "may call the public API of".
    Domains *not* connected by an arrow communicate only via messages and impositions (§7).
-   Notably `cityevents` imports no other domain: it emits impositions that other domains handle,
-   and receives reports and bookings through its own request API. `economy` imports no other
+   Notably `cityevents` imports no other domain: the other domains read from it which effects
+   (impositions) are active (ADR-043). `economy` imports no other
    domain: freight is handed to mobility by message (`FreightOrderCreated`), and the subscribing
    domain owns the resulting journey. Message and imposition types live in `contracts`, so a
    subscriber never imports the emitter.
@@ -282,10 +279,9 @@ const facilities = ctx.portsOf<FacilitiesPorts>('facilities');
 | Weather, daylight, wetness, calendar | `environment` | all | none; commands from host |
 | Facility runtime (occupancy, open/closed, queues, damage, staffing) | `facilities` | all | none; requests (`requestEntry`, `leave`), impositions |
 | Citizens, households, social graph, needs, agendas, activity state | `citizens` | all (read-only views) | none |
-| Citizen *location* while travelling, journeys, legs, all vehicles (private, taxi, bus, train, freight, emergency), passengers, parking | `mobility` | all | none; requests (`planJourney`, `startJourney`, `cancelJourney`, `dispatchVehicle`) |
+| Citizen *location* while travelling, journeys, legs, all vehicles (private, bus, train, freight, service vehicle), passengers, parking | `mobility` | all | none; requests (`planJourney`, `startJourney`, `cancelJourney`, `dispatchVehicle`) |
 | Accounts, balances, ledger, prices, jobs, businesses, inventory | `economy` | all | none; requests (`purchase`, `payFare`, `book`, `hire`) |
-| City events, incidents, impositions | `cityevents` | all | none; requests (`report`, `schedule`, `resolve`) |
-| Emergency stations, units, dispatch queue | `emergency` | all | none |
+| City events and their effects (impositions) | `cityevents` | all | none; the command that starts an event |
 | Simulation clock, scheduler, RNG keys, command log, fidelity assignment | `sim-host`/`kernel` | all | none |
 
 Where a citizen *is* is split by design: when performing an activity the citizen is located at a
@@ -309,8 +305,8 @@ spatial indexes over it. `worldgen` is a pipeline of stages from seed to validat
 ### 6.4 `environment`
 Calendar (weekday/weekend/holiday), weather state machine and automatic weather (V2 model
 ported), daylight, visibility, wetness, temperature. Publishes `WeatherChanged`/`DayStarted`
-messages and offers `conditionsAt(time)` queries. Weather disruptions are raised as city events
-by `cityevents` hazard models reading environment state.
+messages and offers `conditionsAt(time)` queries. Weather that causes city events can
+come after 3.0 (ADR-043).
 
 ### 6.5 `facilities`
 The runtime of every building and site: capabilities (Residence, Workplace, Education, Retail,
@@ -442,7 +438,7 @@ recordAttendance(position: JobPositionId, day: number, arrived: SimTime | null):
 | citizens | Agendas read shifts; utilities read `discretionaryBudget` and prices; activities complete with `purchase`; tickets via `book`; job search uses `vacancies` + `hire`; attendance recorded at work arrival. |
 | facilities | No compile-time dependency either way. Citizens' utilities read `stockLevel` before choosing a shop; `purchase` refuses when out of stock. Facilities apply `BusinessHoursChanged` (message). Closures and damage (facilities messages) make economy emit `ShiftCancelled`; lost revenue is simply the absence of purchases. |
 | mobility | Freight orders (message) → freight journeys → `FreightDelivered` (message); mobility calls `payFare`, posts fuel/car costs per car-km daily, and reads job positions for transit crew rosters (`MOBILITY_SYSTEM.md` §7.5). |
-| cityevents | Ticket revenue for gatherings; incident costs (repairs) posted to business or city accounts. |
+| cityevents | None in 3.0: the concert is free, and nothing is damaged (ADR-043). |
 
 #### 6.7.5 Phasing
 
@@ -450,9 +446,8 @@ recordAttendance(position: JobPositionId, day: number, arrived: SimTime | null):
 | --- | --- |
 | 2 | **Economy core:** accounts, postings, leases, `JobPosition`s and shifts from synthesis, fixed price lists, `purchase`/`book` always succeed if affordable (stock assumed infinite), weekly payroll, budgets. Enough for citizens' decisions to be money-aware. |
 | 4 | Fares and transit operator account. |
-| 6 | Ticketing for gatherings, incident costs. |
 | 7 | Full economy: stock and reorder, production, freight orders and deliveries, business KPIs, labour market (vacancies and hiring), hours policies, ledger compaction, distress. |
-| 9+ | Business openings/closures, dynamic prices, migration from distress or job availability. |
+| 9+ | Ticketing for gatherings, incident costs, business openings/closures, dynamic prices, migration from distress or job availability. |
 
 **Invariant:** the sum of all account balances (including external and city accounts) is constant
 except through explicitly modelled external flows, which are themselves postings against the
@@ -460,13 +455,12 @@ external account; checked daily (A7-1).
 
 ### 6.8 `mobility`
 Network state, route service, journey planner, journey manager, leg executors (walk micro/meso,
-road micro/meso, transit operations, rail operations), parking, taxis, the transit and rail
+road micro/meso, transit operations, rail operations), parking, the transit and rail
 operators, and passenger management. Specified in `MOBILITY_SYSTEM.md`.
 
-### 6.9 `cityevents` and `emergency`
-City events and incidents with lifecycles, hazard models that generate incidents, impositions
-that carry consequences into other domains, and the emergency services that respond. Specified in
-`EVENT_SYSTEM.md`.
+### 6.9 `cityevents`
+City events with a place, stages, a beginning and an end, and the four effects (impositions) that other
+domains read. Specified in `EVENT_SYSTEM.md`. The service vehicle belongs to `mobility`.
 
 ### 6.10 `sim-host`
 The only orchestrator. Builds domains in dependency order, wires ports, owns the tick pipeline
@@ -489,7 +483,7 @@ Four mechanisms, each with a fixed purpose. Using the wrong one is a review fail
 | **Query** | A reads B via B's port | synchronous, read-only | Facts needed to decide now | `facilities.findOpen(Activity.Eat, near, t, k)` |
 | **Request** | A asks B to change B's state | synchronous call; B validates and applies or enqueues; returns a result or ticket | Changes owned by someone else | `mobility.startJourney(plan)` → `JourneyId` |
 | **Message** | B notifies subscribers | queued; delivered at the end of the current pipeline phase in deterministic order | Facts others may react to | `JourneyDisrupted{journeyId, cause}` |
-| **Imposition** | `cityevents` → any domain that registered the kind | applied by the handling domain in its own phase | Consequences of a city event | `LinkClosure{links, until}` |
+| **Imposition** | `cityevents` → `facilities`, `citizens`, `mobility` | read from the active events; a message says when they change | One of the four effects of a city event (ADR-043) | a building is closed |
 
 ### 7.1 Messages
 
@@ -634,7 +628,7 @@ Each choice has an ADR with alternatives. Summary:
 | R3 | Honest time makes 1× feel slow and 60× feel frantic. | Medium | Medium | Speed presets, automatic fidelity, cinematic follow; product decision U1 in §13. |
 | R4 | Determinism broken by iteration order, floating point or worker timing. | Medium | High | Lint bans, kernel collections, dmath, order-applied route results, CI hash comparison every PR. |
 | R5 | General road-graph junction geometry is hard (V2 had only grids). | High | Medium | Constrain generator to 3–4-leg junctions with 60°–120° angles in 3.0; junction builder with validation; fallback simplification. |
-| R6 | Event consequences become spaghetti. | Medium | High | Impositions as the only effect channel; registry of kinds; scenario tests for each event type. |
+| R6 | Event consequences become spaghetti. | Medium | High | Impositions as the only effect channel; four kinds in 3.0 (ADR-043); scenario tests for each event type. |
 | R7 | Worker ↔ main bandwidth or latency causes stutter. | Low | Medium | Interest management (attention region), transferable buffers, interpolation delay of one frame. |
 | R8 | Memory growth over months (logs, journeys, ledgers). | Medium | Medium | Ring buffers, daily compaction of ledgers into summaries, arenas with free lists, soak tests. |
 | R9 | Scope: too many domains before anything is visible. | High | Medium | Roadmap delivers a visible, headless-tested vertical slice per phase. |
@@ -664,6 +658,6 @@ Each choice has an ADR with alternatives. Summary:
 | U2 | Single-file offline HTML as a required deliverable? | Optional secondary build; primary is a static site. |
 | U3 | WebGPU migration timing. | Evaluate in Phase 5; WebGL2 until then. |
 | U4 | Rail: grade-separated only, or level crossings too? | Grade-separated in 3.0; level crossings designed, implemented later. |
-| U5 | Taxis as a separate fleet or citizens' jobs? | Fleet vehicles operated by employed citizens (drivers on shift). |
+| U5 | Taxis as a separate fleet or citizens' jobs? | Open until after 3.0, which has no taxis (ADR-043). |
 | U6 | Depth of business simulation in 3.0 (fixed prices vs. dynamic). | Fixed catalogue prices with small demand-based adjustments. |
 | U7 | Maximum supported city size. | 50,000 citizens, 4 × 4 km. |

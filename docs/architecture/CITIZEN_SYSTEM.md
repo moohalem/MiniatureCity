@@ -358,6 +358,9 @@ allowed to a limit; sustained debt raises a `HouseholdInDistress` message (futur
 
 ## 11. Reactions and replanning
 
+**For city events, 3.0 builds something simpler (ADR-043, `EVENT_SYSTEM.md`):** people leave a closed building and decide again, look for another way when their bus breaks down, and
+can choose a concert as their outing. There are no hazard zones, onlookers or injuries, and no list of what each person knows (§11.3).
+
 ### 11.1 Message handlers
 
 | Message (from) | Reaction |

@@ -10,7 +10,7 @@ Read in this order:
 | 4 | [CITIZEN_SYSTEM.md](CITIZEN_SYSTEM.md) | Citizen and household data, needs, agendas, decision architecture, reactions, social ties, household economy, fidelity |
 | 5 | [MOBILITY_SYSTEM.md](MOBILITY_SYSTEM.md) | Networks, routing, journeys and legs, road traffic (micro/meso), transit, rail, passengers, disruptions |
 | 6 | [WORLD_GENERATION.md](WORLD_GENERATION.md) | World model, generation pipeline W1–W13, validation, extensibility |
-| 7 | [EVENT_SYSTEM.md](EVENT_SYSTEM.md) | City events, lifecycle, impositions, hazard models, emergency services |
+| 7 | [EVENT_SYSTEM.md](EVENT_SYSTEM.md) | City events: the small framework of 3.0, and what can come later |
 | 8 | [RENDERING_ARCHITECTURE.md](RENDERING_ARCHITECTURE.md) | Frames, interpolation, static scene, synthesis, animation, lighting, assets, budgets |
 | 9 | [PERFORMANCE_STRATEGY.md](PERFORMANCE_STRATEGY.md) | Fidelity tiers, governor, data structures, CPU/memory budgets, benchmarks, M1 Pro feasibility and targets |
 | 10 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases 0–9, dependencies, milestones, acceptance criteria, testing strategy |

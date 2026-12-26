@@ -313,7 +313,7 @@ world always comes with a consistent initial population.
 | Check | Rule | Repair |
 | --- | --- | --- |
 | Road connectivity | Road graph strongly connected (every link reachable from every link) | Add connector or make one-way two-way |
-| Emergency access | Every facility vehicle entrance within 6 min free-flow of a fire station | Place additional station (programme rerun locally) |
+| Emergency access | Every facility vehicle entrance within 6 min free-flow of a fire station | Place additional station (programme rerun locally). *Not in 3.0 (ADR-043)* |
 | Pedestrian connectivity | Single connected component; every entrance reachable | Add path/crossing |
 | Entrances | Every facility has ≥ 1 pedestrian entrance linked to the network; vehicle entrance if parking/freight needed | Move entrance along frontage |
 | Transit coverage | ≥ 90% of residential units within 600 m walk of a stop; every station reachable by ≥ 1 bus route or ≤ 800 m walk from residential areas | Add stop / extend route |
