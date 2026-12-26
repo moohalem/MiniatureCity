@@ -257,6 +257,39 @@ arrives later, and that changes the day. The simulation must not depend on wheth
 crossing with people on it; vehicles that pass a bus stop; vehicles beside people on the pavement; several vehicles at one crossing; the
 same result in every run, saving and loading, and the speed with the existing measurements.
 
+**Backlog: public car parks that work.** The owner asked for this on 2026-12-26. It is a note for the plan of Phase 7, not a plan. Phase 6 stays as it is.
+
+*What the owner saw:* car parks without a way in from the street, and cars on the grass beside apartment buildings although a car park is near.
+
+*What Phase 7 should reach:*
+- **Car parks:** each has a way in and out for cars, and a way for people on foot. It has a fixed number of spaces, with one car in each.
+- **People:** who drives somewhere takes the nearest car park with a free space within a reasonable walk, parks, gets out and walks to the goal.
+  Later they walk back to their car and drive on.
+- **What comes first:** a real space before grass or pavement. If no space is near, everything stays as it is today, without complicated rules.
+
+*Limits:* the smallest thing that looks right. Car parks are part of `mobility`, not a simulation of their own. No fees, fines, prices, personal
+tastes, clever search or new model of traffic jams. The same result in every run.
+
+*What is there today* (cities of seed 1, on the first Tuesday, with the code of Phase 6 step 5):
+
+| Question of the owner | Answer from the code |
+| --- | --- |
+| Why has no car park a way in? | Car parks are decoration (ADR-042, point 3). `presentation` picks them among the lots without a building, and the simulation does not know them. The hedge should leave the side at the street open, but the picture takes the wrong side: **all 377 car parks of the grid city have a hedge at the street** |
+| Why do cars stand on the grass? | In the simulation, a car stands "at a building", and any number fits. The picture finds up to six places beside each building, on whatever ground is there. The others are not drawn: at 11:00, 811 of 2,032 cars that stand in the grid city |
+| Do the streets need other rules? | **Probably not.** Every lot has its front on a street, and every building uses one of three points on it, for people and for cars. A car park can use such a point in the same way. `worldgen` must decide which lots are car parks, instead of the picture. So the generated cities change, and old saves no longer load |
+| Is there enough room? | In the grid city, yes: about 9,000 painted spaces for about 2,000 cars. **The old town and the garden suburb have no car park at all.** At 11:00, up to 22 to 35 cars stand at one office or school |
+| What does it mean for a journey? | Half of it exists: who has their car elsewhere walks to it first, and then drives (`mobility.ts`). New is the walk from the car to the goal, which bus riders have already after they get off. The time of a drive must count both walks, or people come late |
+| What does it mean for who owns a car? | Nothing changes: each car belongs to one person, and `mobility` knows where it stands. But `citizens` asks in a few places whether the car stands at home or at work, for example for bringing children to school and fetching them. These places must also work with a car that stands nearby |
+
+*Written down before:* `MOBILITY_SYSTEM.md` §6.4 and `WORLD_GENERATION.md` W11 describe parking for the whole design. It is more than this item needs.
+
+*Questions for the plan:* do cars at home stay beside the house? Does somebody take their space when they leave or when they arrive, and what if the last
+one is gone? Do the old town and the garden suburb get car parks? Cars that drive in and out cross the pavement, so this belongs together with
+the item above. Point 3 of ADR-042 changes, so the owner decides it with the plan.
+
+*Done when:* cars reach car parks from the street; no car park has more cars than spaces; people park, walk to their goal, and find their car again;
+they prefer a free space nearby to the grass; and the earlier criteria and limits for speed still hold. The plan makes these measurable, with a short order of steps.
+
 ### Phase 8 — Economy
 
 **Scope.** Extends the economy core of Phase 1 (ADR-037): ledger compaction, rent, price adjustments
