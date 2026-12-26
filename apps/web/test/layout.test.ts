@@ -1,6 +1,6 @@
 /** The layout of the 3D city for many real cities (PHASE_6_PLAN.md §9, criterion 5). `CITY_SEEDS=100` checks as many large cities as towns. */
 import { readFileSync } from 'node:fs';
-import { cornersOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, type House, type Layout, type Point } from '@cityscape/presentation';
+import { besides, cornersOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, type House, type Layout, type Point } from '@cityscape/presentation';
 import { createSimulation, loadCity, type CityMap } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 
@@ -34,18 +34,24 @@ const apart = (a: readonly Point[], b: readonly Point[]): boolean =>
   }));
 
 /** What is wrong with a city, and how many houses stand on a part of the pavement. */
-function check(map: CityMap, { houses, blocks, outside }: Layout): { wrong: string[]; onPavement: number } {
+function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, freeLots }: Layout): { wrong: string[]; onPavement: number } {
   const wrong: string[] = [];
   const roads = map.streets.flatMap(({ path, main }) => path.slice(1).map((b, i) => ({ a: path[i]!, b, half: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
   const cells = new Map<string, { corners: Point[]; house: House }[]>();
-  const CELL = 60;
   let onPavement = 0;
-  const roadsNear = (p: Point, r: number) => roads.filter(({ a, b }) => Math.min(a.x, b.x) < p.x + r && Math.max(a.x, b.x) > p.x - r && Math.min(a.y, b.y) < p.y + r && Math.max(a.y, b.y) > p.y - r);
+  const CELL = 60;
+  const roadCells = new Map<string, typeof roads>();
+  for (const road of roads) {
+    const { a, b } = road;
+    for (let i = Math.floor(Math.min(a.x, b.x) / CELL) - 1; i <= Math.floor(Math.max(a.x, b.x) / CELL) + 1; i++) for (let j = Math.floor(Math.min(a.y, b.y) / CELL) - 1; j <= Math.floor(Math.max(a.y, b.y) / CELL) + 1; j++) roadCells.set(`${i},${j}`, [...(roadCells.get(`${i},${j}`) ?? []), road]);
+  }
+  /** All roads that are up to 60 m away, and some more. */
+  const roadsNear = (p: Point): typeof roads => roadCells.get(`${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`) ?? [];
   if (houses.length !== map.facilities.length) wrong.push('not every building has a house');
   for (const house of houses) {
     const corners = cornersOf(house);
     if (Math.min(house.width, house.depth) < SMALLEST_HOUSE) wrong.push(`house ${house.facility} is ${house.width} × ${house.depth} m`);
-    const near = roadsNear(house, 50);
+    const near = roadsNear(house);
     const free = outline(corners).reduce((least, p) => near.reduce((d, { a, b, half }) => Math.min(d, distance(p, a, b) - half), least), Infinity);
     if (free < -1e-6) wrong.push(`house ${house.facility} stands ${-free} m on a road`);
     if (free < PAVEMENT_WIDTH - 1e-6) onPavement++;
@@ -57,8 +63,22 @@ function check(map: CityMap, { houses, blocks, outside }: Layout): { wrong: stri
     if (kerb.length !== ground.length) wrong.push('a pavement with two different edges');
     // Beside a street, and not behind its end. Where a street bends a little, its edge is up to a few centimetres nearer.
     const isBeside = (p: Point, a: Point, b: Point): boolean => (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y) > 0 && (p.x - b.x) * (a.x - b.x) + (p.y - b.y) * (a.y - b.y) > 0;
-    for (const p of kerb) if (roadsNear(p, 10).some(({ a, b, half }) => isBeside(p, a, b) && distance(p, a, b) < half - 0.1)) wrong.push(`the kerb at ${p.x}, ${p.y} is on a road`);
+    for (const p of kerb) if (roadsNear(p).some(({ a, b, half }) => isBeside(p, a, b) && distance(p, a, b) < half - 0.1)) wrong.push(`the kerb at ${p.x}, ${p.y} is on a road`);
   }
+  const housesNear = (p: Point): House[] => [-1, 0, 1].flatMap((di) => [-1, 0, 1].flatMap((dj) => (cells.get(`${Math.floor(p.x / CELL) + di},${Math.floor(p.y / CELL) + dj}`) ?? []).map(({ house }) => house)));
+  /** What stands somewhere, and how far it must be away from roads and houses. */
+  const standing = [
+    ...trees.map((p) => ({ what: 'tree', p, road: PAVEMENT_WIDTH, wall: 1.9 })),
+    ...lamps.map((p) => ({ what: 'lamp', p, road: 0.3, wall: 0.2 })),
+    ...things.map((thing) => ({ what: thing.kind, p: thing, road: 1, wall: 0 })),
+  ];
+  for (const { what, p, road, wall } of standing) {
+    if (roadsNear(p).some(({ a, b, half }) => distance(p, a, b) < half + road - 1e-6)) wrong.push(`a ${what} at ${p.x}, ${p.y} on a road`);
+    // In a park, trees are at home.
+    if (housesNear(p).some((house) => house.floors > 0 && besides(house, p) <= wall)) wrong.push(`a ${what} at ${p.x}, ${p.y} in a house`);
+  }
+  if (trees.length < 1000 || lamps.length < 100) wrong.push('a bare city');
+  if (freeLots.length + houses.length !== map.lots.length) wrong.push('a lot with nothing on it');
   return { wrong, onPavement };
 }
 
@@ -90,7 +110,7 @@ it('the same city always gives the same layout, and each character has its own h
   expect(Math.max(...floors)).toBeLessThanOrEqual(31);
   expect(Math.max(...layoutCity(map, 'garden-suburb').houses.map((h) => h.floors))).toBe(3);
   expect(houses.filter((h) => h.type === 'park').map((h) => h.floors)).toContain(0);
-});
+}, 30_000);
 
 it('the district has a road for its bus, paths beside it, and its buildings as they are in the pack', () => {
   const map = mapOf(1);

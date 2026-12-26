@@ -1,6 +1,6 @@
 /** Where the camera is, and how it moves (PHASE_6_PLAN.md §9, criterion 13). Pure functions; `y` goes to the north, and heights go up from the ground. */
 import type { Point } from './geometry.js';
-import type { Layout } from './layout.js';
+import type { Layout } from './types.js';
 
 /** The camera looks at a point on the ground. */
 export interface CameraState extends Point {

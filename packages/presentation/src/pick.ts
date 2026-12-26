@@ -1,5 +1,5 @@
 import type { Vector } from './camera.js';
-import type { House } from './layout.js';
+import type { House } from './types.js';
 
 /** Metres. */
 export const FLOOR_HEIGHT = 3;

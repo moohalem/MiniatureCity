@@ -22,16 +22,17 @@ class Button implements ButtonElement {
   }
 }
 
-function view() {
+function view(wall?: () => number) {
   const el = {
     clock: new Text(),
     requested: new Text(),
     achieved: new Text(),
+    lowest: new Text(),
     status: new Text(),
     pause: new Button(),
     speeds: Object.fromEntries(SHELL_SPEEDS.map((s) => [s, new Button()])) as Record<ShellSpeed, Button>,
   };
-  return { el, view: new ClockView(el) };
+  return { el, view: new ClockView(el, wall) };
 }
 
 /** A fake client that answers time control like the worker does. */
@@ -68,6 +69,40 @@ describe('formatting', () => {
 });
 
 describe('ClockView', () => {
+  it('writes the achieved speed slowly enough to read it, and keeps the lowest one', async () => {
+    let wall = 0;
+    const { el, view: v } = view(() => wall);
+    const { client } = fakeClient();
+    v.bind(client);
+    v.ready(5, false);
+    const frame = (at: number, now: number, speed: number): void => {
+      wall = at;
+      v.frame({ now: simTime(now), speed, schema: 1, seq: 0, attentionVersion: 0 });
+    };
+    frame(100, 0, 0.5);
+    frame(400, 0, 3);
+    expect([el.achieved.textContent, el.achieved.dataset['speed'], el.lowest.textContent]).toEqual(['0.50×', '3', null]);
+    // From two seconds after the start.
+    frame(2100, 60_000, 4.8);
+    frame(2200, 120_000, 4.1);
+    frame(3000, 180_000, 5);
+    expect([el.achieved.textContent, el.lowest.textContent]).toEqual(['5.00×', '4.10× (Day 1 · 00:02:00)']);
+
+    // A pause is not slow, and does not change it.
+    el.pause.click();
+    await settle();
+    frame(9000, 180_000, 0);
+    expect([el.achieved.textContent, el.lowest.textContent]).toEqual(['0×', '4.10× (Day 1 · 00:02:00)']);
+    // Another speed begins again.
+    el.speeds[600].click();
+    await settle();
+    expect(el.lowest.textContent).toBe('–');
+    frame(10_900, 240_000, 80);
+    expect(el.lowest.textContent).toBe('–');
+    frame(11_000, 300_000, 590);
+    expect(el.lowest.textContent).toBe('590× (Day 1 · 00:05:00)');
+  });
+
   it('starts disabled, enables on ready and shows frames', () => {
     const { el, view: v } = view();
     expect(el.pause.disabled).toBe(true);
