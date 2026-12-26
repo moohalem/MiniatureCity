@@ -1,6 +1,6 @@
 # Phase 6 plan: the city in 3D
 
-**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them; step 1 is finished. **Steps 4 to 7 and all other points are not approved.** They are checked against the finished Phase 5, corrected after two reviews (§12), and cleared by the Reviewer. The owner decides about them next.
+**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them; step 1 is finished. On the same day, the owner also decided the points 2, 3, 4, 5, 9 and 11. **The start of steps 4 to 7 and point 6 (rain) are still open.** Steps 4 to 7 are checked against the finished Phase 5, corrected after two reviews (§12), and cleared by the Reviewer.
 
 **The base is the finished Phase 5**, which the owner accepted on 2026-12-26: its code with all four steps, its [plan](../phase-5/PHASE_5_PLAN.md), and its report with the times of the M1 Pro ([PHASE_5_REPORT.md](../PHASE_5_REPORT.md)).
 
@@ -438,7 +438,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 
 ## 10. What the owner decides
 
-**Already decided on 2026-12-26: points 1, 7, 8 and 10. Still open: points 2, 3, 4, 5, 6, 9 and 11, and the start of steps 4 to 7.**
+**Decided by the owner on 2026-12-26, as this plan proposes them: points 1, 2, 3, 4, 5, 7, 8, 9, 10 and 11. Still open: point 6, and the start of steps 4 to 7.**
 
 1. **Version 1 is the look to match**, and Version 2 lends faster methods (§1.1). The documents say Version 2. **For this, parts of Version 1's code become public:** its shaders, textures and models would be in this repository, as normal code. Until now, the file of Version 1 was kept out of it on purpose.
    *Alternative:* Version 2 as it was. It is already proven in Three.js, and plainer.
@@ -466,7 +466,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 11. **Two builders for a little longer** (§11): the first builder starts step 4 now, while Builder 3D finishes steps 2 and 3. Step 4 needs nothing from the 3D view, and it is not lost if the speed check fails. From step 5 on, one builder is enough.
     *Alternative:* one after the other: step 4 begins only when step 3 has passed on your Mac. It is calmer, and takes longer.
 
-These points become ADR-042. It holds the points 1, 7, 8 and 10 now, and the others are added after the second yes. Changes to them, to §3, or to the limits of §7 come back to the owner.
+These points become ADR-042. It holds the points 1, 7, 8 and 10 now, and step 4 adds the others. Changes to them, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
