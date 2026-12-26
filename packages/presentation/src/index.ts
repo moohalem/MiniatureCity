@@ -3,4 +3,6 @@ export { layoutCity, SMALLEST_HOUSE } from './layout.js';
 export { PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
 export type { Block, CityPlan, House, Layout, Tree, Use } from './types.js';
 export { besides, cornersOf, type Point, type Rectangle } from './geometry.js';
-export { CityView } from './view.js';
+export { eyeOf, wholeCity, type CameraState } from './camera.js';
+export { crowdAt, standInsAt, summary, type Recording, type StandIn } from './recording.js';
+export { CityView, PARTS, type Part, type Picture } from './view.js';

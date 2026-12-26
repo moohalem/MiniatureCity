@@ -28,6 +28,8 @@ speed buttons.
 | `src/worker.ts` | Worker entry: the chosen city, from `packs/core` and `packs/cities`, which Vite bundles as text |
 | `src/map.ts` | How the city fits on the canvas, how it is drawn, and what is at a point |
 | `src/inspector.ts` | The texts about the city and the selection |
+| `measure.html`, `src/measure.ts` | The speed check of the 3D view, a page of its own (PHASE_6_PLAN.md §7.2). It opens each city with its simulation, flies through fixed scenes and writes a report. Its numbers count only on the M1 Pro in Safari |
+| `recordings/` | Recorded movements as test data for the speed check, made with `node tools/bench/record-moves.mjs` after `pnpm build`. The page of the city does not use them |
 | `src/clock-view.ts` | The clock, the speeds and the buttons, over small element interfaces |
 | `e2e/` | Playwright: speeds, the map and the 3D view (`app.spec.ts`), dmath and snapshots in Chromium, the harness skeleton |
 

@@ -32,10 +32,10 @@ vec3 place(){
 #endif
 }`;
 
-export const CITY_VERTEX = `precision highp float;precision highp int;
+export const CITY_VERTEX = `precision highp float;precision highp int;precision highp sampler2DShadow;
 ${PLACE}
 uniform mat4 projectionMatrix,viewMatrix,uShadowMatrix;uniform float uShadowPixel;
-out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;
+out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;out float vSun;uniform sampler2DShadow uShadow;
 void main(){
  vC=iCol;vM=iMat;vLN=normal;vPart=0.;vUV=vec3(0.);vWide=1.;
  vec3 p=place(),n=normal;
@@ -52,6 +52,10 @@ void main(){
  vW=p;vN=n;
  // A little in front of the surface, so that nothing throws a shadow on itself.
  vS=(uShadowMatrix*vec4(p+n*(.1+1.5*uShadowPixel),1.)).xyz;
+#if defined(TREE) && !defined(SOLID)
+ // Leaves lie over each other many times, so they look for the sun only at their corners.
+ vSun=texture(uShadow,vS*.5+.5-vec3(0.,0.,.0002));
+#endif
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 
@@ -63,7 +67,7 @@ vec3 finish(vec3 c){c=max(mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.13),0.);vec3
 const SOFT_EDGE = 0.3;
 
 export const CITY_FRAGMENT = `precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler2DArray;
-in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;
+in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;in float vSun;
 uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uWindows,uShadowPixel;
 uniform sampler2DShadow uShadow;uniform sampler2DArray uTextures;uniform sampler2D uLampLight;uniform mat4 uLampMatrix;
 out vec4 o;
@@ -75,11 +79,12 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float box(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
 // Version 1's soft edge: 12 looks at places in a circle, which is turned for every pixel of the picture. It is as wide in every size of the shadows.
 const vec2 AROUND[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
-float sunlight(){
+/** Four looks are enough in leaves, and from where the edge is not wider than a point or two of the screen. */
+float sunlight(bool rough){
  vec3 p=vS*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;
- float wide=max(1.8,${SOFT_EDGE}/uShadowPixel)/float(textureSize(uShadow,0).x),a=hash(gl_FragCoord.xy)*6.283,c=cos(a),d=sin(a),s=0.;
- for(int i=0;i<12;i++)s+=texture(uShadow,vec3(p.xy+mat2(c,d,-d,c)*AROUND[i]*wide,p.z-.0002));
- return s/12.;}
+ float wide=max(1.8,${SOFT_EDGE}/uShadowPixel)/float(textureSize(uShadow,0).x),a=hash(gl_FragCoord.xy)*6.283,c=cos(a),d=sin(a),s=0.;int n=rough?4:12;
+ for(int i=0;i<n;i++)s+=texture(uShadow,vec3(p.xy+mat2(c,d,-d,c)*AROUND[i]*wide,p.z-.0002));
+ return s/float(n);}
 vec3 lampLight(vec3 at){vec4 p=uLampMatrix*vec4(at,1.);vec2 u=p.xy*.5+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.);return texture(uLampLight,u).rgb;}
 ${FINISH}
 void main(){
@@ -113,13 +118,17 @@ void main(){
   float lit=mix(step(h,uWindows),uWindows,blur);vec3 warm=mix(vec3(1.,.76,.42),vec3(.78,.88,1.),step(.72,h2));
   shine=warm*lit*uLamps*(.65+.55*hash(c*1.3+seed))*(1.-.35*blind)*(1.-.3*(1.-blur)*smoothstep(.6,.31,f.y))*win*1.2;
  }
-#ifdef GROUND
+#ifdef PAINT
  // Paint on the road. aAt is metres along and across it.
  if(look==${LOOK.dashes}){float w=fwidth(vL.x)*.5+.01,d=abs(mod(vL.x,6.)-3.);alpha=1.-smoothstep(1.5-w,1.5+w,d);alpha=mix(alpha,.5,smoothstep(1.5,4.,w));}
  if(look==${LOOK.zebra}){float w=fwidth(vL.x)*.5+.01,d=abs(mod(vL.x,1.)-.5);alpha=1.-smoothstep(.27-w,.27+w,d);alpha=mix(alpha,.54,smoothstep(.2,.6,w));}
  if(alpha<.02)discard;
 #endif
-#ifdef TREE
+#ifdef SOLID
+ // A tree far away: every bunch of leaves is one solid piece, in the middle colour of the textures.
+ if(vPart>1.5){leaf=1.;base=vC*(vPart>2.5?.95:.92)*vUV.z*mix(vec3(.9,.95,1.),vec3(1.14,1.06,.8),seed)*mix(.86,1.16,smoothstep(-.4,.9,n.y));}
+ else base=(vPart>.5?vec3(.62,.6,.56):vec3(.29,.23,.17))*vUV.z;
+#elif defined(TREE)
  if(vPart>1.5){leaf=1.;bool needle=vPart>2.5;vec4 t=texture(uTextures,vec3(vUV.xy,needle?13.:4.));
   float lod=max(0.,log2(max(length(dFdx(vUV.xy)),length(dFdy(vUV.xy)))*${LAYER_SIZE}.));
   alpha=t.g*(1.+lod*(needle?.1:.16));alpha=clamp((alpha-.45)/max(fwidth(alpha),.02)+.5,0.,1.);if(alpha<.06)discard;
@@ -131,11 +140,12 @@ void main(){
   base*=vUV.z;n=normalize(n+vT*(t.b-.5)*1.6);}
 #endif
  if(layer>=0){
+  // The whole triangle has the same layer, so the chip finds the right size of the texture by itself. That is faster than telling it.
   vec2 k=1./TILE[layer],q=uv*k;vec4 t;
-  if(layer==12)t=.5*(textureGrad(uTextures,vec3(q,12.),dx*k,dy*k)+textureGrad(uTextures,vec3(q.yx*1.37,12.),dx.yx*k*1.37,dy.yx*k*1.37));
-  else t=textureGrad(uTextures,vec3(q,float(layer)),dx*k,dy*k);
+  if(layer==12)t=.5*(texture(uTextures,vec3(q,12.))+texture(uTextures,vec3(q.yx*1.37,12.)));
+  else t=texture(uTextures,vec3(q,float(layer)));
   // Large, soft spots, so that nobody sees where the texture begins again.
-  float spots=textureGrad(uTextures,vec3(uv*.043+seed,6.),dx*.043,dy*.043).r*2.;
+  float spots=texture(uTextures,vec3(uv*.043+seed,6.)).r*2.;
   float keep=1.-solid;vec3 c=base*t.r*2.*mix(1.,spots,.55);
   if(layer==9)c=mix(c,vec3(.66,.63,.58)*(.6+.5*t.r),t.g*.75);
   else if(layer==2)c*=mix(vec3(.86,1.,.9),vec3(1.16,1.02,.82),t.g);
@@ -145,7 +155,12 @@ void main(){
   vec3 T=top?vec3(1.,0.,0.):vT,B=top?vec3(0.,0.,1.):cross(n,T);if(!top&&B.y<0.)B=-B;
   vec2 b=(t.ba*2.-1.-.00392)*BUMP[layer]*keep;n=normalize(n+T*b.x+B*b.y);
  }
- float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun=sunlight();
+ float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun;
+#if defined(TREE) && !defined(SOLID)
+ sun=vSun;
+#else
+ sun=facing>0.||leaf>0.?sunlight(leaf>0.||far>300.):0.;
+#endif
  if(leaf>0.){facing=max((dot(n,uSun)+.55)/1.55,0.);sun=mix(.34,1.,sun);}
  vec3 around=mix(uBelow,uAbove,n.y*.5+.5),col=base*(around+uSunCol*facing*sun)+shine;
  if(uLamps>.01)col+=base*lampLight(vW+flatN*1.35)*7.*exp(-max(vW.y-.4,0.)*.28)*(top?1.:.7)*(leaf>0.?.7:1.);
@@ -161,19 +176,9 @@ void main(){
 /** Only how far away everything is from the sun. */
 export const SHADOW_VERTEX = `precision highp float;
 ${PLACE}
-uniform mat4 projectionMatrix,viewMatrix;out vec3 vUV;flat out float vPart;
-void main(){vUV=vec3(0.);vPart=0.;
-#ifdef TREE
- vUV=aUV;vPart=aPart;
-#endif
- gl_Position=projectionMatrix*viewMatrix*vec4(place(),1.);}`;
-export const SHADOW_FRAGMENT = `precision highp float;precision highp sampler2DArray;
-uniform sampler2DArray uTextures;in vec3 vUV;flat in float vPart;
-void main(){
-#ifdef TREE
- if(vPart>1.5&&texture(uTextures,vec3(vUV.xy,vPart>2.5?13.:4.)).g<.4)discard;
-#endif
-}`;
+uniform mat4 projectionMatrix,viewMatrix;
+void main(){gl_Position=projectionMatrix*viewMatrix*vec4(place(),1.);}`;
+export const SHADOW_FRAGMENT = 'precision highp float;void main(){}';
 
 /** The light of each lamp on the ground, seen from above. */
 export const LAMP_VERTEX = `precision highp float;
