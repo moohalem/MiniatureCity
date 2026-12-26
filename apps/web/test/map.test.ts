@@ -9,9 +9,10 @@ import { drawMap, fitMap, pick, toCanvas, type Selection } from '../src/map.js';
 const box = (x: number, y: number, size: number) => [{ x, y }, { x: x + size, y }, { x: x + size, y: y + size }, { x, y: y + size }];
 const map: CityMap = {
   footways: [[{ x: 0, y: 0 }, { x: 100, y: 0 }]],
-  facilities: [{ type: 'school', footprint: box(0, 20, 30) }, { type: 'house', footprint: box(80, 20, 10) }],
+  facilities: [{ type: 'school', people: 9, footprint: box(0, 20, 30) }, { type: 'house', people: 4, footprint: box(80, 20, 10) }],
   lines: [{ kind: 'bus', path: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }], stops: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }],
   lots: [],
+  streets: [],
 };
 /** Person 1 walks, 2 and 3 ride a bus, and 4 drives and takes 6 along. */
 const now: CityNow = {

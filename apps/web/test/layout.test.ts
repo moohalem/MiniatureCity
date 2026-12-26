@@ -1,0 +1,107 @@
+/** The layout of the 3D city for many real cities (PHASE_6_PLAN.md §9, criterion 5). `CITY_SEEDS=100` checks as many large cities as towns. */
+import { readFileSync } from 'node:fs';
+import { cornersOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, type House, type Layout, type Point } from '@cityscape/presentation';
+import { createSimulation, loadCity, type CityMap } from '@cityscape/sim-host';
+import { describe, expect, it } from 'vitest';
+
+const pack = (name: string): string => readFileSync(new URL(`../../../packs/${name}/pack.json`, import.meta.url), 'utf8');
+const [CORE, CITIES] = [pack('core'), pack('cities')];
+
+function mapOf(seed: number, character = '', size = 'town'): CityMap {
+  const { config, modules, simulation, queries } = loadCity(CORE, seed, character === '' ? undefined : { packText: CITIES, character, size });
+  // Nobody lives there, which is much faster. The streets and buildings are the same.
+  const sim = createSimulation({ ...config, domains: { citizens: { householdLists: 0 } } }, modules(), { ...simulation, audit: 'off' });
+  return queries['city.map'](sim, {}) as CityMap;
+}
+
+const distance = (p: Point, a: Point, b: Point): number => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+};
+/** Points on the outline, at most a metre from each other. */
+const outline = (corners: readonly Point[]): Point[] =>
+  corners.flatMap((a, i) => {
+    const b = corners[(i + 1) % corners.length]!;
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+    return Array.from({ length: steps }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps }));
+  });
+/** Two rectangles are apart if a side of one of them has the whole other one in front of it. */
+const apart = (a: readonly Point[], b: readonly Point[]): boolean =>
+  [[a, b], [b, a]].some(([one, other]) => one!.some((p, i) => {
+    const q = one![(i + 1) % 4]!;
+    return other!.every((r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) <= 1e-6);
+  }));
+
+/** What is wrong with a city, and how many houses stand on a part of the pavement. */
+function check(map: CityMap, { houses, blocks, outside }: Layout): { wrong: string[]; onPavement: number } {
+  const wrong: string[] = [];
+  const roads = map.streets.flatMap(({ path, main }) => path.slice(1).map((b, i) => ({ a: path[i]!, b, half: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
+  const cells = new Map<string, { corners: Point[]; house: House }[]>();
+  const CELL = 60;
+  let onPavement = 0;
+  const roadsNear = (p: Point, r: number) => roads.filter(({ a, b }) => Math.min(a.x, b.x) < p.x + r && Math.max(a.x, b.x) > p.x - r && Math.min(a.y, b.y) < p.y + r && Math.max(a.y, b.y) > p.y - r);
+  if (houses.length !== map.facilities.length) wrong.push('not every building has a house');
+  for (const house of houses) {
+    const corners = cornersOf(house);
+    if (Math.min(house.width, house.depth) < SMALLEST_HOUSE) wrong.push(`house ${house.facility} is ${house.width} × ${house.depth} m`);
+    const near = roadsNear(house, 50);
+    const free = outline(corners).reduce((least, p) => near.reduce((d, { a, b, half }) => Math.min(d, distance(p, a, b) - half), least), Infinity);
+    if (free < -1e-6) wrong.push(`house ${house.facility} stands ${-free} m on a road`);
+    if (free < PAVEMENT_WIDTH - 1e-6) onPavement++;
+    const [i, j] = [Math.floor(house.x / CELL), Math.floor(house.y / CELL)];
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const other of cells.get(`${i + di},${j + dj}`) ?? []) if (!apart(corners, other.corners)) wrong.push(`houses ${house.facility} and ${other.house.facility} overlap`);
+    cells.set(`${i},${j}`, [...(cells.get(`${i},${j}`) ?? []), { corners, house }]);
+  }
+  for (const { kerb, ground } of [...blocks, outside!]) {
+    if (kerb.length !== ground.length) wrong.push('a pavement with two different edges');
+    // Beside a street, and not behind its end. Where a street bends a little, its edge is up to a few centimetres nearer.
+    const isBeside = (p: Point, a: Point, b: Point): boolean => (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y) > 0 && (p.x - b.x) * (a.x - b.x) + (p.y - b.y) * (a.y - b.y) > 0;
+    for (const p of kerb) if (roadsNear(p, 10).some(({ a, b, half }) => isBeside(p, a, b) && distance(p, a, b) < half - 0.1)) wrong.push(`the kerb at ${p.x}, ${p.y} is on a road`);
+  }
+  return { wrong, onPavement };
+}
+
+const CITY_SEEDS = Number(process.env['CITY_SEEDS'] ?? 3);
+
+describe.each(['grid-city', 'old-town', 'garden-suburb'])('the layout of the %s', (character) => {
+  it.each([['town', 100], ['city', CITY_SEEDS]] as const)('has room for every house, beside the roads (%s, %i seeds)', (size, seeds) => {
+    let [onPavement, houses] = [0, 0];
+    for (let seed = 1; seed <= seeds; seed++) {
+      const map = mapOf(seed, character, size);
+      const layout = layoutCity(map, character);
+      const { wrong, ...more } = check(map, layout);
+      expect({ seed, wrong }).toEqual({ seed, wrong: [] });
+      expect(layout.blocks).toHaveLength(map.measurements!.blocks);
+      onPavement += more.onPavement;
+      houses += layout.houses.length;
+    }
+    // Only in very narrow lots of an old town.
+    expect(onPavement).toBeLessThanOrEqual(character === 'old-town' ? houses / 1000 : 0);
+  }, 600_000);
+});
+
+it('the same city always gives the same layout, and each character has its own houses', () => {
+  const map = mapOf(1, 'grid-city', 'city');
+  const { houses } = layoutCity(map, 'grid-city');
+  expect(layoutCity(map, 'grid-city').houses).toEqual(houses);
+  const floors = houses.map((h) => h.floors);
+  expect(Math.max(...floors)).toBeGreaterThan(20);
+  expect(Math.max(...floors)).toBeLessThanOrEqual(31);
+  expect(Math.max(...layoutCity(map, 'garden-suburb').houses.map((h) => h.floors))).toBe(3);
+  expect(houses.filter((h) => h.type === 'park').map((h) => h.floors)).toContain(0);
+});
+
+it('the district has a road for its bus, paths beside it, and its buildings as they are in the pack', () => {
+  const map = mapOf(1);
+  const { houses, blocks, paths, outside } = layoutCity(map, '');
+  expect([blocks.length, outside === undefined]).toEqual([1, false]);
+  // The school: 90 × 50 m, with its front to the main street in the north.
+  const school = houses.find((h) => h.type === 'school')!;
+  expect([school.x, school.y, school.width, school.depth, Math.abs(school.angle)].map(Math.round)).toEqual([400, 160, 90, 50, 3]);
+  // The path between the streets ends at the edges of the two roads, up to half a metre.
+  const [from, to] = paths.find((ends) => ends.every(({ x }) => x === 200) && ends.some(({ y }) => y < 100))!;
+  expect([from.y, to.y].sort((a, b) => a - b)).toEqual([63.5, 196.5]);
+  const main = paths.flat().filter(({ y }) => y > 196.5 && y < 203.5);
+  expect(main).toEqual([]);
+});

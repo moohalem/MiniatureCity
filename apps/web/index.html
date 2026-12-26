@@ -12,6 +12,12 @@
       dt { color: #5b6472; }
       dd { margin: 0; font-family: ui-monospace, monospace; }
       #map { display: block; width: 100%; margin: 1rem 0; }
+      #views { margin-top: 1rem; }
+      #city-3d { position: relative; margin: 1rem 0; }
+      #scene { display: block; width: 100%; height: 75vh; min-height: 20rem; border-radius: 0.5rem; touch-action: none; cursor: grab; }
+      #camera { position: absolute; right: 0.6rem; bottom: 0.6rem; }
+      #camera button { font-size: 1.25rem; min-width: 3rem; margin: 0.2rem 0 0 0.2rem; border: 0; border-radius: 0.5rem; background: #fffd; }
+      #city-3d[hidden], #map[hidden] { display: none; }
       #person { font: inherit; width: 5rem; }
       #character, #size, #seed { font: inherit; margin-right: 0.8rem; }
       #seed { width: 8rem; }
@@ -47,7 +53,24 @@
       <button id="speed-120" type="button" disabled>120×</button>
       <button id="speed-600" type="button" disabled>600×</button>
     </div>
-    <canvas id="map" role="img" aria-label="Map of the city"></canvas>
+    <div id="views" role="group" aria-label="View">
+      <button id="show-3d" type="button" aria-pressed="true">City in 3D</button>
+      <button id="show-map" type="button" aria-pressed="false">Flat map</button>
+      <span id="no-3d" role="status"></span>
+    </div>
+    <div id="city-3d">
+      <canvas id="scene" role="img" aria-label="The city in 3D"></canvas>
+      <div id="camera" role="group" aria-label="Camera">
+        <button id="turn-left" type="button" aria-label="Turn left">↶</button>
+        <button id="turn-right" type="button" aria-label="Turn right">↷</button>
+        <button id="look-down" type="button" aria-label="From higher up">▲</button>
+        <button id="look-flat" type="button" aria-label="From lower down">▼</button>
+        <button id="nearer" type="button" aria-label="Nearer">+</button>
+        <button id="further" type="button" aria-label="Further away">−</button>
+        <button id="whole-city" type="button">Whole city</button>
+      </div>
+    </div>
+    <canvas id="map" role="img" aria-label="Map of the city" hidden></canvas>
     <p id="city"></p>
     <label>Person number <input id="person" type="number" min="0" /></label>
     <p id="inspector"></p>

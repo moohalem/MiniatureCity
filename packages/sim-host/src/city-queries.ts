@@ -20,11 +20,13 @@ export type MapPoint = { readonly x: number; readonly y: number };
 export type CityMap = {
   /** The two ends of each. */
   readonly footways: readonly (readonly [MapPoint, MapPoint])[];
-  /** `type` is the id of the facility type in the `core` pack. */
-  readonly facilities: readonly { readonly type: string; readonly footprint: readonly MapPoint[] }[];
+  /** `type` is the id of the facility type in the `core` pack, and `people` is how many people it holds. */
+  readonly facilities: readonly { readonly type: string; readonly people: number; readonly footprint: readonly MapPoint[] }[];
+  /** The streets for cars, from crossing to crossing. Only a generated city has them. */
+  readonly streets: readonly { readonly path: readonly MapPoint[]; readonly main: boolean }[];
   /** The lines of public transport, the way there and back. */
   readonly lines: readonly { readonly kind: LineKind; readonly path: readonly MapPoint[]; readonly stops: readonly MapPoint[] }[];
-  /** The outlines of the building lots. Only a generated city has them. */
+  /** The outlines of the building lots. The side between the first two points is the front, on a street. Only a generated city has them. */
   readonly lots: readonly (readonly MapPoint[])[];
   /** Only of a generated city. */
   readonly measurements?: CityMeasurements;
@@ -84,7 +86,12 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       footways,
       facilities: upTo(world.facilityCount).map((f) => ({
         type: pack.sections.facilityTypes[world.facilityType(f)]!.id,
+        people: CAPACITY_ROLES.reduce((sum, role) => sum + world.capacity(f, role), 0),
         footprint: upTo(world.footprintPointCount(f)).map((i) => ({ x: world.footprintX(f, i), y: world.footprintY(f, i) })),
+      })),
+      streets: upTo(world.streetCount).map((street) => ({
+        path: upTo(world.streetNodeCount(street)).map((i) => node(world.streetNode(street, i))),
+        main: world.isMainStreet(street),
       })),
       lines: upTo(world.lineCount).map((line) => ({
         kind: world.lineKind(line),

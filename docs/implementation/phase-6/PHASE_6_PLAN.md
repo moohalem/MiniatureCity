@@ -144,6 +144,7 @@ New in the answer, all from the world as it is today:
 
 **The world does not change.** Today, the outline of a building is "drawn on the map only", and corner houses reach into the street. The view places its own house: the largest rectangle that fits into the lot and stays clear of streets and pavements.
 *Trial: cutting away from the old outline is not enough. In the old town, a quarter of the houses lost their room. In the whole lot, there is room for everybody: all 24,270 buildings of 9 cities and 30 towns can be at least 6 × 6 m, and all but 9 of them 8 × 8 m.*
+*Found in step 1, with 100 seeds of each character: in about one of 4,000 lots of an old town, there is not enough room beside the pavement. The house there takes a part of the pavement, but never a part of the road. Step 4 needs this: on those few metres, the pavement is narrower than 3 m.*
 
 ### 4.2 What the view gets all the time: `city.moves` (new) and `city.now`
 

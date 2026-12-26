@@ -1,0 +1,20 @@
+{
+  "name": "@cityscape/presentation",
+  "private": true,
+  "type": "module",
+  "description": "L3 the city in 3D (PHASE_6_PLAN.md, ADR-042): from the answer of `city.map` to a scene in Three.js.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0"
+  }
+}
