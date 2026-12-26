@@ -45,7 +45,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts'],
       // Browser-only parts (worker and page scripts, and the view that needs WebGL) are covered by the Playwright tests.
-      exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'packages/presentation/src/view.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/worker.ts'],
+      exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'packages/presentation/src/view.ts', 'packages/presentation/src/corners.ts', 'apps/web/src/measure.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/worker.ts'],
       reporter: ['text-summary', 'json-summary'],
       thresholds: {
         // PHASE_0_PLAN.md T0.4: kernel ≥ 90% lines. Applies as soon as packages/kernel exists (PR B).

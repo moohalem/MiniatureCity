@@ -95,3 +95,7 @@ user or host names, or environment variables.
 | `src/compare.ts` | Relative comparison |
 | `src/result.ts` | Result file format and parser |
 | `src/cli.ts`, `src/main.ts` | The command line |
+
+## Recorded movements
+
+`node tools/bench/record-moves.mjs` (after `pnpm build`) runs the three cities to Monday 08:30 and writes two minutes of real movements into `apps/web/recordings/`. They are test data for the 3D view until step 5 of Phase 6.

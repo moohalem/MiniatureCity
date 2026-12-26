@@ -1,4 +1,4 @@
-import { Raycaster, Vector3, type InstancedBufferGeometry, type Mesh, type Scene } from 'three';
+import { Frustum, Matrix4, OrthographicCamera, Raycaster, Vector3, type InstancedBufferGeometry, type Material, type Mesh, type Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import { layoutCity } from '../src/layout.js';
 import { houseAt, KERB, wallsOf } from '../src/pick.js';
@@ -73,12 +73,26 @@ describe('houseAt', () => {
   });
 });
 
+/** What a camera sees that looks straight down at a square of `half` metres to each side. */
+function above(x: number, y: number, half: number): Frustum {
+  const camera = new OrthographicCamera(-half, half, half, -half, 0, 2000);
+  camera.position.set(x, 1000, -y);
+  camera.lookAt(x, 0, -y);
+  camera.updateMatrixWorld();
+  return new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+}
+
 describe('CityScene', () => {
   const scene = new CityScene(layout, new Materials());
+  const everything = above(50, 40, 1000);
+  scene.pictureFor(everything, { x: 50, y: 40, up: 100 });
+  scene.shadowsFor(everything, 100);
   const [ground] = scene.picture.children as [Mesh];
   /** The ground seen from above: how high, and what it looks like. */
-  const above = (x: number, y: number): { up: number; look: number } => {
-    const [hit] = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0)).intersectObject(ground);
+  const groundAt = (x: number, y: number): { up: number; look: number } => {
+    const ray = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
+    ray.layers.enableAll();
+    const [hit] = ray.intersectObject(ground);
     return { up: Math.round(hit!.point.y * 100) / 100, look: ground.geometry.getAttribute('iMat').getX(hit!.face!.a) };
   };
   /** The numbers of all things of a mesh. */
@@ -90,18 +104,18 @@ describe('CityScene', () => {
   const near = (numbers: readonly number[]): unknown[] => numbers.map((v) => expect.closeTo(v, 3));
 
   it('has roads below the pavements, grass in the block, and land around', () => {
-    expect([above(50, 0), above(50, 8), above(55, 70), above(-500, 300)]).toEqual([
+    expect([groundAt(50, 0), groundAt(50, 8), groundAt(55, 70), groundAt(-500, 300)]).toEqual([
       { up: 0, look: LOOK.asphalt },
       { up: KERB, look: LOOK.paving },
       { up: KERB, look: LOOK.grass },
       { up: KERB, look: LOOK.grass },
     ]);
-    expect([above(-1, 40).look, above(-5, 40).look]).toEqual([LOOK.asphalt, LOOK.paving]);
+    expect([groundAt(-1, 40).look, groundAt(-5, 40).look]).toEqual([LOOK.asphalt, LOOK.paving]);
   });
 
   it('has the walls of each house and a roof on it, for the picture and for the shadows', () => {
     const [house] = layout.houses as [House];
-    for (const [boxes, roofs] of [scene.picture.children.slice(3, 5), scene.shadows.children] as [Mesh, Mesh][]) {
+    for (const [boxes, roofs] of [scene.picture.children.slice(4, 6), scene.shadows.children] as [Mesh, Mesh][]) {
       const walls = inside(boxes).filter(({ look }) => Math.floor(look) === LOOK.brickHouse || Math.floor(look) === LOOK.woodHouse);
       expect(walls.map(({ place, size }) => [place, size])).toEqual([[near([house.x, KERB, -house.y]), near([house.width, wallsOf(house), house.depth])]]);
       expect(inside(roofs).map(({ place }) => place)).toEqual([near([house.x, KERB + wallsOf(house), -house.y])]);
@@ -109,7 +123,7 @@ describe('CityScene', () => {
   });
 
   it('marks one building, or none', () => {
-    const mark = (): Mesh => scene.picture.children[6] as Mesh;
+    const mark = (): Mesh => scene.picture.children[3] as Mesh;
     expect(mark().visible).toBe(false);
     scene.mark(1);
     const park = layout.houses[1]!;
@@ -120,24 +134,84 @@ describe('CityScene', () => {
     expect(mark().visible).toBe(false);
   });
 
-  it('draws every tree once, with fewer leaves when it is far away, and only the shadows that are in the box', () => {
-    const count = (from: Scene, first: number): number[] => (from.children.slice(first) as Mesh[]).reduce((sums, mesh, i) => ((sums[i % sums.length]! += inside(mesh).length), sums), from === scene.picture ? [0, 0, 0] : [0, 0]);
-    const levels = (up: number): number[] => (scene.growFor({ x: 50, y: 40, up }), count(scene.picture, 7));
+  /** How many things are drawn as boxes, and how many trees with each level of detail. */
+  const drawn = (which: 'picture' | 'shadows'): { boxes: number; trees: number[] } => {
+    const meshes = scene[which].children.slice(which === 'picture' ? 4 : 0) as Mesh[];
+    const trees = which === 'picture' ? [0, 0, 0, 0] : [0, 0, 0];
+    // After the boxes and roofs come the three kinds of stand-ins.
+    meshes.slice(6).forEach((mesh, i) => (trees[i % trees.length]! += inside(mesh).length));
+    return { boxes: inside(meshes[0]!).length, trees };
+  };
+
+  it('draws every tree once, with fewer leaves when it is far away', () => {
+    const levels = (up: number): number[] => (scene.pictureFor(everything, { x: 50, y: 40, up }), drawn('picture').trees);
     const all = layout.trees.length;
     expect(all).toBeGreaterThan(50);
     for (const up of [2, 100, 1000]) expect(levels(up).reduce((a, b) => a + b)).toBe(all);
     expect(levels(2)[0]).toBeGreaterThan(0);
-    expect(levels(1000)).toEqual([0, 0, all]);
-    const shadows = (half: number): number[] => (scene.shadowsFor({ middle: { x: 50, y: 40, up: 0 }, half }, { x: 0, y: 0, up: 1 }), count(scene.shadows, 3));
-    expect(shadows(1000)).toEqual([0, all]);
-    const [close, far] = shadows(40) as [number, number];
-    expect([close > 0, close < all, far]).toEqual([true, true, 0]);
+    expect(levels(1000)).toEqual([0, 0, 0, all]);
+  });
+
+  it('draws what has holes after everything else, and trees far away have none', () => {
+    scene.pictureFor(everything, { x: 50, y: 40, up: 1000 });
+    const meshes = scene.picture.children as Mesh[];
+    const trees = meshes.slice(10);
+    expect(trees.slice(0, 4).map((mesh) => [mesh.renderOrder, (mesh.material as Material).alphaToCoverage])).toEqual([[2, true], [2, true], [0, false], [0, false]]);
+    expect(meshes.slice(0, 4).map((mesh) => mesh.renderOrder)).toEqual([0, 0, 1, 0]);
+  });
+
+  it('draws only what is in sight, and no small things from far away', () => {
+    const boxes = (sight: Frustum, up: number): number => (scene.pictureFor(sight, { x: 50, y: 40, up }), drawn('picture').boxes);
+    const all = boxes(everything, 100);
+    expect(boxes(above(5000, 5000, 100), 100)).toBe(0);
+    const part = boxes(above(10, 10, 5), 100);
+    expect([part > 0, part < all]).toEqual([true, true]);
+    // The door, the step, the lamps and the things are gone.
+    expect(all - boxes(everything, 1000)).toBe(2 + 3 * layout.lamps.length + layout.things.length);
+  });
+
+  it('has everything inside the box of its square, also a house that is wider than the square', () => {
+    const wide = { ...layout, houses: layout.houses.map((h) => ({ ...h, width: 90, depth: 50, angle: 0.7 })) };
+    for (const { squares, picture } of [scene, new CityScene(wide, new Materials())]) {
+      const shapes = (picture.children.slice(4) as Mesh[]).filter((_, i) => i < 3 || i >= 6);
+      for (const { box, things } of squares) {
+        // In the order of the kinds: boxes twice, roofs, gables, and every tree with its nearest level.
+        const places = [shapes[0]!, shapes[0]!, shapes[1]!, shapes[2]!, ...shapes.slice(3).filter((_, i) => i % 4 === 0)].map((mesh) => mesh.geometry.getAttribute('position'));
+        things.forEach((numbers, kind) => {
+          for (let i = 0; i < numbers.length; i += 11) {
+            const [x, up, z, w, h, d, turn] = numbers.slice(i, i + 7) as unknown as [number, number, number, number, number, number, number];
+            const place = places[kind]!;
+            for (let k = 0; k < place.count; k++) {
+              const at = new Vector3(place.getX(k) * w, place.getY(k) * h, place.getZ(k) * d).applyAxisAngle(new Vector3(0, 1, 0), turn).add(new Vector3(x, up, z));
+              if (!box.containsPoint(at)) expect.fail(`kind ${kind} at ${x}, ${z} is outside of its box`);
+            }
+          }
+        });
+      }
+    }
+  });
+
+  it('throws only the shadows that are in the box, and close up with more leaves', () => {
+    const shadows = (half: number): number[] => (scene.shadowsFor(above(50, 40, half), half), drawn('shadows').trees);
+    expect(shadows(1000)).toEqual([0, 0, layout.trees.length]);
+    const [close, ...far] = shadows(20) as [number, number, number];
+    expect([close > 0, close < layout.trees.length, ...far]).toEqual([true, true, 0, 0]);
+    expect(shadows(400)).toEqual([0, layout.trees.length, 0]);
+  });
+
+  it('has boxes in place of people and cars, simpler ones far away', () => {
+    const counts = (): number[] => (scene.picture.children.slice(7, 10) as Mesh[]).map((mesh) => inside(mesh).length);
+    scene.standIns([{ kind: 'car', x: 0, y: 0, angle: 0 }, { kind: 'person', x: 5, y: 0, angle: 0 }, { kind: 'person', x: 500, y: 0, angle: 0 }], { x: 0, y: 0, up: 10 });
+    expect(counts()).toEqual([1, 1, 1]);
+    scene.standIns([], { x: 0, y: 0, up: 10 });
+    expect(counts()).toEqual([0, 0, 0]);
+    expect(scene.bytes).toBeGreaterThan(1e6);
   });
 
   it('shares no shapes between the picture and the shadows, because a batch that grows deletes its own', () => {
     const attributes = ({ children }: Scene) => (children as Mesh[]).filter((mesh) => mesh.geometry.getAttribute('aPart') !== undefined).flatMap((mesh) => ['position', 'normal', 'aUV', 'aPart'].map((name) => mesh.geometry.getAttribute(name)));
     const all = [...attributes(scene.picture), ...attributes(scene.shadows)];
-    expect(all).toHaveLength(5 * (3 + 2) * 4);
+    expect(all).toHaveLength(5 * (4 + 3) * 4);
     expect(new Set(all).size).toBe(all.length);
   });
 });

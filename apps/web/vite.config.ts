@@ -8,6 +8,6 @@ export default defineConfig({
   base: './',
   resolve: { conditions: ['source', ...defaultClientConditions] },
   worker: { format: 'es' },
-  build: { outDir: 'dist/app', emptyOutDir: true, target: 'es2023', sourcemap: true, chunkSizeWarningLimit: 1000 },
+  build: { outDir: 'dist/app', emptyOutDir: true, target: 'es2023', sourcemap: true, rolldownOptions: { input: ['index.html', 'measure.html'].map((page) => fileURLToPath(new URL(page, import.meta.url))) }, chunkSizeWarningLimit: 1000 },
   logLevel: 'warn',
 });

@@ -1,5 +1,5 @@
 /** The textures and materials of the city. All of them are made when the page starts, and nothing is loaded. */
-import { AddEquation, CustomBlending, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, BufferGeometry, Camera, RawShaderMaterial, RepeatWrapping, Scene, UnsignedIntType, Vector3, ZeroFactor, WebGLArrayRenderTarget, WebGLRenderTarget, Float32BufferAttribute, type IUniform, type ShaderMaterialParameters, type WebGLRenderer } from 'three';
+import { AddEquation, CustomBlending, DepthTexture, DoubleSide, GLSL3, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, BufferGeometry, Camera, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedIntType, Vector3, ZeroFactor, WebGLArrayRenderTarget, WebGLRenderTarget, Float32BufferAttribute, type IUniform, type ShaderMaterialParameters, type WebGLRenderer } from 'three';
 import type { Colour, Light } from './light.js';
 import { CITY_FRAGMENT, CITY_VERTEX, FULL_VERTEX, LAMP_FRAGMENT, LAMP_VERTEX, LAYERS, LAYER_SIZE, SHADOW_FRAGMENT, SHADOW_VERTEX, SKY_FRAGMENT, TEXTURE_FRAGMENT } from './shaders.js';
 
@@ -19,7 +19,7 @@ function fullMesh(material: RawShaderMaterial): Mesh {
 
 export class Materials {
   readonly #textures = new WebGLArrayRenderTarget(LAYER_SIZE, LAYER_SIZE, LAYERS, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 8, depthBuffer: false });
-  readonly shadowTarget = new WebGLRenderTarget(SHADOW_PIXELS, SHADOW_PIXELS, { depthTexture: new DepthTexture(SHADOW_PIXELS, SHADOW_PIXELS, UnsignedIntType) });
+  readonly shadowTarget = new WebGLRenderTarget(SHADOW_PIXELS, SHADOW_PIXELS, { format: RedFormat, depthTexture: new DepthTexture(SHADOW_PIXELS, SHADOW_PIXELS, UnsignedIntType) });
   readonly lampTarget = new WebGLRenderTarget(LAMP_PIXELS, LAMP_PIXELS, { depthBuffer: false });
   readonly #uniforms = {
     uSun: { value: new Vector3() },
@@ -50,11 +50,14 @@ export class Materials {
   readonly ground = [
     this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 } }),
     this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
-    this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...SOFT }),
+    this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1, PAINT: 1 }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...SOFT }),
   ] as const;
   readonly tree = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { TREE: 1 }, side: DoubleSide, ...SOFT });
+  /** Far away, leaves are not cut out. Then the graphics chip can skip everything that is hidden, which it cannot do behind holes. */
+  readonly farTree = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { TREE: 1, SOLID: 1 }, side: DoubleSide });
   readonly shadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly treeShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { defines: { TREE: 1 }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
+  readonly farTreeShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly lamp = this.#make(LAMP_VERTEX, LAMP_FRAGMENT, { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, depthTest: false, depthWrite: false, side: DoubleSide });
   readonly sky = fullMesh(this.#make(FULL_VERTEX, SKY_FRAGMENT, { depthTest: false, depthWrite: false }));
 
@@ -83,6 +86,12 @@ export class Materials {
     }
     renderer.setRenderTarget(null);
     material.dispose();
+  }
+
+  /** What the textures, the shadows and the lamp light need on the graphics chip. */
+  get bytes(): number {
+    // The textures with their smaller copies, depth and an unused colour for the shadows, and four bytes for the lamp light.
+    return (LAYER_SIZE ** 2 * LAYERS * 4 * 4) / 3 + SHADOW_PIXELS ** 2 * (4 + 1) + LAMP_PIXELS ** 2 * 4;
   }
 
   shine(light: Light, fogDensity: number): void {

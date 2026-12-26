@@ -22,7 +22,7 @@ const noWebGl = (page: Page): Promise<unknown> =>
     } as typeof original;
   });
 
-async function open(page: Page, { search = '', state = 'running', in3d = false }: { search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
+async function open(page: Page, { path = '', search = '', state = 'running', in3d = false }: { path?: string; search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
   // The processor draws the 3D view here, so it is small.
   if (in3d) await page.setViewportSize({ width: 640, height: 480 });
   else await noWebGl(page);
@@ -41,8 +41,8 @@ async function open(page: Page, { search = '', state = 'running', in3d = false }
     if (!file.startsWith(app) || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
   });
-  await page.goto(`${ORIGIN}/${search}`);
-  await expect(page.locator('#status')).toHaveAttribute('data-state', state, { timeout: 30_000 });
+  await page.goto(`${ORIGIN}/${path}${search}`);
+  if (path === '') await expect(page.locator('#status')).toHaveAttribute('data-state', state, { timeout: 30_000 });
   return problems;
 }
 
@@ -62,15 +62,17 @@ async function measured(page: Page, ms: number): Promise<number> {
 
 test('the simulation runs in the worker, not on the page thread', () => {
   const assets = join(app, 'assets');
-  const js = readdirSync(assets).filter((f) => f.endsWith('.js'));
-  const page = js.filter((f) => f.startsWith('index-'));
-  const worker = js.filter((f) => f.startsWith('worker-'));
-  expect(page).toHaveLength(1);
-  expect(worker).toHaveLength(1);
   // A string from Simulation's constructor marks the simulation code.
   const marker = 'a simulation needs at least one domain module';
-  expect(readFileSync(join(assets, page[0] ?? ''), 'utf8')).not.toContain(marker);
-  expect(readFileSync(join(assets, worker[0] ?? ''), 'utf8')).toContain(marker);
+  const simulation = readdirSync(assets).filter((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes(marker));
+  expect(simulation).toEqual([expect.stringMatching(/^worker-/)]);
+  // The pages only start it as a worker. What they load themselves has another name.
+  for (const page of ['index.html', 'measure.html']) {
+    const html = readFileSync(join(app, page), 'utf8');
+    const loaded = [...html.matchAll(/assets\/([^"]+\.js)/g)].map((m) => m[1]!);
+    expect(loaded.length).toBeGreaterThan(0);
+    for (const f of loaded) expect(readFileSync(join(assets, f), 'utf8')).not.toContain(marker);
+  }
 });
 
 test('A0-5: clock, speeds 1×/5×/600× with achieved speed within ±10%, pause and resume', async ({ page }) => {
@@ -263,6 +265,17 @@ test.describe('in 3D', () => {
     await page.locator('#whole-city').click();
     // The mouse is no longer on the picture.
     await expect.poll(still, { timeout: 60_000 }).toBe(start);
+    expect(problems).toEqual([]);
+  });
+
+  test('the speed check flies through a scene and writes a report', async ({ page }) => {
+    test.setTimeout(240_000);
+    const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
+    // Its picture always has 1600 × 1000 points, which is too many for a machine that draws with the processor.
+    await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 200px !important; }' });
+    await page.locator('#all').click();
+    // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
+    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, picture at 2 /, { timeout: 200_000 });
     expect(problems).toEqual([]);
   });
 });
