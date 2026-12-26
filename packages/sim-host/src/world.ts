@@ -9,7 +9,7 @@ import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas
 import { economySchema } from '@cityscape/economy';
 import { facilityTypesSchema } from '@cityscape/facilities';
 import { KernelError, YEAR_DAYS } from '@cityscape/kernel';
-import { busSchema, trafficSchema, transportSchema } from '@cityscape/mobility';
+import { busSchema, streetsSchema, trafficSchema, transportSchema } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import { buildDistrict, buildingsSchema, charactersSchema, districtSchema, generateCity, GENERATOR_VERSION, sizesSchema } from '@cityscape/worldgen';
 import { z } from 'zod';
@@ -51,11 +51,12 @@ export const corePackSchema: PackSchema<{
 const CITIES_PACK_ID = 'cities';
 
 /** Load the `cities` pack with this schema. Only a run of a generated city has this pack. */
-export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema; readonly buildings: typeof buildingsSchema; readonly transport: typeof transportSchema }> = definePackSchema({
+export const citiesPackSchema: PackSchema<{ readonly characters: typeof charactersSchema; readonly sizes: typeof sizesSchema; readonly buildings: typeof buildingsSchema; readonly transport: typeof transportSchema; readonly streets: typeof streetsSchema }> = definePackSchema({
   characters: charactersSchema,
   sizes: sizesSchema,
   buildings: buildingsSchema,
   transport: transportSchema,
+  streets: streetsSchema,
 });
 
 type Packs = readonly LoadedPack<SectionSchemas>[];

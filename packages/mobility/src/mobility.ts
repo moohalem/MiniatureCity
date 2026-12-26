@@ -10,9 +10,11 @@ import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, defineSchema, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { createDrives, placesOf, trafficSchema, type Drives, type Moving, type TrafficData } from './drive.js';
+import { createJunctions, createLights, pointBeside, streetsSchema, type Junction } from './junctions.js';
 import { busSchema, createLines, transportSchema, type Line, type TransportData } from './lines.js';
+import { createPavement, type Place } from './pavement.js';
 import type { MobilityMessages, MobilityPorts } from './ports.js';
-import { createRoutes, pointAlong, walkingTime, type Routes } from './route.js';
+import { createRoutes, pointAlong, walkingTime, type Point, type Routes } from './route.js';
 import { createVehicles, VEHICLE, type VehicleEvent, type Vehicles } from './vehicles.js';
 import { createWays, type Way } from './ways.js';
 
@@ -25,7 +27,8 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG, TO_CAR, DRIVE] = [0, 1, 2, 3, 4, 
  * of their `leader` says where they are. `next` is 0 or the index + 1 of the next companion, in a list that begins at the leader.
  *
  * `start` and `end` are the times of the last walk, between the two nodes. Its path is not stored: the
- * world never changes, so the nodes always give the same one. Until somebody gets off, `board` and
+ * world never changes, so the nodes always give the same one. In a world with streets, it also depends on the place where it began, `origin`: a facility, or the number of
+ * facilities + the number of a stop, counted over all lines. Until somebody gets off, `board` and
  * `alight` are the stops of their ride on `line`; `alight` is 0 without a ride ahead, because nobody gets off at the
  * first stop. `vehicle` is the row of the bus or train they ride on.
  *
@@ -35,8 +38,8 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG, TO_CAR, DRIVE] = [0, 1, 2, 3, 4, 
  */
 const JOURNEY = defineSchema({
   name: 'journey',
-  version: 5,
-  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32' },
+  version: 6,
+  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32' },
 } as const);
 
 const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
@@ -48,7 +51,31 @@ const CROSSING = defineSchema({ name: 'crossing', version: 1, columns: { free: '
 /** `carComes`: the traveller `target` reaches the next point of their drive. The last four are those of `VehicleEvent`. */
 const EVENTS = eventKinds(NAME, { walkEnds: 6001, carComes: 6003, start: 6002, comes: 6004, opens: 6005, leaves: 6006 });
 const VEHICLE_EVENTS: readonly VehicleEvent[] = ['start', 'comes', 'opens', 'leaves'];
+/** How far behind the zebra crossing the middle of a bus is that stands at a stop, in metres. */
+const BAY = 10;
 const MESSAGES = messageKinds<MobilityMessages>()(NAME, ['journeyArrived', 'boardingDenied']);
+
+/** Where people go in: the middle of the side of each building that faces the street. */
+const doorsOf = (world: WorldView): Point[] =>
+  Array.from({ length: world.facilityCount }, (_, f) => ({ x: (world.footprintX(f, 0) + world.footprintX(f, 1)) / 2, y: (world.footprintY(f, 0) + world.footprintY(f, 1)) / 2 }));
+/** Where people wait at a stop: behind the crossing, on the right of the street on which the line goes on. Under a train, it is one of the streets. */
+const stopBeside = (world: WorldView, { arms }: Junction, line: number, stop: number): Place => {
+  const at = world.stopAt(line, stop);
+  // The last trip ends where the first one began.
+  const next = world.lineNode(line, at + 1 < world.linePointCount(line) ? at + 1 : 1);
+  const arm = arms.find(({ to }) => to === next) ?? arms[0]!;
+  const node = { x: world.nodeX(world.stopNode(line, stop)), y: world.nodeY(world.stopNode(line, stop)) };
+  const [dx, dy] = [world.nodeX(arm.to) - node.x, world.nodeY(arm.to) - node.y];
+  return { ...pointBeside(node, arm, Math.min(arm.zebra + BAY, Math.sqrt(dx * dx + dy * dy)), -arm.aside), arm: arm.to };
+};
+/** Where somebody is at `time` who walks along these points. */
+const atTime = (points: readonly number[], time: number): Point => {
+  let i = 3;
+  while (i < points.length - 3 && points[i + 2]! < time) i += 3;
+  const [ax, ay, from, bx, by, to] = points.slice(i - 3, i + 3) as [number, number, number, number, number, number];
+  const part = to === from ? 1 : Math.max(0, Math.min(1, (time - from) / (to - from)));
+  return { x: ax + (bx - ax) * part, y: ay + (by - ay) * part };
+};
 
 export function createMobility(): DomainModule {
   let world!: WorldView;
@@ -67,6 +94,12 @@ export function createMobility(): DomainModule {
   let cars!: Table<typeof CAR, string>;
   let crossings!: Table<typeof CROSSING, string>;
   let vehicleTable!: Table<typeof VEHICLE, string>;
+  /** How long people expect to walk, with the waits at the lights if there are any. */
+  let expectedWalk!: (metres: number) => Duration;
+  /** The points of a walk between two places with their times, in a world with streets. */
+  let pavement: ((nodes: readonly number[], origin: number, goal: number, start: number) => number[]) | undefined;
+  /** In a world with streets: where people go in at each facility, and then where they wait at each stop. */
+  let places: readonly Place[] = [];
 
   const entrances = (facility: number): number[] => {
     requireRange(Number.isInteger(facility) && facility >= 0 && facility < world.facilityCount, `no facility ${facility}`);
@@ -97,9 +130,12 @@ export function createMobility(): DomainModule {
     if (to === inside || (leg === ARRIVED && to === get(traveller, 'facility'))) wrong('already there');
     return inside === undefined ? [get(traveller, 'toNode')] : entrances(inside);
   };
-  const walk = (traveller: number, starts: readonly number[], ends: readonly number[]): void => {
+  /** The number of a stop as a place. */
+  const stopPlace = (line: number, stop: number): number => lines.slice(0, line).reduce((sum, { stops }) => sum + stops.length, world.facilityCount) + stop;
+  const walk = (traveller: number, starts: readonly number[], ends: readonly number[], origin: number, goal: number): void => {
     const { nodes, length } = routes.find(starts, ends);
-    const end = simTime(now() + walkingTime(length));
+    const end = simTime(pavement === undefined ? now() + walkingTime(length) : Math.max(now() + 1, Math.ceil(pavement(nodes, origin, goal, now()).at(-1)!)));
+    journeys.col('origin')[traveller] = origin;
     journeys.col('leg')[traveller] = WALK;
     journeys.col('fromNode')[traveller] = nodes[0]!;
     journeys.col('toNode')[traveller] = nodes.at(-1)!;
@@ -107,12 +143,13 @@ export function createMobility(): DomainModule {
     journeys.col('end')[traveller] = end;
     scheduler.schedule(end, EVENTS.ids.walkEnds, traveller);
   };
-  /** Walks to the first stop of the way, or to the facility without one. */
-  const walkFor = (traveller: number, starts: readonly number[], ends: readonly number[], way: Way | undefined): void => {
+  /** Walks from the place `origin` to the first stop of the way, or without one to the facility `goal`. */
+  const walkFor = (traveller: number, starts: readonly number[], origin: number, goal: number, way: Way | undefined): void => {
     journeys.col('line')[traveller] = way?.line ?? 0;
     journeys.col('board')[traveller] = way?.board ?? 0;
     journeys.col('alight')[traveller] = way?.alight ?? 0;
-    walk(traveller, starts, way ? [lines[way.line]!.stops[way.board]!] : ends);
+    if (way) walk(traveller, starts, [lines[way.line]!.stops[way.board]!], origin, stopPlace(way.line, way.board));
+    else walk(traveller, starts, entrances(goal), origin, goal);
   };
   /** They stand at an entrance of the facility to which they were on the way, and from here on, everybody is on their own. */
   const arrive = (traveller: number): void => {
@@ -221,7 +258,7 @@ export function createMobility(): DomainModule {
       // They look again: this vehicle can be late, or there is another line to take.
       const doors = entrances(get(t, 'facility'));
       const way = bestWay(here, doors, now());
-      walkFor(t, here, doors, way !== undefined && way.time < walkingTime(routes.length(here, doors)) ? way : undefined);
+      walkFor(t, here, stopPlace(line, stop), get(t, 'facility'), way !== undefined && way.time < expectedWalk(routes.length(here, doors)) ? way : undefined);
     }
     queue.sort((a, b) => get(a, 'end') - get(b, 'end') || a - b);
     const seats = (travellers: readonly number[]): number => travellers.reduce((sum, t) => sum + 1 + companionsOf(t).length, 0);
@@ -244,24 +281,27 @@ export function createMobility(): DomainModule {
       const { x, y } = leg === DRIVE ? cars.find(({ people }) => people[0] === traveller)! : vehicles.find(({ vehicle }) => vehicle === get(traveller, 'vehicle'))!;
       return { x, y };
     }
-    const route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
     const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
+    const goal = leg === TO_CAR ? carPlace(traveller)! : leg !== ARRIVED && get(traveller, 'alight') > 0 ? stopPlace(get(traveller, 'line'), get(traveller, 'board')) : get(traveller, 'facility');
+    if (pavement !== undefined && (leg === ARRIVED || leg === WAIT)) return { x: places[goal]!.x, y: places[goal]!.y };
+    const route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
+    if (pavement !== undefined) return atTime(pavement(route.nodes, get(traveller, 'origin'), goal, start), now());
     return pointAlong(world, route, route.length * Math.min(1, (now() - start) / (end - start)));
   };
 
   const read: MobilityPorts['read'] = {
     walkTime: (from, to) => {
       const [starts, ends] = [entrances(from), entrances(to)];
-      return from === to ? (0 as Duration) : walkingTime(routes.length(starts, ends));
+      return from === to ? (0 as Duration) : expectedWalk(routes.length(starts, ends));
     },
     options: (traveller, to) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
-      const walk = walkingTime(routes.length(starts, ends));
+      const walk = expectedWalk(routes.length(starts, ends));
       // A shorter walk cannot save enough.
       const mustSave = Math.max(1, transport.mustSave * MINUTE);
       const ride = walk > mustSave ? bestWay(starts, ends, now()) : undefined;
       const car = carTo(traveller, to);
-      const toCar = car === undefined || car === whereIs(traveller) ? 0 : walkingTime(routes.length(starts, entrances(car)));
+      const toCar = car === undefined || car === whereIs(traveller) ? 0 : expectedWalk(routes.length(starts, entrances(car)));
       return { walk, ...(ride && walk - ride.time >= mustSave ? { ride: ride.time } : {}), ...(car === undefined ? {} : { drive: (toCar + driveTime(car, to)) as Duration }) };
     },
     driveTime: (from, to) => (from === to ? (0 as Duration) : driveTime(from, to)),
@@ -294,6 +334,7 @@ export function createMobility(): DomainModule {
       const car = by === 'drive' ? carTo(traveller, to) : undefined;
       if (by === 'drive' && car === undefined) throw new KernelError('state', `traveller ${traveller} has no car that could take them to facility ${to}`);
       const place = whereIs(traveller);
+      const origin = place ?? stopPlace(get(traveller, 'line'), get(traveller, 'board'));
 
       companions.forEach((t, i) => {
         if (whereIs(t) === undefined || whereIs(t) !== place || t === traveller || companions.indexOf(t) !== i) throw new KernelError('state', `traveller ${t} cannot come along with ${traveller}`);
@@ -314,12 +355,12 @@ export function createMobility(): DomainModule {
         journeys.col('next')[last] = 0;
       }
       journeys.col('facility')[traveller] = to;
-      if (car === undefined) walkFor(traveller, starts, ends, ride);
+      if (car === undefined) walkFor(traveller, starts, origin, to, ride);
       else if (car === place) {
         journeys.col('alight')[traveller] = 0;
         getIn(traveller);
       } else {
-        walkFor(traveller, starts, entrances(car), undefined);
+        walkFor(traveller, starts, origin, car, undefined);
         journeys.col('leg')[traveller] = TO_CAR;
       }
     },
@@ -353,7 +394,15 @@ export function createMobility(): DomainModule {
       const sizes = transportSchema.parse(ctx.packs.get('cities')?.sections['transport'] ?? []);
       transport = sizes.find(({ size }) => ctx.config.city !== undefined && size === ctx.config.sizePreset) ?? { mustSave: 0, bus: busSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['bus']) };
       lines = createLines(world, transport, (day) => ctx.clock.dayKindOf(day));
-      bestWay = createWays(lines, routes);
+      const streets = world.streetCount === 0 ? undefined : streetsSchema.parse(ctx.packs.get('cities')?.sections['streets']);
+      expectedWalk = (metres) => walkingTime(metres * (streets?.expected.walk ?? 1));
+      bestWay = createWays(lines, routes, expectedWalk, (streets?.expected.early ?? 0) * 1000);
+      if (streets !== undefined) {
+        const junctions = createJunctions(world, streets);
+        const way = createPavement(world, junctions, createLights(streets));
+        places = [...doorsOf(world), ...lines.flatMap(({ stops }, line) => stops.map((node, stop) => stopBeside(world, junctions[node]!, line, stop)))];
+        pavement = (nodes, origin, goal, start) => way(nodes, places[origin]!, places[goal]!, start);
+      }
       traffic = trafficSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['traffic']);
       drives = createDrives(world, traffic.speed);
       journeys = ctx.createTable(JOURNEY);

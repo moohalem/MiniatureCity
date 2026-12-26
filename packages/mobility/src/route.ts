@@ -3,7 +3,7 @@ import { IntQueue, type Duration } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 
 /** Metres per second, for everybody (SIMULATION_DESIGN.md). */
-const WALKING_SPEED = 1.35;
+export const WALKING_SPEED = 1.35;
 
 /** In ms. It is in whole seconds, and at least one, so that time passes on every walk. */
 export const walkingTime = (metres: number): Duration => (Math.max(1, Math.ceil(metres / WALKING_SPEED)) * 1000) as Duration;
