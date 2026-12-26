@@ -191,6 +191,19 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   // On top, because the end of a long line shares one point.
   for (const car of now.cars) if (isMarked(car)) square(car, 11, MARK);
 
+  // The way there and the way back have a stop at the same place, and so do several lines.
+  const atStops = new Map<string, { stop: MapPoint; people: number }>();
+  map.lines.forEach(({ stops }, l) =>
+    stops.forEach((stop, s) => {
+      const key = `${stop.x},${stop.y}`;
+      atStops.set(key, { stop, people: (atStops.get(key)?.people ?? 0) + now.waiting[l]![s]! });
+    }),
+  );
+  for (const { stop, people } of atStops.values()) {
+    const { x, y } = toCanvas(view, stop);
+    if (people > 0) text(people, { x: x + 12, y: y - 12 }, BUS);
+  }
+
   for (const { line, start, late, riders, ...point } of now.vehicles) {
     const { x, y } = toCanvas(view, point);
     const marked = (selection?.kind === 'vehicle' && selection.line === line && selection.start === start) || riders.some(isSelected);

@@ -20,6 +20,7 @@ const now: CityNow = {
   facilities: [{ open: false, inside: 0, waiting: 0 }, { open: true, inside: 5, waiting: 2 }],
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }, { citizen: 4, x: 20, y: 0 }, { citizen: 6, x: 20, y: 0 }, { citizen: 7, x: 80, y: 0 }],
   vehicles: [{ line: 0, start: 7 * HOUR, x: 60, y: 0, late: 0, riders: [2, 3] }, { line: 0, start: 8 * HOUR, x: 100, y: 0, late: 239_999, riders: [] }],
+  waiting: [[0, 3]],
   cars: [{ x: 20, y: 0, waits: true, people: [4, 6] }, { x: 80, y: 0, waits: false, people: [7] }],
 };
 /** 10 pixels per metre, with the margin of 16 pixels. */
@@ -85,7 +86,7 @@ describe('drawMap', () => {
     ctx['fillRect'] = () => drawn.push(`box ${ctx['fillStyle']}`);
     ctx['stroke'] = () => drawn.push(`line ${ctx['strokeStyle']}`);
     ctx['fillText'] = (text: string) => drawn.push(`text ${text}`);
-    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, now, selection, person);
+    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, { ...now, waiting: shown.lines.map(() => [0, 3]) }, selection, person);
     return drawn;
   }
   const mark = '#d6006c';
@@ -93,7 +94,7 @@ describe('drawMap', () => {
 
   it('shows the people inside each building and the riders of each bus, and closed places paler', () => {
     const drawn = draw();
-    expect(drawn.filter((d) => d.startsWith('text'))).toEqual(['text 0', 'text 5', 'text 2', 'text 0', 'text +3']);
+    expect(drawn.filter((d) => d.startsWith('text'))).toEqual(['text 0', 'text 5', 'text 3', 'text 2', 'text 0', 'text +3']);
     expect(drawn.filter((d) => d.endsWith('0.35'))).toHaveLength(1);
     // One dot: riders have none.
     expect(drawn.filter((d) => d === 'fill #1f4e9e 1')).toHaveLength(1);
@@ -154,7 +155,8 @@ describe('describeSelection', () => {
     const outing = { activity: 'swim', place: 0, start: 14.5 * HOUR, end: 16 * HOUR, with: [5] };
     expect(text({ kind: 'person', citizen: 1 }, { ...student, outing }).at(-1)).toBe('Outing today: swimming in building 0 (school), from 14:30 to 16:00');
     expect(peopleAround({ ...student, outing })).toEqual([{ title: 'Family', people: [2, 5] }, { title: 'On the way with', people: [2] }, { title: 'Outing with', people: [5] }]);
-    expect(text({ kind: 'person', citizen: 3 }, student)[1]).toBe('Now: on the way to study, in bus 1');
+    expect(text({ kind: 'person', citizen: 3 }, { ...student, line: 0 })[1]).toBe('Now: on the way to study, in bus 1');
+    expect(text({ kind: 'person', citizen: 1 }, { ...student, line: 0 })[1]).toBe('Now: on the way to study, will take bus 1');
     expect(text({ kind: 'person', citizen: 6 }, student)[1]).toBe('Now: on the way to study, in a car that waits at a crossing');
     expect(text({ kind: 'person', citizen: 7 }, { ...student, car: 'road' }).filter((line) => line.includes('car') || line.includes('Car'))).toEqual(['Now: on the way to study, in a car', 'Car: on the road']);
     expect([1, 0].map((car) => text({ kind: 'person', citizen: 5 }, { ...student, car })[5])).toEqual(['Car: at home', 'Car: at building 0 (school)']);

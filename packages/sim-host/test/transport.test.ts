@@ -1,9 +1,9 @@
 /** Buses and trains in the real host, in generated cities (Phase 5 step 2). The script plays the passengers and the drivers. The bus of the district is in `bus.test.ts`. */
-import { readFileSync } from 'node:fs';
 import { MINUTE, simTime } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import type { WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
+import { timeTo } from './cars-support.js';
 import { clock, createTown, grid, restoreTown, type City } from './city-support.js';
 
 const SLOW = 120_000;
@@ -52,18 +52,9 @@ it('one journey with everything: on foot, by bus, by train and on foot, right to
   // The checks of every minute and every call are for the smaller tests: here they would take a minute.
   const setup = { ...loaded, simulation: { ...loaded.simulation, audit: 'off' as const, invariants: { everyMinutes: 30, onViolation: 'throw' as const } } };
   const { world } = createTown(() => [], {}, setup).sim as { world: WorldView };
-  const { transport } = (JSON.parse(readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8')) as { sections: { transport: { bus: { speed: number; dwell: number }; train: { speed: number; dwell: number } }[] } }).sections;
-  const [numbers] = transport;
-  /** From the start of a trip to a stop, by the timetable. */
-  const offset = (line: number, stop: number): number => {
-    const { speed, dwell } = numbers![world.lineKind(line)];
-    let seconds = 0;
-    for (let s = 1; s <= stop; s++) seconds += dwell + Math.ceil(((world.stopDistance(line, s) - world.stopDistance(line, s - 1)) * 3.6) / speed);
-    return seconds * SECOND;
-  };
   /** The first time after `time` at which a trip is at the stop. Trips start every ten minutes. */
   const next = (time: number, line: number, stop: number): number => {
-    let at = NOON - 60 * MINUTE + offset(line, stop);
+    let at = NOON - 60 * MINUTE + timeTo(world, line, stop);
     while (at <= time) at += 10 * MINUTE;
     return at;
   };
@@ -76,10 +67,10 @@ it('one journey with everything: on foot, by bus, by train and on foot, right to
 
   const atStop = NOON + walk(world, start, on);
   const leaves = next(atStop, BUS, 6);
-  const getsOff = leaves + offset(BUS, 7) - offset(BUS, 6);
+  const getsOff = leaves + timeTo(world, BUS, 7) - timeTo(world, BUS, 6);
   const atStation = getsOff + walk(world, off, station);
   const trainLeaves = next(atStation, TRAIN, 3);
-  const inNorth = trainLeaves + offset(TRAIN, 4) - offset(TRAIN, 3);
+  const inNorth = trainLeaves + timeTo(world, TRAIN, 4) - timeTo(world, TRAIN, 3);
   const arrives = inNorth + walk(world, north, end);
 
   let ride = 0;
@@ -89,11 +80,12 @@ it('one journey with everything: on foot, by bus, by train and on foot, right to
   const city = createTown(play, {}, setup);
   const { sim, mobility } = city;
   const parts: [begins: number, leg: number, vehicle?: number][] = [[NOON, WALK], [atStop, WAIT], [leaves, RIDE, BUS], [getsOff, WALK], [atStation, WAIT], [trainLeaves, RIDE, TRAIN], [inNorth, WALK], [arrives, ARRIVED]];
+  const takes = [BUS, BUS, BUS, TRAIN, TRAIN, TRAIN, undefined, undefined];
   for (const [i, [begins, leg, line]] of parts.entries()) {
     sim.advanceTo(simTime(begins - 1));
     if (i > 0) expect([i, legOf(city, 0)]).toEqual([i, parts[i - 1]![1]]);
     sim.advanceTo(simTime(begins));
-    expect([i, legOf(city, 0)]).toEqual([i, leg]);
+    expect([i, legOf(city, 0), mobility.read.lineOf(0)]).toEqual([i, leg, takes[i]]);
     const aboard = mobility.read.vehicles().filter((v) => v.riders.includes(0));
     expect(aboard.map((v) => [v.line, v.late])).toEqual(line === undefined ? [] : [[line, 0]]);
     if (line !== undefined) expect(mobility.read.positionOf(0)).toEqual({ x: aboard[0]!.x, y: aboard[0]!.y });

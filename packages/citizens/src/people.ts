@@ -104,8 +104,9 @@ export function createPeople(ctx: RegisterContext) {
   const portionsOf = (household: number): number => households.view().col('portions').get(household);
   const hungerNow = (c: number): number => levelAfter(get(c, 'hunger'), activities[activityOf(c)]!.hunger, ctx.clock.now - get(c, 'since'));
   const randomOf = (c: number, slot: number): number => rand(ctx.config.seed, STREAMS.ids.day, c, dailyCounter(ctx.clock.day, slot));
-  /** For creating the city: has the household a car, and how early does a driver look for work at a business? */
+  /** For creating the city: has the household a car, do people look for work in the whole city, and how early does somebody look at a business? */
   const hasCar = (household: number): boolean => 100 * rand(ctx.config.seed, STREAMS.ids.car, household, 0) < cars;
+  const worksAnywhere = ctx.config.city !== undefined;
   const jobOrder = (citizen: number, business: number): number => rand(ctx.config.seed, STREAMS.ids.job, citizen, business);
 
   const stageOf = (c: number): LifeStage => LIFE_STAGES[get(c, 'stage')]!;
@@ -233,7 +234,7 @@ export function createPeople(ctx: RegisterContext) {
   };
 
   return {
-    world, kinds, householdLists, hasCar, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates,
+    world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates,
     households, citizens, outings, facilities, economy, mobility,
     get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, leaderOf, familyOf,
     schoolOf, whereIs, isNeeded, dutyOf, dutyToday, today, dutyEnds, dutyNow,
