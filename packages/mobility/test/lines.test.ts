@@ -59,11 +59,11 @@ describe('the timetable', () => {
 
   it('counts on a wait at each crossing up to the stop, for a bus and not for a train', () => {
     // A street ends at the nodes 0, 1 and 3. The stop 2 is within a street.
-    const streets = [{ nodes: [0, 5, 1], main: true }, { nodes: [1, 2, 3], main: false }];
-    const nodes = NODES.map(([x, y]) => ({ x, y }));
+    const streets = [{ nodes: [0, 4, 1], main: true }, { nodes: [1, 2, 3], main: false }];
+    const nodes = [0, 1, 2, 3, 5].map((n) => ({ x: NODES[n]![0], y: NODES[n]![1] }));
     const [asBus, asTrain] = (['bus', 'train'] as const).map((kind) => {
-      const lines = [{ kind, path: [0, 5, 1, 2, 3].map((node) => ({ ...nodes[node]!, node })), stops: [0, 1, 2, 3].map((node) => ({ at: node === 0 ? 0 : node + 1, node })) }];
-      const other = unwrap(createWorld({ nodes, edges: [[0, 5], [5, 1], [1, 2], [2, 3], [3, 4]].map(([a, b]) => ({ a: a!, b: b! })), facilities: [], streets, lines }));
+      const lines = [{ kind, path: [0, 4, 1, 2, 3].map((node) => ({ ...nodes[node]!, node })), stops: [0, 1, 2, 3].map((node) => ({ at: node === 0 ? 0 : node + 1, node })) }];
+      const other = unwrap(createWorld({ nodes, edges: [[0, 4], [4, 1], [1, 2], [2, 3]].map(([a, b]) => ({ a: a!, b: b! })), facilities: [], streets, lines }));
       return createTimetable(bus, other, 0, () => 'weekday', 15).offsets;
     });
     expect(asBus).toEqual([0, 125_000, 145_000, 270_000]);

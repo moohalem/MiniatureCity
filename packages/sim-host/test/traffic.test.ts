@@ -169,25 +169,6 @@ describe('a drive', () => {
 });
 
 describe('a crossing', () => {
-  /** The first `count` people leave home in the same second, for the same goal. Returns when they arrive after the first one, in seconds. */
-  const queue = (count: number, look?: (city: City, drive: number) => void): number[] => {
-    const arrivals: number[] = [];
-    let drive = 0;
-    const city = createTown((f, _, m) => ({
-      steps: [
-        [0, () => settle(f, m, count)],
-        [START, () => ((drive = m.read.driveTime(home, far)), Array.from({ length: count }, (_, who) => m.request.start(who, far, 'drive')))],
-      ],
-      onArrived: (_, place) => {
-        if (place === far) arrivals.push((city.sim.now - START - drive) / SECOND);
-      },
-    }));
-    city.sim.advanceTo(simTime(START));
-    look?.(city, drive);
-    city.sim.advanceTo(simTime(START + drive + count * 3 * SECOND));
-    return arrivals;
-  };
-
   it('has a line of cars before it, 7.5 m apart in each lane, back to the start of the street at most', () => {
     const COUNT = 100;
     const city = createTown((f, _, m) => ({
