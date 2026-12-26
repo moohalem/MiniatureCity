@@ -364,6 +364,8 @@ because citizens search by `ActivityKind` and facilities answer through the gene
 | Park / plaza | Park(areas, seats, event zones) — a site, not a building |
 | Parking garage / lot | Parking(spaces) |
 
+**In 3.0 (ADR-043),** there is no hospital and no arena, no building is damaged, and no street or lane is closed. Where this document names them, also in §6.1, it means the time after 3.0.
+
 ### 6.6 `citizens`
 Population synthesis, households, demographics, social graph, needs, preferences, agendas,
 decision making (agenda planner + utility selection + execution HFSM), reactions to messages,

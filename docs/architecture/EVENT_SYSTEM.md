@@ -75,6 +75,10 @@ In the other documents, such an effect is called an *imposition*.
 **Effects are read, not applied and undone.** A building is closed if its hours say so, or if an active event says so. When the event is over, nothing has to be
 repaired, so nothing can be forgotten. If two events close the same building, it opens after the last of them.
 
+**A building opens again when staff come.** The end of an event allows it, and nobody has to give a command. But today, when a building closes, work is over for the day for everybody who
+works there. So a shop or a café opens with its next shift, and an office, which has one shift, on the next working day. Whether workers go back in on the same day would be
+new behaviour. The plan of the second half of Phase 7 asks the owner.
+
 **The service vehicle** drives from its station to a place, stays there, and drives back. It uses the streets and drive times of the cars, and it may pass waiting cars and red lights.
 Its look is the only difference between a fire engine and a police car. Nobody of the city is its crew.
 
@@ -86,7 +90,7 @@ Its look is the only difference between a fire engine and a police car. Nobody o
 | --- | --- | --- |
 | **Bus breakdown** | A bus has a problem at a stop. All get off and take the next bus or another way. The bus is gone after a while | A bus is out of service |
 | **Park concert** | On some days, a park has a concert in the evening. People choose it when they plan their day, alone, with family or with friends. A stage and the audience can be seen in the park. It is free | A crowd is invited |
-| **Fire alarm,** in a shop, a café or an office | Smoke and an alarm. Everybody inside walks out. A fire engine comes and stays for a while. When it is over, the building opens again by itself | A building is closed, and a service vehicle comes |
+| **Fire alarm,** in a shop, a café or an office | Smoke and an alarm. Everybody inside walks out. A fire engine comes and stays for a while. When it is over, the building opens again by itself, as soon as staff come (§4) | A building is closed, and a service vehicle comes |
 | **Small car bump** (optional) | Two cars stop on a street, and the traffic there is slower. A police car comes, and all drive on | A street is slower, and a service vehicle comes |
 
 **Limits of these events:**

@@ -33,7 +33,7 @@ Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-035 in
 
 | ID | Requirement |
 | --- | --- |
-| M-1 | Walking, private cars (with parking), taxis, buses, trains and freight on shared, connected networks. |
+| M-1 | Walking, private cars (with parking), taxis (not in 3.0, ADR-043), buses, trains and freight on shared, connected networks. |
 | M-2 | Multimodal journeys, e.g. Home → walk → bus → train → walk → Work, planned and executed as one journey. |
 | M-3 | Timetables, stops, stations, platforms, depots, vehicle capacity, boarding/alighting, waiting. |
 | M-4 | Congestion emerges from vehicles on roads; transit delays emerge from congestion and dwell times. |
@@ -395,16 +395,19 @@ The **transit operator** is a component inside `mobility` (`TransitOps` for buse
 trains) with its own economy account. It owns the supply side; citizens, facilities and economy
 supply people, places and money through their ports.
 
+**Not in 3.0 (ADR-043):** spare vehicles and replacement trips (also in §7.2), breakdowns that depend on wear, and extra trips for events, although the table marks them with ✓. In 3.0, a breakdown
+is a city event, and passengers take the next bus or another way.
+
 | Concept | Owner | Data / mechanism | 3.0 (foundational) | Later extension |
 | --- | --- | --- | --- | --- |
 | **Vehicle duties (blocks)** | TransitOps/RailOps | `Block{vehicleClass, depot, trips[]}` built at generation by chaining trips with layover | ✓ Static blocks per day type (weekday/weekend/holiday) | Daily re-blocking after timetable changes |
 | **Crew shifts (runs)** | TransitOps/RailOps (rostering); economy (job positions); citizens (agendas) | `CrewRun{block, startDepot, start, end, reliefPoint?}`; each run is bound to a `JobPosition` (occupation `driver`/`train operator`) held by a citizen | ✓ One run per block (no mid-block relief); driver must be admitted at the depot (facilities `Workplace`) before pull-out; absence → `CrewMissing` | Relief points and run-cutting; spare-driver pool; overtime rules |
 | **Depot pull-out / pull-in** | TransitOps/RailOps | DES at block start/end; depot capacity (facility `Depot` capability: bays, stabling tracks) | ✓ Pull-out only when vehicle and crew are available; pull-in frees the bay | Depot yard movements, refuelling/charging time |
 | **Spare vehicles** | TransitOps/RailOps | Spare pool per depot (≥ 10% of peak requirement, generated) | ✓ Replacement policy on breakdown or missing vehicle: dispatch a spare from the nearest depot if available, as a replacement trip (§7.2) | Strategic reserves, inter-depot transfers |
-| **Maintenance** | TransitOps/RailOps | Per-vehicle wear counter (km); overnight maintenance window makes a share of vehicles unavailable; breakdown hazard rate grows with wear (`EVENT_SYSTEM.md` §6.2) | ✓ Wear + overnight maintenance + post-breakdown repair time | Workshop capacity, scheduled overhauls, maintenance crews as citizens |
+| **Maintenance** | TransitOps/RailOps | Per-vehicle wear counter (km); overnight maintenance window makes a share of vehicles unavailable; breakdown hazard rate grows with wear | ✓ Wear + overnight maintenance + post-breakdown repair time | Workshop capacity, scheduled overhauls, maintenance crews as citizens |
 | **Station / platform crowd capacity** | facilities (`TransitStation` capability: concourse and platform areas, capacities); mobility (queues, access edges) | Capacity = usable area × max density (data pack, e.g. 2 persons/m²). When a platform is full, its access edge from the concourse is gated (FIFO queue at the gate); when the concourse is full, the station entrance queues | ✓ Gated access + crowding level exposed to planner (crowding term in utility) | Crowd-flow dynamics on stairs/escalators, fare gates throughput, station closures for overcrowding |
 | **Missed connections** | JourneyManager | On each real-time delay update, for journeys with a later `wait` leg: if expected arrival at the transfer stop + transfer walk > planned departure, the connection is at risk | ✓ Automatic rebooking to the next trip of the same pattern if the delay is ≤ 1 headway (message `ConnectionRebooked`, no decision needed); otherwise `JourneyDisrupted{cause:'missedConnection', options}` | Timed-transfer protection (holding the connecting vehicle up to N minutes) |
-| **Demand-responsive frequency** | TransitOps (planning component) | Timetables are fixed within a day | ✓ Event-driven extra trips from venue bookings (`ARCHITECTURE_VALIDATION.md` Scenario 3); replacement trips | Weekly timetable adjustment by observed load factor; on-demand microtransit as a new leg kind |
+| **Demand-responsive frequency** | TransitOps (planning component) | Timetables are fixed within a day | ✓ Event-driven extra trips from venue bookings; replacement trips | Weekly timetable adjustment by observed load factor; on-demand microtransit as a new leg kind |
 | **Fares and revenue** | economy (accounts); TransitOps (fare events) | Fare posting at boarding or monthly pass | ✓ | Zonal fares, concessions |
 | **Real-time information** | TransitOps → TravelTimeModel, JourneyManager | Trip delay estimates, cancellations, detours | ✓ | Passenger information displays in presentation |
 

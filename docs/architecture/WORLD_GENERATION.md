@@ -247,6 +247,8 @@ ends) may not, so this constraint and the 2-connectivity rule are reviewed befor
 3. The programme is data-driven (`data/programme/*.json`); adding a facility type = adding its
    suitability rule and targets.
 
+*Not in 3.0 (ADR-043):* hospitals and healthcare beds, and police and fire stations placed by response time. 3.0 only needs a station for each kind of service vehicle.
+
 ### W8 Facilities
 For each programmed parcel: `FacilityDef` with type, capabilities, `grossFloorArea` (from
 footprint × floors; footprint from parcel × coverage ratio), derived capacities (data-pack
@@ -318,7 +320,7 @@ world always comes with a consistent initial population.
 | Entrances | Every facility has ≥ 1 pedestrian entrance linked to the network; vehicle entrance if parking/freight needed | Move entrance along frontage |
 | Transit coverage | ≥ 90% of residential units within 600 m walk of a stop; every station reachable by ≥ 1 bus route or ≤ 800 m walk from residential areas | Add stop / extend route |
 | Timetable sanity | Every trip's run times feasible at free-flow +20%; blocks have layover ≥ 4 min; fleet ≤ depot capacity | Adjust headway/fleet |
-| Capacity balance | Jobs/workers 0.9–1.2; school seats ≥ 1.05 × children; retail floor area per capita within data-pack band; hospital beds ≥ target | Re-programme parcels |
+| Capacity balance | Jobs/workers 0.9–1.2; school seats ≥ 1.05 × children; retail floor area per capita within data-pack band; hospital beds ≥ target (*not in 3.0, ADR-043*) | Re-programme parcels |
 | Geometry | No overlapping facilities; no building on water or slope > limit; junction connectors free of self-intersection | Shrink/remove |
 | Population | Every citizen has a home; every child a school seat; household account non-negative | Resynthesize |
 | Determinism | Stage outputs hash identical on repeated generation in the same process | Fail build |
