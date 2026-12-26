@@ -1,6 +1,6 @@
 # Phase 5 report: buses and trains
 
-**Status:** all four steps are built. All 11 criteria of the plan are met. On the owner's M1 Pro, all 39 limits pass, and Safari runs at 600× in a recording from 13:46 to 19:25. The hours after 03:00 and from 07:00 to 09:00 are not in it (§6.2). The phase waits for the owner's acceptance. The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
+**Status:** all four steps are built. All 11 criteria of the plan are met. On the owner's M1 Pro, all 39 limits pass, and Safari runs at 600× in a recording from 13:41 to 19:21, with short dips to 594× at the lowest (limit 570×). The morning is not in it (§6.2). The phase waits for the owner's acceptance. The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
 
 Steps are called "Phase 5 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #77, #79 and #80, and this report comes with step 4.
 "Container" is a shared cloud machine (Intel Xeon at 2.10 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -61,7 +61,7 @@ All tests named here run on every pull request. `week.test.ts` (in `packages/sim
 | 6 | At least 10% of the ways to work by line, 5% of the journeys with a change, and 20 people a working day with a bus and the train | The week: 11.3 to 14.7%, 13 to 20%, and 137 to 320 people | Met |
 | 7 | At least 95% of the beds within 600 m of a stop | `lines.test.ts`, 100 seeds of each character. The Reviewer found at least 96.8% with 200 others | Met |
 | 8 | The best way equals that of a plain search | `ways.property.test.ts`, on random networks. The Reviewer compared 1,199 questions in three real cities, too | Met |
-| 9 | The limits of §7 of the plan | §6: all hold on the M1 Pro, and Safari shows 600× in the hours of the recording | **Met.** Not seen in Safari: after 03:00, and 07:00 to 09:00 |
+| 9 | The limits of §7 of the plan | §6: all hold on the M1 Pro, and Safari shows 594× at the lowest in the recording, from 13:41 to 19:21 | **Met.** Not measured in Safari: the morning |
 | 10 | The same state in Node and Chromium, and after saving while people wait, ride and change, and buses are late | `pnpm test:e2e`: a day in a town, and a city until 09:00, equal after every minute. `week.test.ts`, "saved in the morning jam" and "evening jam", and the tests in `transport.test.ts` | Met |
 | 11 | People in the district do the same as before | Building, activity and position of everybody, compared once a minute for a week with the build before step 2: the same for seeds 1 and 2, and by the Reviewer for 5 and 6 | Met |
 
@@ -147,7 +147,7 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 | Planning the day, 95% of all | 0.05 ms | 0.019 / 0.021 / 0.024 ms | 0.036 / 0.042 / 0.049 ms | 0.020 / 0.023 / 0.025 ms |
 | Asking for a drive, 95% of all | 2 ms | 0.05 / 0.08 / 0.05 ms | 0.06 / 0.11 / 0.07 ms | 0.05 / 0.08 / 0.05 ms |
 | **New: asking for the best way by bus and train, 95% of all** | 5 ms | | 0.25 / 0.37 / 0.27 ms | 0.18 / 0.28 / 0.18 ms |
-| Page at 600× | 570× | 600× (Safari) | not measured | 600× (Safari, garden suburb, 13:46 to 19:25) |
+| Page at 600× | 570× | 600× (Safari) | not measured | 600×, at the lowest 594× (Safari, garden suburb, 13:41 to 19:21) |
 
 - **What the lines cost,** measured in the garden suburb on the same machine: before step 2, a wake-up took 0.043 ms and a day 2.5 s. Now it is 0.050 to 0.053 ms and 2.9 to 3.2 s, so 16 to 25% and 16 to 27% more. The Reviewer
   measured 23 to 31% for a wake-up. The plan expected a third. On the M1 Pro it went from 0.022 to 0.030 ms, so about a third too, and a day from 1.4 to 1.8 s. A quarter of the limit for a wake-up is left, for all later phases.
@@ -158,7 +158,11 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 
 **The run of 2026-12-26** at `e612897`, on mains power: [`2026-12-26-e612897.json`](../../bench-results/reference-m1pro/2026-12-26-e612897.json). All 39 limits pass. The district, the towns and the three cities end with the same state hashes as on Linux.
 
-**Safari:** the owner's recording shows the garden suburb with seed 1 on Tuesday, for 34 seconds, from about 13:46 to 19:25. "Achieved" is 600× whenever it can be seen, also from 17:00 to 18:00 with the evening jam. Between the first and the last clock time in it, 3.5 hours of the city pass in 21 seconds, and that is 600× too. It does not show 03:00 to 04:00, when everybody plans the day, or 07:00 to 09:00.
+**Safari:** the owner's recording shows the garden suburb with seed 1 on Tuesday, for 34 seconds, from about 13:41 to 19:21. The Builder read every one of its 1,946 pictures:
+
+- **"Achieved" can be read in 1,677 pictures.** It is 600×, with three short dips: **594× at 15:16 (the lowest)**, 598× at 15:45 and 598× at 17:01, when the evening jam begins. Each lasts one to three pictures, so at most 0.05 seconds. The limit is 570×.
+- **In six places, 0.5 to 1.3 seconds each, the number is off the screen,** because the owner scrolled up. In 214 of these 268 pictures the clock can be read instead. It is never more than 8 seconds of city time away from an exact 600×, which is 0.013 seconds of real time. So no long dip hides there. In the other 54 pictures, while the page scrolls, neither can be read.
+- **The hours before are not in the recording.** The owner said of them that the speed is kept in the morning, and dips for a moment in the evening, too fast to read. This is what the owner saw, not a measurement. The hour after 03:00, when everybody plans the day, was not named.
 
 **The steps, to repeat it:**
 
@@ -229,7 +233,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 
 This report is also the audit of Phase 5.
 
-1. **The speed on the M1 Pro and in Safari** (§6.2). All limits hold. A wake-up is the time to watch, and two busy hours were not seen in Safari.
+1. **The speed on the M1 Pro and in Safari** (§6.2). All limits hold. A wake-up is the time to watch, and the morning in Safari is not measured.
 2. **The deviations** (§7). The Builder holds that none changes the architecture, the scope or a limit.
 3. **Lines that are full in the rush hour and nearly empty otherwise** (§4). The plan said so. Is that good enough for a city of this size?
 4. **Does it feel right?** Only a person can judge that. Look at the garden suburb at 17:15, click on a full bus, and follow one of its riders home.
