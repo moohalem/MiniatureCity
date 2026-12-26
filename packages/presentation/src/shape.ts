@@ -8,7 +8,7 @@ export type At = readonly [number, number, number];
 /** How a part gets its colour. The first one has its own, and the others get theirs from the thing or from the light (shaders.ts). */
 export const PAINT = { own: 0, body: 1, shirt: 2, trousers: 3, skin: 4, hair: 5, glass: 6, headlight: 7, tailLight: 8, cabin: 9 } as const;
 /** What turns with the way that something has gone. */
-export const JOINT = { none: 0, wheel: 1, leftThigh: 2, rightThigh: 3, leftShin: 4, rightShin: 5, leftArm: 6, rightArm: 7 } as const;
+export const JOINT = { none: 0, wheel: 1, leftThigh: 2, rightThigh: 3, leftShin: 4, rightShin: 5, leftArm: 6, rightArm: 7, frontWheel: 8, steeredRearWheel: 9 } as const;
 
 /** Sides that meet at a smaller angle than this look round. As a cosine. */
 const CREASE = 0.72;
@@ -18,13 +18,14 @@ interface Side {
   readonly corners: readonly At[];
   readonly normal: At;
   readonly paint: readonly [number, number, number, number];
-  readonly joint: At;
+  /** Where it turns, `x`, `y` and `z`, and what it is. */
+  readonly joint: readonly [number, number, number, number];
 }
 
 export class Shape {
   readonly #sides: Side[] = [];
   #paint: Side['paint'] = [1, 1, 1, PAINT.own];
-  #joint: At = [0, 0, JOINT.none];
+  #joint: Side['joint'] = [0, 0, 0, JOINT.none];
 
   /** All parts from here on have this colour. */
   paint(kind: number, [r, g, b]: Colour = [1, 1, 1]): this {
@@ -33,8 +34,8 @@ export class Shape {
   }
 
   /** All parts from here on turn around this point. */
-  joint(kind: number, x = 0, y = 0): this {
-    this.#joint = [x, y, kind];
+  joint(kind: number, x = 0, y = 0, z = 0): this {
+    this.#joint = [x, y, z, kind];
     return this;
   }
 
@@ -86,7 +87,7 @@ export class Shape {
 
   /** The shape for the graphics chip, `scale` times as large. */
   geometry(scale = 1): BufferGeometry {
-    const key = (p: At, { paint, joint }: Side): string => [...p.map((n) => Math.round(n * 1e4)), ...paint, joint[2]].join();
+    const key = (p: At, { paint, joint }: Side): string => [...p.map((n) => Math.round(n * 1e4)), ...paint, ...joint].join();
     const around = new Map<string, Side[]>();
     for (const side of this.#sides) for (const p of side.corners) around.set(key(p, side), [...(around.get(key(p, side)) ?? []), side]);
     const length = (n: At): number => Math.hypot(...n);
@@ -102,11 +103,11 @@ export class Shape {
         positions!.push(...p.map((n) => n * scale));
         normals!.push(...sum.map((n) => n / all));
         paints!.push(...side.paint);
-        joints!.push(side.joint[0] * scale, side.joint[1] * scale, side.joint[2]);
+        joints!.push(...side.joint.slice(0, 3).map((n) => n * scale), side.joint[3]);
       }
     }
     const geometry = new BufferGeometry();
-    for (const [name, numbers, size] of [['position', positions!, 3], ['normal', normals!, 3], ['aPaint', paints!, 4], ['aJoint', joints!, 3]] as const) geometry.setAttribute(name, new Float32BufferAttribute(numbers, size));
+    for (const [name, numbers, size] of [['position', positions!, 3], ['normal', normals!, 3], ['aPaint', paints!, 4], ['aJoint', joints!, 4]] as const) geometry.setAttribute(name, new Float32BufferAttribute(numbers, size));
     return mergeVertices(geometry);
   }
 }

@@ -248,7 +248,7 @@ describe('CityScene', () => {
   });
 
   it('draws people, cars, buses, trains and parked cars, simpler ones far away, and only what is in sight', () => {
-    const at = (kind: Drawn['kind'], x: number, y = 0): Drawn => ({ kind, id: 1, x, y, angle: 0, way: 0, pace: 0 });
+    const at = (kind: Drawn['kind'], x: number, y = 0): Drawn => ({ kind, id: 1, x, y, angle: 0, way: 0, steer: 0, pace: 0 });
     const movers = [at('person', 5), at('person', 200), at('car', 10), at('car', 300), at('bus', 20), at('train', 30), at('person', 5000)];
     /** People, simple people, cars, simple cars, buses, wagons. */
     const counts = (which: 'picture' | 'shadows' = 'picture'): number[] => {
