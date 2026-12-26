@@ -1,0 +1,335 @@
+/**
+ * What the view adds to a city (PHASE_6_PLAN.md §1.1): lamps, road markings, trees, and something on every empty lot. Nobody
+ * in the simulation knows about it. Pure functions; the same city always gets the same decoration.
+ */
+import { along, areaOf, besides, bestRectangle, chance, contains, cornersOf, distanceTo, lengthOf, middleOf, nearby, type Point, type Rectangle, type Strip } from './geometry.js';
+import { PAVEMENT_WIDTH, type Style } from './style.js';
+import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type Lamp, type Layout, type Marking, type Patch, type Surface, type Thing, type Tree, type Use } from './types.js';
+
+interface Site extends Pick<Layout, 'houses' | 'paths'> {
+  readonly streets: CityPlan['streets'];
+  /** The same streets in straight pieces. */
+  readonly roads: readonly Strip[];
+  readonly grounds: readonly Ground[];
+  readonly bounds: Pick<Layout, 'west' | 'east' | 'south' | 'north'>;
+  readonly outside?: Block;
+}
+
+/** Metres between two lamps, which stand on the two sides in turn, and from the edge of the road to a lamp. */
+const [LAMP_GAP, BESIDE] = [27, 0.6];
+/** A trunk keeps this far away from houses, and from the edge of its lot. */
+export const TREE_ROOM = 2;
+/** A row of trees this wide grows around the city. */
+const FOREST = 160;
+
+export function decorate(site: Site, style: Style): Decoration {
+  const { lamps, markings } = streetsOf(site);
+  const { patches, things, trees, freeLots, bays } = groundsOf(site, style);
+  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots };
+}
+
+function streetsOf({ streets, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
+  const lamps: Lamp[] = [];
+  const markings: Marking[] = [];
+  const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
+  const housesNear = nearby(houses, cornersOf, 1);
+  const key = ({ x, y }: Point): string => `${x},${y}`;
+  /** The streets that leave each crossing. */
+  const leaving = new Map<string, { angle: number; reach: number }[]>();
+  const reachOf = (path: readonly Point[]): number => roads.find((r) => (r.a === path[0] && r.b === path[1]))!.reach;
+  const ways = streets.flatMap(({ path, main }) => {
+    const reach = reachOf(path);
+    return [{ path, main, reach }, { path: [...path].reverse(), main, reach }];
+  });
+  for (const { path, reach } of ways) leaving.set(key(path[0]!), [...(leaving.get(key(path[0]!)) ?? []), { angle: along(path, 0).angle, reach }]);
+
+  /** From the middle of a crossing along one of its streets to where the last kerb of the others ends. */
+  const kerbAt = (path: readonly Point[], reach: number): number => {
+    const { angle } = along(path, 0);
+    const others = leaving.get(key(path[0]!))!.filter((way) => way.angle !== angle);
+    return others.reduce((far, way) => {
+      const [sin, cos] = [Math.abs(Math.sin(way.angle - angle)), Math.cos(way.angle - angle)];
+      return sin < 0.3 ? far : Math.max(far, (way.reach + reach * cos) / sin);
+    }, 0);
+  };
+
+  for (const { path, main, reach } of ways) {
+    const length = lengthOf(path);
+    const crossing = leaving.get(key(path[0]!))!.length > 2;
+    const kerb = kerbAt(path, reach);
+    // Of each street, this is the first half. The other half belongs to the way back.
+    const zebra = crossing && kerb + 9 < length / 2;
+    if (zebra) {
+      const { x, y, angle } = along(path, kerb + 3);
+      markings.push({ x, y, angle: angle + Math.PI / 2, width: 2 * reach - 0.6, depth: 3, pattern: 'zebra' });
+      // Cars come to the crossing on the right side of the way back, which is the left side here.
+      const stop = along(path, kerb + 5.6);
+      markings.push({ x: stop.x - (Math.sin(angle) * reach) / 2, y: stop.y + (Math.cos(angle) * reach) / 2, angle: angle + Math.PI / 2, width: reach - 0.6, depth: 0.4, pattern: 'line' });
+    }
+    let from = crossing ? kerb + 6 : 0;
+    let start = 0;
+    for (let i = 1; i < path.length && from < length / 2; i++) {
+      const [a, b] = [path[i - 1]!, path[i]!];
+      const end = Math.min(start + Math.hypot(b.x - a.x, b.y - a.y), length / 2);
+      if (end > from + 0.5) {
+        const { x, y, angle } = along(path, (from + end) / 2);
+        const line = (side: number, pattern: Marking['pattern']): void => void markings.push({ x: x - Math.sin(angle) * side, y: y + Math.cos(angle) * side, angle, width: end - from, depth: 0.16, pattern });
+        line(0, 'middle');
+        if (main) for (const side of [-reach / 2, reach / 2]) line(side, 'dashes');
+      }
+      from = Math.max(from, end);
+      start = end;
+    }
+  }
+  for (const { path } of streets) {
+    const [length, reach] = [lengthOf(path), reachOf(path)];
+    const count = Math.max(1, Math.round(length / LAMP_GAP));
+    for (let i = 0; i < count; i++) {
+      const at = along(path, ((i + 0.5) * length) / count);
+      const angle = at.angle + (i % 2 === 0 ? 0 : Math.PI);
+      const lamp = { x: at.x + Math.sin(angle) * (reach + BESIDE), y: at.y - Math.cos(angle) * (reach + BESIDE), angle };
+      const free = roadsNear(lamp).every((road) => distanceTo(road, lamp) >= road.reach + BESIDE - 0.2) && housesNear(lamp).every((house) => besides(house, lamp) > 0.3);
+      if (free) lamps.push(lamp);
+    }
+  }
+  return { lamps, markings };
+}
+
+/** One number after the other, each from 0 to 1. */
+const dice = (seed: number): (() => number) => {
+  let n = seed;
+  return () => chance(n++);
+};
+
+function treeAt({ x, y }: Point, next: () => number, big = 1): Tree {
+  const { oak, maple, autumn, birch, fir } = SPECIES;
+  return { x, y, species: [oak, oak, maple, maple, autumn, birch, fir][Math.floor(next() * 7)]!, size: big * (0.85 + next() * 0.5) };
+}
+
+/** What is on the ground of all lots, with and without a building. */
+function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots'> & { readonly bays: Marking[] } {
+  const bays: Marking[] = [];
+  const [patches, things, trees, freeLots]: [Patch[], Thing[], Tree[], FreeLot[]] = [[], [], [], []];
+  const housesNear = nearby(houses.filter(({ floors }) => floors > 0), cornersOf, TREE_ROOM + 1);
+  for (const [i, { outline, house }] of grounds.entries()) {
+    const next = dice(i * 1000 + 500_000);
+    const area = areaOf(outline);
+    /** Where no tree grows and no hedge stands. */
+    const taken: Rectangle[] = house === undefined ? [] : [house];
+    const middle = middleOf(outline);
+    const [a, b] = outline as readonly [Point, Point];
+    const front = house?.angle ?? Math.atan2(b.y - a.y, b.x - a.x);
+    const ground = (surface: Surface): void => void patches.push({ outline, surface });
+    const place = (rectangle: Rectangle, surface: Surface): void => {
+      patches.push({ outline: cornersOf(rectangle), surface, over: true });
+      taken.push(rectangle);
+    };
+    /** The largest rectangle in the lot, made smaller. */
+    const inner = (part: number, most = Infinity): Rectangle => {
+      const whole = bestRectangle(outline, front, { width: Infinity, depth: Infinity }) ?? { ...middle, angle: front, width: 1, depth: 1 };
+      return { ...whole, width: Math.min(most, whole.width * part), depth: Math.min(most, whole.depth * part) };
+    };
+    /** A box in a rectangle, from its middle to the right and to the back. */
+    const put = (on: Rectangle, right: number, back: number, width: number, depth: number, height: number, kind: Thing['kind'], from = 0): void => {
+      const [c, s] = [Math.cos(on.angle), Math.sin(on.angle)];
+      things.push({ x: on.x + right * c - back * s, y: on.y + right * s + back * c, angle: on.angle, width, depth, height, kind, from });
+    };
+    const grow = (each: number, inside: readonly Point[] = outline, big = 1): void => {
+      const [xs, ys] = [inside.map((p) => p.x), inside.map((p) => p.y)];
+      const [west, south] = [Math.min(...xs), Math.min(...ys)];
+      const [width, height] = [Math.max(...xs) - west, Math.max(...ys) - south];
+      const wanted = Math.min(40, Math.round(areaOf(inside) / each + next() - 0.5));
+      const grown: Point[] = [];
+      for (let tries = 0; grown.length < wanted && tries < wanted * 6; tries++) {
+        const p = { x: west + next() * width, y: south + next() * height };
+        const isFree = contains(inside, p) && outline.every((q, k) => distanceTo({ a: q, b: outline[(k + 1) % outline.length]! }, p) > TREE_ROOM / 2) && taken.every((r) => besides(r, p) > 0.7) && housesNear(p).every((h) => besides(h, p) > TREE_ROOM) && grown.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 3.5);
+        if (!isFree) continue;
+        grown.push(p);
+        trees.push(treeAt(p, next, big));
+      }
+    };
+    const bench = (on: Rectangle, right: number, back: number): void => {
+      put(on, right, back, 1.8, 0.5, 0.12, 'wood', 0.4);
+      put(on, right, back + 0.25, 1.8, 0.08, 0.45, 'wood', 0.52);
+      for (const side of [-0.7, 0.7]) put(on, right + side, back, 0.1, 0.45, 0.4, 'metal');
+    };
+    /** Along the sides of the lot, except at the street, and around everything that is there. */
+    const hedge = (): void => {
+      outline.forEach((p, k) => {
+        const q = outline[(k + 1) % outline.length]!;
+        const angle = Math.atan2(q.y - p.y, q.x - p.x);
+        if (Math.cos(angle - front) > 0.7) return;
+        const length = Math.hypot(q.x - p.x, q.y - p.y);
+        const at = (far: number): Point => ({ x: p.x + Math.cos(angle) * far - Math.sin(angle) * 0.35, y: p.y + Math.sin(angle) * far + Math.cos(angle) * 0.35 });
+        let begin: number | undefined;
+        for (let far = 0.6; far <= length; far += 0.5) {
+          const isFree = far < length - 0.6 && taken.every((r) => besides(r, at(far)) > 0.6);
+          if (isFree) begin ??= far;
+          else if (begin !== undefined) {
+            if (far - begin > 1.5) things.push({ ...at((begin + far - 0.5) / 2), angle, width: far - 0.5 - begin, depth: 0.7, height: 1 + next() * 0.3, kind: 'hedge' });
+            begin = undefined;
+          }
+        }
+      });
+    };
+
+    if (house !== undefined) {
+      if (house.type === 'park') {
+        ground('grass');
+        const { x, y } = inner(1);
+        const size = Math.sqrt(area);
+        // Two ways that meet at a small square.
+        for (const angle of [front, front + Math.PI / 2]) place(clip(outline, { x, y, angle, width: size * 3, depth: 2.4 }), 'gravel');
+        place({ x, y, angle: front, width: 8, depth: 8 }, 'paving');
+        const well = { x, y, angle: front, width: 3, depth: 3 };
+        fountain(well);
+        for (const side of [-1, 1]) bench(well, side * 2.8, 3.4);
+        taken[0] = well;
+        grow(55, outline, 1.15);
+      } else if (house.type === 'swimming-pool') {
+        ground('paving');
+        place({ ...house, width: house.width * 0.75, depth: house.depth * 0.6 }, 'water');
+        grow(120);
+      } else if (next() < style.green) {
+        ground('grass');
+        const [c, s] = [Math.cos(front), Math.sin(front)];
+        // From the door to the street, up to the pavement.
+        const reach = outline.map((p) => (p.x - house.x) * s - (p.y - house.y) * c).reduce((x, y) => Math.max(x, y), 0) - house.depth / 2;
+        if (reach > 1) place({ x: house.x + s * (house.depth / 2 + reach / 2), y: house.y - c * (house.depth / 2 + reach / 2), angle: front, width: 1.6, depth: reach }, 'paving');
+        if (style.hedges && house.pitched) hedge();
+        grow(style.hedges ? 75 : 95);
+      } else grow(260);
+      continue;
+    }
+
+    let use = pickUse(style.free, next());
+    // A small or narrow lot is always a garden.
+    const room = inner(1);
+    if (Math.min(room.width, room.depth) < 11) use = 'garden';
+    freeLots.push({ outline, use });
+    if (use === 'garden' || use === 'meadow') {
+      ground('grass');
+      if (use === 'meadow' && room.width > 6) {
+        place(clip(outline, { ...room, width: 200, depth: 1.8, angle: front + 0.5 }), 'gravel');
+        bench({ ...room, angle: front + 0.5 }, 0, 1.6);
+      } else if (Math.min(room.width, room.depth) > 5) {
+        // Beds with flowers and vegetables, and a shed.
+        const bed = { ...room, width: Math.min(6, room.width / 2), depth: Math.min(3, room.depth / 3) };
+        place(bed, 'soil');
+        for (const row of [-1, 0, 1]) put(bed, 0, (row * bed.depth) / 3, bed.width * 0.85, bed.depth * 0.16, 0.35, 'hedge');
+        const shed = inner(0.8);
+        if (next() < 0.5 && shed.width > 12) {
+          put(shed, shed.width / 2 - 1.5, shed.depth / 2 - 1.5, 2.6, 2.2, 2.2, 'wood');
+          taken.push(things.at(-1)!);
+        }
+      }
+      if (use === 'garden' && style.hedges) hedge();
+      grow(use === 'garden' ? 80 : 60);
+    } else if (use === 'courtyard') {
+      ground('paving');
+      const lawn = inner(0.62);
+      patches.push({ outline: cornersOf(lawn), surface: 'grass', over: true });
+      for (const side of [-1, 1]) bench(lawn, side * lawn.width * 0.25, lawn.depth / 2 + 0.8);
+      grow(55, cornersOf(lawn));
+    } else if (use === 'square') {
+      ground('paving');
+      const well = { ...room, width: 4, depth: 4 };
+      taken.push({ ...well, width: 9, depth: 9 });
+      fountain(well);
+      for (const side of [-1, 1]) bench(well, side * 3.6, 0);
+      grow(150);
+    } else if (use === 'car park') {
+      ground('asphalt');
+      const field = inner(0.92);
+      const rows = field.depth > 16 ? [-1, 1] : [1];
+      const count = Math.floor(field.width / 2.6);
+      const [c, s] = [Math.cos(front), Math.sin(front)];
+      for (const row of rows) {
+        const back = row * (field.depth / 2 - 2.5);
+        for (let k = 0; k <= count; k++) {
+          const right = (k - count / 2) * 2.6;
+          const line = { x: field.x + right * c - back * s, y: field.y + right * s + back * c, angle: front + Math.PI / 2, width: 5, depth: 0.12 };
+          if (cornersOf(line).every((p) => contains(outline, p))) bays.push({ ...line, pattern: 'line', raised: true });
+        }
+      }
+      hedge();
+    } else {
+      ground('grass');
+      const sand = { ...room, width: Math.min(16, room.width * 0.7), depth: Math.min(12, room.depth * 0.6) };
+      place(sand, 'sand');
+      // A slide with its ladder, a frame with two swings, and a box with sand.
+      const [x, y] = [-sand.width / 4, sand.depth / 5];
+      put(sand, x, y, 1.2, 1.2, 0.12, 'toy', 1.6);
+      for (const [p, q] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const) put(sand, x + p, y + q, 0.1, 0.1, 2.4, 'metal');
+      for (let k = 0; k < 6; k++) put(sand, x, y - 0.8 - k * 0.45, 0.7, 0.47, 0.1, 'toy', 1.5 - k * 0.27);
+      const swing = sand.width / 5;
+      for (const side of [-1.8, 1.8]) for (const q of [-0.7, 0.7]) put(sand, swing + side, q, 0.1, 0.1, 2.3, 'metal');
+      put(sand, swing, 0, 3.7, 0.12, 0.12, 'metal', 2.3);
+      for (const side of [-1.8, 1.8]) put(sand, swing + side, 0, 0.1, 1.5, 0.1, 'metal', 2.25);
+      for (const side of [-0.8, 0.8]) {
+        put(sand, swing + side, 0, 0.6, 0.25, 0.06, 'toy', 0.5);
+        for (const rope of [-0.25, 0.25]) put(sand, swing + side + rope, 0, 0.03, 0.03, 1.8, 'metal', 0.5);
+      }
+      for (const side of [-1, 1]) bench(sand, side * 2, sand.depth / 2 + 1.2);
+      grow(70);
+    }
+
+    function fountain(well: Rectangle): void {
+      const [w, edge] = [well.width, 0.35];
+      patches.push({ outline: cornersOf({ ...well, width: w - edge, depth: w - edge }), surface: 'water', over: true });
+      for (const side of [-1, 1]) {
+        put(well, 0, (side * (w - edge)) / 2, w, edge, 0.5, 'stone');
+        put(well, (side * (w - edge)) / 2, 0, edge, w - 2 * edge, 0.5, 'stone');
+      }
+      put(well, 0, 0, 0.5, 0.5, 1.5, 'stone');
+      put(well, 0, 0, 1.3, 1.3, 0.15, 'stone', 1.1);
+    }
+  }
+  return { patches, things, trees, freeLots, bays };
+}
+
+/** A rectangle that goes from side to side of a lot, through its own middle, and never out of the lot. */
+function clip(outline: readonly Point[], { x, y, angle, width, depth }: Rectangle): Rectangle {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const reach = (way: number): number => {
+    for (let far = 0; ; far += 0.5) {
+      const isInside = [-1, 1].every((side) => contains(outline, { x: x + way * (far + 0.5) * c - (side * depth * s) / 2, y: y + way * (far + 0.5) * s + (side * depth * c) / 2 }));
+      if (!isInside || far >= width / 2) return far;
+    }
+  };
+  const [back, ahead] = [reach(-1), reach(1)];
+  return { x: x + ((ahead - back) / 2) * c, y: y + ((ahead - back) / 2) * s, angle, width: back + ahead, depth };
+}
+
+/** Picks one of the uses. The numbers say how common each one is, and together they are 1. */
+function pickUse(uses: Style['free'], part: number): Use {
+  let left = part;
+  for (const [use, share] of Object.entries(uses) as [Use, number][]) {
+    left -= share;
+    if (left < 0) return use;
+  }
+  return 'garden';
+}
+
+/** Trees on the land around the city, and wherever else there are no lots, such as in the district. */
+function treesAround({ roads, houses, paths, grounds, bounds, outside }: Site): Tree[] {
+  const next = dice(1);
+  const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
+  const housesNear = nearby(houses, cornersOf, TREE_ROOM + 1);
+  const pathsNear = nearby(paths, (path) => path, 5);
+  const lotsNear = nearby(grounds, ({ outline }) => outline, 5);
+  const [width, height] = [bounds.east - bounds.west + 2 * FOREST, bounds.north - bounds.south + 2 * FOREST];
+  const trees: Tree[] = [];
+  for (let i = Math.round((width * height) / 320); i > 0; i--) {
+    const p = { x: bounds.west - FOREST + next() * width, y: bounds.south - FOREST + next() * height };
+    const tree = treeAt(p, next, 1.2);
+    const isFree =
+      roadsNear(p).every((road) => distanceTo(road, p) > road.reach + PAVEMENT_WIDTH + 1) &&
+      housesNear(p).every((house) => besides(house, p) > TREE_ROOM) &&
+      pathsNear(p).every(([a, b]) => distanceTo({ a, b }, p) > 3) &&
+      lotsNear(p).every(({ outline }) => !contains(outline, p) && outline.every((a, k) => distanceTo({ a, b: outline[(k + 1) % outline.length]! }, p) > 2)) &&
+      (grounds.length === 0 || outside === undefined || !contains(outside.ground, p));
+    if (isFree) trees.push(tree);
+  }
+  return trees;
+}

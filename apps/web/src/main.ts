@@ -23,6 +23,7 @@ const view = new ClockView({
   clock: byId<HTMLElement>('clock') as TextElement,
   requested: byId<HTMLElement>('requested') as TextElement,
   achieved: byId<HTMLElement>('achieved') as TextElement,
+  lowest: byId<HTMLElement>('lowest') as TextElement,
   status: byId<HTMLElement>('status') as TextElement,
   pause: byId<HTMLButtonElement>('pause'),
   speeds,
@@ -63,7 +64,7 @@ byId('show-3d').addEventListener('click', () => show(true));
 byId('show-map').addEventListener('click', () => show(false));
 
 /** The city in 3D with its buttons, or nothing if the browser cannot draw it. Then the flat map is there. */
-function start3d(map: CityMap, onPick: (facility: number | undefined) => void): CityView | undefined {
+function start3d(map: CityMap, onPick: ConstructorParameters<typeof CityView>[2]): CityView | undefined {
   try {
     const view = new CityView(byId<HTMLCanvasElement>('scene'), layoutCity(map, readChoice(location.search).character), onPick);
     const buttons: Readonly<Record<string, () => void>> = {
@@ -95,8 +96,11 @@ async function showMap(): Promise<void> {
   let view = fitMap(map, 0);
   let selection: Selection | undefined;
   let now = await ask<CityNow>('city.now');
-  const view3d = start3d(map, (facility) => {
+  /** An empty lot that was clicked last, unless something else is selected. */
+  let freeLot: string | undefined;
+  const view3d = start3d(map, (facility, use) => {
     selection = facility === undefined ? undefined : { kind: 'building', facility };
+    freeLot = use;
     field.value = '';
   });
 
@@ -141,6 +145,7 @@ async function showMap(): Promise<void> {
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
 
+    view3d?.time((now.now / 3_600_000) % 24);
     view3d?.mark(selected?.kind === 'building' ? selected.facility : person?.place);
     if (!canvas.hidden) {
       if (view.width !== canvas.clientWidth || canvas.width !== Math.round(view.width * devicePixelRatio)) {
@@ -155,7 +160,7 @@ async function showMap(): Promise<void> {
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
       drawMap(ctx, view, map, now, selected, person, ground);
     }
-    inspector.textContent = describeSelection(selected, map, now, person);
+    inspector.textContent = selected === undefined && freeLot !== undefined && !city3d.hidden ? `A ${freeLot}. It is only decoration: nobody in the city goes there.` : describeSelection(selected, map, now, person);
     showPeople(person);
   }
 }

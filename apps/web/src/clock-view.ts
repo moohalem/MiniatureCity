@@ -25,6 +25,8 @@ export interface ShellElements {
   readonly clock: TextElement;
   readonly requested: TextElement;
   readonly achieved: TextElement;
+  /** The lowest achieved speed since a speed was chosen, and when it was. */
+  readonly lowest: TextElement;
   readonly status: TextElement;
   readonly pause: ButtonElement;
   readonly speeds: Readonly<Record<ShellSpeed, ButtonElement>>;
@@ -50,14 +52,26 @@ export function formatSpeed(s: number): string {
   return `${s >= 100 ? s.toFixed(0) : s >= 10 ? s.toFixed(1) : s.toFixed(2)}×`;
 }
 
+/** Nobody can read a number that changes faster than this, in ms. */
+const READABLE = 500;
+/** The achieved speed is an average over a second. So it says nothing for a while after a new speed or a pause, in ms. */
+const SETTLE = 2000;
+
 export class ClockView {
   readonly #el: ShellElements;
+  /** The clock on the wall, in ms. */
+  readonly #wall: () => number;
+  /** When the achieved speed was last written, and from when on the lowest one counts. */
+  #written = -Infinity;
+  #counts = Infinity;
+  #lowest = Infinity;
   #speed: ShellSpeed | number = 5;
   #paused = false;
   #failed = false;
 
-  constructor(el: ShellElements) {
+  constructor(el: ShellElements, wall: () => number = () => performance.now()) {
     this.#el = el;
+    this.#wall = wall;
     this.#setEnabled(false);
     this.#status('starting…');
   }
@@ -68,6 +82,7 @@ export class ClockView {
     this.#speed = speed;
     this.#paused = paused;
     this.#setEnabled(true);
+    this.#counts = this.#wall() + SETTLE;
     this.#showRequested();
     this.#status(paused ? 'paused' : 'running');
   }
@@ -75,8 +90,16 @@ export class ClockView {
   frame(h: FrameHeader): void {
     this.#el.clock.textContent = formatClock(h.now);
     this.#el.clock.dataset['now'] = String(h.now);
-    this.#el.achieved.textContent = formatSpeed(h.speed);
     this.#el.achieved.dataset['speed'] = String(h.speed);
+    const wall = this.#wall();
+    if (wall >= this.#written + READABLE || !(h.speed > 0)) {
+      this.#written = wall;
+      this.#el.achieved.textContent = formatSpeed(h.speed);
+    }
+    if (!this.#paused && wall >= this.#counts && h.speed < this.#lowest) {
+      this.#lowest = h.speed;
+      this.#el.lowest.textContent = `${formatSpeed(h.speed)} (${formatClock(h.now)})`;
+    }
   }
 
   error(e: WorkerClientError): void {
@@ -113,6 +136,11 @@ export class ClockView {
     }
     const o = r.outcome as { k?: unknown; speed?: unknown; paused?: unknown };
     if (o.k === 'time-control' && typeof o.speed === 'number' && typeof o.paused === 'boolean') {
+      if (o.speed !== this.#speed) {
+        this.#lowest = Infinity;
+        this.#el.lowest.textContent = '–';
+      }
+      this.#counts = this.#wall() + SETTLE;
       this.#speed = o.speed;
       this.#paused = o.paused;
       this.#showRequested();
