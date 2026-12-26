@@ -75,11 +75,12 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float box(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
 // Version 1's soft edge: 12 looks at places in a circle, which is turned for every pixel of the picture. It is as wide in every size of the shadows.
 const vec2 AROUND[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
-float sunlight(){
+/** Four looks are enough far away and in leaves, where nobody sees the edge. */
+float sunlight(bool rough){
  vec3 p=vS*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;
- float wide=max(1.8,${SOFT_EDGE}/uShadowPixel)/float(textureSize(uShadow,0).x),a=hash(gl_FragCoord.xy)*6.283,c=cos(a),d=sin(a),s=0.;
- for(int i=0;i<12;i++)s+=texture(uShadow,vec3(p.xy+mat2(c,d,-d,c)*AROUND[i]*wide,p.z-.0002));
- return s/12.;}
+ float wide=max(1.8,${SOFT_EDGE}/uShadowPixel)/float(textureSize(uShadow,0).x),a=hash(gl_FragCoord.xy)*6.283,c=cos(a),d=sin(a),s=0.;int n=rough?4:12;
+ for(int i=0;i<n;i++)s+=texture(uShadow,vec3(p.xy+mat2(c,d,-d,c)*AROUND[i]*wide,p.z-.0002));
+ return s/float(n);}
 vec3 lampLight(vec3 at){vec4 p=uLampMatrix*vec4(at,1.);vec2 u=p.xy*.5+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.);return texture(uLampLight,u).rgb;}
 ${FINISH}
 void main(){
@@ -145,7 +146,7 @@ void main(){
   vec3 T=top?vec3(1.,0.,0.):vT,B=top?vec3(0.,0.,1.):cross(n,T);if(!top&&B.y<0.)B=-B;
   vec2 b=(t.ba*2.-1.-.00392)*BUMP[layer]*keep;n=normalize(n+T*b.x+B*b.y);
  }
- float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun=sunlight();
+ float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun=sunlight(leaf>0.||far>400.);
  if(leaf>0.){facing=max((dot(n,uSun)+.55)/1.55,0.);sun=mix(.34,1.,sun);}
  vec3 around=mix(uBelow,uAbove,n.y*.5+.5),col=base*(around+uSunCol*facing*sun)+shine;
  if(uLamps>.01)col+=base*lampLight(vW+flatN*1.35)*7.*exp(-max(vW.y-.4,0.)*.28)*(top?1.:.7)*(leaf>0.?.7:1.);

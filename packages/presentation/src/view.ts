@@ -16,6 +16,8 @@ import type { Layout, Use } from './types.js';
 const LIGHT_STEP = 1 / 240;
 /** And not more often than this, in ms, because the shadows are drawn again each time. */
 const LIGHT_PAUSE = 100;
+/** In a box that is wider than this, the shadow of a car is only a few points long, so it need not move. In metres from its middle. */
+const STILL = 600;
 const DOWN: Vector = { x: 0, y: 0, up: 1 };
 /** The camera has done two thirds of its way after this time, in ms. */
 const EASE = 90;
@@ -271,7 +273,7 @@ export class CityView {
     const [light, largest] = [this.#light, this.#size * 0.75 + 100];
     const same = (a: LightBox, b: LightBox | undefined): boolean => b !== undefined && a.half === b.half && a.middle.x === b.middle.x && a.middle.y === b.middle.y && a.middle.up === b.middle.up;
     const box = boxFor(this.#at, light.from, SHADOW_PIXELS, largest);
-    if (this.#moving || this.#shadow?.light !== light || !same(box, this.#shadow.box)) {
+    if ((this.#moving && box.half < STILL) || this.#shadow?.light !== light || !same(box, this.#shadow.box)) {
       const chosen = this.#shadow?.light === light && same(box, this.#shadow.box);
       this.#shadow = { box, light };
       this.#look(box, light.from, 'shadow', chosen);

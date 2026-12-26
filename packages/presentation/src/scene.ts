@@ -51,11 +51,12 @@ const PAINT: Readonly<Record<Marking['pattern'], readonly [Colour, number]>> = {
 const AROUND = 9000;
 const LAMP_HEIGHT = 6.6;
 /** Trees up to these distances have more leaves, in metres. */
-const LEVELS = [90, 330] as const;
+const LEVELS = [90, 330, 800] as const;
 /** From here on, small things such as doors and hedges are thinner than a pixel. */
 const SMALL = 700;
 /** Shadows of a part of the city that is wider than this have fewer leaves and no small things, in metres from its middle. */
 const WIDE = 250;
+const WIDEST = 600;
 /** In every square, the kinds of things. After them come the trees, by species. */
 const KIND = { box: 0, small: 1, roof: 2, gable: 3, tree: 4 } as const;
 /** Boxes in place of people and cars, for the speed check: how large they are, and how many parts each side has. They get about as many triangles as in Version 1. */
@@ -230,13 +231,13 @@ export class CityScene {
     const from = new Vector3(eye.x, eye.up, -eye.y);
     this.#choose('picture', sight, (square) => {
       const far = square.middle.distanceTo(from);
-      return { level: far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2, small: far < SMALL };
+      return { level: far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : far < LEVELS[2] ? 2 : 3, small: far < SMALL };
     });
   }
 
   /** Chooses what throws shadows: everything that the light sees in a box of `half` metres to each side. */
   shadowsFor(sight: Frustum, half: number): void {
-    const how = { level: half < WIDE ? 0 : 1, small: half < WIDE };
+    const how = { level: half < WIDE ? 0 : half < WIDEST ? 1 : 2, small: half < WIDE };
     this.#choose('shadows', sight, () => how);
   }
 

@@ -271,7 +271,8 @@ test.describe('in 3D', () => {
   test('the speed check flies through a scene and writes a report', async ({ page }) => {
     test.setTimeout(240_000);
     const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
-    await page.setViewportSize({ width: 320, height: 320 });
+    // Its picture always has 1600 × 1000 points, which is too many for a machine that draws with the processor.
+    await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 200px !important; }' });
     await page.locator('#all').click();
     // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
     await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, picture at 2 /, { timeout: 200_000 });

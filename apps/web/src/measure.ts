@@ -9,6 +9,8 @@ import gridCity from '../recordings/grid-city.json?raw';
 import oldTown from '../recordings/old-town.json?raw';
 
 const CITIES: Readonly<Record<string, string>> = { 'grid-city': gridCity, 'old-town': oldTown, 'garden-suburb': gardenSuburb };
+/** The limits are for Safari. Chrome and the Claude app have its name in theirs. */
+const SAFARI = /Version\/[\d.]+ .*Safari/.test(navigator.userAgent);
 /** `?seconds=1` makes all scenes shorter, for tests. */
 const SECONDS = Number(new URLSearchParams(location.search).get('seconds') ?? 20);
 const LONG = SECONDS * 30;
@@ -114,7 +116,9 @@ async function open(character: string): Promise<{ view: CityView; scenes: Scene[
   if (!answer.ok) throw new Error(answer.error.message);
   const map = answer.result as unknown as CityMap;
   const canvas = document.createElement('canvas');
-  byId('place').replaceChildren(canvas);
+  const place = byId('place');
+  place.replaceChildren(canvas);
+  canvas.style.transform = `scale(${Math.min(place.clientWidth / canvas.clientWidth, place.clientHeight / canvas.clientHeight)})`;
   const start = performance.now();
   const layout = layoutCity(map, character);
   const built = performance.now();
@@ -154,6 +158,7 @@ async function run(what: () => Promise<void>): Promise<void> {
   report.value = '';
   write(`Speed check, Phase 6 step 3, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
+  if (!SAFARI) write('NOT SAFARI: these numbers do not count for the limits.');
   write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25.');
   try {
     await what();
@@ -165,6 +170,8 @@ async function run(what: () => Promise<void>): Promise<void> {
   for (const id of ['all', 'long']) byId<HTMLButtonElement>(id).disabled = false;
   byId('copy').hidden = false;
 }
+
+byId('wrong').hidden = SAFARI;
 
 byId('all').addEventListener('click', () => void run(async () => {
   let [good, all] = [0, 0];

@@ -135,7 +135,7 @@ describe('CityScene', () => {
   /** How many things are drawn as boxes, and how many trees with each level of detail. */
   const drawn = (which: 'picture' | 'shadows'): { boxes: number; trees: number[] } => {
     const meshes = scene[which].children.slice(which === 'picture' ? 4 : 0) as Mesh[];
-    const trees = which === 'picture' ? [0, 0, 0] : [0, 0];
+    const trees = which === 'picture' ? [0, 0, 0, 0] : [0, 0, 0];
     // After the boxes and roofs come the three kinds of stand-ins.
     meshes.slice(6).forEach((mesh, i) => (trees[i % trees.length]! += inside(mesh).length));
     return { boxes: inside(meshes[0]!).length, trees };
@@ -147,7 +147,7 @@ describe('CityScene', () => {
     expect(all).toBeGreaterThan(50);
     for (const up of [2, 100, 1000]) expect(levels(up).reduce((a, b) => a + b)).toBe(all);
     expect(levels(2)[0]).toBeGreaterThan(0);
-    expect(levels(1000)).toEqual([0, 0, all]);
+    expect(levels(1000)).toEqual([0, 0, 0, all]);
   });
 
   it('draws only what is in sight, and no small things from far away', () => {
@@ -162,9 +162,10 @@ describe('CityScene', () => {
 
   it('throws only the shadows that are in the box, and close up with more leaves', () => {
     const shadows = (half: number): number[] => (scene.shadowsFor(above(50, 40, half), half), drawn('shadows').trees);
-    expect(shadows(1000)).toEqual([0, layout.trees.length]);
-    const [close, far] = shadows(20) as [number, number];
-    expect([close > 0, close < layout.trees.length, far]).toEqual([true, true, 0]);
+    expect(shadows(1000)).toEqual([0, 0, layout.trees.length]);
+    const [close, ...far] = shadows(20) as [number, number, number];
+    expect([close > 0, close < layout.trees.length, ...far]).toEqual([true, true, 0, 0]);
+    expect(shadows(400)).toEqual([0, layout.trees.length, 0]);
   });
 
   it('has boxes in place of people and cars, simpler ones far away', () => {
@@ -179,7 +180,7 @@ describe('CityScene', () => {
   it('shares no shapes between the picture and the shadows, because a batch that grows deletes its own', () => {
     const attributes = ({ children }: Scene) => (children as Mesh[]).filter((mesh) => mesh.geometry.getAttribute('aPart') !== undefined).flatMap((mesh) => ['position', 'normal', 'aUV', 'aPart'].map((name) => mesh.geometry.getAttribute(name)));
     const all = [...attributes(scene.picture), ...attributes(scene.shadows)];
-    expect(all).toHaveLength(5 * (3 + 2) * 4);
+    expect(all).toHaveLength(5 * (4 + 3) * 4);
     expect(new Set(all).size).toBe(all.length);
   });
 });

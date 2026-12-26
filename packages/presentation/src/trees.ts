@@ -100,6 +100,8 @@ interface Broadleaf {
   readonly bunch: number;
   readonly trunk: number;
   readonly birch?: boolean;
+  /** Only a few large bunches of leaves on a plain trunk, for a tree that is a few pixels high. */
+  readonly tiny?: boolean;
 }
 
 function broadleaf(o: Broadleaf, seed: number, far: boolean): TreeShape {
@@ -107,8 +109,8 @@ function broadleaf(o: Broadleaf, seed: number, far: boolean): TreeShape {
   const bark = o.birch === true ? PART.birch : PART.bark;
   const top: V = [tree.between(-0.04, 0.04), o.middle, tree.between(-0.04, 0.04)];
   const trunkAt = (t: number): V => [top[0] * t * t + Math.sin(t * 4 + seed) * 0.018 * t, mix(-0.02, o.middle + o.high * 0.3, t), top[2] * t * t + Math.cos(t * 3 + seed) * 0.018 * t];
-  const steps = far ? [0, 0.4, 1] : [0, 0.04, 0.12, 0.3, 0.5, 0.75, 1];
-  tree.tube(steps.map(trunkAt), steps.map((t) => o.trunk * (1 - 0.75 * t) * (1 + 0.7 * Math.exp(-t * 28))), far ? 5 : 9, bark);
+  const steps = o.tiny === true ? [0, 1] : far ? [0, 0.4, 1] : [0, 0.04, 0.12, 0.3, 0.5, 0.75, 1];
+  tree.tube(steps.map(trunkAt), steps.map((t) => o.trunk * (1 - 0.75 * t) * (1 + 0.7 * Math.exp(-t * 28))), o.tiny === true ? 3 : far ? 5 : 9, bark);
 
   const lobes: { readonly at: V; readonly radius: number }[] = [];
   for (let k = 0; k < o.lobes; k++) {
@@ -116,7 +118,7 @@ function broadleaf(o: Broadleaf, seed: number, far: boolean): TreeShape {
     const [flat, a, out] = [Math.sqrt(Math.max(0, 1 - up * up)), k * 2.39996 + seed, tree.between(0.56, 0.74)];
     lobes.push({ at: add(top, [Math.cos(a) * flat * o.wide, up * o.high, Math.sin(a) * flat * o.wide], out), radius: o.lobe * tree.between(0.82, 1.18) });
   }
-  for (const { at, radius } of lobes) {
+  for (const { at, radius } of o.tiny === true ? [] : lobes) {
     const from = trunkAt(Math.min(0.95, Math.max(0.3, mix(o.fork, at[1] - 0.12, 0.55) / (o.middle + o.high * 0.3))));
     const bend = add(mixed(from, at, 0.5), [0, -0.05, 0]);
     if (far) tree.tube([from, at], [o.trunk * 0.4, 0.006], 3, bark, 0.7);
@@ -143,22 +145,22 @@ function broadleaf(o: Broadleaf, seed: number, far: boolean): TreeShape {
   return tree;
 }
 
-function fir(layers: number, seed: number, far: boolean): TreeShape {
+function fir(layers: number, seed: number, far: boolean, tiny = false): TreeShape {
   const tree = new Growing(seed);
   const [height, lowest, wide, droop] = [2.1, 0.26, 0.52, 0.5];
-  tree.tube([[0, -0.02, 0], [0, 0.06, 0], [0.01, height * 0.5, 0], [0, height * 0.97, 0]], [0.075, 0.05, 0.03, 0.004], far ? 5 : 9, PART.bark, 0.75);
+  tree.tube([[0, -0.02, 0], [0, 0.06, 0], [0.01, height * 0.5, 0], [0, height * 0.97, 0]], [0.075, 0.05, 0.03, 0.004], tiny ? 3 : far ? 5 : 9, PART.bark, 0.75);
   const count = Math.round(layers * (far ? 0.5 : 1));
   for (let i = 0; i < count; i++) {
     const t = i / (count - 1);
     const y = mix(lowest, height * 0.965, t ** 0.92);
-    const branches = Math.round(mix(11, 5, t) * (far ? 0.7 : 1));
+    const branches = Math.round(mix(11, 5, t) * (tiny ? 0.45 : far ? 0.7 : 1));
     const turn = tree.between(0, 6.28);
     for (let k = 0; k < branches; k++) {
       const a = turn + (k / branches) * 2 * Math.PI + tree.between(-0.22, 0.22);
       const length = (wide * (1 - t) ** 0.82 + 0.055) * tree.between(0.82, 1.14);
       const [c, s, from] = [Math.cos(a), Math.sin(a), y + tree.between(-0.035, 0.035)];
       const at = (u: number): V => [c * length * u, from + length * u * mix(-0.12, 0.55, t * t) - droop * length * u * u * (1 - t * 0.7) + droop * length * 0.35 * u ** 3, s * length * u];
-      const width = (length * 0.5 + 0.04) * (far ? 1.25 : 1);
+      const width = (length * 0.5 + 0.04) * (tiny ? 2.2 : far ? 1.25 : 1);
       for (const roll of far ? [0.25] : [-0.5, 0.5]) {
         const side: V = [-s * Math.cos(roll), Math.sin(roll), c * Math.cos(roll)];
         const steps = far ? [0, 1] : [0, 0.5, 1];
@@ -181,11 +183,12 @@ const OAK: Broadleaf = { middle: 1, wide: 0.56, high: 0.46, fork: 0.42, lobes: 1
 const MAPLE: Broadleaf = { middle: 1.06, wide: 0.44, high: 0.6, fork: 0.4, lobes: 11, lobe: 0.215, bunches: 34, bunch: 0.19, trunk: 0.052 };
 const BIRCH: Broadleaf = { middle: 1.16, wide: 0.36, high: 0.66, fork: 0.5, lobes: 12, lobe: 0.165, bunches: 24, bunch: 0.165, trunk: 0.036, birch: true };
 
-/** The same tree for near, further away, and far away. */
+/** The same tree for near, further away, far away, and from above the whole city. */
 const levelsOf = (o: Broadleaf, seed: number): readonly TreeShape[] => [
   broadleaf(o, seed, false),
   broadleaf(o, seed, true),
   broadleaf({ ...o, bunches: 9, bunch: o.bunch * 1.7, lobes: 7, lobe: o.lobe * 1.2 }, seed, true),
+  broadleaf({ ...o, bunches: 10, bunch: o.bunch * 2, lobes: 4, lobe: o.lobe * 1.5, tiny: true }, seed, true),
 ];
 
 type Colour = readonly [number, number, number];
@@ -198,6 +201,6 @@ export const speciesShapes = (): readonly { readonly levels: readonly TreeShape[
   list[SPECIES.maple] = { levels: levelsOf(MAPLE, 5), colours: GREEN };
   list[SPECIES.autumn] = { levels: levelsOf(MAPLE, 8), colours: [[0.62, 0.36, 0.1], [0.6, 0.24, 0.09], [0.66, 0.48, 0.12]] };
   list[SPECIES.birch] = { levels: levelsOf(BIRCH, 3), colours: [[0.4, 0.5, 0.17], [0.34, 0.46, 0.16], [0.66, 0.54, 0.14]] };
-  list[SPECIES.fir] = { levels: [fir(21, 4, false), fir(21, 4, true), fir(12, 4, true)], colours: [[0.13, 0.25, 0.14], [0.16, 0.28, 0.15], [0.14, 0.27, 0.19]] };
+  list[SPECIES.fir] = { levels: [fir(21, 4, false), fir(21, 4, true), fir(12, 4, true), fir(10, 4, true, true)], colours: [[0.13, 0.25, 0.14], [0.16, 0.28, 0.15], [0.14, 0.27, 0.19]] };
   return list;
 };
