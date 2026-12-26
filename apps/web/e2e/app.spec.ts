@@ -289,6 +289,14 @@ test.describe('in 3D', () => {
   test('the camera follows people to work, by car and by bus, at 1×, 30× and 600×', async ({ page }) => {
     test.setTimeout(600_000);
     const { car, bus } = commuters('garden-suburb');
+    // A city starts at 600×, and on a slow machine people are at work before the first picture is there.
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (document.getElementById('status')?.dataset['state'] !== 'running') return;
+        observer.disconnect();
+        document.getElementById('speed-1')!.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
     const problems = await open(page, { search: '?character=garden-suburb', in3d: true });
     // The bar at the top must not hide the picture, and a small one is fast enough to follow.
     await page.setViewportSize({ width: 480, height: 900 });
@@ -335,9 +343,12 @@ test.describe('in 3D', () => {
     await expect(inspector).toContainText('in a car');
     await speed(30);
     await expect(inspector).toContainText(/Now: working in building/, { timeout: 60_000 });
+    // The bus leaves soon.
+    await speed(1);
     await isFollowed();
 
     await page.locator('#person').fill(String(bus.citizen));
+    await speed(30);
     await expect(inspector).toContainText(/to work, in bus/, { timeout: 180_000 });
     await isFollowed();
     await speed(600);
