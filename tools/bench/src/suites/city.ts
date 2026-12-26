@@ -139,7 +139,7 @@ const ONCE = { warmup: 0, iterations: 1 };
 /** `size` and `days` are smaller in the tests. */
 export const generatedCityBench = (character: Character, size = 'city', days = 7): Bench<null> => ({
   name: `g2-city-${character}`,
-  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, and how long it takes to ask for a drive`,
+  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, and how long it takes to ask for a drive and for the best way by bus and train`,
   atMost: ONCE,
   fresh: true,
   setup: () => null,
@@ -172,19 +172,43 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
     if (!loaded.ok) throw new Error(`g2-city-${character}: restore failed: ${loaded.error.message}`);
     if (loaded.value.stateHash().global !== sim.stateHash().global) throw new Error(`g2-city-${character}: restored state hash differs`);
     // The loaded run remembers no way yet, so this is the slow case.
-    const { driveTime } = loaded.value.readPorts<{ driveTime(from: number, to: number): number }>('mobility');
+    const { driveTime, options } = loaded.value.readPorts<{ driveTime(from: number, to: number): number; options(who: number, to: number): unknown }>('mobility');
+    const { placeOf } = loaded.value.readPorts<{ placeOf(who: number): number | undefined }>('facilities');
     const places = sim.world!.facilityCount;
-    const drives = Array.from({ length: 2000 }, (_, i) => {
-      const t0 = performance.now();
-      driveTime((i * 7919) % places, (i * 104_729 + 1) % places);
-      return performance.now() - t0;
-    }).sort((a, b) => a - b);
-    t.record('driveP50', quantile(drives, 0.5));
-    t.record('driveP95', quantile(drives, 0.95));
+    const people = loaded.value.stores.table('citizen').count;
+    const goal = (i: number): number => (i * 104_729 + 1) % places;
+    const ask = (question: (i: number) => void): number[] =>
+      Array.from({ length: 2000 }, (_, i) => {
+        const t0 = performance.now();
+        question(i);
+        return performance.now() - t0;
+      }).sort((a, b) => a - b);
+    const drives = ask((i) => driveTime((i * 7919) % places, goal(i)));
+    // `options` compares every way, so the ride is a part of this time.
+    const rides = ask((i) => {
+      const who = (i * 7919) % people;
+      if (placeOf(who) !== undefined && placeOf(who) !== goal(i)) options(who, goal(i));
+    });
+    for (const [label, times] of [['drive', drives], ['ride', rides]] as const) {
+      t.record(`${label}P50`, quantile(times, 0.5));
+      t.record(`${label}P95`, quantile(times, 0.95));
+    }
     return { facts: { ...facts(sim), wakeUps: count, kbPerPerson: perPerson(sim) }, info: { bytes: bytes.length }, memory };
   },
   derive: (_m, f) => ({ perPerson: { value: f['kbPerPerson'] as number, unit: 'KB', better: 'lower' } }),
 });
+
+/** An old town with 50,000 people and the lines of a city. */
+export function loadLarge(): ReturnType<typeof loadCity> {
+  type Row = { id?: string; size?: string };
+  const pack = JSON.parse(packText('cities')) as { sections: { characters: Row[]; sizes: Row[]; transport: Row[] } };
+  const { characters, sizes, transport } = pack.sections;
+  sizes.push({ ...sizes.find(({ id }) => id === 'city'), ...{ id: 'large', width: 4500, people: 50_000 } });
+  transport.push({ ...transport.find(({ size }) => size === 'city'), size: 'large' });
+  // The main street has not five times as many lots.
+  Object.assign(characters.find(({ id }) => id === 'old-town')!, { mainStreet: 15 });
+  return loadGenerated('old-town', 'large', JSON.stringify(pack));
+}
 
 /** For information only: no city of the data packs has 50,000 people, and their limit is that of gate G8. */
 const largeBench: Bench<null> = {
@@ -194,13 +218,8 @@ const largeBench: Bench<null> = {
   fresh: true,
   setup: () => null,
   sample(_s, t) {
-    const pack = JSON.parse(packText('cities')) as { sections: { characters: { id: string }[]; sizes: unknown[] } };
-    const { characters, sizes } = pack.sections;
-    sizes.push({ id: 'large', width: 4500, people: 50_000 });
-    // The main street has not five times as many lots.
-    Object.assign(characters.find(({ id }) => id === 'old-town')!, { mainStreet: 15 });
     const sim = t.time('create', () => {
-      const { config, modules, simulation } = loadGenerated('old-town', 'large', JSON.stringify(pack));
+      const { config, modules, simulation } = loadLarge();
       return createSimulation(config, modules(), simulation);
     });
     t.time('advance', () => sim.advanceTo(simTime(DAY)));

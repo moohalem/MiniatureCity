@@ -20,7 +20,8 @@ How the check works (`e2e/determinism.spec.ts`, Playwright project `chrome-deter
 A self-test makes the browser run diverge on purpose (one toy `poke` command) and checks that the
 report names the minute, domain, store and column.
 
-Two more tests compare the city (`--city`, seed 1, four days) and a town with cars (`--character garden-suburb --size town`, one day) in the same way. The last two build
+Three more tests compare the city (`--city`, seed 1, four days), a town with cars (`--character garden-suburb --size town`, one day) and a
+city with several lines (`--character grid-city --size city`, until 09:00) in the same way. The last two build
 the world of `packs/core/pack.json`, and the generated cities of `packs/cities/pack.json`, in the page and in Node, and
 compare the world hashes. The golden values are in `packages/sim-host/test/world.test.ts` and
 `packages/worldgen/test/city.test.ts`.

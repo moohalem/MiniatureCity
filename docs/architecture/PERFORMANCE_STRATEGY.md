@@ -321,7 +321,8 @@ values from V3.
 | G2 | 3 | Citizen memory per entity; decision and agenda cost; headless day with stub travel (10k, 50k) | ≤ 0.8 KB/citizen; CS-6; ≤ 10 s/day at 10k | Fewer candidates, precomputed considerations |
 | G3 | 4 | Drive query p95; headless day with cars (10k) | MO-7; ≤ 10 s/day at 10k | The owner decides |
 | G3, close-up part (moved by ADR-040) | 6 | Micro cost per entity on M1 Pro; 5× interactive with micro region | ≤ 1.2 µs/entity-step; achieved ≥ 4.8× | Reduce micro budgets; route workers earlier; CCH |
-| G4 | 5 | RAPTOR p95; transit operations cost; concert egress step cost | MO-7; no budget breach | Cohort thresholds lower; timetable compression |
+| G4 | 5 | Best way by bus and train p95; headless day and wake-up with cars and lines (10k) | MO-7; the limits of G2 | The owner decides |
+| G4, crowd after a concert (moved by ADR-041) | 7 | What many people on one line at once cost | No limit of G2 broken | Decided in Phase 7 |
 | G5 | 6 | Frame time per preset with V3 frames; transfer cost | RA-2; frame handling ≤ 1 ms | Lower publish rate; lower presets |
 | G8 | 9 | 50k headless day; 600× sustained at 10k and 50k; 90-day soak; save/load at 50k | §10.2 | Cap max speed for large cities; long-term targets move to post-3.0 |
 
@@ -398,3 +399,11 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | Planning the day, p95 | ≤ 50 µs | 56 µs | 24 µs |
 | Browser at 600×: achieved speed | ≥ 95% | 100% (Chromium) | 100% (600×, Safari, 03:50 to 10:10) |
 | One game day, 50,000 people | reported | 724 s | 365 s |
+
+**G4 (Phase 5, with buses and a train, 10,000 people for a week, seed 1).** Measured like G3. The run on the M1 Pro is still open. Details in `docs/implementation/PHASE_5_REPORT.md` §6.
+
+| Measurement | Target [T] | Container [M] | M1 Pro [M] |
+| --- | --- | --- | --- |
+| Asking for the best way by bus and train in a city that was just loaded, p95 | ≤ 5 ms | 0.37 ms | open |
+| One wake-up of a citizen with all it causes at once, p95 | ≤ 40 µs | 53 µs | open |
+| One game day, on average over the week | ≤ 10 s | 3.2 s | open |
