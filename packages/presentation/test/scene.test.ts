@@ -27,6 +27,17 @@ describe('layoutCity', () => {
     expect(extent(outside!.ground)).toEqual([-6.5, 106.5, -9.5, 86.5]);
   });
 
+  it('rounds a corner beside a short piece of road only up to its middle', () => {
+    // The street in the east steps to the side, with a piece that is only 6 m long.
+    const streets = [{ path: [a, e, b], main: true }, { path: [b, { x: 100, y: 11 }, { x: 94, y: 11 }, { x: 94, y: 80 }], main: false }, { path: [{ x: 94, y: 80 }, d, a], main: false }];
+    const { kerb } = layoutCity({ ...plan, streets }, '').blocks[0]!;
+    // No piece of the kerb goes back.
+    kerb.forEach((p, i) => {
+      const [q, r] = [kerb[(i + 1) % kerb.length]!, kerb[(i + 2) % kerb.length]!];
+      expect((q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y)).toBeGreaterThan(-1e-6);
+    });
+  });
+
   it('puts a house behind a front garden, with its front to the street', () => {
     const [house, park] = layout.houses as [House, House];
     // 13 × 10 m, 5 m behind the pavement, in the middle of what is free of the lot.

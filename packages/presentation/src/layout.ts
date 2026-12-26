@@ -128,20 +128,26 @@ const [CORNER, STEPS] = [4, 4];
 function blockIn(face: readonly Strip[]): Block {
   const kerb: Point[] = [];
   const ground: Point[] = [];
+  const corners = (more: number): Point[] => face.map((after, i) => corner(face[(i + face.length - 1) % face.length]!, after, more));
+  const [tips, inners] = [corners(0), corners(PAVEMENT_WIDTH)];
   face.forEach((after, i) => {
     const before = face[(i + face.length - 1) % face.length]!;
-    const at = (more: number): Point => corner(before, after, more);
-    const [tip, inner] = [at(0), at(PAVEMENT_WIDTH)];
+    const [tip, inner] = [tips[i]!, inners[i]!];
     const [d, e] = [directionOf(before), directionOf(after)];
     if (d.x * e.y - d.y * e.x < 0.3) {
       kerb.push(tip);
       ground.push(inner);
       return;
     }
+    // Beside a short piece of road, only up to the middle between two tips.
+    const [back, ahead] = [-1, 1].map((way) => {
+      const other = tips[(i + way + face.length) % face.length]!;
+      return Math.min(CORNER, Math.hypot(other.x - tip.x, other.y - tip.y) / 2);
+    }) as [number, number];
     for (let step = 0; step <= STEPS; step++) {
       // A curve from one side to the other, with the tip as its control point.
       const t = step / STEPS;
-      const [p, q] = [-CORNER * (1 - t) ** 2, CORNER * t ** 2];
+      const [p, q] = [-back * (1 - t) ** 2, ahead * t ** 2];
       kerb.push({ x: tip.x + d.x * p + e.x * q, y: tip.y + d.y * p + e.y * q });
       ground.push(inner);
     }
