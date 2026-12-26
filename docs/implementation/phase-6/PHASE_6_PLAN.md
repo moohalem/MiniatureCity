@@ -471,11 +471,15 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 **The exceptions in criteria 6 and 7.** The owner accepted them on 2026-12-26, after step 5 had measured them. The simulation has one line for all lanes of a street, with 7.5 m for each car. In the picture, each lane empties at its own speed, and a bus needs 15 m. So, over a whole day in each city:
 
 - **6 (c):** at most 5% of the cars and buses are further than one car length from their place. *Measured in the large cities: 0.5 to 4.2%, and none in towns.*
-- **6 (d):** a car may also be held back at the door of a building, until there is a gap in its lane.
 - **7, cars inside each other:** the pairs of cars and buses that touch are at most 0.5% of all cars and buses looked at. *Measured: at most 0.3%.*
-- **7, cars and people:** a car that comes out of a building or goes into one may drive through people on the pavement. On a zebra crossing, it stays a rare exception. *Measured in the evening rush hour: 1 to 10 cars or buses in a city in 21 minutes, and at most 12 of 15,500 cars that started while people had green.*
+- **7, cars and people:** a car that comes out of a building or goes into one may drive through people on the pavement. On a zebra crossing, it stays a rare exception. *Measured in the evening rush hour: 1 to 10 cars or buses in a city in 21 minutes.*
 
-Everybody is still in the picture exactly once, in the right state and in the right order. `life.test.ts` checks both percentages. Real lanes in the simulation would make it exact, but they need a new plan.
+Step 5 found two smaller exceptions with the same cause. They were not part of that answer, and the owner was told about them afterwards, before the merge:
+
+- **6 (d):** a car may also be held back at the door of a building, until there is a gap in its lane.
+- **7, red lights:** a car that starts late in the picture may still pass when people already have green. *Measured: at most 12 of 15,500 cars.*
+
+Everybody is still in the picture exactly once, in the right state and in the right order. `life.test.ts` checks both percentages, in towns in every run, and in large cities with `LIFE_SIZE=city`. Real lanes in the simulation would make it exact, but they need a new plan.
 
 ### 9.1 Accepted criteria that change
 
