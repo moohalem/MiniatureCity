@@ -55,11 +55,12 @@ when the camera has moved by 3% of its distance or turned by 3 degrees, and once
 behind the last answer, so it knows what comes next. `motion` puts people beside each other and into rows where they wait, and cars into lanes, one behind the other. A car for which its street has no room is held back, and so is a car that drives past a line to its building (PHASE_6_PLAN.md §5.1.1).
 From the second picture on, each car follows its place smoothly, and never goes back. When more than two seconds of the city lie between two pictures, as at 600×, everything stands at once where it belongs.
 
-**How cars and buses turn.** The front wheels follow the way, and the rear wheels only roll after them, as in Version 1 (`put` in `motion.ts`). No wheel slides,
+**How cars and buses turn.** The front wheels follow the way, and the rear wheels only roll after them, as in Version 1 (`put` in `motion.ts`). In a normal turn, no wheel slides,
 a long bus has its rear wheels further inside, and its rear end swings out. The rear wheels of a bus steer, too, against the front wheels and half as far, so it cuts corners less.
-There are no forces and no springs. Three limits:
+There are no forces and no springs. Four limits:
 
 - On a street of 7 m, a bus that turns right still rolls over the corner of the pavement with a rear wheel, up to 2.2 m inside. Without rear wheels that steer, it is 3.2 m.
+- A bus that turns round at the end of its line, back into the street it came from, still slides: about 7 m at the rear and 9 m at the front, and it rolls back about 2 m. The crossing is too small for a bus of 12 m to turn round. At one stop of the garden suburb, it touches people who wait: 5 in an hour of the morning.
 - Both front wheels have the same angle, and all wheels of a car turn at the same speed.
 - After a complete answer or a jump in time, and always at 600×, a car is put on its way at once, with its rear wheels on the way too.
 
