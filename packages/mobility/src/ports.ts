@@ -1,6 +1,7 @@
 /** What other domains may use of `mobility`: its ports and its messages (ARCHITECTURE.md §5 rule 2). */
 import type { EntryResult } from '@cityscape/facilities/ports';
 import type { Duration } from '@cityscape/kernel';
+import type { Moves } from './moves.js';
 
 type Position = { readonly x: number; readonly y: number };
 
@@ -25,6 +26,8 @@ export type MobilityPorts = {
     carOf(traveller: number): number | 'road' | undefined;
     /** Every car on the road, in metres, and the people in it, the driver first. `waits`: it stands at a crossing. */
     cars(): readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
+    /** The question `city.moves` of the view: what everybody and everything outside of the buildings has begun since the `now` of the last answer. With 0, it is everybody and everything. */
+    moves(since: number): Moves;
     /** Where a traveller on a journey is now, in metres; `undefined` if they are on none. */
     positionOf(traveller: number): { readonly x: number; readonly y: number } | undefined;
     /** The facility at whose entrance the traveller has arrived, if they have not gone in. */

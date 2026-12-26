@@ -19,13 +19,15 @@ interface Site extends Pick<Layout, 'houses' | 'paths'> {
 const [LAMP_GAP, BESIDE] = [27, 0.6];
 /** A trunk keeps this far away from houses, and from the edge of its lot. */
 export const TREE_ROOM = 2;
+/** The room for a parked car, and how many are shown at a building. In a full car park of an office, the others are inside. */
+const [CAR_PLACE, MOST_PARKED] = [[5, 2.3], 6] as const;
 /** A row of trees this wide grows around the city. */
 const FOREST = 160;
 
 export function decorate(site: Site, style: Style): Decoration {
   const { lamps, markings } = streetsOf(site);
-  const { patches, things, trees, freeLots, bays } = groundsOf(site, style);
-  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots };
+  const { patches, things, trees, freeLots, bays, parking } = groundsOf(site, style);
+  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parking };
 }
 
 function streetsOf({ streets, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
@@ -107,8 +109,9 @@ function treeAt({ x, y }: Point, next: () => number, big = 1): Tree {
 }
 
 /** What is on the ground of all lots, with and without a building. */
-function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots'> & { readonly bays: Marking[] } {
+function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots' | 'parking'> & { readonly bays: Marking[] } {
   const bays: Marking[] = [];
+  const parking: Rectangle[][] = houses.map(() => []);
   const [patches, things, trees, freeLots]: [Patch[], Thing[], Tree[], FreeLot[]] = [[], [], [], []];
   const housesNear = nearby(houses.filter(({ floors }) => floors > 0), cornersOf, TREE_ROOM + 1);
   for (const [i, { outline, house }] of grounds.entries()) {
@@ -196,9 +199,13 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
         // From the door to the street, up to the pavement.
         const reach = outline.map((p) => (p.x - house.x) * s - (p.y - house.y) * c).reduce((x, y) => Math.max(x, y), 0) - house.depth / 2;
         if (reach > 1) place({ x: house.x + s * (house.depth / 2 + reach / 2), y: house.y - c * (house.depth / 2 + reach / 2), angle: front, width: 1.6, depth: reach }, 'paving');
+        park(house);
         if (style.hedges && house.pitched) hedge();
         grow(style.hedges ? 75 : 95);
-      } else grow(260);
+      } else {
+        park(house);
+        grow(260);
+      }
       continue;
     }
 
@@ -274,6 +281,25 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       grow(70);
     }
 
+    /** Places for cars beside, in front of and behind a house. */
+    function park(home: Rectangle & { readonly facility: number }): void {
+      const [wide, deep, [long, broad]] = [home.width / 2, home.depth / 2, CAR_PLACE];
+      const row = (count: number, at: (k: number) => readonly [right: number, back: number]): (readonly [number, number])[] => Array.from({ length: Math.max(0, Math.floor(count)) }, (_, k) => at(k));
+      const places = [
+        ...[1, -1].flatMap((side) => row((2 * deep) / long, (k) => [side * (wide + broad / 2 + 0.3), (k + 0.5) * long - deep])),
+        ...[-1, 1].flatMap((side) => row((2 * wide) / broad, (k) => [(k + 0.5) * broad - wide, side * (deep + long / 2 + 0.3)])),
+      ];
+      const [c, s] = [Math.cos(home.angle), Math.sin(home.angle)];
+      for (const [right, back] of places) {
+        if (parking[home.facility]!.length === MOST_PARKED) return;
+        const place = { x: home.x + right * c - back * s, y: home.y + right * s + back * c, angle: home.angle + Math.PI / 2, width: long, depth: broad };
+        const isFree = cornersOf(place).every((p) => contains(outline, p)) && taken.slice(1).every((other) => cornersOf(other).every((p) => besides(place, p) > 0) && cornersOf(place).concat(place).every((p) => besides(other, p) > 0)) && housesNear(place).every((other) => other === home || cornersOf(place).concat(place).every((p) => besides(other, p) > 0));
+        if (!isFree) continue;
+        parking[home.facility]!.push(place);
+        taken.push(place);
+      }
+    }
+
     function fountain(well: Rectangle): void {
       const [w, edge] = [well.width, 0.35];
       patches.push({ outline: cornersOf({ ...well, width: w - edge, depth: w - edge }), surface: 'water', over: true });
@@ -285,7 +311,7 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       put(well, 0, 0, 1.3, 1.3, 0.15, 'stone', 1.1);
     }
   }
-  return { patches, things, trees, freeLots, bays };
+  return { patches, things, trees, freeLots, bays, parking };
 }
 
 /** A rectangle that goes from side to side of a lot, through its own middle, and never out of the lot. */

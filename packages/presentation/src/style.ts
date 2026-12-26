@@ -5,6 +5,8 @@ import type { Use } from './types.js';
 /** Metres. They move to the `cities` pack when the simulation needs them too (§4.1). */
 export const ROAD_WIDTH = { main: 13, other: 7 } as const;
 export const PAVEMENT_WIDTH = 3;
+/** In each direction. */
+export const LANES = { main: 2, other: 1 } as const;
 export const PATH_WIDTH = 3;
 
 export interface HouseStyle {

@@ -357,7 +357,7 @@ export function createCitizens(): DomainModule {
         };
       };
 
-      ctx.exposePorts<CitizensPorts['read'], CitizensPorts['request']>({ read: { count: () => citizens.count, describe, isChild: (c) => stageOf(c) === 'child' }, request: {} });
+      ctx.exposePorts<CitizensPorts['read'], CitizensPorts['request']>({ read: { count: () => citizens.count, describe, isAwake: (c) => activityOf(c) !== 'sleep', isChild: (c) => stageOf(c) === 'child' }, request: {} });
       ctx.events(EVENTS, ({ target, arg }) => {
         const reason = REASONS[arg]!;
         if (reason === 'plan') {

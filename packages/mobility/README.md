@@ -21,6 +21,7 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | `lines.ts` | The data of the lines, from the section `transport` of the `cities` pack or `bus` of the `core` pack, and the timetable |
 | `ways.ts` | `createWays(lines, routes)`: the best way by public transport, with one change at most |
 | `vehicles.ts` | `createVehicles(…)`: buses and trains on their way from stop to stop, with the table `vehicle` |
+| `moves.ts` | `createMoves(…)`: what everybody and everything outside of the buildings does, and what they did in the last moments, for the 3D view. It is not part of the state |
 | `mobility.ts` | The domain: the tables `journey`, `car` and `crossing`, setting off, waiting, riding, driving, arriving and entering |
 
 Things to know:

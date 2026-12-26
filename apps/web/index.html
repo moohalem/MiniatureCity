@@ -25,7 +25,8 @@
       #seed { width: 8rem; }
       #inspector { white-space: pre-line; min-height: 10em; }
       button { font: inherit; padding: 0.3rem 0.9rem; margin-right: 0.4rem; }
-      button[aria-pressed='true'] { background: #1d2430; color: #fff; }
+      #camera button[hidden] { display: none; }
+      button[aria-pressed='true'], #camera button[aria-pressed='true'] { background: #1d2430; color: #fff; }
     </style>
   </head>
   <body>
@@ -81,6 +82,7 @@
         <button id="look-flat" type="button" aria-label="From lower down">▼</button>
         <button id="nearer" type="button" aria-label="Nearer">+</button>
         <button id="further" type="button" aria-label="Further away">−</button>
+        <button id="follow" type="button" aria-pressed="false" hidden>Follow</button>
         <button id="whole-city" type="button">Whole city</button>
       </div>
     </div>

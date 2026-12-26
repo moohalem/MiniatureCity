@@ -4,12 +4,13 @@ import { between, drag, eyeOf, groundAt, keepInside, rayThrough, turn, wholeCity
 import { contains, type Point } from './geometry.js';
 import { boxFor, lightAt, type Light, type LightBox } from './light.js';
 import { LAMP_PIXELS, Materials, SHADOW_PIXELS } from './materials.js';
-import { houseAt } from './pick.js';
-import type { StandIn } from './recording.js';
+import { middleUp, sizeOf, type Drawn } from './life.js';
+import { LENGTH, Motion, type Mover } from './motion.js';
+import { houseAt, nearestTo } from './pick.js';
 import { CityScene, LAYER } from './scene.js';
 import { aim, near, sightOf, wideSight } from './sight.js';
 import { Sharpness } from './sharpness.js';
-import type { Layout, Use } from './types.js';
+import type { CityPlan, Kind, Layout, Moves, Use } from './types.js';
 
 /** The light changes in steps of this many hours, which is a quarter of a minute. */
 const LIGHT_STEP = 1 / 240;
@@ -22,6 +23,14 @@ const DOWN: Vector = { x: 0, y: 0, up: 1 };
 const EASE = 90;
 /** A pointer that moves by fewer pixels than this has clicked. */
 const CLICK = 5;
+
+/** Nearer than this, the camera sees what somebody does. In metres. */
+const CLOSE = 45;
+
+/** What was clicked. */
+export type Picked = { readonly kind: 'building'; readonly facility: number } | { readonly kind: 'lot'; readonly use: Use } | { readonly kind: Kind; readonly id: number };
+/** Whom or what the camera marks and follows: a building, or somebody or something on the way. `inside` is the building where somebody is who is not on the way. */
+export type Target = { readonly kind: 'building'; readonly facility: number } | { readonly kind: Kind; readonly id: number; readonly inside?: number };
 
 /** What Safari sends for two fingers on the trackpad, in place of the wheel. */
 interface GestureEvent extends UIEvent {
@@ -42,8 +51,8 @@ export interface Picture {
   readonly triangles: number;
 }
 
-/** Ground, houses and trees are the picture with nothing else in it. */
-export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'picture'] as const;
+/** Ground, houses, trees and life are the picture with nothing else in it. */
+export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'life', 'picture'] as const;
 export type Part = (typeof PARTS)[number];
 
 export class CityView {
@@ -51,7 +60,8 @@ export class CityView {
   onPicture: ((picture: Picture) => void) | undefined;
   readonly #canvas: HTMLCanvasElement;
   readonly #layout: Layout;
-  readonly #onPick: (facility: number | undefined, freeLot?: Use) => void;
+  readonly #onPick: (picked: Picked | undefined) => void;
+  readonly #motion: Motion;
   readonly #renderer: WebGLRenderer;
   readonly #camera = new PerspectiveCamera();
   readonly #materials = new Materials();
@@ -66,26 +76,32 @@ export class CityView {
   #chosen: { readonly at: CameraState; readonly aspect: number } | undefined;
   /** Something moves, so its shadows do too. */
   #moving = false;
+  /** More people than there are, for the speed check. */
+  #crowd: readonly Drawn[] = [];
+  #target: Target | undefined;
+  /** Does the camera go along with the target? And where the target was in the last picture, and in which house. */
+  #follows = false;
+  #before: (Point & { readonly inside: number | undefined }) | undefined;
   readonly #sharpness = new Sharpness(devicePixelRatio);
   #at: CameraState;
   /** Where the camera goes. */
   #goal: CameraState;
-  #marked: number | undefined;
   /** When the last picture was drawn, while the camera moves. */
   #last: number | undefined;
   #waiting = false;
 
-  /** Throws if the browser has no WebGL. `onPick` hears which building was clicked, or that none was. */
-  constructor(canvas: HTMLCanvasElement, layout: Layout, onPick: (facility: number | undefined, freeLot?: Use) => void) {
+  /** Throws if the browser has no WebGL. `onPick` hears what was clicked, or that nothing was. */
+  constructor(canvas: HTMLCanvasElement, plan: CityPlan, layout: Layout, onPick: (picked: Picked | undefined) => void) {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#onPick = onPick;
+    this.#motion = new Motion(plan);
     this.#renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
     this.#size = Math.max(layout.east - layout.west, layout.north - layout.south);
     this.#materials.paint(this.#renderer);
-    this.#city = new CityScene(layout, this.#materials);
+    this.#city = new CityScene(layout, plan.lines.length, this.#materials);
     this.#city.picture.add(this.#materials.sky);
     this.#camera.layers.enableAll();
     this.#at = this.#goal = wholeCity(layout, this.#aspect);
@@ -102,12 +118,56 @@ export class CityView {
     return this.#canvas.clientWidth / this.#canvas.clientHeight || 1;
   }
 
-  /** Marks a building, or none. */
-  mark(facility: number | undefined): void {
-    if (facility === this.#marked) return;
-    this.#marked = facility;
-    this.#city.mark(facility);
+  /** The time in the city of the last answer to `city.moves`, or 0. The next question is about what came after it. */
+  get heard(): number {
+    return this.#motion.heard;
+  }
+
+  /** An answer to `city.moves`. */
+  hear(moves: Moves): void {
+    const isNew = moves.complete || moves.now !== this.#motion.heard;
+    this.#motion.hear(moves, performance.now());
+    if (isNew) this.#redraw();
+  }
+
+  /** For each building, the part of its windows that shine, and how many cars stand there. And who is a small child. */
+  city({ windows, cars, children }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly children: Iterable<number> }): void {
+    const texture = this.#materials.windows;
+    const shine = texture.image.data as Float32Array;
+    if (windows.some((part, i) => shine[i] !== Math.fround(part))) {
+      shine.set(windows.slice(0, shine.length));
+      texture.needsUpdate = true;
+    }
+    this.#city.life.park(cars);
+    this.#city.life.addChildren(children);
     this.#redraw();
+  }
+
+  /** Marks somebody or something, or nothing. Whoever is on the way is marked where they are. */
+  mark(target: Target | undefined): void {
+    const [a, b] = [this.#target, target];
+    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    this.#target = target;
+    const isSame = a?.kind === b?.kind && (a as { id?: number } | undefined)?.id === (b as { id?: number } | undefined)?.id;
+    if (!isSame || b?.kind === 'building') this.#follows = false;
+    this.#redraw();
+  }
+
+  /** The camera goes to the marked person or thing, and along with it until somebody moves the camera away. */
+  follow(on = true): void {
+    this.#follows = on && this.#target !== undefined && this.#target.kind !== 'building';
+    this.#before = undefined;
+    if (this.#follows) this.#go({ ...this.#goal, distance: Math.min(this.#goal.distance, CLOSE), pitch: Math.min(this.#goal.pitch, 0.6) });
+  }
+
+  get follows(): boolean {
+    return this.#follows;
+  }
+
+  /** Where the marked person or thing is in the picture. */
+  get mover(): Mover | undefined {
+    const target = this.#target;
+    return target === undefined || target.kind === 'building' ? undefined : this.#motion.get(target.kind, target.id);
   }
 
   /** The time of day, in hours from 0 to 24. */
@@ -123,6 +183,7 @@ export class CityView {
 
   /** Shows the whole city again. */
   home(): void {
+    this.#follows = false;
     // The short way around.
     const turns = Math.round(this.#goal.yaw / (2 * Math.PI)) * 2 * Math.PI;
     this.#go({ ...wholeCity(this.#layout, this.#aspect), yaw: turns });
@@ -135,7 +196,7 @@ export class CityView {
 
   /** `times` below 1 goes nearer. */
   zoom(times: number, towards?: Point): void {
-    this.#go(zoom(this.#goal, times, towards));
+    this.#go(zoom(this.#goal, times, this.#follows ? undefined : towards));
   }
 
   #go(goal: CameraState): void {
@@ -183,14 +244,19 @@ export class CityView {
         const angle = Math.atan2(Math.sin(b.way - a.way), Math.cos(b.way - a.way));
         this.#go(turn(zoom(drag(this.#goal, right / 2, down / 2), Math.max(1, a.far) / Math.max(1, b.far)), angle));
       } else if (e.shiftKey || e.ctrlKey || (e.buttons & 2) !== 0) this.#go(turn(this.#goal, -right * 3, down * 2));
-      else this.#go(drag(this.#goal, right, down));
+      else {
+        this.#follows = false;
+        this.#go(drag(this.#goal, right, down));
+      }
     });
     listen<MouseEvent>('click', (e) => {
       if (moved > CLICK) return;
       const { eye, ray } = this.#ray(e.offsetX, e.offsetY);
-      const [house, at] = [houseAt(this.#layout.houses, eye, ray), groundAt(eye, ray)];
-      if (house !== undefined || at === undefined) this.#onPick(house?.facility);
-      else this.#onPick(undefined, this.#layout.freeLots.find(({ outline }) => contains(outline, at))?.use);
+      const seen = [...this.#motion.all()].filter(({ hidden, inside }) => hidden === undefined && inside === undefined);
+      const near = nearestTo(seen, ({ kind }) => ({ up: middleUp(kind), radius: kind === 'train' ? 12 : Math.max(1, LENGTH[kind] / 3) }), eye, ray);
+      const [house, at] = [houseAt(this.#layout.houses, eye, ray, near?.far), groundAt(eye, ray)];
+      const lot = at && this.#layout.freeLots.find(({ outline }) => contains(outline, at));
+      this.#onPick(house !== undefined ? { kind: 'building', facility: house.facility } : near !== undefined ? { kind: near.thing.kind, id: near.thing.id } : lot && { kind: 'lot', use: lot.use });
     });
     // Two fingers on a trackpad: up and down is nearer and further, and to the side turns.
     listen<WheelEvent>('wheel', (e) => {
@@ -230,6 +296,10 @@ export class CityView {
     const start = performance.now();
     if (this.#last !== undefined) this.#sharpness.picture(now - this.#last);
     this.#fit(this.#sharpness.value);
+    const time = this.#motion.time;
+    this.#motion.at(start);
+    this.#moving = this.#motion.time !== time || this.#crowd.length > 0;
+    this.#goAlong();
     this.#at = between(this.#at, this.#goal, 1 - Math.exp(-(now - (this.#last ?? now - 16)) / EASE));
     this.#renderer.info.reset();
     this.#aim();
@@ -237,9 +307,31 @@ export class CityView {
     this.#paint();
     const arrived = this.#at === this.#goal;
     this.#last = arrived && !this.#moving ? undefined : now;
-    if (!arrived) this.#redraw();
+    if (!arrived || this.#motion.time !== time || this.#motion.isBehind) this.#redraw();
     const { calls, triangles } = this.#renderer.info.render;
     this.onPicture?.({ at: now, work: performance.now() - start, sharpness: this.#sharpness.value, calls, triangles });
+  }
+
+  /** The mark goes along with whom it marks, and the camera too if it follows. */
+  #goAlong(): void {
+    const [target, mover] = [this.#target, this.mover];
+    if (target === undefined || target.kind === 'building') return this.#city.mark(target?.facility);
+    // Whoever sits in a car or bus is where it is. Of somebody in a building, the building is marked.
+    const inside = mover === undefined ? target.inside : undefined;
+    const at = mover ?? (inside === undefined ? undefined : this.#layout.houses[inside]);
+    if (mover === undefined) this.#city.mark(inside);
+    else {
+      const top = mover.inside === undefined && mover.kind === 'person' ? sizeOf(mover.id, this.#city.life.isChild(mover.id)) : 1.6;
+      this.#city.mark({ x: at!.x, y: at!.y, up: middleUp((mover.inside ?? mover).kind) + top });
+    }
+    if (!this.#follows || at === undefined) return;
+    const before = this.#before;
+    // On the way, the camera moves exactly as they do. Into a building or out of it, it goes a little slower.
+    const isSameWay = before !== undefined && before.inside === inside;
+    const [dx, dy] = isSameWay ? [at.x - before.x, at.y - before.y] : [0, 0];
+    this.#before = { x: at.x, y: at.y, inside };
+    this.#at = { ...this.#at, x: this.#at.x + dx, y: this.#at.y + dy };
+    if (dx !== 0 || dy !== 0 || !isSameWay) this.#goal = { ...this.#goal, x: at.x, y: at.y };
   }
 
   /** Makes the canvas as large as it is on the page, with so many pixels for each point. */
@@ -254,6 +346,7 @@ export class CityView {
   #aim(): void {
     const [at, aspect] = [this.#at, this.#aspect];
     aim(this.#camera, at, aspect);
+    this.#city.life.pictureOf(this.#drawn(), sightOf(this.#camera), eyeOf(at));
     // The whole city is far away, and must not be hidden in the haze.
     this.#materials.shine(this.#light, 0.7 / (at.distance + 2000));
     // Where the camera stops, everything is chosen for exactly this place. So the picture does not depend on the way there.
@@ -261,6 +354,12 @@ export class CityView {
     if (this.#chosen?.aspect === aspect && (stops ? this.#chosen.at === at : near(this.#chosen.at, at))) return;
     this.#chosen = { at, aspect };
     this.#city.pictureFor(wideSight(at, aspect), eyeOf(at));
+  }
+
+  /** Everybody and everything that can be seen outside of the buildings. */
+  *#drawn(): IterableIterator<Drawn> {
+    for (const mover of this.#motion.all()) if (mover.hidden === undefined && mover.inside === undefined) yield mover;
+    yield* this.#crowd;
   }
 
   #paint(): void {
@@ -296,18 +395,20 @@ export class CityView {
     camera.position.set(middle.x + from.x * back, middle.up + from.up * back, -(middle.y + from.y * back));
     camera.lookAt(middle.x, middle.up, -middle.y);
     camera.updateMatrixWorld();
-    if (kind === 'shadow' && !chosen) this.#city.shadowsFor(sightOf(camera), half);
+    if (kind === 'shadow') {
+      if (!chosen) this.#city.shadowsFor(sightOf(camera), half);
+      this.#city.life.shadowsOf(this.#drawn(), { middle, half }, half >= STILL);
+    }
     this.#materials.lookThrough(kind, camera, (2 * half) / target.width);
     this.#renderer.setRenderTarget(target);
     this.#renderer.clear();
     this.#renderer.render(scene, camera);
   }
 
-  /** Puts the camera somewhere at once and draws, with boxes in place of people and cars. For the speed check. */
-  look(at: CameraState, standIns: readonly StandIn[] = []): void {
+  /** Puts the camera somewhere at once and draws, with more people than there are. For the speed check. */
+  look(at: CameraState, crowd: readonly Drawn[] = []): void {
     this.#at = this.#goal = keepInside(at, this.#layout, this.#aspect);
-    this.#moving = standIns.length > 0;
-    this.#city.standIns(standIns, eyeOf(this.#at));
+    this.#crowd = crowd;
     this.#redraw();
   }
 
@@ -321,7 +422,7 @@ export class CityView {
     wait();
     const start = performance.now();
     if (part === 'picture') this.#paint();
-    else if (part === 'ground' || part === 'houses' || part === 'trees') {
+    else if (part === 'ground' || part === 'houses' || part === 'trees' || part === 'life') {
       this.#camera.layers.set(LAYER[part]);
       this.#paint();
       this.#camera.layers.enableAll();

@@ -3,11 +3,20 @@
  * textures, as in Version 1.
  */
 
+import { SHIN, THIGH } from './models.js';
+
 /** The number of a look in `iMat`. What is behind the point is a number of the thing itself, which makes it a little different. */
 export const LOOK = {
   plain: 0, glassHouse: 1, shining: 2, marking: 3, dashes: 4, zebra: 5, water: 6, brickHouse: 7, woodHouse: 8, plasterHouse: 9,
   asphalt: 10, paving: 11, grass: 12, shingle: 13, wood: 15, concrete: 16, gravel: 17, soil: 18, brick: 19, siding: 20,
 } as const;
+
+/** For so many buildings, the shader knows how much light is in the windows. The number behind the point of `iMat` says which one it is. */
+export const [HOUSES, HOUSES_ACROSS] = [4096, 64];
+
+/** What people have on, and how they look: shared out by the number in `iScl.z`. */
+export const [TROUSERS, SKINS, HAIRS] = [8, 5, 6];
+const glsl = (x: number): string => x.toFixed(4);
 
 /** The layers of the texture. */
 export const [LAYERS, LAYER_SIZE] = [14, 1024];
@@ -24,8 +33,31 @@ in vec3 iPos,iScl,iCol;in float iRot,iMat;
 in float aPart;in vec3 aUV;
 #endif
 vec3 turned(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
+#ifdef MOVING
+// People, cars, buses and wagons. iScl: how large, how far the legs or the wheels have turned, and the colours. iMat: how much somebody walks.
+in vec4 aPaint;in vec3 aJoint;
+vec2 spin(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
+/** Version 1's way to walk: the thigh swings, and the knee folds while the leg goes to the front. */
+vec2 leg(float f){float t=(sin(f)+.12*sin(2.*f))*.5*iMat;return vec2(t,t-(.06+.78*pow(max(0.,cos(f-.3)),1.4))*iMat);}
+/** Turns a point, or with 0 a direction, around the joints of its part. */
+vec3 bent(vec3 v,float point){
+ int k=int(aJoint.z+.5);if(k==0&&iMat==0.)return v;
+ vec2 at=aJoint.xy*point;
+ if(k==1)v.xy=at+spin(v.xy-at,-iScl.y);
+ else if(iMat>0.){
+  vec2 l=leg(iScl.y),r=leg(iScl.y+3.14159),m=k==0?l:(k&1)==0?l:r;
+  if(k==2||k==3)v.xy=at+spin(v.xy-at,m.x);
+  else if(k==4||k==5)v.xy=at+vec2(0.,${glsl(THIGH)}*point)+spin(vec2(0.,-${glsl(THIGH)}*point),m.x)+spin(v.xy-at,m.y);
+  else if(k>=6)v.xy=at+spin(v.xy-at,-m.x*.8);
+  // The lower foot stands on the ground.
+  v.y-=point*(${glsl(THIGH + SHIN)}-max(cos(l.x)*${glsl(THIGH)}+cos(l.y)*${glsl(SHIN)},cos(r.x)*${glsl(THIGH)}+cos(r.y)*${glsl(SHIN)}));
+ }
+ return v;}
+#endif
 vec3 place(){
-#ifdef GROUND
+#ifdef MOVING
+ return turned(bent(position,1.)*iScl.x,iRot)+iPos;
+#elif defined(GROUND)
  return position;
 #else
  return turned(position*iScl,iRot)+iPos;
@@ -34,12 +66,21 @@ vec3 place(){
 
 export const CITY_VERTEX = `precision highp float;precision highp int;precision highp sampler2DShadow;
 ${PLACE}
+#ifdef MOVING
+const vec3 SKIN[${SKINS}]=vec3[${SKINS}](vec3(.96,.8,.66),vec3(.86,.66,.5),vec3(.66,.46,.32),vec3(.45,.3,.2),vec3(.92,.74,.6));
+const vec3 HAIR[${HAIRS}]=vec3[${HAIRS}](vec3(.07,.055,.05),vec3(.2,.12,.07),vec3(.36,.21,.11),vec3(.72,.54,.28),vec3(.5,.2,.09),vec3(.6,.59,.58));
+const vec3 CLOTH[${TROUSERS}]=vec3[${TROUSERS}](vec3(.13,.17,.28),vec3(.2,.27,.42),vec3(.12,.12,.13),vec3(.3,.3,.32),vec3(.45,.38,.28),vec3(.24,.2,.16),vec3(.55,.52,.46),vec3(.18,.24,.2));
+#endif
 uniform mat4 projectionMatrix,viewMatrix,uShadowMatrix;uniform float uShadowPixel;
 out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;out float vSun;uniform sampler2DShadow uShadow;
 void main(){
  vC=iCol;vM=iMat;vLN=normal;vPart=0.;vUV=vec3(0.);vWide=1.;
  vec3 p=place(),n=normal;
-#ifdef GROUND
+#ifdef MOVING
+ n=turned(bent(normal,0.),iRot);vL=vec3(0.);vT=vec3(1.,0.,0.);vPart=aPaint.w;vM=0.;
+ int kind=int(aPaint.w+.5),code=int(iScl.z+.5);
+ vC=aPaint.rgb*(kind==1||kind==2?iCol:kind==3?CLOTH[code%${TROUSERS}]:kind==4?SKIN[code/${TROUSERS}%${SKINS}]:kind==5?HAIR[code/${TROUSERS * SKINS}%${HAIRS}]:vec3(1.));
+#elif defined(GROUND)
  vL=vec3(aAt,0.);vT=vec3(1.,0.,0.);
 #else
  n=turned(normalize(normal/iScl),iRot);vL=(position+vec3(.5,0.,.5))*iScl;
@@ -68,7 +109,7 @@ const SOFT_EDGE = 0.3;
 
 export const CITY_FRAGMENT = `precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler2DArray;
 in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;in float vSun;
-uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uWindows,uShadowPixel;
+uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uShadowPixel;uniform highp sampler2D uWindows;
 uniform sampler2DShadow uShadow;uniform sampler2DArray uTextures;uniform sampler2D uLampLight;uniform mat4 uLampMatrix;
 out vec4 o;
 // How large one tile of each texture is, and how deep its bumps are.
@@ -115,9 +156,17 @@ void main(){
   glass=mix(glass,vec3(.62,.6,.55)*(.88+.12*step(.5,fract(f.y*24.))),blind*.6);
   glass*=1.-.35*smoothstep(.66,.79,f.y)*(1.-blur);
   base=mix(base,glass,win);gloss=win;
-  float lit=mix(step(h,uWindows),uWindows,blur);vec3 warm=mix(vec3(1.,.76,.42),vec3(.78,.88,1.),step(.72,h2));
+  // As many windows shine as people in the building are awake.
+  int home=int(seed*${HOUSES}.);float awake=texelFetch(uWindows,ivec2(home%${HOUSES_ACROSS},home/${HOUSES_ACROSS}),0).r;
+  float lit=mix(step(h,awake),awake,blur);vec3 warm=mix(vec3(1.,.76,.42),vec3(.78,.88,1.),step(.72,h2));
   shine=warm*lit*uLamps*(.65+.55*hash(c*1.3+seed))*(1.-.35*blind)*(1.-.3*(1.-blur)*smoothstep(.6,.31,f.y))*win*1.2;
  }
+#ifdef MOVING
+ int kind=int(vPart+.5);
+ if(kind==1)gloss=.3;
+ else if(kind==6||kind==9){base=vec3(.05,.07,.09)+uAbove*.08;gloss=1.;if(kind==9)shine=vec3(1.,.86,.62)*uLamps*.75;}
+ else if(kind==7||kind==8)shine=vC*uLamps*(kind==7?1.3:.9);
+#endif
 #ifdef PAINT
  // Paint on the road. aAt is metres along and across it.
  if(look==${LOOK.dashes}){float w=fwidth(vL.x)*.5+.01,d=abs(mod(vL.x,6.)-3.);alpha=1.-smoothstep(1.5-w,1.5+w,d);alpha=mix(alpha,.5,smoothstep(1.5,4.,w));}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { crowdAt, standInsAt, summary, type Recording } from '../src/recording.js';
 import { Sharpness } from '../src/sharpness.js';
+import { crowdAt, summary } from '../src/speed.js';
 
 describe('Sharpness', () => {
   /** `rounds` times 60 pictures, of which `late` come too late. */
@@ -30,34 +30,16 @@ describe('Sharpness', () => {
   });
 });
 
-describe('a recording', () => {
-  const recording: Recording = {
-    length: 10_000,
-    moves: [
-      { kind: 'car', line: [0, 0, 1000, 0, 100, 3000, 0, 100, 5000] },
-      { kind: 'person', line: [5, 5, 0, 15, 5, 10_000] },
-    ],
-  };
-
-  it('has everybody where they were, only while they were on the way, and again from the beginning', () => {
-    const at = (time: number): unknown[] => standInsAt(recording, time).map(({ kind, x, y }) => [kind, x, y]);
-    expect(at(0)).toEqual([['person', 5, 5]]);
-    expect(at(2000)).toEqual([['car', 0, 50], ['person', 7, 5]]);
-    expect(at(4000)).toEqual([['car', 0, 100], ['person', 9, 5]]);
-    expect(at(6000)).toEqual([['person', 11, 5]]);
-    expect(at(12_000)).toEqual(at(2000));
-    expect(standInsAt(recording, 2000)[0]!.angle).toBeCloseTo(Math.PI / 2);
-  });
-
-  it('makes a crowd in one place, and nobody in it jumps', () => {
-    const crowd = (time: number) => crowdAt(recording, time, { x: 50, y: 60 }, 200, 20);
-    for (let time = 0; time < 25_000; time += 100) {
-      const [before, after] = [crowd(time), crowd(time + 100)];
-      expect(before).toHaveLength(200);
-      for (const [i, { x, y }] of before.entries()) {
-        expect(Math.hypot(x - 50, y - 60)).toBeLessThan(27);
-        expect(Math.hypot(after[i]!.x - x, after[i]!.y - y)).toBeLessThan(0.11);
-      }
+describe('the speed check', () => {
+  it('has a crowd in one place, and everybody in it walks forwards', () => {
+    const crowd = (time: number) => crowdAt(time, { x: 50, y: 60 }, 200, 20);
+    const [before, after] = [crowd(5000), crowd(5100)];
+    expect(before).toHaveLength(200);
+    for (const [i, { x, y, angle }] of before.entries()) {
+      const [dx, dy] = [after[i]!.x - x, after[i]!.y - y];
+      expect(Math.hypot(x - 50, y - 60)).toBeLessThan(23);
+      expect(Math.hypot(dx, dy)).toBeCloseTo(0.13, 2);
+      expect(Math.cos(Math.atan2(dy, dx) - angle)).toBeGreaterThan(0.99);
     }
   });
 

@@ -31,6 +31,7 @@ it('`city.now` shows everybody exactly once, all day, and changes nothing', () =
       time !== minute * MINUTE,
       holiday,
       travellers.map((t) => t.citizen).join() !== away.join(),
+      facilities.some(({ awake }, f) => awake !== PEOPLE.filter((c) => city.facilities.read.placeOf(c) === f && citizen(city, c).activity !== 'sleep').length),
       facilities.some(({ open, inside }, f) => inside !== PEOPLE.filter((c) => city.facilities.read.placeOf(c) === f).length || open !== city.facilities.read.isOpen(f)),
       vehicles.flatMap((b) => b.riders).sort((a, b) => a - b).join() !== PEOPLE.filter((c) => legOf(city, c) === 4).join(),
       vehicles.some((b) => b.riders.some((c) => !travellers.some((t) => t.citizen === c && t.x === b.x && t.y === b.y))),
@@ -82,7 +83,8 @@ it('shows cars and everybody in them, and says where the car of a driver is', ()
   let [families, most] = [0, 0];
   for (let minute = 7 * 60; minute <= 9 * 60; minute += 2) {
     sim.advanceTo(simTime(minute * MINUTE));
-    const { travellers, cars } = ask['city.now'](sim, {}) as CityNow;
+    const { travellers, cars, facilities } = ask['city.now'](sim, {}) as CityNow;
+    expect(facilities.map((f) => f.cars)).toEqual(facilities.map((_, f) => everybody.filter((c) => carOf(c) === f).length));
     expect(travellers.map((t) => t.citizen)).toEqual(everybody.filter((c) => placeOf(c) === undefined));
     for (const { citizen: c, x, y } of travellers) expect({ x, y }).toEqual(positionOf(c));
     expect(cars.map((car) => car.people[0]!).sort((a, b) => a - b)).toEqual(everybody.filter((c) => carOf(c) === 'road'));
@@ -160,7 +162,7 @@ describe('in the worker', () => {
   };
 
   it('are named in `ready`, and answered while paused', () => {
-    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.citizen'], paused: true });
+    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.moves', 'city.citizen'], paused: true });
     const city = createDistrict(core);
     const retiree = PEOPLE.find((c) => stageOf(city, c) === 'retiree')!;
     const answer = query('city.citizen', { citizen: retiree });
@@ -174,6 +176,7 @@ describe('in the worker', () => {
   it('refuse an unknown citizen or argument', () => {
     for (const wrong of [100, -1, 0.5, '1', null]) expect(query('city.citizen', { citizen: wrong })).toMatchObject({ ok: false, error: { code: 'bad-args' } });
     for (const kind of ['city.citizen', 'city.now', 'city.map']) expect(query(kind, { bus: 1 })).toMatchObject({ ok: false, error: { code: 'bad-args', message: 'unknown argument(s): bus' } });
+    for (const since of [-1, '1', undefined]) expect(query('city.moves', { ...(since === undefined ? {} : { since }) })).toMatchObject({ ok: false, error: { code: 'bad-args' } });
     expect(query('city.citizen')).toMatchObject({ ok: false, error: { code: 'bad-args' } });
   });
 });

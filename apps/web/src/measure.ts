@@ -2,19 +2,21 @@
  * The speed check (PHASE_6_PLAN.md §7.2), a page of its own: it opens each city with its simulation, flies through fixed scenes, and writes
  * down how smooth they are and what each part of a picture costs.
  */
-import { CityView, crowdAt, layoutCity, PARTS, standInsAt, summary, wholeCity, type CameraState, type Layout, type Part, type Picture, type Recording, type StandIn } from '@cityscape/presentation';
-import { WorkerClient, type CityMap } from '@cityscape/sim-host';
-import gardenSuburb from '../recordings/garden-suburb.json?raw';
-import gridCity from '../recordings/grid-city.json?raw';
-import oldTown from '../recordings/old-town.json?raw';
+import { CityView, crowdAt, layoutCity, PARTS, summary, wholeCity, type CameraState, type Drawn, type Layout, type Part, type Picture } from '@cityscape/presentation';
+import { WorkerClient, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
+import { buildingsOf } from './buildings.js';
 
-const CITIES: Readonly<Record<string, string>> = { 'grid-city': gridCity, 'old-town': oldTown, 'garden-suburb': gardenSuburb };
+const CITIES = ['grid-city', 'old-town', 'garden-suburb'];
 /** The limits are for Safari. Chrome and the Claude app have its name in theirs. */
 const SAFARI = /Version\/[\d.]+ .*Safari/.test(navigator.userAgent);
 /** `?seconds=1` makes all scenes shorter, for tests. */
 const SECONDS = Number(new URLSearchParams(location.search).get('seconds') ?? 20);
 const LONG = SECONDS * 30;
+/** The hours of the light. In all scenes, the people and cars are those of the evening rush hour, which begins at `RUSH`: there are never more. */
 const [DAY, NIGHT] = [8.5, 21];
+const [HOUR, RUSH] = [3_600_000, SECONDS < 5 ? 0.02 : 17.2];
+/** As the page of the city: how often it asks who moves where, and how it is in the buildings, in ms. */
+const [MOVES, BUILDINGS] = [100, 500];
 /** How often each part is measured. Half of the times are shorter than the number in the report. */
 const TIMES = SECONDS < 5 ? 3 : 11;
 const SHARPNESS = [2, 1.25] as const;
@@ -32,33 +34,33 @@ const ms = (n: number): string => n.toFixed(1).padStart(5);
 interface Scene {
   readonly name: string;
   readonly hour: number;
-  /** The light goes on as at 600×. */
+  /** The city and its light go on at 600×. */
   readonly fast?: boolean;
   camera(part: number): CameraState;
-  standIns(time: number): readonly StandIn[];
+  crowd?(time: number): readonly Drawn[];
 }
 
-function scenesOf(layout: Layout, map: CityMap, recording: Recording, aspect: number): Scene[] {
+function scenesOf(layout: Layout, map: CityMap, aspect: number): Scene[] {
   const whole = wholeCity(layout, aspect);
   const middle = { x: (layout.west + layout.east) / 2, y: (layout.south + layout.north) / 2 };
   /** The crossing or the street that is nearest to a point. */
   const nearest = (streets: CityMap['streets'], to: typeof middle) => streets.map(({ path }) => path[0]!).reduce((a, b) => (Math.hypot(a.x - to.x, a.y - to.y) < Math.hypot(b.x - to.x, b.y - to.y) ? a : b));
   const centre = nearest(map.streets.filter(({ main }) => main), middle);
   const quiet = nearest(map.streets.filter(({ main }) => !main), { x: middle.x + (layout.east - layout.west) * 0.3, y: middle.y - (layout.north - layout.south) * 0.3 });
-  const all = (time: number): readonly StandIn[] => standInsAt(recording, time);
   const sway = (part: number): number => Math.sin(part * 2 * Math.PI);
   const places = [
-    { name: 'quiet street', camera: (p: number) => ({ x: quiet.x + 40 * sway(p), y: quiet.y, distance: 55, yaw: 0.4 + p * 2, pitch: 0.3 }), standIns: all },
-    { name: 'middle of the city', camera: (p: number) => ({ x: centre.x, y: centre.y + 80 * sway(p), distance: 260 + 80 * sway(p), yaw: 0.4 + p, pitch: 0.55 }), standIns: all },
-    { name: 'whole city', camera: (p: number) => ({ ...whole, distance: whole.distance * (1 - 0.15 * Math.abs(sway(p))), yaw: p * 2 }), standIns: all },
-    { name: '1,000 people', camera: (p: number) => ({ x: centre.x, y: centre.y, distance: 55, yaw: p * 3, pitch: 0.45 }), standIns: (time: number) => [...all(time), ...crowdAt(recording, time, centre, 1000, 28)] },
+    { name: 'quiet street', camera: (p: number) => ({ x: quiet.x + 40 * sway(p), y: quiet.y, distance: 55, yaw: 0.4 + p * 2, pitch: 0.3 }) },
+    { name: 'middle of the city', camera: (p: number) => ({ x: centre.x, y: centre.y + 80 * sway(p), distance: 260 + 80 * sway(p), yaw: 0.4 + p, pitch: 0.55 }) },
+    { name: 'whole city', camera: (p: number) => ({ ...whole, distance: whole.distance * (1 - 0.15 * Math.abs(sway(p))), yaw: p * 2 }) },
+    { name: '1,000 people', camera: (p: number) => ({ x: centre.x, y: centre.y, distance: 55, yaw: p * 3, pitch: 0.45 }), crowd: (time: number) => crowdAt(time, centre, 1000, 28) },
   ];
   return [...[DAY, NIGHT].flatMap((hour) => places.map((place) => ({ ...place, hour }))), { ...places[1]!, name: 'middle, 600×', hour: DAY, fast: true }];
 }
 
 /** Flies through a scene, and gives back all pictures and what the page did for each of them. */
-async function fly(view: CityView, scene: Scene, seconds: number): Promise<{ gaps: number[]; work: number[]; last: Picture; sharpness: number; slowestLater: number }> {
+async function fly({ view, speed }: City, scene: Scene, seconds: number): Promise<{ gaps: number[]; work: number[]; last: Picture; sharpness: number; slowestLater: number }> {
   const [gaps, work]: [number[], number[]] = [[], []];
+  await speed(scene.fast ? 600 : 1);
   let [last, moving, slowestLater]: [Picture | undefined, number, number] = [undefined, 0, 0];
   const start = await picture();
   let [shown, sharpness] = [0, Infinity];
@@ -81,7 +83,7 @@ async function fly(view: CityView, scene: Scene, seconds: number): Promise<{ gap
     const before = performance.now();
     const time = now - start;
     if (scene.fast) view.time((scene.hour + time / 6000) % 24);
-    view.look(scene.camera(time / 20_000), scene.standIns(time));
+    view.look(scene.camera(time / 20_000), scene.crowd?.(time));
     moving = performance.now() - before;
   }
   view.onPicture = undefined;
@@ -107,15 +109,26 @@ async function partsOf(view: CityView, night: boolean): Promise<string> {
   return texts.join(', ');
 }
 
-/** Opens a city with its simulation. The page asks it ten times a second where everybody is, as in step 5. */
-async function open(character: string): Promise<{ view: CityView; scenes: Scene[]; close(): void }> {
+interface City {
+  readonly view: CityView;
+  readonly scenes: readonly Scene[];
+  speed(times: number): Promise<unknown>;
+  close(): void;
+}
+
+/** Opens a city with its simulation, and waits for the rush hour. The page asks it for the same as the page of the city does. */
+async function open(character: string): Promise<City> {
   say(`Opening the ${character}…`);
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: `?character=${character}&size=city&seed=1` });
   const client = new WorkerClient(worker, { onError: (e) => say(e.message) });
   await client.ready;
-  const answer = await client.query('city.map');
-  if (!answer.ok) throw new Error(answer.error.message);
-  const map = answer.result as unknown as CityMap;
+  const ask = async <T>(kind: string, args?: Parameters<typeof client.query>[1]): Promise<T> => {
+    const answer = await client.query(kind, args);
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.result as unknown as T;
+  };
+  const speed = (times: number): Promise<unknown> => client.command({ k: 'setSpeed', speed: times });
+  const map = await ask<CityMap>('city.map');
   const canvas = document.createElement('canvas');
   const place = byId('place');
   place.replaceChildren(canvas);
@@ -123,24 +136,34 @@ async function open(character: string): Promise<{ view: CityView; scenes: Scene[
   const start = performance.now();
   const layout = layoutCity(map, character);
   const built = performance.now();
-  const view = new CityView(canvas, layout, () => undefined);
+  const view = new CityView(canvas, map, layout, () => undefined);
   view.time(DAY);
   view.look(wholeCity(layout, canvas.clientWidth / canvas.clientHeight));
   const first = view.measure('picture', SHARPNESS[0]);
   write(`\n${character}, ${canvas.clientWidth} × ${canvas.clientHeight} points`);
   write(`  first picture after ${Math.round(performance.now() - start)} ms (layout ${Math.round(built - start)}, picture itself ${Math.round(first)}); graphics memory at sharpness 2: ${Math.round(view.memory(2))} MB, at 1.25: ${Math.round(view.memory(1.25))} MB`);
-  let asking = false;
-  const asks = setInterval(() => {
-    if (asking) return;
-    asking = true;
-    void client.query('city.now').then(() => (asking = false));
-  }, 100);
-  const recording = JSON.parse(CITIES[character]!) as Recording;
+  await speed(600);
+  for (let now = 0; now < RUSH * HOUR; await new Promise((done) => setTimeout(done, 200))) {
+    now = (await ask<CityNow>('city.now')).now;
+    say(`Opening the ${character}: it is ${Math.floor(now / HOUR)} o'clock there. The scenes begin in the rush hour, at ${Math.floor(RUSH)} o'clock.`);
+  }
+  await speed(1);
+  /** Asks again and again, but never before the last answer has come. */
+  const repeat = (often: number, what: () => Promise<void>): ReturnType<typeof setInterval> => {
+    let asking = false;
+    return setInterval(() => {
+      if (asking) return;
+      asking = true;
+      void what().finally(() => (asking = false));
+    }, often);
+  };
+  const asks = [repeat(MOVES, async () => view.hear(await ask<CityMoves>('city.moves', { since: view.heard }))), repeat(BUILDINGS, async () => view.city(buildingsOf(map, await ask<CityNow>('city.now'))))];
   return {
     view,
-    scenes: scenesOf(layout, map, recording, canvas.clientWidth / canvas.clientHeight),
+    speed,
+    scenes: scenesOf(layout, map, canvas.clientWidth / canvas.clientHeight),
     close: () => {
-      clearInterval(asks);
+      asks.forEach(clearInterval);
       worker.terminate();
       view.dispose();
     },
@@ -157,7 +180,7 @@ function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }:
 async function run(what: () => Promise<void>): Promise<void> {
   for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
-  write(`Speed check, Phase 6 step 3, ${new Date().toISOString().slice(0, 16)}Z`);
+  write(`Speed check, Phase 6 step 5, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
   if (!SAFARI) write('NOT SAFARI: these numbers do not count for the limits.');
   write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25.');
@@ -177,31 +200,33 @@ byId('wrong').hidden = SAFARI;
 const check = (characters: readonly string[]) => (): void => void run(async () => {
   let [good, all] = [0, 0];
   for (const character of characters) {
-    const { view, scenes, close } = await open(character);
+    const city = await open(character);
+    const { view, scenes, close } = city;
     for (const scene of scenes) {
       const name = `${scene.name}, ${scene.hour === NIGHT ? 'night' : 'day'}`;
       say(`${character}: ${name} (${++all} of ${scenes.length * characters.length})`);
       view.time(scene.hour);
-      if (writeScene(name, await fly(view, scene, SECONDS))) good++;
+      if (writeScene(name, await fly(city, scene, SECONDS))) good++;
       write(`       alone: ${await partsOf(view, scene.hour === NIGHT)}`);
     }
     close();
   }
   write(`\n${good} of ${all} scenes keep the limits.`);
 });
-byId('all').addEventListener('click', check(Object.keys(CITIES)));
+byId('all').addEventListener('click', check(CITIES));
 byId('garden').addEventListener('click', check(['garden-suburb']));
 
 /** The size of the memory of the page, where the browser tells it (not in Safari). */
 const heap = (): number | undefined => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
 
 byId('long').addEventListener('click', () => void run(async () => {
-  const { view, scenes, close } = await open('grid-city');
+  const city = await open('grid-city');
+  const { scenes, close } = city;
   const scene = scenes[1]!;
   const before = heap();
   for (let minute = 1; minute <= 10; minute++) {
     say(`Ten minutes in the grid city: minute ${minute}`);
-    writeScene(`minute ${minute}`, await fly(view, scene, LONG / 10));
+    writeScene(`minute ${minute}`, await fly(city, scene, LONG / 10));
   }
   write(before === undefined ? '  This browser does not tell its memory.' : `  memory of the page: ${((heap()! - before) / 1e6).toFixed(1)} MB more than at the start`);
   close();

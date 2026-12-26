@@ -1,10 +1,13 @@
 import { Frustum, Matrix4, OrthographicCamera, Raycaster, Vector3, type InstancedBufferGeometry, type Material, type Mesh, type Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import { layoutCity } from '../src/layout.js';
-import { houseAt, KERB, wallsOf } from '../src/pick.js';
+import { sizeOf, type Drawn } from '../src/life.js';
+import { WAGON } from '../src/models.js';
+import { houseAt, KERB, nearestTo, wallsOf } from '../src/pick.js';
 import { Materials } from '../src/materials.js';
 import { CityScene } from '../src/scene.js';
 import { LOOK } from '../src/shaders.js';
+import { belowTrack, buildTrack, isAtTrack } from '../src/track.js';
 import type { CityPlan, House } from '../src/types.js';
 
 /** One block of 100 × 80 m between four streets, with two lots, and a main street in the south that goes on to the west. */
@@ -14,6 +17,7 @@ const plan: CityPlan = {
   footways: [],
   facilities: [{ type: 'house', footprint: middle(25, 30) }, { type: 'park', footprint: middle(75, 30) }],
   lines: [],
+  crossings: [],
   lots: [[a, e, { x: 50, y: 80 }, d], [e, b, c, { x: 50, y: 80 }]],
   streets: [{ path: [a, e, b], main: true }, { path: [b, c], main: false }, { path: [c, d], main: false }, { path: [d, a], main: false }],
 };
@@ -73,6 +77,48 @@ describe('houseAt', () => {
   });
 });
 
+describe('nearestTo', () => {
+  const eye = { x: 0, y: 0, up: 100 };
+  const find = (things: { x: number; y: number }[], ray = { x: 0, y: 0, up: -1 }) => nearestTo(things, () => ({ up: 1, radius: 1 }), eye, ray);
+
+  it('finds what the ray passes nearest to, a little larger far away, and nothing behind the eye', () => {
+    const [one, two] = [{ x: 0.9, y: 0 }, { x: 0.3, y: 0 }];
+    expect(find([one, two])).toMatchObject({ thing: two, far: 99 });
+    expect(find([{ x: 1.1, y: 0 }])).toBeUndefined();
+    expect(nearestTo([{ x: 1.1, y: 0 }], () => ({ up: 1, radius: 1 }), { ...eye, up: 200 }, { x: 0, y: 0, up: -1 })).toBeDefined();
+    expect(find([one], { x: 0, y: 0, up: 1 })).toBeUndefined();
+  });
+});
+
+describe('the track of a train', () => {
+  // There and back above the main street, with a stop in the middle of it.
+  const path = [{ x: -200, y: 0 }, e, { x: 300, y: 0 }, e, { x: -200, y: 0 }];
+  const withTrain = { ...plan, lines: [{ kind: 'train', path, stops: [e, { x: 300, y: 0 }, e] }] };
+  const things = buildTrack(withTrain, [{ a: { x: -200, y: 0 }, b: { x: 300, y: 0 }, reach: 3.5 }], []);
+
+  it('is there once, on pillars in the middle of the street, with two stations', () => {
+    // One slab for each of the two pieces, and one behind each end.
+    expect(things.filter(({ depth, height }) => depth === 3.8 && height === 0.7)).toHaveLength(4);
+    const pillars = things.filter(({ from, width }) => from === 0 && width === 0.9);
+    expect(pillars.length).toBeGreaterThan(10);
+    for (const { y } of pillars) expect(y).toBeCloseTo(0);
+    expect(things.filter(({ width }) => width === 62)).toHaveLength(4);
+  });
+
+  it('has stairs that begin at the ground beside the street', () => {
+    const steps = things.filter(({ width, depth }) => width === 0.6 && depth === 2);
+    expect(steps).toHaveLength(50);
+    expect(Math.min(...steps.map(({ from }) => from!))).toBeLessThan(0.3);
+    for (const { y } of steps) expect(Math.abs(y)).toBeGreaterThan(3.5 + 1);
+  });
+
+  it('keeps the houses and trees under it low', () => {
+    const high = layout.houses.map((house, i) => ({ ...house, y: i === 0 ? 5 : 60, floors: 9 }));
+    expect(belowTrack(high, withTrain).map(({ floors }) => floors)).toEqual([2, 9]);
+    expect([{ x: 0, y: 4 }, { x: 0, y: 6 }].map(isAtTrack(withTrain))).toEqual([true, false]);
+  });
+});
+
 /** What a camera sees that looks straight down at a square of `half` metres to each side. */
 function above(x: number, y: number, half: number): Frustum {
   const camera = new OrthographicCamera(-half, half, half, -half, 0, 2000);
@@ -83,11 +129,13 @@ function above(x: number, y: number, half: number): Frustum {
 }
 
 describe('CityScene', () => {
-  const scene = new CityScene(layout, new Materials());
+  const scene = new CityScene(layout, 0, new Materials());
   const everything = above(50, 40, 1000);
   scene.pictureFor(everything, { x: 50, y: 40, up: 100 });
   scene.shadowsFor(everything, 100);
-  const [ground] = scene.picture.children as [Mesh];
+  /** The first meshes are those of people and cars. */
+  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(9) : shadows.children.slice(4)) as Mesh[];
+  const [ground] = meshesOf(scene) as [Mesh];
   /** The ground seen from above: how high, and what it looks like. */
   const groundAt = (x: number, y: number): { up: number; look: number } => {
     const ray = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
@@ -115,7 +163,7 @@ describe('CityScene', () => {
 
   it('has the walls of each house and a roof on it, for the picture and for the shadows', () => {
     const [house] = layout.houses as [House];
-    for (const [boxes, roofs] of [scene.picture.children.slice(4, 6), scene.shadows.children] as [Mesh, Mesh][]) {
+    for (const [boxes, roofs] of [meshesOf(scene).slice(4, 6), meshesOf(scene, 'shadows')] as [Mesh, Mesh][]) {
       const walls = inside(boxes).filter(({ look }) => Math.floor(look) === LOOK.brickHouse || Math.floor(look) === LOOK.woodHouse);
       expect(walls.map(({ place, size }) => [place, size])).toEqual([[near([house.x, KERB, -house.y]), near([house.width, wallsOf(house), house.depth])]]);
       expect(inside(roofs).map(({ place }) => place)).toEqual([near([house.x, KERB + wallsOf(house), -house.y])]);
@@ -123,7 +171,7 @@ describe('CityScene', () => {
   });
 
   it('marks one building, or none', () => {
-    const mark = (): Mesh => scene.picture.children[3] as Mesh;
+    const mark = (): Mesh => meshesOf(scene)[3]!;
     expect(mark().visible).toBe(false);
     scene.mark(1);
     const park = layout.houses[1]!;
@@ -136,10 +184,10 @@ describe('CityScene', () => {
 
   /** How many things are drawn as boxes, and how many trees with each level of detail. */
   const drawn = (which: 'picture' | 'shadows'): { boxes: number; trees: number[] } => {
-    const meshes = scene[which].children.slice(which === 'picture' ? 4 : 0) as Mesh[];
+    const meshes = meshesOf(scene, which).slice(which === 'picture' ? 4 : 0);
     const trees = which === 'picture' ? [0, 0, 0, 0, 0] : [0, 0, 0];
-    // After the boxes and roofs come the three kinds of stand-ins.
-    meshes.slice(6).forEach((mesh, i) => (trees[i % trees.length]! += inside(mesh).length));
+    // After the boxes, roofs and gables.
+    meshes.slice(3).forEach((mesh, i) => (trees[i % trees.length]! += inside(mesh).length));
     return { boxes: inside(meshes[0]!).length, trees };
   };
 
@@ -154,8 +202,8 @@ describe('CityScene', () => {
 
   it('draws what has holes after everything else, and trees far away have none', () => {
     scene.pictureFor(everything, { x: 50, y: 40, up: 1000 });
-    const meshes = scene.picture.children as Mesh[];
-    const trees = meshes.slice(10);
+    const meshes = meshesOf(scene);
+    const trees = meshes.slice(7);
     expect(trees.slice(0, 5).map((mesh) => [mesh.renderOrder, (mesh.material as Material).alphaToCoverage])).toEqual([[2, true], [2, true], [0, false], [0, false], [0, false]]);
     expect(meshes.slice(0, 4).map((mesh) => mesh.renderOrder)).toEqual([0, 0, 1, 0]);
   });
@@ -172,9 +220,9 @@ describe('CityScene', () => {
 
   it('has everything inside the box of its square, also a house that is wider than the square', () => {
     const wide = { ...layout, houses: layout.houses.map((h) => ({ ...h, width: 90, depth: 50, angle: 0.7 })) };
-    for (const { squares, picture } of [scene, new CityScene(wide, new Materials())]) {
-      const shapes = (picture.children.slice(4) as Mesh[]).filter((_, i) => i < 3 || i >= 6);
-      for (const { box, things } of squares) {
+    for (const city of [scene, new CityScene(wide, 0, new Materials())]) {
+      const shapes = meshesOf(city).slice(4);
+      for (const { box, things } of city.squares) {
         // In the order of the kinds: boxes twice, roofs, gables, and every tree with its nearest level.
         const places = [shapes[0]!, shapes[0]!, shapes[1]!, shapes[2]!, ...shapes.slice(3).filter((_, i) => i % 5 === 0)].map((mesh) => mesh.geometry.getAttribute('position'));
         things.forEach((numbers, kind) => {
@@ -199,13 +247,40 @@ describe('CityScene', () => {
     expect(shadows(400)).toEqual([0, layout.trees.length, 0]);
   });
 
-  it('has boxes in place of people and cars, simpler ones far away', () => {
-    const counts = (): number[] => (scene.picture.children.slice(7, 10) as Mesh[]).map((mesh) => inside(mesh).length);
-    scene.standIns([{ kind: 'car', x: 0, y: 0, angle: 0 }, { kind: 'person', x: 5, y: 0, angle: 0 }, { kind: 'person', x: 500, y: 0, angle: 0 }], { x: 0, y: 0, up: 10 });
-    expect(counts()).toEqual([1, 1, 1]);
-    scene.standIns([], { x: 0, y: 0, up: 10 });
-    expect(counts()).toEqual([0, 0, 0]);
+  it('draws people, cars, buses, trains and parked cars, simpler ones far away, and only what is in sight', () => {
+    const at = (kind: Drawn['kind'], x: number, y = 0): Drawn => ({ kind, id: 1, x, y, angle: 0, way: 0, pace: 0 });
+    const movers = [at('person', 5), at('person', 200), at('car', 10), at('car', 300), at('bus', 20), at('train', 30), at('person', 5000)];
+    /** People, simple people, cars, simple cars, buses, wagons. */
+    const counts = (which: 'picture' | 'shadows' = 'picture'): number[] => {
+      const all = (scene[which].children as Mesh[]).map((mesh) => inside(mesh).length);
+      const sum = (from: number, to: number): number => all.slice(from, to).reduce((a, b) => a + b);
+      return which === 'picture' ? [sum(0, 2), all[2]!, sum(3, 6), all[6]!, all[7]!, all[8]!] : all.slice(0, 4);
+    };
+    const eye = { x: 0, y: 0, up: 10 };
+    scene.life.pictureOf(movers, above(0, 0, 400), eye);
+    expect(counts()).toEqual([1, 1, 1, 1, 1, 60 / WAGON]);
+    // More cars than places: the others are behind the house.
+    const [places] = layout.parking as [(typeof layout.parking)[number]];
+    expect(places.length).toBeGreaterThan(0);
+    scene.life.park([places.length + 5, 0]);
+    scene.life.pictureOf([], above(0, 0, 400), eye);
+    expect(counts()).toEqual([0, 0, places.length, 0, 0, 0]);
+    scene.life.park([]);
+    scene.life.shadowsOf(movers, { middle: { x: 0, y: 0, up: 0 }, half: 100 }, false);
+    expect(counts('shadows')).toEqual([1, 1, 1, 60 / WAGON]);
+    // In a wide box, they would stay behind.
+    scene.life.shadowsOf(movers, { middle: { x: 0, y: 0, up: 0 }, half: 700 }, true);
+    expect(counts('shadows')).toEqual([0, 0, 0, 0]);
     expect(scene.bytes).toBeGreaterThan(1e6);
+  });
+
+  it('has small children, and marks a point above somebody', () => {
+    scene.life.addChildren([3]);
+    expect([scene.life.isChild(3), scene.life.isChild(4)]).toEqual([true, false]);
+    for (let id = 0; id < 50; id++) expect(sizeOf(id, true)).toBeLessThan(sizeOf(id, false) - 0.2);
+    scene.mark({ x: 4, y: 5, up: 2 });
+    expect(inside(meshesOf(scene)[3]!)[0]!.place).toEqual(near([4, 2, -5]));
+    scene.mark(undefined);
   });
 
   it('shares no shapes between the picture and the shadows, because a batch that grows deletes its own', () => {

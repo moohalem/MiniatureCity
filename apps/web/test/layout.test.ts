@@ -34,7 +34,7 @@ const apart = (a: readonly Point[], b: readonly Point[]): boolean =>
   }));
 
 /** What is wrong with a city, and how many houses stand on a part of the pavement. */
-function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, freeLots }: Layout): { wrong: string[]; onPavement: number } {
+function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, parking, freeLots }: Layout): { wrong: string[]; onPavement: number } {
   const wrong: string[] = [];
   const roads = map.streets.flatMap(({ path, main }) => path.slice(1).map((b, i) => ({ a: path[i]!, b, half: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
   const cells = new Map<string, { corners: Point[]; house: House }[]>();
@@ -70,10 +70,13 @@ function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, fr
   const standing = [
     ...trees.map((p) => ({ what: 'tree', p, road: PAVEMENT_WIDTH, wall: 1.9 })),
     ...lamps.map((p) => ({ what: 'lamp', p, road: 0.3, wall: 0.2 })),
-    ...things.map((thing) => ({ what: thing.kind, p: thing, road: 1, wall: 0 })),
+    // What is high above belongs to the track of the train.
+    ...things.filter(({ from = 0 }) => from < 6).map((thing) => ({ what: thing.isLarge === true ? 'pillar' : thing.kind, p: thing, road: thing.isLarge === true ? 0 : 1, wall: 0 })),
+    ...parking.flat().map((p) => ({ what: 'parked car', p, road: 0.9, wall: 0.9 })),
   ];
   for (const { what, p, road, wall } of standing) {
-    if (roadsNear(p).some(({ a, b, half }) => distance(p, a, b) < half + road - 1e-6)) wrong.push(`a ${what} at ${p.x}, ${p.y} on a road`);
+    // A pillar can stand in the middle of a street, between the two directions.
+    if (roadsNear(p).some(({ a, b, half }) => distance(p, a, b) < half + road - 1e-6 && !(what === 'pillar' && distance(p, a, b) < 0.1))) wrong.push(`a ${what} at ${p.x}, ${p.y} on a road`);
     // In a park, trees are at home.
     if (housesNear(p).some((house) => house.floors > 0 && besides(house, p) <= wall)) wrong.push(`a ${what} at ${p.x}, ${p.y} in a house`);
   }
