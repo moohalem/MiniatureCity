@@ -340,11 +340,11 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 | Glow | no | yes | **yes** | yes |
 | Blur at the edges | no | no | **yes** | yes |
 
-The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements.
+The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is probably a little below 2.
 
 1. **High is the look of this plan, with everything on.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
 2. **The level never changes by itself,** and the page remembers it on this computer. In Medium and High, only the sharpness goes down and up again within the range of the table, as point 7 of §10 says. The page shows the sharpness of the moment. In Low and Ultra it is fixed.
-3. **Ultra may be slower than 60 pictures a second** on the M1 Pro. The page then shows how many come, and does not change anything. It is meant for stronger computers.
+3. **Ultra may be slower than 60 pictures a second** on the M1 Pro, and may need more than 500 MB. The page then shows how many pictures come, and does not change anything. Both numbers are reported. It is meant for stronger computers.
 4. All levels have the same textures, colours, light, people and traffic. So Low is simpler, and still the same city.
 5. **The levels cannot change the city.** They are only in `presentation`, which cannot do that (§2).
 6. The page can change the level at any time, and the camera stays where it is.
@@ -426,9 +426,10 @@ Each scene runs for 20 seconds, and one of them for ten minutes. The page writes
 - **the work of the page** (processor) alone, and the time until the graphics chip is done, which is measured by reading back one pixel. Only the second one shows how much room is left, because Safari usually shows at most 60 a second;
 - draw calls, triangles, memory, sharpness, and how long the city took to build.
 
-**From step 6 on, High is measured in all scenes.** The other three levels run in the three hardest scenes only, and their numbers are reported: whole city, a street in the garden suburb on a rainy night, and 1,000 people in one place. So the owner's run gets about three minutes longer, and not four times as long.
+**From step 6 on, High is measured in all scenes.** The other three levels run in the three hardest scenes only, and their numbers are reported: the whole grid city, a street in the garden suburb, and 1,000 people in one place in the grid city, all three on a rainy night. So the owner's run gets about three minutes longer, and not four times as long.
 
-**If a scene is too slow**, the most expensive part that step 3 finds is made cheaper first. The means are: a smaller shadow picture, or one that is not drawn again for every picture; simpler models and trees nearer to the camera; smaller reflections; a sharpness down to 1.25; no blur at first.
+**If a scene is too slow**, the most expensive part that step 3 finds is made cheaper first. The means are: a smaller shadow picture, or one that is not drawn again for every picture; simpler models and trees nearer to the camera; smaller reflections; a sharpness down to 1.25; until step 6 is finished, no blur.
+With these means, sizes and distances in the level High (§5.5) may shrink, and the report names each one. **To leave an effect out of High is the owner's decision.**
 If it is still too slow, work stops and the owner decides between fewer effects and 30 pictures a second.
 
 ## 8. Risks
@@ -522,7 +523,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 12. **Four levels of quality** (§5.5), decided later on the same day. Point 7 stays: in Medium and High, the picture gets softer before it gets slower.
     *Alternatives:* two levels, or one look with a switch for the effects, as this plan had it first.
 
-These points become ADR-042. It holds the points 1, 7, 8 and 10 now, and step 4 adds the others. Changes to them, to §3, or to the limits of §7 come back to the owner.
+These points become ADR-042. It holds all of them. Changes to them, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
