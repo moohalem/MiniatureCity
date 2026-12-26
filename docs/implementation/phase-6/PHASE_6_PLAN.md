@@ -1,6 +1,6 @@
 # Phase 6 plan: the city in 3D
 
-**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them; step 1 is finished. On the same day, the owner also decided the points 2, 3, 4, 5, 9 and 11. **The start of steps 4 to 7 and point 6 (rain) are still open.** Steps 4 to 7 are checked against the finished Phase 5, corrected after two reviews (§12), and cleared by the Reviewer.
+**Status: approved by the owner on 2026-12-26**, first steps 1 to 3, and then steps 4 to 7, with all points of §10. The second approval came with conditions, and they are part of this plan: a limit or a criterion that fails stops the work and goes to the owner, and people react to the rain as in §5.4. Step 1 is finished.
 
 **The base is the finished Phase 5**, which the owner accepted on 2026-12-26: its code with all four steps, its [plan](../phase-5/PHASE_5_PLAN.md), and its report with the times of the M1 Pro ([PHASE_5_REPORT.md](../PHASE_5_REPORT.md)).
 
@@ -40,7 +40,7 @@ This plan uses four words for how sure something is: **decided** (by the owner, 
 | 3 The speed check | The same city, smooth on the M1 Pro, also with recorded traffic in it. The numbers of a run are on the page |
 | 4 Streets with rules | On the flat map: lanes, traffic lights, and people on pavements and zebra crossings |
 | 5 Life in the city | Everybody and everything that moves, in 3D. Windows shine where people are awake. You click somebody and the camera follows |
-| 6 Rain and lens | Rain, wet streets with reflections, glow, and the blur that makes a city look like a model |
+| 6 Rain and lens | Rain, people with umbrellas, and others who run or stand under a roof. Wet streets with reflections, glow, and the blur that makes a city look like a model |
 | 7 The whole | A week in each city, all checks of the phase, and the report |
 
 ### 1.1 The look: which version leads?
@@ -97,9 +97,9 @@ These are files in one package, not layers with interfaces of their own. There i
 
 **The rules between the two sides:**
 
-1. The page only asks questions. It never changes what happens in the city, wherever the camera is. So a run has the same result with the 3D view, without it, and after it is closed and opened again.
+1. The page only asks questions. It never changes what happens in the city, wherever the camera is. The one exception is the button for rain: it sends a command, like a visitor who opens or closes a building (§5.4). So a run has the same result with the 3D view, without it, and after it is closed and opened again.
 2. `presentation` uses only the *types* of the answers, and no code of the simulation. A lint rule checks this (RA-3).
-3. What the view makes up by itself is decoration, and here is the whole list: the shape, height and colour of houses, what is on empty ground, clothes, colours of cars, how legs and wheels move, small gaps between people, and the weather (§5.4).
+3. What the view makes up by itself is decoration, and here is the whole list: the shape, height and colour of houses, what is on empty ground, clothes, colours of cars, how legs and wheels move, small gaps between people, and how rain and wet streets look.
 4. **What can be seen is decided three times:** for the camera, for the shadows and for the lamps. A tower outside the picture still throws its shadow into it.
 
 ### 2.1 Simpler than the documents say
@@ -125,7 +125,7 @@ These are files in one package, not layers with interfaces of their own. There i
 | | Where |
 | --- | --- |
 | Concerts, fires, ambulances, broken buses, and how they look | Phase 7. The view gets room for crowds: the speed check draws 1,000 people in one place (§7.2) |
-| Weather that people notice, so that they take the bus or stay at home | No phase has it yet. The owner decides when (§10, point 6) |
+| Weather that comes by itself, or that changes what people plan: they take the bus, or stay at home | No phase has it yet |
 | Cities with more than 10,000 people | Phase 9 |
 | Rooms inside houses, seasons, snow, fog, birds, umbrellas, sound | Later, if the owner wants them |
 | Hills and rivers | They need another world, not another view |
@@ -215,13 +215,14 @@ Clicking somebody gives the number of the citizen, and the person's page of toda
 | Domain | Change |
 | --- | --- |
 | `mobility` | §5.1 and §5.2. The table `crossing` gets one time for each street that ends there, instead of one for the whole crossing. A vehicle gets one more event: it passes the crossing, and then opens its doors. The table `journey` also keeps the building where a walk began, because the way on the pavements depends on both doors, and must be the same after loading |
+| `mobility`, in step 6 | §5.4. The command for rain, one saved value for whether it rains, and in `journey` for each walk: how much of the way is done, how fast it goes on, and until when somebody stands under a roof |
 | `citizens` | People leave work spread over some minutes (§5.1) |
 | Packs | The program of the lights, the lanes, the widths of §4.1, and the minutes of §5.1 |
 
-**The district stays as it is.** It has no streets for cars, so it gets no lights and no pavements, and the 5 and the 10 minutes of §5.1 do not count there. People there do the same as at the end of Phase 5 (its criterion 11).
+**The district stays as it is.** It has no streets for cars, so it gets no lights and no pavements, and the 5 and the 10 minutes of §5.1 do not count there. Rain is only a look there. People there do the same as at the end of Phase 5 (its criterion 11).
 
 **Old saves.** Every save that was made before step 4 stops loading with step 4: people live by other rules then, so an older run cannot go on. That is how it was with every phase, and the message exists already: "the snapshot was made with version … of the 'core' data pack, and this build has version …". Nothing is converted.
-**Nobody loses a city by this:** the page has no button for saving yet; so far, only tests and scripts save. Steps 1 to 3 change nothing here, and steps 5 to 7 change no rule of the simulation, so saves from step 4 on keep loading in this phase. The hashes change once, in step 4.
+**Nobody loses a city by this:** the page has no button for saving yet; so far, only tests and scripts save. Steps 1 to 3 change nothing here. The rain of step 6 changes the table `journey`, so the same happens once more there. The hashes change in these two steps and in no other.
 
 ## 5. The rules
 
@@ -300,9 +301,27 @@ about 340 to 780 of the 40,000 walks a day with more than 30 minutes, instead of
 - **At 120× and 600×, everything races.** Nothing is invented and nothing is hidden.
 - **Windows:** as many shine in the evening as there are people awake, compared with how many the building holds. An office after work is dark, and a home at 23:00 too, when its people sleep.
 
-### 5.4 Rain (view, step 6)
+### 5.4 Rain (simulation and view, step 6)
 
-A button makes it rain. That is only a look: nobody in the city notices, and the page says so.
+A button starts the rain and stops it. That is a command to the simulation, like closing a building: it is in the list of commands and in a save, so the same run with the same rain has the same result.
+
+1. **Half of the people have an umbrella.** Who has one follows from the number of the citizen, and in a family, from the one who leads. They open it when the rain starts, walk on as before, and close it when it stops.
+2. **Who has none and is on foot when the rain starts, looks for a roof:** the next door or bus stop on their own way, on their side of the street, at most 60 m ahead. They hurry there and wait until the rain stops, but **at most 5 minutes**. If it still rains then, they hurry on.
+3. **Who finds no roof, or is at their goal before it, hurries on.** So does everybody without an umbrella who sets off in the rain: they come from under a roof. Nobody looks for a second roof in the same rain.
+4. Hurrying is 1.6 times as fast as walking. Red lights count as always, and whoever is on a zebra crossing first goes over it.
+5. When the rain stops, those under a roof walk on, and those who hurry walk normally again.
+6. Who waits at a stop or in front of a door stays there, under its roof.
+
+**What stays the same:** the goal, the way, the side of the street, the lights, the timetables, all cars, buses and trains, and what people plan. They plan as if it were dry. So they can be a few minutes early or late, and miss a bus.
+
+**No new search is needed.** The way is known since the person left. Rain only cuts it into pieces with new times, as a drive is made of pieces: hurry to the roof, wait, hurry on. When the rain starts or stops, all people on foot get their new times in one event.
+
+**Who misses a bus** waits for the next one, as today. **Only one case is new:** somebody comes to the stop, and nothing goes there any more today. Until now, that could not happen, because every walk took exactly as long as planned. They then get the same message as somebody whom a full bus left behind, and decide again. So there is no new rule for lines.
+
+A roof has room for everybody who stands there, and nobody gets wet, tired or ill.
+
+*Trial on the code of Phase 5, with the times only and not the places, and the longest wait for everybody without an umbrella: rain from 07:50 to 08:50, from 17:03 to 18:05 and from 22:00 to 23:00, on a Monday and a Tuesday, in 6 cities of each character.* 730 to 1,640 people are on foot when the rain starts in the morning, and 320 to 750 of them look for a roof. In the evening, it is 1,130 to 1,570 and about 200 to 280.
+*No small child was late or alone. 0.2 to 0.3% of the workers were more than 15 minutes late, as many as without rain. The buses were as punctual as before, up to one or two of 100. At 22:00, nobody was on foot, so the last bus of the day needs a test with fixed choices.*
 
 ## 6. Dependencies
 
@@ -391,6 +410,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | At 600×, too many movements arrive at once | §4.2. Step 5 measures it. If it is too much, the page asks only for what is near the camera. That changes nothing in the city |
 | A shader works in Chrome and not in Safari | Version 1's shaders already run in Safari. Every step with new shaders gets a look in Safari on the M1 Pro |
 | Lights and pavements make people late | §5.1. All checks of Phases 3 to 5 stay, and step 4 is done only when they hold |
+| Many people get new times in the moment when the rain starts | Up to about 1,600 in the trial. Step 6 measures it: at most 50 ms on the M1 Pro, so that nobody sees a jerk. If it is more, the work is spread over the next seconds of the city |
 | Safari throws away the graphics memory when the page was in the background | The view builds itself again from `city.map` and `city.moves`. That is the same way as when it starts |
 | Version 1's code is one big file where everything hangs together | The trial took 700 of its 2,144 lines and ran with a few changes. Traffic, people's decisions and events of Version 1 stay behind |
 | Phase 6 gets too big | Every step stands alone. After step 5 the goal is reached; step 6 is beauty, and can be cut without loss |
@@ -412,6 +432,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 11 | The camera follows a person from home to work, through a bus or a car, at 1×, 30× and 600×, and their page shows what they do | A6-2 |
 | 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light. A save from before step 4 is refused with the message of §4.3 | |
 | 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
+| 14 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
 
 ### 9.1 Accepted criteria that change
 
@@ -431,6 +452,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 
 - **The states of §4.2:** for a day at 1× and at 600×, with random pauses of the page, the sum of all answers says the same as a complete answer at that moment: who does what, where and with whom, from then on. The same after loading a run.
 - **The bus, in small worlds with fixed choices**, first on the flat map (step 4) and then in the view (step 5): it comes while cars wait in line; it takes its place in the line and passes the crossing; it drives into its bay and out again; people get on and off, and it is full; **its last stop, while cars still wait in the line**; and the last trip of the day, with people at the stops. In each one: it never jumps back, it is never there twice, and everybody is at the stop, in the bus or on foot.
+- **Rain, in small worlds with fixed choices:** with and without an umbrella; a roof, no roof, and a goal that is nearer; a family; somebody on a zebra crossing; the rain stops while they wait, and it does not stop; somebody misses a bus; **the last bus of the day has gone.** The report says how much earlier or later people arrive with rain, and how many miss a bus.
 - `layout` and `motion` are pure functions and get normal unit tests, for all three characters.
 - **Recorded movements are the test data** for the view before step 5. A small script runs the simulation of today, writes down two minutes at 08:30 in the form of §4.2 for a part of each city, and stores it as a file below 1 MB, clearly named as a recording. The view never invents traffic to test itself.
 - In Chromium, a test opens each city, by day, at night and in the rain, and checks that there is no error, that something is drawn, and that draw calls and triangles stay near the last known number. Pictures are kept for people to look at. They do not fail a test, because every graphics chip draws a little differently.
@@ -438,7 +460,7 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
 
 ## 10. What the owner decides
 
-**Decided by the owner on 2026-12-26, as this plan proposes them: points 1, 2, 3, 4, 5, 7, 8, 9, 10 and 11. Still open: point 6, and the start of steps 4 to 7.**
+**The owner decided all points on 2026-12-26, as this plan proposes them.** Point 6 was different at first, and has its new form here.
 
 1. **Version 1 is the look to match**, and Version 2 lends faster methods (§1.1). The documents say Version 2. **For this, parts of Version 1's code become public:** its shaders, textures and models would be in this repository, as normal code. Until now, the file of Version 1 was kept out of it on purpose.
    *Alternative:* Version 2 as it was. It is already proven in Three.js, and plainer.
@@ -452,8 +474,8 @@ These come from Phases 4 and 5, and the owner has accepted them. So they are par
    *Alternative:* 15 minutes. The traffic flows, and hardly any bus is late.
 5. **Streets have no limited room** (S4). ADR-040, which you accepted with Phase 4, says that streets need their real room before cars are shown close up. This plan takes that back. What you would see (§5.1.1): for some minutes after 17:00, cars at the end of very long lines are not drawn until there is room. In the garden suburb, that is up to about 220 cars at the worst moment, and one of them for 6 minutes; in the grid city up to almost 70, and in the old town hardly any. They are not lost: the simulation counts every one, and they drive on in the right order.
    *Alternative:* a full street blocks the crossing behind it. Then every car is always visible, but a city can block itself, and needs more rules against that. It is the largest piece of work that this plan leaves out. You can still ask for it after step 5, when you have seen it.
-6. **Rain is only a look** (§5.4), and the people do not notice it.
-   *Alternative:* no rain in this phase, until the city has real weather.
+6. **People react to the rain, within limits** (§5.4): umbrellas, hurrying, and a roof for at most 5 minutes. They can come a few minutes early or late, or miss a bus. Timetables, traffic, ways and plans do not change.
+   *Alternative:* rain is only a look, as this plan proposed first.
 7. **Smooth before sharp.** If the Mac cannot do both, the picture gets a little softer before it gets slower than 60 a second. The time counts, not the number of draw calls, and it is measured in the real city (§7.1).
    Your Mac nearly does both already (§7.2).
    *Alternative:* always as sharp as the screen, and sometimes a picture comes late.
@@ -470,7 +492,7 @@ These points become ADR-042. It holds the points 1, 7, 8 and 10 now, and step 4 
 
 ## 11. The steps
 
-Each step is one pull request. All of them go from this plan straight to code. If a step turns out to be unclear, it gets a short plan of its own.
+Each step is one pull request, except step 6, which has two. All of them go from this plan straight to code. If a step turns out to be unclear, it gets a short plan of its own.
 
 | Step | Changes | Done when |
 | --- | --- | --- |
@@ -479,12 +501,12 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
 | **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up on the M1 Pro, before and after (§7.1). Then criteria 7, 8, 9 and 12. A criterion that fails goes to the owner, and its number is not changed. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
 | **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, the tests of the states and of the bus (§9), and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
-| **6 Rain and lens** | §5.4, wet streets, reflections, glow, blur, colours at noon | Criterion 2 again, with everything on. The owner chooses how strong the blur is |
+| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon | Criterion 14, and the time when the rain starts (§8). Then criterion 2 again, with everything on. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
-**The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation. Step 5 needs both.
+**The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation and the flat map. Step 5 needs both.
 
-**Two builders.** Step 1 is finished, and Builder 3D works on step 2. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So with the owner's yes (§10, point 11), **the first builder starts step 4 while the second one finishes steps 2 and 3.** Each one stays in their own files: step 4 in the simulation, the packs and the flat map, and steps 2 and 3 in `presentation` and its place in the page. Step 5 needs both: it begins when steps 3 and 4 are merged and all checks run together. From there on, one builder is enough.
+**Two builders.** Step 1 is finished, and Builder 3D works on step 2. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So (§10, point 11) **the first builder starts step 4 while the second one finishes steps 2 and 3.** Each one stays in their own files: step 4 in the simulation, the packs and the flat map, and steps 2 and 3 in `presentation` and its place in the page. Step 5 needs both: it begins when steps 3 and 4 are merged and all checks run together. From there on, one builder is enough.
 
 If the speed check in step 3 fails, step 4 is not lost: the lights, lanes and pavements are on the flat map too.
 
@@ -502,3 +524,4 @@ Steps 4 to 7 were first tried on throwaway buses. Then the same rules ran on the
 | **What the view gets** (ChatGPT) | Corrected: only movements were described. Now everybody and everything has a state, from the first moment to the last, with one way to begin and to recover (§4.2) |
 | **Cars that find no room** (ChatGPT) | Counted for the first time. In the garden suburb, there are more than expected: up to about 220 at the worst moment (§5.1.1, §10 point 5) |
 | **Accepted criteria** (Reviewer and ChatGPT) | Two of Phase 4 cannot hold with lights, which the plan did not say. All changes are in §9.1 and in point 4 of §10 |
+| **Rain** (the owner, with ChatGPT) | People react to it now, within the limits of §5.4. Tried in 18 cities: no child is late, and work and buses are as punctual as before |
