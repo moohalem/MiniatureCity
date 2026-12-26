@@ -1,6 +1,6 @@
 # Phase 5 report: buses and trains
 
-**Status:** all four steps are built. 10 of the 11 criteria of the plan are met. Criterion 9, the speed, needs the owner's run on the M1 Pro and a look in Safari (§6.2). No work on Phase 6 has started.
+**Status:** all four steps are built. 10 of the 11 criteria of the plan are met. Criterion 9, the speed, needs the owner's run on the M1 Pro and a look in Safari (§6.2). The owner approved steps 1 to 3 of the Phase 6 plan early (#78), and a second builder works on them beside this phase. Steps 4 to 7 wait for the owner's second yes.
 
 Steps are called "Phase 5 step 1" to "step 4" here. Steps 1 to 3 were the pull requests #77, #79 and #80, and this report comes with step 4.
 "Container" is a shared cloud machine (Intel Xeon at 2.10 GHz, 4 cores, Node 24.24.0). Its numbers only inform.
@@ -89,13 +89,15 @@ A ride is counted for whoever leads a group. The next table counts all people, s
 
 **Each line.** The first number is for the four working days (lowest and highest), and the second for the three days off. "On time" is at most three minutes late. "Left behind" counts everybody who stood at a stop when a full bus left, once for each bus.
 
+"On board on average" is the number after each stop. Counted by time it is higher, because full buses also stand in the jam: on working days 2.1 instead of 1.2 for bus 1 in the grid city, and 3.2 instead of 2.5 for the train in the garden suburb (measured by the Reviewer).
+
 | | Riders a day | On board on average | Most on board | On time | Left behind a day |
 | --- | --- | --- | --- | --- | --- |
 | Grid city, bus 1 | 479 to 501, 122 to 169 | 1.2, 0.4 | 60 of 60, 10 | 97.5%, 100% | 33 to 37, 0 |
 | Bus 2 | 894 to 950, 258 to 324 | 2.0, 0.7 | 60 of 60, 9 | 97.4 to 97.6%, 100% | 72 to 111, 0 |
 | Bus 3 | 794 to 878, 296 to 314 | 1.9, 0.7 | 60 of 60, 11 | 97.4 to 97.5%, 100% | 73 to 79, 0 |
 | Train | 585 to 604, 226 to 253 | 1.6, 0.7 | 46 of 200, 12 | 100%, 100% | 0, 0 |
-| Old town, bus 1 | 357 to 387, 124 to 127 | 0.9, 0.3 | 44 of 60, 8 | 99.3%, 100% | 0, 0 |
+| Old town, bus 1 | 357 to 387, 124 to 127 | 1.0, 0.3 | 44 of 60, 8 | 99.3%, 100% | 0, 0 |
 | Bus 2 | 800 to 901, 235 to 250 | 2.0, 0.6 | 60 of 60, 10 | 99.0 to 99.1%, 100% | 10 to 32, 0 |
 | Bus 3 | 681 to 756, 215 to 248 | 1.6, 0.6 | 44 of 60, 9 | 99.0%, 100% | 0, 0 |
 | Train | 493 to 580, 187 to 241 | 1.6, 0.7 | 40 of 200, 13 | 100%, 100% | 0, 0 |
@@ -148,7 +150,7 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 | Page at 600× | 570× | 600× (Safari) | not measured | open |
 
 - **What the lines cost,** measured in the garden suburb on the same machine: before step 2, a wake-up took 0.043 ms and a day 2.5 s. Now it is 0.050 to 0.053 ms and 2.9 to 3.2 s, so 16 to 25% and 16 to 27% more. The Reviewer
-  measured 24 to 29% for a wake-up. The plan expected a third. With 0.022 ms on the M1 Pro in Phase 4, that gives about 0.028 ms there. This is an estimate, and the run decides.
+  measured 23 to 31% for a wake-up. The plan expected a third. With 0.022 ms on the M1 Pro in Phase 4, that gives 0.028 to 0.029 ms there. This is an estimate, and the run decides.
 - **Asking for the best way** is measured in a city that was just loaded and remembers no way yet, and with the comparison of all other ways. Both make it slower than in a running city.
 - **50,000 people, for information:** No city of the data packs has that size. In the container, creating it takes 16 s, and a day **813 s** with four lines, while tests ran beside it. In Phase 4 it was 724 s there, and 365 s on the M1 Pro. The limit for 50,000 people belongs to Phase 9 (gate G8).
 
@@ -213,7 +215,7 @@ All are corrections or details of a rule, which the Builder may make. None chang
 
 | Phase | Takes from Phase 5 |
 | --- | --- |
-| 6 3D city | Lines, stops and stations with their places, and every vehicle with its position and delay. Its plan has to say how a bus joins a line of cars |
+| 6 3D city | Lines, stops and stations with their places, and every vehicle with its position and delay. Its plan says how a bus joins a line of cars: it waits in the line and stops behind the crossing (its step 4, not approved yet) |
 | 7 Events | A late bus already changes what people do. A closed stop or a broken bus can use the same rule: people look again |
 | 8 Economy | The rides of each person and line, for tickets |
 
