@@ -1,8 +1,8 @@
 # Phase 6 plan: the city in 3D
 
-**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them beside Phase 5. **Steps 4 to 7 and all other points are not approved.** They are checked against the finished Phase 5, and then the owner and ChatGPT decide about them.
+**Status: approved for steps 1 to 3 only**, by the owner on 2026-12-26, together with the points 1, 7, 8 and 10 of §10. A second builder builds them beside Phase 5. **Steps 4 to 7 and all other points are not approved.** They are now checked against the code of Phase 5 (all four steps), and the owner and ChatGPT decide about them next. What this check changed is in §12.
 
-**Written against** the code of Phase 4 with step 1 of Phase 5, and the [plan of Phase 5](../phase-5/PHASE_5_PLAN.md).
+**Written against** the code of Phase 5 with all four steps, and its [plan](../phase-5/PHASE_5_PLAN.md).
 
 **Goal.** Today, a city is a flat map with dots. After Phase 6, you fly over a living miniature city in 3D: with the look of Version 1, by day, at night and in the rain, with every person, car, bus and train of the
 simulation in it, moving smoothly. Cars stop at red lights, and people walk on pavements and cross on zebra crossings. The simulation still decides everything; the 3D view only shows it.
@@ -12,9 +12,9 @@ simulation in it, moving smoothly. Cars stop at red lights, and people walk on p
 | Question | Answer |
 | --- | --- |
 | Can the look of Version 1 be drawn with Three.js on a Version 3 city? | **Yes.** All three cities with 10,000 people, with their real streets, buildings and traffic, were drawn with Version 1's textures, windows, sun, lamps, trees and cars |
-| Do traffic lights, lanes, pavements and zebra crossings work with events only? | **Yes, on a Monday and a Tuesday with 10,000 people**, in 12 cities of each character (§5.1). Lines of cars get shorter than today |
+| Do traffic lights, lanes, pavements and zebra crossings work with events only? | **Yes, on the code of Phase 5, with 10,000 people**: a Monday and a Tuesday in 6 cities of each character, and a whole week in one of each (§5.1). Lines of cars get shorter than today, and fewer people are late |
 | 60 pictures a second in Safari on the M1 Pro? | **Close to it, before any tuning.** The test page showed about 60 a second in all three cities, with glow and blur, at almost full sharpness. But in 7 of 18 scenes too many pictures came late, above all when the whole city is in view (§7.2) |
-| Not tried | Reflections, more than a minute in one scene, memory of the graphics chip, the train on its track, saving and loading, a whole week |
+| Not tried | Reflections, more than a minute in one scene, memory of the graphics chip, the train on its track, saving and loading |
 
 This plan uses four words for how sure something is: **decided** (by the owner, earlier), **proposed** (this plan), **not proven** (an assumption, with the step that tests it), and **later** (not in this phase).
 
@@ -178,7 +178,7 @@ Clicking somebody gives the number of the citizen, and the person's page of toda
 
 | Domain | Change |
 | --- | --- |
-| `mobility` | §5.1 and §5.2. The table `crossing` gets one time for each street that ends there, instead of one for the whole crossing |
+| `mobility` | §5.1 and §5.2. The table `crossing` gets one time for each street that ends there, instead of one for the whole crossing. A vehicle gets one more event: it passes the crossing, and then opens its doors |
 | `citizens` | People leave work spread over some minutes (§5.1) |
 | Packs | The program of the lights, the lanes, the widths of §4.1, and the minutes of §5.1 |
 
@@ -192,28 +192,28 @@ Saves from Phase 5 no longer load, and the message says why. The hashes change o
    simple calculation, and nothing is saved for it.
 2. A main street has two lanes in each direction, and any other street has one.
 3. When a car comes to a crossing, it learns when it may pass: at the first moment at which its light is green and its lane is free. After each car, its lane is taken for two seconds. **Who turns left also waits for a gap in the traffic that comes the other way.** It is still one event for each crossing.
-4. **A bus waits in the line like a car, passes the crossing, and stops behind it,** in a bay beside the lane. That includes the last stop of a trip. In Phase 5, it first stops at the crossing and then joins the end of the line. On the map, it then jumps back by up to 123 m, and in 3D that would look broken. *Trial with 12 cities: everything stays about the same, with 4 to 22% late buses in the evening. In the trial, the bus still went straight to the last stop.*
+4. **A bus waits in the line like a car, passes the crossing, and stops behind it,** in a bay beside the lane. That includes the last stop of a trip. In Phase 5, it first stops at the crossing and then joins the end of the line. On the map, it then jumps back by up to 123 m, and in 3D that would look broken. *The trial below includes this.*
    Where two streets meet at a corner, there are no lights.
 5. **People leave work and school spread over 5 minutes**, and not all in the same second. Without this, everybody from an office is at its door in the same second.
 6. **Families set off for school 10 minutes earlier than today.** A full bus or a line of cars then no longer makes the children late.
 7. Everybody plans with the lights: walks, drives and timetables count on an average wait at each crossing.
 
-*Trial with 10,000 people, 12 cities of each character (seeds 1 to 12). Today is a Monday, and the new rules are a Monday and a Tuesday. The average of the 12 cities, and the worst city in brackets:*
+*Trial on the code of Phase 5, with 10,000 people, on a Monday and a Tuesday in 6 cities of each character (seeds 1 to 6). Today → with these rules, on average, and the worst city in brackets:*
 
 | | Grid city | Old town | Garden suburb |
 | --- | --- | --- | --- |
-| Average wait at a crossing between 17:00 and 18:00 | 25 → 20 s | 9 → 13 s | 24 → 25 s |
-| The longest wait | 211 → 188 s | 188 → 76 s | 477 → 363 s |
-| Cars that find a line longer than their street, 17:00 to 18:00 | 16.5 → 2.2% (3.3) | 6.5 → 0.2% (0.5) | 10.2 → 3.4% (4.9) |
-| The same, 08:00 to 09:00 | 4.3 → 0% | 0.1 → 0% | 3.3 → 1.0% (2.2) |
-| Workers more than 15 minutes late (limit 3%) | 1.0 → 1.1% (1.3) | 1.1 → 1.1% (1.6) | 1.0 → 1.1% (1.7) |
-| Small children not at school at 08:15 (limit 1%) | 0 → 0% (0.3) | 0 → 0% (0) | 0.1 → 0% (0.1) |
-| Buses more than 3 minutes late, 17:00 to 18:00 | 21 → 6% (3 to 9) | 13 → 0% | 26 → 11% (3 to 21) |
+| Average wait at a crossing between 17:00 and 18:00 | 24 → 20 s | 10 → 13 s | 24 → 25 s |
+| The longest wait | 206 → 196 s | 205 → 77 s | 461 → 337 s |
+| Cars that find a line longer than their street, 17:00 to 18:00 | 16.1 → 2.3% (3.4) | 6.6 → 0.2% (0.5) | 9.9 → 3.4% (4.8) |
+| The same, 08:00 to 09:00 | 3.8 → 0% | 0.2 → 0% | 3.1 → 1.1% (2.0) |
+| Workers more than 15 minutes late (limit 3%) | 1.0 → 0.2% (0.3) | 1.1 → 0.3% (0.4) | 0.9 → 0.2% (0.3) |
+| Small children not at school at 08:15 (limit 1%) | 0 → 0% | 0 → 0% | 0.1 → 0% |
+| Buses more than 3 minutes late, 17:00 to 18:00 | 20 → 6% (10) | 14 → 0% | 25 → 11% (22) |
 
-No small child was alone at home in any of the 36 cities. The first version of these rules, without point 6, had up to 3% late children in the garden suburb. The Reviewer found that, and point 6 is the answer.
+One city of each character also lived a whole week, with the same picture: no small child alone or late, and every car at home at 03:00. **Point 6 is needed:** without it, up to 2.3% of the small children in the garden suburb are late, because of a full bus or a line of cars.
 
 **How much jam stays is a choice** (§10, point 4). With 5 minutes, evenings still have jams and late buses, and up to 5% of the cars find a line that is longer than their street. With 10 minutes or more, hardly any bus is late, and nearly all lines fit. There is no number in between that gives both in every city.
-So this plan takes 5 minutes, and allows 6% too long lines (criterion 8). In the grid city, a few cities then have fewer late buses than Phase 5 asks for in every city. So criterion 4 of Phase 5 counts the average of six seeds from now on.
+So this plan takes 5 minutes, and allows 6% too long lines (criterion 8). Some grid cities then have fewer late buses than the 5% that Phase 5 asks for in every city. So criterion 4 of Phase 5 counts the average of six seeds from now on.
 
 A line that is still longer than its street is drawn up to the start of the street. The cars behind it appear when there is room. A car that leaves a building does not wait for a gap in the traffic, so the view moves it back a little until it has room.
 
@@ -223,7 +223,8 @@ A line that is still longer than its street is drawn up to the start of the stre
 - With lights, people start to cross only if they can reach the other side before the cars start. Cars and people never use a crossing at the same time.
 - The whole way with all its waits is known when somebody leaves, because the lights have a fixed program. So a walk is still **one event**.
 
-*Trial: a walk has 3 to 4 zebra crossings and 50 to 75 seconds of waiting. It takes about 8 minutes on average instead of 5.5, because of the waits and the way around over the crossings. More people take a line or the car: 7 to 9% of all ways are by line, instead of 4 to 6%. Long walks become more common: about 340 to 830 of the 40,000 walks a day are planned to take more than 30 minutes, instead of 4 to 18.*
+*Trial: a walk has 3 to 4 zebra crossings and 50 to 75 seconds of waiting. It takes about 7 minutes on average, instead of 5.5 to 6 on the same way today. People plan about 1.5 minutes more than they need, so they are rarely late. More people take a line or the car: 7 to 9% of all ways are by line, instead of 5 to 6%. Long walks become more common: people plan
+about 340 to 780 of the 40,000 walks a day with more than 30 minutes, instead of 5 to 14.*
 
 ### 5.3 How everything moves (view, step 5)
 
@@ -244,7 +245,7 @@ A button makes it rain. That is only a look: nobody in the city notices, and the
 | --- | --- | --- |
 | Phase 2 | Streets, lots and buildings | Yes, `city.map` and `world` |
 | Phase 4 | Every drive as a chain of pieces with times | Yes, the tables `journey` and `crossing` |
-| Phase 5 | Lines, stops, vehicles with their times, a train on a straight track | Being built. Steps 4 to 7 need it, steps 1 to 3 do not |
+| Phase 5 | Lines, stops, vehicles with their times, a train on a straight track | Yes, the table `vehicle`, `lines` in the world, and `city.now`. Steps 4 to 7 need it |
 | Version 1 | Its shaders, textures and models | Yes. The owner's file is not in the repository. Steps 2, 5 and 6 bring over the parts that are used, as normal code |
 | Three.js | WebGL 2, instancing, shadow pictures | *Trial with 0.188: nothing was missing* |
 
@@ -275,7 +276,7 @@ On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with every
 - *400 draw calls for one picture.* The trial needs 290 to 1,200 for picture, shadows and lamp light together, with 2 to 4.4 million triangles, before any tuning. Step 3 brings them down, but the limit is the time, and the draw calls are only reported.
 - *A test scene with 3,000 people and 1,500 cars near the camera (RA-2).* No Version 3 city has that: at 08:30, up to about 240 people and 190 cars were in view in the trial. This plan measures the real city, and 1,000 people in one place for the events of Phase 7.
 
-**The time to watch in the simulation is again a wake-up of a person** (limit 0.04 ms). Phase 5 expects about 0.03 ms on the M1 Pro, but that is an estimate until its last step. Laying a way on the pavements takes about 0.007 ms on average in the container, and makes 95% of all wake-ups 19 to 28% longer. So 0.036 to 0.038 ms is expected: under the
+**The time to watch in the simulation is again a wake-up of a person** (limit 0.04 ms). Phase 5 took 0.028 to 0.030 ms on the M1 Pro. Laying a way on the pavements takes about 0.007 ms on average in the container, and makes 95% of all wake-ups 17 to 26% longer. So 0.034 to 0.038 ms is expected: under the
 limit, but only just. Step 4 measures it first, before anything else is built on it. If it does not fit, there is a way out: the pavements move into the answer for the view, and walks count on an average wait. Then the simulation has almost no extra work, but people sometimes cross while cars do. That breaks criterion 7, so **the owner decides about it**.
 
 ### 7.2 Can the Mac do it?
@@ -358,11 +359,13 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 
 ## 10. What the owner decides
 
+**Already decided on 2026-12-26: points 1, 7, 8 and 10. Still open: points 2, 3, 4, 5, 6 and 9, and the start of steps 4 to 7.**
+
 1. **Version 1 is the look to match**, and Version 2 lends faster methods (§1.1). The documents say Version 2. **For this, parts of Version 1's code become public:** its shaders, textures and models would be in this repository, as normal code. Until now, the file of Version 1 was kept out of it on purpose.
    *Alternative:* Version 2 as it was. It is already proven in Three.js, and plainer.
 2. **No second, finer simulation near the camera** (S1, S2). What you see close up is exactly what happens, everywhere and at every speed. This replaces ADR-006 and ADR-013 for traffic and people.
    *Alternative:* the model of the documents, with cars that overtake and people who step aside. It is several times the work, and the result would depend on where the camera is.
-3. **Traffic lights at every crossing, two lanes on main streets, people on pavements and zebra crossings** (§5.1, §5.2). A walk gets about two and a half minutes longer on average, and 1 to 2% of all walks are planned to take more than 30 minutes. Today it is almost none.
+3. **Traffic lights at every crossing, two lanes on main streets, people on pavements and zebra crossings** (§5.1, §5.2). A walk gets about one and a half minutes longer on average, and 1 to 2% of all walks are planned to take more than 30 minutes. Today it is almost none.
    *Alternative:* everybody gives way, as today, and people walk through the cars. From above, that looks fine; from the street, it looks broken.
 4. **Jams and late buses stay, but milder** (§5.1): people leave work spread over 5 minutes, and up to 6% of the cars may find a line that is longer than their street. Late buses are then an average over several cities, and not a must in each one. A bus stops behind the crossing instead of before it, which changes a rule of the Phase 5 plan that you approved (§5.1, rule 4).
    *Alternative:* 15 minutes. The traffic flows, and hardly any bus is late.
@@ -376,7 +379,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 8. **Empty lots become gardens, courtyards and car parks** that nobody visits (§1.1).
    *Alternative:* more people in the same area. That would be another city, with new numbers for all earlier phases.
 9. **Saves from Phase 5 end** (§4.3).
-10. **A second builder for steps 1 to 3, beside Phase 5?** (§11) So far, your rule is that only one thread writes code. The numbers from your Mac are good enough for this (§7.2). It needs a yes that names steps 1 to 3. **Phase 6 would then begin before Phase 5 is accepted**, and your rules ask for your clear yes to that too. The early yes covers steps 1 to 3 and the points 1, 7 and 8, which these steps need. All other points, and steps 4 to 7, wait for the end of Phase 5 and for a second yes.
+10. **A second builder for steps 1 to 3, beside Phase 5?** (§11) Decided: yes. So far, your rule was that only one thread writes code. The numbers from your Mac are good enough for this (§7.2). It needs a yes that names steps 1 to 3. **Phase 6 would then begin before Phase 5 is accepted**, and your rules ask for your clear yes to that too. The early yes covers steps 1 to 3 and the points 1, 7 and 8, which these steps need. All other points, and steps 4 to 7, wait for the end of Phase 5 and for a second yes.
     *Alternative:* one builder, and everything after Phase 5. It is calmer and costs less, and you see the city in 3D later.
 
 These points become ADR-042. After an early yes, it holds only the points 1, 7, 8 and 10, and the others are added after the second yes. Changes to them, to §3, or to the limits of §7 come back to the owner.
@@ -397,7 +400,18 @@ Each step is one pull request. All of them go from this plan straight to code. I
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation. Step 5 needs both.
 
-**Could a second builder start beside Phase 5?** **Yes, with steps 1 to 3.** They need nothing from Phase 5. They live in a new package, and touch the existing code in two places only: some more fields in `city.map`, and the page that shows it. No hash and no pack changes. The rest of Phase 5 may change the same two
-places, so small conflicts are likely, and easy to solve. What it costs: two builders use up the allowance about twice as fast, and the Reviewer has two lines of work.
+**Two builders.** The second builder works on steps 1 to 3 since 2026-12-26. Step 4 changes only the simulation and the flat map, and does not need the 3D view. So with the owner's yes, **the first builder can start step 4 when Phase 5 is accepted, while the second one finishes steps 2 and 3.** Step 5 needs both, and from there on one builder is enough.
 
-**The order of the decisions, if the owner wants that:** now this plan, with a yes for steps 1 to 3 and the points 1, 7 and 8 only. If it is merged then, its status says "approved for steps 1 to 3 only", because a merged plan is otherwise the signal to build all of it. When Phase 5 is finished, the plan is checked against it, and the owner decides about steps 4 to 7. Without a second builder, there is one decision, after Phase 5.
+If the speed check in step 3 fails, step 4 is not lost: the lights, lanes and pavements are on the flat map too.
+
+## 12. The check against Phase 5
+
+Steps 4 to 7 were first tried on throwaway buses. Now the same rules ran on the real code of Phase 5.
+
+| What | Result |
+| --- | --- |
+| Lines, stops, vehicles, `city.map` and `city.now` | They are as this plan expected. Nothing in steps 5 to 7 changes |
+| The traffic rules of §5.1 | They hold without any change. The numbers in §5.1 are new |
+| **A mistake in the first trial** | People who got off a bus began their walk at the door of somebody else. So walks looked longer, and more people were late than in truth. A walk takes 1.5 minutes longer, and not 2.5 |
+| The time of a wake-up | Measured on the M1 Pro now, 0.028 to 0.030 ms. The estimate with pavements stays at up to 0.038 ms (limit 0.04) |
+| A bus that jumps back on the map | A known limit in the report of Phase 5. Step 4 solves it (§5.1, rule 4) |
