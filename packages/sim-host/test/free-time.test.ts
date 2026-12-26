@@ -162,6 +162,22 @@ it('people without food go to an open shop, also if twelve closed ones are neare
   expect(new Set(shops)).toEqual(new Set([placeIn(pack, 'grocery')]));
 });
 
+it('people shop before an outing if they are back in time for it, also if they miss their snack', () => {
+  const sim = start();
+  const [activity, since, out] = ['activity', 'since', 'out'].map((column) => cells(sim, 'citizen', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];
+  const minutesLeft: number[] = [];
+  for (let minute = 10 * 60; minute < 5 * 24 * 60; minute += 30) {
+    sim.advanceTo(simTime(minute * MINUTE));
+    for (let c = 0; c < citizensOf(sim).count(); c++) {
+      if (names[activity.get(c)] !== 'shop' || out.get(c) < sim.now) continue;
+      minutesLeft.push((out.get(c) - since.get(c)) / MINUTE - sections.activities['shop']!.minutes!);
+    }
+  }
+  expect(Math.min(...minutesLeft)).toBeGreaterThan(0);
+  // The snack is 45 minutes before they leave.
+  expect(minutesLeft.filter((left) => left < 45).length).toBeGreaterThan(0);
+}, SLOW);
+
 it('everybody eats at least twice on each of 56 days (criterion 12)', () => {
   const sim = start();
   const count = citizensOf(sim).count();

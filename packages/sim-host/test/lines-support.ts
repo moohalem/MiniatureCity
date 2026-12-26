@@ -25,7 +25,7 @@ export function watchLines(sim: Simulation, doors: Doors) {
   const vainOf = (earlier?: { since: number; until: number; inVain: number }): number => (earlier === undefined ? 0 : earlier.inVain + earlier.until - earlier.since);
   const riders = new Map<number, number[]>();
   /** For each day, how many ways to work began. */
-  const toWork = upTo(8).map(() => 0);
+  const toWork: number[] = [];
   const before = people.map(() => -1);
 
   doors.opened = ({ vehicle, line, stop, late, isLast }) => {
@@ -75,7 +75,7 @@ export function watchLines(sim: Simulation, doors: Doors) {
     const [leg, facility] = [cells(sim, 'journey', 'leg'), cells(sim, 'journey', 'facility')];
     for (let c = 0; c < sim.stores.table('journey').count; c++) {
       const goal = leg.get(c) === 0 ? -1 : facility.get(c);
-      if (goal !== before[c] && goal >= 0 && goal === duty[c]) toWork[Math.floor(minute / 1440)]! += 1;
+      if (goal !== before[c] && goal >= 0 && goal === duty[c]) toWork[Math.floor(minute / 1440)] = (toWork[Math.floor(minute / 1440)] ?? 0) + 1;
       if (goal !== before[c]) {
         current.delete(c);
         leftBehind.delete(c);

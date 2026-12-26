@@ -146,7 +146,7 @@ export function createCitizens(): DomainModule {
         const price = economy.read.price(activity);
         const budget = activity === 'eat' ? economy.read.discretionaryBudget(household) : economy.read.balance(household);
         const { walkTime } = mobility.read;
-        const timeLeft = nextLeaving(c) - ctx.clock.now;
+        const timeLeft = nextLeaving(c, activity) - ctx.clock.now;
         const staysIn = isNeeded(c);
         const candidates: Candidate[] = [];
         if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
