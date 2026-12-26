@@ -160,8 +160,8 @@ Each city runs once, in a fresh process, as on the page. The container numbers a
 
 **Safari:** the owner's recording shows the garden suburb with seed 1 on Tuesday, for 34 seconds, from about 13:41 to 19:21. The Builder read every one of its 1,946 pictures:
 
-- **"Achieved" can be read in 1,677 pictures.** It is 600×, with three short dips: **594× at 15:16 (the lowest)**, 598× at 15:45 and 598× at 17:01, when the evening jam begins. Each lasts one to three pictures, so at most 0.05 seconds. The limit is 570×.
-- **In six places, 0.5 to 1.3 seconds each, the number is off the screen,** because the owner scrolled up. In 214 of these 268 pictures the clock can be read instead. It is never more than 8 seconds of city time away from an exact 600×, which is 0.013 seconds of real time. So no long dip hides there. In the other 54 pictures, while the page scrolls, neither can be read.
+- **"Achieved" can be read in 1,677 pictures.** It is 600× (602× in ten of them), with three short dips: **594× at 15:16 (the lowest)**, 598× at 15:45 and 598× at 17:01, when the evening jam begins. Each lasts one to three pictures, so at most 0.05 seconds. The limit is 570×.
+- **In six places, 0.5 to 1.3 seconds each, the number is off the screen,** because the owner scrolled up. In 214 of these 269 pictures the clock can be read instead. It is never more than 8 seconds of city time away from an exact 600×, which is 0.013 seconds of real time. So no long dip hides there. In the other 55 pictures, while the page scrolls, neither can be read.
 - **The hours before are not in the recording.** The owner said of them that the speed is kept in the morning, and dips for a moment in the evening, too fast to read. This is what the owner saw, not a measurement. The hour after 03:00, when everybody plans the day, was not named.
 
 **The steps, to repeat it:**
