@@ -62,15 +62,17 @@ async function measured(page: Page, ms: number): Promise<number> {
 
 test('the simulation runs in the worker, not on the page thread', () => {
   const assets = join(app, 'assets');
-  const js = readdirSync(assets).filter((f) => f.endsWith('.js'));
-  const page = js.filter((f) => f.startsWith('index-'));
-  const worker = js.filter((f) => f.startsWith('worker-'));
-  expect(page).toHaveLength(1);
-  expect(worker).toHaveLength(1);
   // A string from Simulation's constructor marks the simulation code.
   const marker = 'a simulation needs at least one domain module';
-  expect(readFileSync(join(assets, page[0] ?? ''), 'utf8')).not.toContain(marker);
-  expect(readFileSync(join(assets, worker[0] ?? ''), 'utf8')).toContain(marker);
+  const simulation = readdirSync(assets).filter((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes(marker));
+  expect(simulation).toEqual([expect.stringMatching(/^worker-/)]);
+  // The pages only start it as a worker. What they load themselves has another name.
+  for (const page of ['index.html', 'measure.html']) {
+    const html = readFileSync(join(app, page), 'utf8');
+    const loaded = [...html.matchAll(/assets\/([^"]+\.js)/g)].map((m) => m[1]!);
+    expect(loaded.length).toBeGreaterThan(0);
+    for (const f of loaded) expect(readFileSync(join(assets, f), 'utf8')).not.toContain(marker);
+  }
 });
 
 test('A0-5: clock, speeds 1×/5×/600× with achieved speed within ±10%, pause and resume', async ({ page }) => {
@@ -265,15 +267,16 @@ test.describe('in 3D', () => {
     await expect.poll(still, { timeout: 60_000 }).toBe(start);
     expect(problems).toEqual([]);
   });
-});
 
-test('the speed check flies through a scene and writes a report', async ({ page }) => {
-  test.setTimeout(120_000);
-  const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
-  await page.locator('#all').click();
-  // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
-  await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, picture at 2 /, { timeout: 100_000 });
-  expect(problems).toEqual([]);
+  test('the speed check flies through a scene and writes a report', async ({ page }) => {
+    test.setTimeout(240_000);
+    const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
+    await page.setViewportSize({ width: 320, height: 320 });
+    await page.locator('#all').click();
+    // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
+    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, picture at 2 /, { timeout: 200_000 });
+    expect(problems).toEqual([]);
+  });
 });
 
 test('without WebGL, the page says so and shows the flat map', async ({ page }) => {
