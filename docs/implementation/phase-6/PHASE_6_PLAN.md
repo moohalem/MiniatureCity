@@ -167,7 +167,7 @@ type CityMoves = {
 
 - The page asks about ten times a second.
 - **`mobility` keeps a short list of the movements that began lately**, because its tables hold only what is under way right now. At 600×, a tenth of a second is a minute in the city, and more than half of all pieces of drives begin and end within one minute. The list is not saved and is not part of the state, like the
-  walking distances that are remembered today. It keeps the last ten minutes of the city, and older entries are dropped. If the page asks for something older, it gets everything that is under way.
+  walking distances that are remembered today. It keeps the last ten minutes of the city, and older entries are dropped. If the page asks for something older, it gets everything that is under way. After loading, the list is empty, so it also remembers from when on it is complete.
 - The view shows the city **0.2 seconds late** (on the clock on your wall), so that it always knows what comes next.
 - *Trial: a day has about 40,000 walks. In the busiest hour, cars pass crossings 16,000 to 27,000 times. That is up to about 50 new lines a second at 5×, and about 5,000 at 600×, so 500 in one answer. How long the page needs for that is not proven; step 5 measures it.*
 - `city.now` stays for the numbers of each building: how many are inside, and, new, **how many of them are awake** (for the windows) and how many cars stand there.
@@ -192,7 +192,7 @@ Saves from Phase 5 no longer load, and the message says why. The hashes change o
    simple calculation, and nothing is saved for it.
 2. A main street has two lanes in each direction, and any other street has one.
 3. When a car comes to a crossing, it learns when it may pass: at the first moment at which its light is green and its lane is free. After each car, its lane is taken for two seconds. **Who turns left also waits for a gap in the traffic that comes the other way.** It is still one event for each crossing.
-4. **A bus waits in the line like a car, passes the crossing, and stops behind it,** in a bay beside the lane. In Phase 5, it first stops at the crossing and then joins the end of the line. On the map, it then jumps back by up to 123 m, and in 3D that would look broken. *Trial with 12 cities: everything stays about the same, with 4 to 22% late buses in the evening.*
+4. **A bus waits in the line like a car, passes the crossing, and stops behind it,** in a bay beside the lane. That includes the last stop of a trip. In Phase 5, it first stops at the crossing and then joins the end of the line. On the map, it then jumps back by up to 123 m, and in 3D that would look broken. *Trial with 12 cities: everything stays about the same, with 4 to 22% late buses in the evening. In the trial, the bus still went straight to the last stop.*
    Where two streets meet at a corner, there are no lights.
 5. **People leave work and school spread over 5 minutes**, and not all in the same second. Without this, everybody from an office is at its door in the same second.
 6. **Families set off for school 10 minutes earlier than today.** A full bus or a line of cars then no longer makes the children late.
@@ -364,7 +364,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
    *Alternative:* the model of the documents, with cars that overtake and people who step aside. It is several times the work, and the result would depend on where the camera is.
 3. **Traffic lights at every crossing, two lanes on main streets, people on pavements and zebra crossings** (§5.1, §5.2). A walk gets about two and a half minutes longer on average, and 1 to 2% of all walks are planned to take more than 30 minutes. Today it is almost none.
    *Alternative:* everybody gives way, as today, and people walk through the cars. From above, that looks fine; from the street, it looks broken.
-4. **Jams and late buses stay, but milder** (§5.1): people leave work spread over 5 minutes, and up to 6% of the cars may find a line that is longer than their street. Late buses are then an average over several cities, and not a must in each one.
+4. **Jams and late buses stay, but milder** (§5.1): people leave work spread over 5 minutes, and up to 6% of the cars may find a line that is longer than their street. Late buses are then an average over several cities, and not a must in each one. A bus stops behind the crossing instead of before it, which changes a rule of the Phase 5 plan that you approved (§5.1, rule 4).
    *Alternative:* 15 minutes. The traffic flows, and hardly any bus is late.
 5. **Streets have no limited room** (S4). ADR-040, which you accepted with Phase 4, says that streets need their real room before cars are shown close up. This plan takes that back. What you would see: at the end of a very long line, some cars are missing until there is room.
    *Alternative:* a full street blocks the crossing behind it. Then a city can block itself, and needs more rules against that.
@@ -376,10 +376,10 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 8. **Empty lots become gardens, courtyards and car parks** that nobody visits (§1.1).
    *Alternative:* more people in the same area. That would be another city, with new numbers for all earlier phases.
 9. **Saves from Phase 5 end** (§4.3).
-10. **A second builder for steps 1 to 3, beside Phase 5?** (§11) So far, your rule is that only one thread writes code. The numbers from your Mac are good enough for this (§7.2). It needs a yes that names steps 1 to 3. Steps 4 to 7 always wait for the end of Phase 5 and for a second yes.
+10. **A second builder for steps 1 to 3, beside Phase 5?** (§11) So far, your rule is that only one thread writes code. The numbers from your Mac are good enough for this (§7.2). It needs a yes that names steps 1 to 3. **Phase 6 would then begin before Phase 5 is accepted**, and your rules ask for your clear yes to that too. The early yes covers steps 1 to 3 and the points 1, 7 and 8, which these steps need. All other points, and steps 4 to 7, wait for the end of Phase 5 and for a second yes.
     *Alternative:* one builder, and everything after Phase 5. It is calmer and costs less, and you see the city in 3D later.
 
-These points become ADR-042. Changes to them, to §3, or to the limits of §7 come back to the owner.
+These points become ADR-042. After an early yes, it holds only the points 1, 7, 8 and 10, and the others are added after the second yes. Changes to them, to §3, or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
@@ -390,14 +390,14 @@ Each step is one pull request. All of them go from this plan straight to code. I
 | **1 The city stands** | The package `presentation` with `layout`, `scene` and `camera`; Three.js; the new parts of `city.map` (§4.1); the page shows 3D, with the flat map behind a button; click on a building. ADR-042, the roadmap, `RENDERING_ARCHITECTURE.md` | Criteria 4, 5 and 13. All cities, towns and the district open in Chromium and in Safari |
 | **2 The look** | §1.1 without rain, reflections and lens: textures, windows (at first, from the time of day), trees, sky, sun, shadows, lamps; gardens and yards | The owner looks at it next to Version 1. Shadows are calm when the camera moves |
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
-| **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up, before and after (§7.1). Then criteria 7, 8, 9 and 12. **Once, outside the test suite: four weeks in each city with six seeds** |
+| **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up, before and after (§7.1). Then criteria 7, 8, 9 and 12. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
 | **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
 | **6 Rain and lens** | §5.4, wet streets, reflections, glow, blur, colours at noon | Criterion 2 again, with everything on. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation. Step 5 needs both.
 
-**Could a second builder start beside Phase 5?** **Yes, with steps 1 to 3.** They need nothing from Phase 5. They live in a new package, and touch the existing code in two places only: some more fields in `city.map`, and the page that shows it. No hash and no pack changes. Step 2 of Phase 5 changes the same two
+**Could a second builder start beside Phase 5?** **Yes, with steps 1 to 3.** They need nothing from Phase 5. They live in a new package, and touch the existing code in two places only: some more fields in `city.map`, and the page that shows it. No hash and no pack changes. Step 3 of Phase 5 changes the same two
 places, so small conflicts are likely, and easy to solve. What it costs: two builders use up the allowance about twice as fast, and the Reviewer has two lines of work.
 
-**The order of the decisions, if the owner wants that:** now this plan, with a yes for steps 1 to 3 only. When Phase 5 is finished, the plan is checked against it, and the owner decides about steps 4 to 7. Without a second builder, there is one decision, after Phase 5.
+**The order of the decisions, if the owner wants that:** now this plan, with a yes for steps 1 to 3 and the points 1, 7 and 8 only. If it is merged then, its status says "approved for steps 1 to 3 only", because a merged plan is otherwise the signal to build all of it. When Phase 5 is finished, the plan is checked against it, and the owner decides about steps 4 to 7. Without a second builder, there is one decision, after Phase 5.
