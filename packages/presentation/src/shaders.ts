@@ -59,9 +59,12 @@ void main(){
 const FINISH = `
 vec3 finish(vec3 c){c=max(mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.13),0.);vec3 x=max(c-.6,0.);return min(c,.6)+.38*(1.-exp(-x/.38));}`;
 
+/** From the middle of the edge of a shadow to where it ends, in metres. */
+const SOFT_EDGE = 0.3;
+
 export const CITY_FRAGMENT = `precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler2DArray;
 in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;
-uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uWindows;
+uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uWindows,uShadowPixel;
 uniform sampler2DShadow uShadow;uniform sampler2DArray uTextures;uniform sampler2D uLampLight;uniform mat4 uLampMatrix;
 out vec4 o;
 // How large one tile of each texture is, and how deep its bumps are.
@@ -70,11 +73,13 @@ const float BUMP[13]=float[13](.5,.7,.9,1.,1.3,.8,.5,.8,1.,.9,1.,.7,.35);
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 /** 1 between a and b, with edges that are w wide. */
 float box(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
+// Version 1's soft edge: 12 looks at places in a circle, which is turned for every pixel of the picture. It is as wide in every size of the shadows.
+const vec2 AROUND[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
 float sunlight(){
  vec3 p=vS*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;
- float pixel=1./float(textureSize(uShadow,0).x),s=0.;
- for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)s+=texture(uShadow,vec3(p.xy+vec2(x,y)*pixel,p.z-.0002));
- return s/9.;}
+ float wide=max(1.8,${SOFT_EDGE}/uShadowPixel)/float(textureSize(uShadow,0).x),a=hash(gl_FragCoord.xy)*6.283,c=cos(a),d=sin(a),s=0.;
+ for(int i=0;i<12;i++)s+=texture(uShadow,vec3(p.xy+mat2(c,d,-d,c)*AROUND[i]*wide,p.z-.0002));
+ return s/12.;}
 vec3 lampLight(vec3 at){vec4 p=uLampMatrix*vec4(at,1.);vec2 u=p.xy*.5+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.);return texture(uLampLight,u).rgb;}
 ${FINISH}
 void main(){

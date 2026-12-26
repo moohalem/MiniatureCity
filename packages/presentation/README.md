@@ -33,7 +33,7 @@ view.home(); // shows the whole city
 In an old town, about one of 4,000 lots is too narrow for that. Its house takes a part of the pavement, and never a part of the road.
 
 **How a picture is made.** The shadows of the sun or the moon are drawn into a picture of 4096 × 4096 points, and the light of all lamps from above into one of 2048 × 2048. Both
-follow the camera in whole points and in few sizes. So shadows stay calm, and both are drawn again only when the camera has moved far enough or the light has changed. Then
+follow the camera in whole points and in few sizes. Shadows have a soft edge of about 30 cm, as in Version 1, however near the camera is. So shadows stay calm, and both are drawn again only when the camera has moved far enough or the light has changed. Then
 the sky and the city are drawn, straight onto the canvas.
 
 Everything is in metres. In the layout, `y` goes to the north. In the scene, heights are `y`, and the north is at `-z`.
