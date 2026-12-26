@@ -249,18 +249,29 @@ it('with a car in every household of a grid city, the evening jam of Tuesday is 
   expect(all.wait).toBeGreaterThanOrEqual(1.5 * some.wait);
 }, SLOW);
 
-it('a grid city that was saved in the morning jam, with people on foot to their cars, goes on in the same way', async () => {
+it.each([['morning', 8 * HOUR + 17 * MINUTE + 34_567], ['evening', 17 * HOUR + 12 * MINUTE + 567]] as const)('a grid city that was saved in the %s jam goes on in the same way', async (when, time) => {
   const { config, modules, simulation } = load(undefined, undefined, 'grid-city', 1, 'city');
   const options = { ...simulation, audit: 'off' } as const;
   const sim = createSimulation(config, modules(), options);
-  const { cars } = mobilityOf(sim);
-  /** `TO_CAR` in `mobility`. */
-  const toCar = (): number => upTo(sim.stores.table('journey').count).filter((c) => cells(sim, 'journey', 'leg').get(c) === 6).length;
-  sim.advanceTo(simTime(8 * HOUR + 17 * MINUTE + 34_567));
+  const { cars, vehicles } = mobilityOf(sim);
+  sim.advanceTo(simTime(time));
+  const world = sim.world!;
+  const journey = (c: number, column: string): number => cells(sim, 'journey', column).get(c);
+  const stops = upTo(world.lineCount).flatMap((l) => upTo(world.stopCount(l)).map((s) => world.stopNode(l, s)));
+  /** How many are on each of these legs, as in `mobility`. Between two lines, people walk from one stop to another. */
+  const [between, waiting, riding, toCar] = [1, 3, 4, 6].map(
+    (leg) => upTo(sim.stores.table('journey').count).filter((c) => journey(c, 'leg') === leg && (leg !== 1 || (journey(c, 'alight') > 0 && stops.includes(journey(c, 'fromNode'))))).length,
+  ) as [number, number, number, number];
   expect(cars().filter(({ waits }) => waits).length).toBeGreaterThan(30);
-  expect(toCar()).toBeGreaterThan(0);
+  expect(Math.min(waiting, riding)).toBeGreaterThan(10);
+  if (when === 'morning') expect(toCar).toBeGreaterThan(0);
+  else {
+    expect(between).toBeGreaterThan(0);
+    expect(vehicles().filter(({ late }) => late > 3 * MINUTE).length).toBeGreaterThan(0);
+  }
   const rest = unwrap(await restoreSimulation(await sim.save(), config, modules(), options));
   expect(mobilityOf(rest).cars()).toEqual(cars());
-  for (const run of [sim, rest]) run.advanceTo(simTime(12 * HOUR));
+  expect(mobilityOf(rest).vehicles()).toEqual(vehicles());
+  for (const run of [sim, rest]) run.advanceTo(simTime(time + 4 * HOUR));
   expect(rest.stateHash()).toEqual(sim.stateHash());
 }, SLOW);

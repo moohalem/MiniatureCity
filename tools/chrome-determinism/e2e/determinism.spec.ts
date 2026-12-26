@@ -139,6 +139,14 @@ test('Chromium worker and Node have the same day in a town with cars, minute by 
   expect(c.errors).toEqual([]);
 });
 
+test('Chromium worker and Node have the same morning in a city with several bus lines and a train, minute by minute', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const c = await compare(page, info, { city: true, generated: { character: 'grid-city', size: 'city' }, seed: 1, minutes: 9 * 60 });
+  if (c.status !== 0) throw new Error(c.report);
+  expect(c.minutes).toBe(9 * 60);
+  expect(c.errors).toEqual([]);
+});
+
 test('Chromium and Node build the same city from the core pack', async ({ page }) => {
   const text = readFileSync(join(root, 'packs/core/pack.json'), 'utf8');
   await openHarness(page);
