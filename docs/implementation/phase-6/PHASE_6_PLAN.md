@@ -397,7 +397,7 @@ Each step is one pull request. All of them go from this plan straight to code. I
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation. Step 5 needs both.
 
-**Could a second builder start beside Phase 5?** **Yes, with steps 1 to 3.** They need nothing from Phase 5. They live in a new package, and touch the existing code in two places only: some more fields in `city.map`, and the page that shows it. No hash and no pack changes. Step 3 of Phase 5 changes the same two
+**Could a second builder start beside Phase 5?** **Yes, with steps 1 to 3.** They need nothing from Phase 5. They live in a new package, and touch the existing code in two places only: some more fields in `city.map`, and the page that shows it. No hash and no pack changes. The rest of Phase 5 may change the same two
 places, so small conflicts are likely, and easy to solve. What it costs: two builders use up the allowance about twice as fast, and the Reviewer has two lines of work.
 
 **The order of the decisions, if the owner wants that:** now this plan, with a yes for steps 1 to 3 and the points 1, 7 and 8 only. If it is merged then, its status says "approved for steps 1 to 3 only", because a merged plan is otherwise the signal to build all of it. When Phase 5 is finished, the plan is checked against it, and the owner decides about steps 4 to 7. Without a second builder, there is one decision, after Phase 5.
