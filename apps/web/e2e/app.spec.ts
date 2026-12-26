@@ -22,7 +22,7 @@ const noWebGl = (page: Page): Promise<unknown> =>
     } as typeof original;
   });
 
-async function open(page: Page, { search = '', state = 'running', in3d = false }: { search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
+async function open(page: Page, { path = '', search = '', state = 'running', in3d = false }: { path?: string; search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
   // The processor draws the 3D view here, so it is small.
   if (in3d) await page.setViewportSize({ width: 640, height: 480 });
   else await noWebGl(page);
@@ -41,8 +41,8 @@ async function open(page: Page, { search = '', state = 'running', in3d = false }
     if (!file.startsWith(app) || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
   });
-  await page.goto(`${ORIGIN}/${search}`);
-  await expect(page.locator('#status')).toHaveAttribute('data-state', state, { timeout: 30_000 });
+  await page.goto(`${ORIGIN}/${path}${search}`);
+  if (path === '') await expect(page.locator('#status')).toHaveAttribute('data-state', state, { timeout: 30_000 });
   return problems;
 }
 
@@ -265,6 +265,15 @@ test.describe('in 3D', () => {
     await expect.poll(still, { timeout: 60_000 }).toBe(start);
     expect(problems).toEqual([]);
   });
+});
+
+test('the speed check flies through a scene and writes a report', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
+  await page.locator('#all').click();
+  // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
+  await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, picture at 2 /, { timeout: 100_000 });
+  expect(problems).toEqual([]);
 });
 
 test('without WebGL, the page says so and shows the flat map', async ({ page }) => {

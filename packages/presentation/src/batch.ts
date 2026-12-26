@@ -7,6 +7,9 @@ export type Colour = readonly [number, number, number];
 const SIZE = 11;
 const PARTS = [['iPos', 3, 0], ['iScl', 3, 3], ['iRot', 1, 6], ['iCol', 3, 7], ['iMat', 1, 10]] as const;
 
+/** The numbers of one thing. In the metres of the scene: `x` to the east, `up`, and `z` to the south. */
+export const thing = (x: number, up: number, z: number, width: number, height: number, depth: number, angle: number, colour: Colour, look: number): readonly number[] => [x, up, z, width, height, depth, angle, ...colour, look];
+
 export class Batch {
   readonly geometry = new InstancedBufferGeometry();
   #numbers = new Float32Array(SIZE * 16);
@@ -25,15 +28,20 @@ export class Batch {
     return this.#count;
   }
 
-  /** In the metres of the scene: `x` to the east, `up`, and `z` to the south. */
-  add(x: number, up: number, z: number, width: number, height: number, depth: number, angle: number, colour: Colour, look: number): void {
-    const at = this.#count++ * SIZE;
-    if (at === this.#numbers.length) {
-      const more = new Float32Array(at * 2);
+  add(...of: Parameters<typeof thing>): void {
+    this.copy(thing(...of));
+  }
+
+  /** Adds the numbers of any number of things. */
+  copy(numbers: ArrayLike<number>): void {
+    const at = this.#count * SIZE;
+    if (at + numbers.length > this.#numbers.length) {
+      const more = new Float32Array(Math.max(this.#numbers.length * 2, at + numbers.length));
       more.set(this.#numbers);
       this.#numbers = more;
     }
-    this.#numbers.set([x, up, z, width, height, depth, angle, ...colour, look], at);
+    this.#numbers.set(numbers, at);
+    this.#count += numbers.length / SIZE;
   }
 
   clear(): void {

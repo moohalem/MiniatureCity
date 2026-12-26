@@ -1,12 +1,13 @@
 /** Everything that stands in a city (PHASE_6_PLAN.md §2). In the scene, one unit is a metre, `y` goes up, and the north is at `-z`. */
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Scene, ShapeUtils, Vector2, type Mesh } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Scene, ShapeUtils, Vector2, Vector3, type Frustum, type Mesh } from 'three';
 import { Batch, flatShape, meshOf, type Colour } from './batch.js';
 import type { Vector } from './camera.js';
 import { chance, cornersOf, type Point } from './geometry.js';
-import type { LightBox } from './light.js';
 import type { Materials } from './materials.js';
 import { KERB, roofOf, wallsOf } from './pick.js';
+import type { StandIn } from './recording.js';
 import { LOOK } from './shaders.js';
+import { Squares, type Square } from './squares.js';
 import { PATH_WIDTH } from './style.js';
 import { speciesShapes } from './trees.js';
 import type { Block, House, Layout, Marking, Surface, Thing } from './types.js';
@@ -51,6 +52,22 @@ const AROUND = 9000;
 const LAMP_HEIGHT = 6.6;
 /** Trees up to these distances have more leaves, in metres. */
 const LEVELS = [90, 330] as const;
+/** From here on, small things such as doors and hedges are thinner than a pixel. */
+const SMALL = 700;
+/** Shadows of a part of the city that is wider than this have fewer leaves and no small things, in metres from its middle. */
+const WIDE = 250;
+/** In every square, the kinds of things. After them come the trees, by species. */
+const KIND = { box: 0, small: 1, roof: 2, gable: 3, tree: 4 } as const;
+/** Boxes in place of people and cars, for the speed check: how large they are, and how many parts each side has. They get about as many triangles as in Version 1. */
+const STAND_INS: Readonly<Record<StandIn['kind'], readonly [size: Colour, colour: Colour]>> = {
+  person: [[0.5, 1.7, 0.4], [0.2, 0.35, 0.6]],
+  car: [[4.4, 1.5, 1.8], [0.7, 0.15, 0.12]],
+  bus: [[12, 3, 2.5], [0.85, 0.6, 0.15]],
+  train: [[60, 3.6, 2.8], [0.8, 0.8, 0.82]],
+};
+const [PERSON_PARTS, CAR_PARTS] = [7, 20];
+/** Further away, a stand-in is one plain box. */
+const STAND_IN_NEAR = 120;
 /** V1's trees are made in units of 3 m. */
 const TREE = 3;
 
@@ -112,55 +129,73 @@ function roofShapes(): readonly [BufferGeometry, BufferGeometry] {
   return [flatShape([a, b, f, a, f, e, c, d, e, c, e, f]), flatShape([b, c, f, d, a, e])];
 }
 
+interface Drawn {
+  readonly boxes: Batch;
+  readonly roofs: Batch;
+  readonly gables: Batch;
+  readonly trees: readonly (readonly Batch[])[];
+}
+
 export class CityScene {
   /** What the camera sees, what throws shadows, and the light of the lamps from above. */
   readonly picture = new Scene();
   readonly shadows = new Scene();
   readonly lamps = new Scene();
   readonly #layout: Layout;
-  readonly #species: readonly { readonly colours: readonly Colour[]; readonly near: readonly Batch[]; readonly shadow: readonly Batch[] }[];
+  readonly #squares: readonly Square[];
+  /** For the picture and for the shadows: boxes, roofs, gables, and the trees by species and level of detail. */
+  readonly #drawn: Readonly<Record<'picture' | 'shadows', Drawn>>;
+  readonly #standIns: { readonly near: Batch; readonly nearPeople: Batch; readonly far: Batch };
   readonly #mark: Mesh;
   readonly #marked = new Batch(new BoxGeometry().translate(0, 0.5, 0));
 
   constructor(layout: Layout, materials: Materials) {
     this.#layout = layout;
     const [grounds, markings] = [this.#ground(), this.#paint()];
-    const cube = new BoxGeometry().translate(0, 0.5, 0);
+    const cube = (parts = 1): BufferGeometry => new BoxGeometry(1, 1, 1, parts, parts, parts).translate(0, 0.5, 0);
     const [slopes, ends] = roofShapes();
-    const [boxes, roofs, gables, lights] = [new Batch(cube), new Batch(slopes), new Batch(ends), new Batch(flatShape([[-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [-0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, 0, -0.5]]))];
-    for (const house of layout.houses) if (house.floors > 0) build(house, layout.old, boxes, roofs, gables);
+    const species = speciesShapes();
+    const squares = new Squares(KIND.tree + species.length);
+    const lights = new Batch(flatShape([[-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [-0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, 0, -0.5]]));
+    for (const house of layout.houses) if (house.floors > 0) build(house, layout.old, squares);
     layout.things.forEach((t, i) => {
       const [colours, look] = THINGS[t.kind];
-      boxes.add(t.x, KERB + (t.from ?? 0), -t.y, t.width, t.height, t.depth, t.angle, pick(colours, i), look + chance(i) * 0.9);
+      squares.add(KIND.small, t.x, KERB + (t.from ?? 0), -t.y, t.width, t.height, t.depth, t.angle, pick(colours, i), look + chance(i) * 0.9);
     });
     for (const { x, y, angle } of layout.lamps) {
       // The arm goes to the left of the lamp, over the road.
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       const over = (far: number): readonly [number, number] => [x - s * far, -(y + c * far)];
-      boxes.add(x, KERB, -y, 0.2, LAMP_HEIGHT, 0.2, angle, POST, LOOK.plain);
+      squares.add(KIND.small, x, KERB, -y, 0.2, LAMP_HEIGHT, 0.2, angle, POST, LOOK.plain);
       const [arm, head, spot] = [over(0.9), over(1.7), over(2.6)];
-      boxes.add(arm[0], KERB + LAMP_HEIGHT, arm[1], 0.14, 0.12, 2, angle, POST, LOOK.plain);
-      boxes.add(head[0], KERB + LAMP_HEIGHT - 0.16, head[1], 0.7, 0.18, 0.7, angle, [0.95, 0.85, 0.64], LOOK.shining);
+      squares.add(KIND.small, arm[0], KERB + LAMP_HEIGHT, arm[1], 0.14, 0.12, 2, angle, POST, LOOK.plain);
+      squares.add(KIND.small, head[0], KERB + LAMP_HEIGHT - 0.16, head[1], 0.7, 0.18, 0.7, angle, [0.95, 0.85, 0.64], LOOK.shining);
       lights.add(spot[0], KERB, spot[1], 1, 1, 1, 0, POST, 0);
     }
-    this.#species = speciesShapes().map(({ levels, colours }) => {
-      const shapes = levels.map((level) => {
+    layout.trees.forEach((tree, i) => {
+      const [size, wide] = [tree.size * TREE, 0.9 + chance(i + 50) * 0.2];
+      squares.add(KIND.tree + tree.species, tree.x, KERB, -tree.y, size * wide, size, size * wide, chance(i) * 6.28, pick(species[tree.species]!.colours, i + 9), chance(i + 20) * 0.98);
+    });
+    this.#squares = squares.finish();
+    lights.finish();
+
+    const shapes = species.map(({ levels }) =>
+      levels.map((level) => {
         const geometry = new BufferGeometry();
         for (const [name, numbers, size] of [['position', level.position, 3], ['normal', level.normal, 3], ['aUV', level.texture, 3], ['aPart', level.part, 1]] as const) geometry.setAttribute(name, new Float32BufferAttribute(numbers, size));
         return geometry;
-      });
-      return { colours, near: shapes.map((shape) => new Batch(shape)), shadow: shapes.slice(1).map((shape) => new Batch(shape)) };
-    });
-
-    for (const batch of [boxes, roofs, gables, lights]) batch.finish();
+      }),
+    );
+    const batches = (first: number): Drawn => ({ boxes: new Batch(cube()), roofs: new Batch(slopes), gables: new Batch(ends), trees: shapes.map((levels) => levels.slice(first).map((shape) => new Batch(shape))) });
+    // Nobody sees all leaves in a shadow.
+    this.#drawn = { picture: batches(0), shadows: batches(1) };
+    this.#standIns = { near: new Batch(cube(CAR_PARTS)), nearPeople: new Batch(cube(PERSON_PARTS)), far: new Batch(cube()) };
     this.#mark = this.#marked.mesh(materials.city);
     this.#mark.visible = false;
-    this.picture.add(...grounds.map((geometry, i) => meshOf(geometry, materials.ground[i]!)), meshOf(markings, materials.ground[2]), ...[boxes, roofs, gables].map((batch) => batch.mesh(materials.city)), this.#mark);
-    this.shadows.add(...[boxes, roofs, gables].map((batch) => batch.mesh(materials.shadow)));
+    this.picture.add(...grounds.map((geometry, i) => meshOf(geometry, materials.ground[i]!)), meshOf(markings, materials.ground[2]), this.#mark);
     this.lamps.add(lights.mesh(materials.lamp));
-    for (const { near, shadow } of this.#species) {
-      this.picture.add(...near.map((batch) => batch.mesh(materials.tree)));
-      this.shadows.add(...shadow.map((batch) => batch.mesh(materials.treeShadow)));
+    for (const [scene, { boxes, roofs, gables, trees }, city, tree] of [[this.picture, this.#drawn.picture, materials.city, materials.tree], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow]] as const) {
+      scene.add(...[boxes, roofs, gables, ...Object.values(this.#standIns)].map((batch) => batch.mesh(city)), ...trees.flat().map((batch) => batch.mesh(tree)));
     }
   }
 
@@ -190,35 +225,48 @@ export class CityScene {
     return paint.geometry();
   }
 
-  /** Puts every tree into the batch for its distance. */
-  growFor(eye: Vector): void {
-    this.#grow((tree) => {
-      const far = Math.hypot(tree.x - eye.x, tree.y - eye.y, eye.up);
-      return far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2;
-    }, 'near');
-  }
-
-  /** The trees that throw shadows into a box. Close up, their shadows have more leaves. */
-  shadowsFor({ middle, half }: LightBox, from: Vector): void {
-    const room = half * 1.5;
-    this.#grow(({ x, y }) => {
-      // Along the light, a tree can be far away and still be in the box.
-      const [dx, dy] = [x - middle.x, y - middle.y];
-      const along = dx * from.x + dy * from.y - middle.up * from.up;
-      return Math.hypot(dx - along * from.x, dy - along * from.y, middle.up + along * from.up) > room ? undefined : half < 250 ? 0 : 1;
-    }, 'shadow');
-  }
-
-  #grow(levelOf: (tree: Layout['trees'][number]) => number | undefined, kind: 'near' | 'shadow'): void {
-    for (const species of this.#species) for (const batch of species[kind]) batch.clear();
-    this.#layout.trees.forEach((tree, i) => {
-      const level = levelOf(tree);
-      if (level === undefined) return;
-      const { colours, [kind]: batches } = this.#species[tree.species]!;
-      const [size, wide] = [tree.size * TREE, 0.9 + chance(i + 50) * 0.2];
-      batches[level]!.add(tree.x, KERB, -tree.y, size * wide, size, size * wide, chance(i) * 6.28, pick(colours, i + 9), chance(i + 20) * 0.98);
+  /** Chooses what is drawn: for the picture what the camera sees from `eye`, with fewer leaves far away. */
+  pictureFor(sight: Frustum, eye: Vector): void {
+    const from = new Vector3(eye.x, eye.up, -eye.y);
+    this.#choose('picture', sight, (square) => {
+      const far = square.middle.distanceTo(from);
+      return { level: far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2, small: far < SMALL };
     });
-    for (const species of this.#species) for (const batch of species[kind]) batch.finish();
+  }
+
+  /** Chooses what throws shadows: everything that the light sees in a box of `half` metres to each side. */
+  shadowsFor(sight: Frustum, half: number): void {
+    const how = { level: half < WIDE ? 0 : 1, small: half < WIDE };
+    this.#choose('shadows', sight, () => how);
+  }
+
+  #choose(which: 'picture' | 'shadows', sight: Frustum, how: (square: Square) => { readonly level: number; readonly small: boolean }): void {
+    const { boxes, roofs, gables, trees } = this.#drawn[which];
+    const all = [boxes, roofs, gables, ...trees.flat()];
+    for (const batch of all) batch.clear();
+    for (const square of this.#squares) {
+      if (!sight.intersectsBox(square.box)) continue;
+      const { things } = square;
+      const { level, small } = how(square);
+      boxes.copy(things[KIND.box]!);
+      if (small) boxes.copy(things[KIND.small]!);
+      roofs.copy(things[KIND.roof]!);
+      gables.copy(things[KIND.gable]!);
+      trees.forEach((levels, species) => levels[level]!.copy(things[KIND.tree + species]!));
+    }
+    for (const batch of all) batch.finish();
+  }
+
+  /** Puts boxes where people, cars, buses and trains are. Only for the speed check. */
+  standIns(list: readonly StandIn[], eye: Vector): void {
+    const { near, nearPeople, far } = this.#standIns;
+    for (const batch of [near, nearPeople, far]) batch.clear();
+    for (const { kind, x, y, angle } of list) {
+      const [[length, height, width], colour] = STAND_INS[kind];
+      const batch = Math.hypot(x - eye.x, y - eye.y, eye.up) > STAND_IN_NEAR ? far : kind === 'person' ? nearPeople : near;
+      batch.add(x, kind === 'person' ? KERB : 0.02, -y, length, height, width, angle, colour, LOOK.plain);
+    }
+    for (const batch of [near, nearPeople, far]) batch.finish();
   }
 
   /** Marks a building, or none. */
@@ -230,19 +278,28 @@ export class CityScene {
     this.#marked.add(house.x, KERB, -house.y, house.width + 0.3, wallsOf(house) + 0.35, house.depth + 0.3, house.angle, MARK, LOOK.shining);
     this.#marked.finish();
   }
+
+  /** How many bytes all shapes and things need on the graphics chip. */
+  get bytes(): number {
+    const arrays = new Set<ArrayLike<number> & { readonly byteLength: number }>();
+    for (const scene of [this.picture, this.shadows, this.lamps]) {
+      for (const { geometry } of scene.children as Mesh[]) for (const attribute of Object.values(geometry.attributes)) arrays.add(('data' in attribute ? attribute.data.array : attribute.array) as Float32Array);
+    }
+    return [...arrays].reduce((sum, { byteLength }) => sum + byteLength, 0);
+  }
 }
 
 /** One house with everything on it. */
-function build(house: House, old: boolean, boxes: Batch, roofs: Batch, gables: Batch): void {
+function build(house: House, old: boolean, squares: Squares): void {
   const { x, y, angle, width, depth, facility: i, type, floors, pitched } = house;
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const [seed, height] = [0.05 + chance(i + 900_000) * 0.9, wallsOf(house)];
   /** A box from the middle of the house to the right and to the back, `up` metres above the ground. */
-  const put = (right: number, back: number, up: number, [w, h, d]: Colour, colour: Colour, look: number, turn = 0): void => boxes.add(x + right * c - back * s, KERB + up, -(y + right * s + back * c), w, h, d, angle + turn, colour, look);
+  const put = (right: number, back: number, up: number, [w, h, d]: Colour, colour: Colour, look: number, turn = 0, kind: number = KIND.small): void => squares.add(kind, x + right * c - back * s, KERB + up, -(y + right * s + back * c), w, h, d, angle + turn, colour, look);
   const tower = type === 'office' && floors > 4;
   const wood = pitched && !old && type === 'house' && chance(i + 31) < 0.6;
   const wall = type === 'school' ? SCHOOL : pick(tower ? TOWERS : pitched ? PASTELS : BRICKS, i + 5);
-  put(0, 0, 0, [width, height, depth], wall, (tower ? LOOK.glassHouse : wood ? LOOK.woodHouse : old && pitched ? LOOK.plasterHouse : LOOK.brickHouse) + seed);
+  put(0, 0, 0, [width, height, depth], wall, (tower ? LOOK.glassHouse : wood ? LOOK.woodHouse : old && pitched ? LOOK.plasterHouse : LOOK.brickHouse) + seed, 0, KIND.box);
   const front = -depth / 2;
   put(0, front - 0.04, 0, [tower ? 3 : 1.5, 2.3, 0.16], pick(DOORS, i + 3), LOOK.wood);
   put(0, front - 0.5, 0, [tower ? 4 : 2, 0.12, 1], [0.6, 0.6, 0.58], LOOK.concrete);
@@ -255,8 +312,8 @@ function build(house: House, old: boolean, boxes: Batch, roofs: Batch, gables: B
     // The ridge goes along the longer side.
     const [turn, long, wide] = width >= depth ? [angle, width, depth] : [angle + Math.PI / 2, depth, width];
     const up = roofOf(house);
-    roofs.add(x, KERB + height, -y, long + 0.6, up, wide + 0.9, turn, pick(old ? RED_ROOFS : ROOFS, i + 77), LOOK.shingle);
-    gables.add(x, KERB + height, -y, long, up * 0.96, wide, turn, wall, wood ? LOOK.siding : old ? LOOK.concrete : LOOK.brick);
+    squares.add(KIND.roof, x, KERB + height, -y, long + 0.6, up, wide + 0.9, turn, pick(old ? RED_ROOFS : ROOFS, i + 77), LOOK.shingle);
+    squares.add(KIND.gable, x, KERB + height, -y, long, up * 0.96, wide, turn, wall, wood ? LOOK.siding : old ? LOOK.concrete : LOOK.brick);
     if (chance(i + 3) < 0.6) put(width * 0.24, depth * 0.12, height, [0.8, up * 1.15, 0.8], [0.5, 0.35, 0.3], LOOK.brick);
     return;
   }
@@ -267,7 +324,7 @@ function build(house: House, old: boolean, boxes: Batch, roofs: Batch, gables: B
     put(side * (width / 2 - 0.1), 0, height, [0.4, 0.7, depth], edge, LOOK.concrete);
   }
   for (let k = 0; k < 3; k++) put((chance(i * 7 + k) - 0.5) * width * 0.6, (chance(i * 11 + k) - 0.5) * depth * 0.55, height, [1.4 + chance(i + k) * 1.6, 1.1, 1.6], [0.55, 0.56, 0.58], LOOK.concrete);
-  if (tower) put(0, 0, height, [width * 0.45, 3, depth * 0.45], edge, LOOK.concrete);
+  if (tower) put(0, 0, height, [width * 0.45, 3, depth * 0.45], edge, LOOK.concrete, 0, KIND.box);
   else if (chance(i) < 0.3 && floors > 3) {
     // A water tank.
     const [right, back] = [width * 0.2, depth * 0.15];
