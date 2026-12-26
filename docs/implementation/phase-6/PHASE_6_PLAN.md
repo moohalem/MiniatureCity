@@ -59,7 +59,7 @@ This plan uses four words for how sure something is: **decided** (by the owner, 
 | Wet streets, puddles, rain | **Version 1** | |
 | Reflections | **Proposed: the mirror of Version 2**, which draws the scene once more, small and upside down | Measured on the M1 Pro: about 1 to 2.5 ms. The "ray tracing" of Version 1 is estimated at 7 ms, for all its parts, and it loses whatever is outside the picture. Step 6 compares both |
 | Blur at the edges, glow, colours | The look of **Version 1**, the **method of Version 2**: at half the size | Measured there: about 1 to 1.7 ms |
-| Light shafts and corner shading of Version 1 | **Nobody**, for now | Expensive, and hard to notice. *In the trial, a dry picture at noon changes by about 1% on average when all ray effects are on* |
+| Light shafts and corner shading of Version 1 | **Nobody**, for now | Expensive, and hard to notice. *In the trial, a dry picture at noon changes by about 1% on average when all ray effects are on. On a phone, they cost 6 to 24 ms for each picture (§7.2)* |
 
 The three characters use the same code, with a table of numbers for each one:
 
@@ -259,7 +259,7 @@ On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with every
 | **Time from one picture to the next**, 95% of all | 16.7 ms, so 60 a second | **Not proven** (§7.2) |
 | Half of all pictures, the slowest 1%, the slowest one | They are reported. After the first 5 seconds, none over 100 ms | not known |
 | **Sharpness** at which this holds | At least 1.25 drawn pixels for each point in each direction. The screen can show 2 | not known |
-| Work of the page for one picture, 95% | 8 ms | not known |
+| Work of the page for one picture, 95% | 8 ms | *7 to 12 ms on average on the phone of §7.2, before any tuning* |
 | From choosing a city to the first picture, without creating the run | 5 s (documents: 8 s) | *Trial in the container: 0.1 to 0.3 s for the city itself, without painting the textures* |
 | Memory on the graphics chip, added up by the page | 800 MB, as in the documents | *Calculated from the trial, for pictures, shadows and textures: about 400 MB at 1.25, and 600 MB at 2* |
 | Memory of the page after ten minutes | Grows by at most 1 MB a minute | not known |
@@ -279,7 +279,7 @@ limit, but only just. If it does not fit, the pavements move into the answer for
 
 **Against:** that was in Chrome and not in Safari, at 1600 × 1000 real pixels, which is a quarter of what the screen of the Mac has in the same window, and without the textures of Version 1. And Version 1 itself, in the rain, reached 31 to 39 pictures a second in Safari, while the screen was recorded.
 
-So the calculation of vertices should be fine, and **the number of pixels is the danger**. That is why the sharpness adapts by itself, and why expensive effects are drawn at half the size.
+So the Mac should manage the triangles, and **the number of pixels is probably the greater danger**. That is why the sharpness adapts by itself, and why expensive effects are drawn at half the size.
 
 **How it is measured.** The page has a measuring run, first in the test page and from step 3 on in the real one. It flies through fixed scenes: a quiet street in the garden suburb, the middle of the grid city at 08:30, the whole city from above, and 1,000 people in one place, each by day and on a rainy night.
 Each scene runs for 20 seconds. The page writes down:
@@ -289,6 +289,17 @@ Each scene runs for 20 seconds. The page writes down:
 - draw calls, triangles, memory, sharpness, and how long the city took to build.
 
 *Result of the test page on the M1 Pro: open. It goes here before the plan is ready for review.*
+
+*A first run on an Android phone, with 768 × 1416 pixels.* This is not the target, and it says nothing certain about the Mac. It shows what the parts cost compared with each other:
+
+| In the test page, before any tuning | On the phone |
+| --- | --- |
+| A picture with glow and blur, in all 18 scenes | 38 to 56 ms on average, 21 to 39 pictures a second |
+| Glow and blur alone, day and rainy night | 1 to 3 ms |
+| All ray effects of Version 1, by day | 6 to 8 ms more |
+| The same on a rainy night | 10 to 24 ms more |
+
+So the two choices of §1.1 stand: the blur is cheap, and the ray effects are not worth their price. It also shows a warning. Even without effects, and with few pixels, a picture took 40 to 48 ms. **So the pixels are not the only danger:** the city itself, with its shadows drawn again for every picture, has a price too. Step 3 therefore measures each part on its own: shadows, lamp light, city, effects, and two different sharpnesses.
 
 **If a scene is too slow**, in this order: the sharpness goes down to 1.25; the shadow picture and the reflections get smaller; simpler models and trees start nearer to the camera; the blur is off at first. If it is still too slow, work stops and the owner decides between fewer effects and 30 pictures a second.
 
