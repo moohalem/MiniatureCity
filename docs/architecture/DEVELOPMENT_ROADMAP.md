@@ -233,15 +233,18 @@ picture, at 08:14 on the first day, people cross a zebra crossing in two groups,
 ragdolls, and no new dependency. The same result in every run, independent of the picture. Thousands of people and vehicles: never compare all
 with all, only those nearby, and calculate nothing for each picture that is not needed. The limits for the speed of the simulation and of the picture stay, also on the M1 Pro.
 
+*Ways the owner named,* to weigh and not decided: simple 2D outlines, looking ahead on the way, small steps aside, sorting by place, and rules for who
+goes first.
+
 *What is there already.* The plan looks at these first, and proposes something new only where they are not enough:
 
 | Today | Where | What it means for this |
 | --- | --- | --- |
-| The whole walk is laid when somebody leaves, with all times | `mobility`, `pavement.ts` | Nobody can react on the way. Everybody who waits for the same zebra crossing waits at one point and starts at the same moment, at the same speed. This most likely explains groups like those in the picture |
+| The whole walk is laid when somebody leaves, with all times | `mobility`, `pavement.ts` | Nobody can react on the way. Everybody who waits for the same zebra crossing on the same side of the street waits at one point, and all start at the same moment, at the same speed. This most likely explains the two groups in the picture |
 | Crossings with lights, and lines of cars with a gap for each lane | `mobility`, `junctions.ts` and `traffic.ts` | By rule, people and cars never have the same zebra crossing at the same moment. The way to give way exists there |
 | Places beside the line: at most 0.3 m for who walks, families side by side, rows at stops and doors | `presentation`, `motion.ts` (Phase 6 step 5) | Rows exist for people at stops and doors, but not at zebra crossings. Criterion 6 of Phase 6 keeps walkers at most 1 m from their place in the simulation |
 | Lanes, a gap to the vehicle in front, waiting for room to come out of a building | `presentation`, `motion.ts` and `roads.ts` (Phase 6 step 5) | Vehicles already look only at those on the same street and crossing. This sorting can also find people nearby |
-| Who is where outside of the buildings, and from when to when | `mobility`, `moves.ts` (Phase 6 step 5) | It knows the ways ahead, so a meeting can be found before it happens |
+| Who is where outside of the buildings, and from when to when | `mobility`, `moves.ts` (Phase 6 step 5) | It knows the whole walk of a person, and the way of a car up to the next crossing. So the picture can find a meeting before it happens. The simulation must never decide with this list: it exists only while somebody watches, and it is not saved |
 
 *What Phase 6 step 5 measured:* in 24 minutes of the evening, about 500 to 600 different pairs of a car and a person met inside each other on
 the pavement, where cars come out of buildings or go in (grid city and garden suburb). No rule exists for this yet. On zebra crossings, it was
