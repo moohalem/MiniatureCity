@@ -1,8 +1,11 @@
-import { InstancedMesh, Color, Matrix4, Raycaster, Vector3, type Mesh } from 'three';
+import { Raycaster, Vector3, type InstancedBufferGeometry, type Mesh, type Scene } from 'three';
 import { describe, expect, it } from 'vitest';
-import { layoutCity, type CityPlan, type House } from '../src/layout.js';
+import { layoutCity } from '../src/layout.js';
 import { houseAt, KERB, wallsOf } from '../src/pick.js';
+import { Materials } from '../src/materials.js';
 import { CityScene } from '../src/scene.js';
+import { LOOK } from '../src/shaders.js';
+import type { CityPlan, House } from '../src/types.js';
 
 /** One block of 100 × 80 m between four streets, with two lots, and a main street in the south that goes on to the west. */
 const [a, b, c, d, e] = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 80 }, { x: 0, y: 80 }, { x: 50, y: 0 }];
@@ -71,37 +74,64 @@ describe('houseAt', () => {
 });
 
 describe('CityScene', () => {
-  const scene = new CityScene(layout);
-  scene.group.updateMatrixWorld(true);
-  /** What is there, seen from above: how high, and in which colour. */
-  const above = (x: number, y: number): { up: number; colour: string } => {
-    const [hit] = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0)).intersectObjects(scene.group.children);
-    return { up: Math.round(hit!.point.y * 100) / 100, colour: (hit!.object as Mesh & { material: { color: Color } }).material.color.getHexString() };
+  const scene = new CityScene(layout, new Materials());
+  const [ground] = scene.picture.children as [Mesh];
+  /** The ground seen from above: how high, and what it looks like. */
+  const above = (x: number, y: number): { up: number; look: number } => {
+    const [hit] = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0)).intersectObject(ground);
+    return { up: Math.round(hit!.point.y * 100) / 100, look: ground.geometry.getAttribute('iMat').getX(hit!.face!.a) };
   };
+  /** The numbers of all things of a mesh. */
+  const inside = (mesh: Mesh): { place: number[]; size: number[]; look: number }[] => {
+    const { attributes, instanceCount } = mesh.geometry as InstancedBufferGeometry;
+    const read = (name: string, i: number, k: number): number => attributes[name]!.getComponent(i, k);
+    return Array.from({ length: instanceCount }, (_, i) => ({ place: [0, 1, 2].map((k) => read('iPos', i, k)), size: [0, 1, 2].map((k) => read('iScl', i, k)), look: read('iMat', i, 0) }));
+  };
+  const near = (numbers: readonly number[]): unknown[] => numbers.map((v) => expect.closeTo(v, 3));
 
   it('has roads below the pavements, grass in the block, and land around', () => {
-    const [road, pavement, grass, land] = [above(50, 0), above(50, 8), above(55, 70), above(-500, 300)];
-    expect([road.up, pavement.up, grass.up, land.up]).toEqual([0, KERB, KERB, KERB]);
-    expect(new Set([road, pavement, grass, land].map(({ colour }) => colour)).size).toBe(4);
-    expect(above(-1, 40)).toEqual(road);
-    expect(above(-5, 40)).toEqual(pavement);
+    expect([above(50, 0), above(50, 8), above(55, 70), above(-500, 300)]).toEqual([
+      { up: 0, look: LOOK.asphalt },
+      { up: KERB, look: LOOK.paving },
+      { up: KERB, look: LOOK.grass },
+      { up: KERB, look: LOOK.grass },
+    ]);
+    expect([above(-1, 40).look, above(-5, 40).look]).toEqual([LOOK.asphalt, LOOK.paving]);
   });
 
-  it('has the walls of each house, a roof on it, and marks one', () => {
+  it('has the walls of each house and a roof on it, for the picture and for the shadows', () => {
     const [house] = layout.houses as [House];
-    expect(above(house.x, house.y).up).toBeCloseTo(KERB + wallsOf(house) + 4);
-    const walls = scene.group.children.find((m) => m instanceof InstancedMesh && m.count === 2) as InstancedMesh;
-    const colour = (i: number): string => (walls.getColorAt(i, new Color()), new Color().fromArray(walls.instanceColor!.array, 3 * i).getHexString());
-    const before = colour(0);
+    for (const [boxes, roofs] of [scene.picture.children.slice(3, 5), scene.shadows.children] as [Mesh, Mesh][]) {
+      const walls = inside(boxes).filter(({ look }) => Math.floor(look) === LOOK.brickHouse || Math.floor(look) === LOOK.woodHouse);
+      expect(walls.map(({ place, size }) => [place, size])).toEqual([[near([house.x, KERB, -house.y]), near([house.width, wallsOf(house), house.depth])]]);
+      expect(inside(roofs).map(({ place }) => place)).toEqual([near([house.x, KERB + wallsOf(house), -house.y])]);
+    }
+  });
+
+  it('marks one building, or none', () => {
+    const mark = (): Mesh => scene.picture.children[6] as Mesh;
+    expect(mark().visible).toBe(false);
+    scene.mark(1);
+    const park = layout.houses[1]!;
+    expect([mark().visible, inside(mark())[0]!.place]).toEqual([true, near([park.x, KERB, -park.y])]);
     scene.mark(0);
-    expect(colour(0)).toBe('d6006c');
+    expect(inside(mark())).toHaveLength(1);
     scene.mark(undefined);
-    expect(colour(0)).toBe(before);
-    const at = new Matrix4();
-    walls.getMatrixAt(0, at);
-    const corner = new Vector3(0.5, 1, 0.5).applyMatrix4(at);
-    // The front is to the south, which is `+z`.
-    expect([corner.x, corner.y, -corner.z]).toEqual([house.x + 6.5, KERB + wallsOf(house), house.y - 5].map((v) => expect.closeTo(v, 4)));
+    expect(mark().visible).toBe(false);
+  });
+
+  it('draws every tree once, with fewer leaves when it is far away, and only the shadows that are in the box', () => {
+    const count = (from: Scene, first: number): number[] => (from.children.slice(first) as Mesh[]).reduce((sums, mesh, i) => ((sums[i % sums.length]! += inside(mesh).length), sums), from === scene.picture ? [0, 0, 0] : [0, 0]);
+    const levels = (up: number): number[] => (scene.growFor({ x: 50, y: 40, up }), count(scene.picture, 7));
+    const all = layout.trees.length;
+    expect(all).toBeGreaterThan(50);
+    for (const up of [2, 100, 1000]) expect(levels(up).reduce((a, b) => a + b)).toBe(all);
+    expect(levels(2)[0]).toBeGreaterThan(0);
+    expect(levels(1000)).toEqual([0, 0, all]);
+    const shadows = (half: number): number[] => (scene.shadowsFor({ middle: { x: 50, y: 40, up: 0 }, half }, { x: 0, y: 0, up: 1 }), count(scene.shadows, 3));
+    expect(shadows(1000)).toEqual([0, all]);
+    const [close, far] = shadows(40) as [number, number];
+    expect([close > 0, close < all, far]).toEqual([true, true, 0]);
     scene.dispose();
   });
 });

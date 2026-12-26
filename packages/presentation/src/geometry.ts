@@ -119,3 +119,59 @@ export function bestRectangle(polygon: readonly Point[], angle: number, want: { 
   const [u, v] = [(best.left + best.right) / 2, best.v + best.depth / 2];
   return { x: u * ux - v * uy, y: u * uy + v * ux, angle, width: Math.min(best.right - best.left, want.width), depth: best.depth };
 }
+
+/** `Math.min(...values)` fails with too many values. */
+export const least = (values: readonly number[]): number => values.reduce((a, b) => Math.min(a, b), Infinity);
+
+/** Below 0 if the points go clockwise. */
+export function areaOf(points: readonly Point[]): number {
+  return points.reduce((sum, p, i) => {
+    const q = points[(i + 1) % points.length]!;
+    return sum + (p.x * q.y - q.x * p.y) / 2;
+  }, 0);
+}
+
+/** Finds what is near a point, among things that never move. */
+export function nearby<T>(items: readonly T[], pointsOf: (item: T) => readonly Point[], margin: number): (p: Point) => readonly T[] {
+  const SIZE = 50;
+  const cells = new Map<string, T[]>();
+  for (const item of items) {
+    const points = pointsOf(item);
+    const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+    for (let i = Math.floor((Math.min(...xs) - margin) / SIZE); i <= Math.floor((Math.max(...xs) + margin) / SIZE); i++) {
+      for (let j = Math.floor((Math.min(...ys) - margin) / SIZE); j <= Math.floor((Math.max(...ys) + margin) / SIZE); j++) {
+        const cell = cells.get(`${i},${j}`);
+        if (cell === undefined) cells.set(`${i},${j}`, [item]);
+        else cell.push(item);
+      }
+    }
+  }
+  return ({ x, y }) => cells.get(`${Math.floor(x / SIZE)},${Math.floor(y / SIZE)}`) ?? [];
+}
+
+/** How far a point is from a rectangle. 0 inside of it. */
+export function besides({ x, y, angle, width, depth }: Rectangle, p: Point): number {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const [u, v] = [(p.x - x) * c + (p.y - y) * s, (p.y - y) * c - (p.x - x) * s];
+  return Math.hypot(Math.max(0, Math.abs(u) - width / 2), Math.max(0, Math.abs(v) - depth / 2));
+}
+
+/** The point `far` metres along a line, and the direction of the line there. */
+export function along(path: readonly Point[], far: number): Point & { readonly angle: number } {
+  let left = far;
+  for (let i = 1; ; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= length || i === path.length - 1) return { x: a.x + ((b.x - a.x) * left) / length, y: a.y + ((b.y - a.y) * left) / length, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+    left -= length;
+  }
+}
+
+export const lengthOf = (path: readonly Point[]): number => path.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - path[i]!.x, b.y - path[i]!.y), 0);
+
+/** A number from 0 to 1 that always belongs to `n`. */
+export function chance(n: number): number {
+  let h = Math.imul(n + 1, 374_761_393);
+  h = Math.imul(h ^ (h >>> 13), 1_274_126_177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4_294_967_296;
+}

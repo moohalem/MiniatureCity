@@ -2,63 +2,13 @@
  * Where everything stands in the 3D city, from the answer to `city.map` (PHASE_6_PLAN.md §2). Pure functions, without
  * Three.js: the same city always gives the same layout. Everything is in metres, with `y` to the north.
  */
-import { contains, cornersOf, cutAway, distanceTo, bestRectangle, middleOf, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
-import { styleOf, type Style } from './style.js';
+import { decorate } from './decoration.js';
+import { areaOf, chance, contains, cornersOf, cutAway, distanceTo, bestRectangle, least, middleOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
+import { PAVEMENT_WIDTH, ROAD_WIDTH, styleOf, type Style } from './style.js';
+import type { Block, CityPlan, Ground, House, Layout } from './types.js';
 
-/** What the view needs to know about a city. The answer to `city.map` has all of it. */
-export interface CityPlan {
-  readonly footways: readonly (readonly [Point, Point])[];
-  readonly facilities: readonly { readonly type: string; readonly footprint: readonly Point[] }[];
-  readonly lines: readonly { readonly kind: string; readonly path: readonly Point[] }[];
-  /** The side between the first two points of a lot is its front. */
-  readonly lots: readonly (readonly Point[])[];
-  /** From crossing to crossing. */
-  readonly streets: readonly { readonly path: readonly Point[]; readonly main: boolean }[];
-}
-
-/** Metres. They move to the `cities` pack when the simulation needs them too (§4.1). */
-export const ROAD_WIDTH = { main: 13, other: 7 } as const;
-export const PAVEMENT_WIDTH = 3;
-export const PATH_WIDTH = 3;
 /** Between a house and the next lot. */
 const GAP = 0.1;
-
-export interface House extends Rectangle {
-  /** Index in the facilities of the map. */
-  readonly facility: number;
-  readonly type: string;
-  /** 0 for a place without a house, such as a park. */
-  readonly floors: number;
-  readonly pitched: boolean;
-}
-
-/** One side of all streets around a block, or around the whole city. */
-export interface Block {
-  /** Where the road ends and the pavement begins, counterclockwise around a block and clockwise around the city. */
-  readonly kerb: readonly Point[];
-  /** Where the pavement ends. It has as many points as `kerb`, and they belong together. */
-  readonly ground: readonly Point[];
-}
-
-export interface Layout {
-  readonly west: number;
-  readonly east: number;
-  readonly south: number;
-  readonly north: number;
-  readonly blocks: readonly Block[];
-  /** What is outside of all streets. Missing in a place without any. */
-  readonly outside?: Block;
-  /** Straight pieces of paths that are not along a street. */
-  readonly paths: readonly (readonly [Point, Point])[];
-  readonly houses: readonly House[];
-}
-
-/** A number from 0 to 1 that always belongs to `n`. */
-export function chance(n: number): number {
-  let h = Math.imul(n + 1, 374_761_393);
-  h = Math.imul(h ^ (h >>> 13), 1_274_126_177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4_294_967_296;
-}
 
 /** `character` is the id of the city's character, or '' for the authored district. */
 export function layoutCity(plan: CityPlan, character: string): Layout {
@@ -69,24 +19,21 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
   const bounds = { west: least(xs), east: -least(xs.map((x) => -x)), south: least(ys), north: -least(ys.map((y) => -y)) };
   const faces = facesOf(roads);
-  const outside = faces.find((face) => areaOf(face.map(({ a }) => a)) < 0);
+  const around = faces.find((face) => areaOf(face.map(({ a }) => a)) < 0);
+  const outside = around === undefined ? {} : { outside: blockIn(around) };
+  const style = styleOf(character);
+  const { houses, grounds } = housesOf(plan, roads, style, bounds);
+  const paths = plan.streets.length > 0 ? [] : plan.footways.flatMap((path) => besideRoads(path, roads));
   return {
     ...bounds,
-    blocks: faces.filter((face) => face !== outside).map(blockIn),
-    ...(outside === undefined ? {} : { outside: blockIn(outside) }),
-    paths: plan.streets.length > 0 ? [] : plan.footways.flatMap((path) => besideRoads(path, roads)),
-    houses: housesOf(plan, roads, styleOf(character), bounds),
+    blocks: faces.filter((face) => face !== around).map(blockIn),
+    ...outside,
+    paths,
+    houses,
+    ground: style.ground,
+    old: style.old ?? false,
+    ...decorate({ streets, roads, grounds, houses, paths, bounds, ...outside }, style),
   };
-}
-
-/** `Math.min(...values)` fails with too many values. */
-const least = (values: readonly number[]): number => values.reduce((a, b) => Math.min(a, b), Infinity);
-
-function areaOf(points: readonly Point[]): number {
-  return points.reduce((sum, p, i) => {
-    const q = points[(i + 1) % points.length]!;
-    return sum + (p.x * q.y - q.x * p.y) / 2;
-  }, 0);
 }
 
 /** The areas between the roads, each as the pieces of road around it. The area is on the left of each piece. */
@@ -182,32 +129,15 @@ function besideRoads([from, to]: readonly [Point, Point], roads: readonly Strip[
   return first < last ? [[at(first), at(last)]] : [];
 }
 
-/** Finds what is near a point, among things that never move. */
-function nearby<T>(items: readonly T[], pointsOf: (item: T) => readonly Point[], margin: number): (p: Point) => readonly T[] {
-  const SIZE = 50;
-  const cells = new Map<string, T[]>();
-  for (const item of items) {
-    const points = pointsOf(item);
-    const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
-    for (let i = Math.floor((Math.min(...xs) - margin) / SIZE); i <= Math.floor((Math.max(...xs) + margin) / SIZE); i++) {
-      for (let j = Math.floor((Math.min(...ys) - margin) / SIZE); j <= Math.floor((Math.max(...ys) + margin) / SIZE); j++) {
-        const cell = cells.get(`${i},${j}`);
-        if (cell === undefined) cells.set(`${i},${j}`, [item]);
-        else cell.push(item);
-      }
-    }
-  }
-  return ({ x, y }) => cells.get(`${Math.floor(x / SIZE)},${Math.floor(y / SIZE)}`) ?? [];
-}
-
-function housesOf({ facilities, lots }: CityPlan, roads: readonly Strip[], style: Style, { west, east, south, north }: Pick<Layout, 'west' | 'east' | 'south' | 'north'>): House[] {
+function housesOf({ facilities, lots }: CityPlan, roads: readonly Strip[], style: Style, { west, east, south, north }: Pick<Layout, 'west' | 'east' | 'south' | 'north'>): { readonly houses: House[]; readonly grounds: Ground[] } {
   const lotsNear = nearby(lots, (lot) => lot, 0);
   // Every road that can reach into a lot is near the middle of the lot.
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 60);
   const middle = { x: (west + east) / 2, y: (south + north) / 2 };
   const radius = Math.max(east - west, north - south) / 2;
 
-  return facilities.map(({ type, footprint }, facility) => {
+  const built = new Map<readonly Point[], House>();
+  const houses = facilities.map(({ type, footprint }, facility) => {
     const [centre, look] = [middleOf(footprint), style.houses[type] ?? style.other];
     const lot = lotsNear(centre).find((outline) => contains(outline, centre));
     const place = lot === undefined ? onFootprint(footprint, roads) : inLot(lot, roadsNear(middleOf(lot)), look);
@@ -215,8 +145,16 @@ function housesOf({ facilities, lots }: CityPlan, roads: readonly Strip[], style
     const central = Math.max(0, 1 - Math.hypot(centre.x - middle.x, centre.y - middle.y) / radius);
     const [low, high] = look.floors;
     const floors = Math.round(low + (high - low) * chance(facility) + (look.towers ?? 0) * central ** 2);
-    return { ...place, facility, type, floors, pitched: look.pitched ?? false };
+    const house = { ...place, facility, type, floors, pitched: look.pitched ?? false };
+    if (lot !== undefined) built.set(lot, house);
+    return house;
   });
+  const grounds = lots.map((lot) => {
+    const house = built.get(lot);
+    const outline = freePart(lot, roadsNear(middleOf(lot)).map((road) => ({ ...road, reach: road.reach + PAVEMENT_WIDTH })), 0);
+    return { outline, ...(house === undefined ? {} : { house }) };
+  });
+  return { houses, grounds: grounds.filter(({ outline }) => outline.length > 2) };
 }
 
 const narrow = ({ width, depth }: Rectangle): number => Math.min(width, depth);
@@ -235,16 +173,21 @@ function inLot(lot: readonly Point[], roads: readonly Strip[], look: Style['othe
   return house;
 }
 
-function besidePavement(lot: readonly Point[], roads: readonly Strip[], { size: [width, depth], garden = 0 }: Style['other']): Rectangle | undefined {
+/** What is left of a lot beside the roads, and `gap` metres inside of its own sides. */
+function freePart(lot: readonly Point[], roads: readonly Strip[], gap: number): readonly Point[] {
   const centre = middleOf(lot);
-  const [a, b] = lot as readonly [Point, Point];
-  let free = lot.reduce<readonly Point[]>((left, p, i) => cutAway(left, { a: p, b: lot[(i + 1) % lot.length]!, reach: GAP }, centre), lot);
+  let free = gap === 0 ? lot : lot.reduce<readonly Point[]>((left, p, i) => cutAway(left, { a: p, b: lot[(i + 1) % lot.length]!, reach: gap }, centre), lot);
   // The cut that costs least comes first. After it, roads that only touch the same corner are often far enough away.
   for (let left = roads; ; ) {
     left = left.filter((road) => reaches(road, free));
-    if (left.length === 0) break;
+    if (left.length === 0) return free;
     free = left.map((road) => cutAway(free, road, centre)).reduce((best, other) => (areaOf(other) > areaOf(best) ? other : best));
   }
+}
+
+function besidePavement(lot: readonly Point[], roads: readonly Strip[], { size: [width, depth], garden = 0 }: Style['other']): Rectangle | undefined {
+  const [a, b] = lot as readonly [Point, Point];
+  const free = freePart(lot, roads, GAP);
   const front = Math.atan2(b.y - a.y, b.x - a.x);
   let house = bestRectangle(free, front, { width, depth });
   if (house !== undefined && narrow(house) < SMALLEST_HOUSE + 2) {
