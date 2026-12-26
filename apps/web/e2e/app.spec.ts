@@ -319,12 +319,16 @@ test.describe('in 3D', () => {
     // The flat map leaves the processor to the simulation.
     await page.locator('#show-map').click();
     await speed(600);
-    await expect.poll(() => now(page), { timeout: 90_000, intervals: [50] }).toBeGreaterThan(car.at - 4 * 60_000);
-    await speed(5);
+    await expect.poll(() => now(page), { timeout: 90_000, intervals: [50] }).toBeGreaterThan(car.at - 40 * 60_000);
+    // At 600×, ten minutes of the city pass in a second, and a busy machine would miss the ride.
+    await speed(30);
+    await expect.poll(() => now(page), { timeout: 120_000, intervals: [50] }).toBeGreaterThan(car.at - 3 * 60_000);
+    await speed(1);
     await page.locator('#show-3d').click();
     await page.locator('#person').fill(String(car.citizen));
     await expect(page.locator('#follow')).toHaveAttribute('aria-pressed', 'true');
     await isFollowed();
+    await speed(5);
     await expect(inspector).toContainText(/to work, in a car/, { timeout: 120_000 });
     await speed(1);
     await isFollowed();
