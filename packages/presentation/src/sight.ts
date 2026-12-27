@@ -37,7 +37,7 @@ export function wideSight(at: CameraState, aspect: number): Frustum {
   const camera = new PerspectiveCamera();
   aim(camera, at, aspect);
   camera.fov += 20;
-  camera.aspect = aspect * 1.15;
+  camera.aspect = aspect + 0.25;
   camera.near = 0.1;
   camera.translateZ(at.distance * 0.35);
   camera.updateProjectionMatrix();

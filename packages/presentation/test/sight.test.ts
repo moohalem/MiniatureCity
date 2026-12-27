@@ -9,7 +9,7 @@ it('has everything in the wide sight that a camera sees which is still near', ()
   const between = (a: number, b: number): number => a + chance(n++) * (b - a);
   let [seen, missing] = [0, 0];
   for (let i = 0; i < 3000; i++) {
-    const [aspect, distance] = [between(0.6, 2.4), 20 * Math.exp(between(0, 5))];
+    const [aspect, distance] = [between(0.4, 2.4), 20 * Math.exp(between(0, 5))];
     const at: CameraState = { x: 0, y: 0, distance, yaw: between(0, 6), pitch: between(0.12, 1.5) };
     const step = (): number => between(-0.12, 0.12) * distance;
     const next = { x: step(), y: step(), distance: distance + step(), yaw: at.yaw + between(-0.12, 0.12), pitch: at.pitch + between(-0.12, 0.12) };

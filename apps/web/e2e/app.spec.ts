@@ -243,8 +243,6 @@ function commuters(character: string): { readonly [by in 'car' | 'bus']: { reado
 test.describe('in 3D', () => {
   // One after the other: each of them needs the whole processor.
   test.describe.configure({ mode: 'default' });
-  // The processor draws here, so a small window saves minutes.
-  test.use({ viewport: { width: 800, height: 600 } });
 
   for (const search of ['', ...['grid-city', 'old-town', 'garden-suburb'].flatMap((character) => ['town', 'city'].map((size) => `?character=${character}&size=${size}`))]) {
     test(`the city is there in 3D: ${search || 'the district'}`, async ({ page }) => {
