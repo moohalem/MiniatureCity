@@ -146,6 +146,21 @@ test('the map shows the district, and the inspector a person and a building', as
   await map.click({ position: spot });
   await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0$/);
   await expect(page.locator('#person')).toHaveValue('');
+
+  // It rains on the whole map as soon as the city goes on, until the button is pressed again.
+  const corner = (): Promise<number> => map.evaluate((c) => {
+    const pixel = document.createElement('canvas').getContext('2d')!;
+    pixel.drawImage(c as HTMLCanvasElement, 0, 0);
+    return pixel.getImageData(1, 1, 1, 1).data[3]!;
+  });
+  const rain = page.locator('#rain');
+  for (const raining of [true, false]) {
+    expect(await corner() > 0).toBe(!raining);
+    await rain.click();
+    await expect(rain).toHaveAttribute('aria-pressed', String(raining));
+    await page.locator('#speed-5').click();
+    await expect.poll(async () => (await corner()) > 0).toBe(raining);
+  }
   expect(problems).toEqual([]);
 });
 

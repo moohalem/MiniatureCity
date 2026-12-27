@@ -8,7 +8,11 @@ import { MINUTE } from '@cityscape/kernel';
 export type MovingThing = { readonly kind: 'person' | 'car' | 'bus' | 'train'; readonly id: number };
 
 /** It holds from `from` until the next state of the same thing. One with the same `from` replaces the earlier one. */
-export type MovingState = MovingThing & { readonly from: number } & (
+export type MovingState = MovingThing & {
+  readonly from: number;
+  /** Of a person: they have an umbrella, or whoever leads them has one. It is open while it rains. */
+  readonly umbrella?: true;
+} & (
     /**
      * x, y, time, and again: a straight line at an even speed between two points. Two times at one place: it stands there. Two places at one time: it already comes from there. At the end of the line, it waits for its next state.
      * Cars and buses follow the middle of the street. In which lane they are, and where beside the street they stand, is up to the view.
@@ -24,6 +28,7 @@ export type MovingState = MovingThing & { readonly from: number } & (
 
 export type Moves = {
   readonly now: number;
+  readonly raining: boolean;
   /** True: this is everybody and everything that is outside and not parked. False: these are the states that became known since the last answer. */
   readonly complete: boolean;
   readonly states: readonly MovingState[];

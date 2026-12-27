@@ -22,7 +22,8 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | `ways.ts` | `createWays(lines, routes)`: the best way by public transport, with one change at most |
 | `vehicles.ts` | `createVehicles(…)`: buses and trains on their way from stop to stop, with the table `vehicle` |
 | `moves.ts` | `createMoves(…)`: what everybody and everything outside of the buildings does, and what they did in the last moments, for the 3D view. It is not part of the state |
-| `mobility.ts` | The domain: the tables `journey`, `car` and `crossing`, setting off, waiting, riding, driving, arriving and entering |
+| `rain.ts` | `createRain(…)`: how somebody on foot without an umbrella goes on in the rain: hurry to a roof, wait there, hurry on |
+| `mobility.ts` | The domain: the tables `journey`, `car`, `crossing` and `weather`, the command `setRain`, setting off, waiting, riding, driving, arriving and entering |
 
 Things to know:
 
@@ -50,6 +51,9 @@ Things to know:
   from there: they change, or walk if that is sooner now.
 - **A full bus or train** sends `boardingDenied` to everybody left behind. They keep their place in the queue, or `start`
   anew from the stop. After the last bus they must do so: nobody may wait for something that does not come.
+- **Rain** (`PHASE_6_PLAN.md` §5.4) starts and stops with the command `{ k: 'setRain', raining }`. Half of the people have an umbrella and do not notice it.
+  The others hurry, and whoever is on foot when it starts first waits up to five minutes under a roof on their way. Ways, timetables and plans stay the same, so they can miss
+  a bus. If that was the last one of the day, they hear `boardingDenied` at the stop. In a world without streets, rain is only a look.
 - **`vehicles`** has every bus and train on the way, with its position, its riders and how late it is.
 - **`options` is exact** for a ride unless something is full or late. It never counts on the next day.
 

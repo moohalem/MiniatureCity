@@ -30,11 +30,22 @@ const view = new ClockView({
   speeds,
 });
 
+/** In a pause, the button already shows the rain that starts when the city goes on. */
+const rain = byId<HTMLButtonElement>('rain');
+rain.addEventListener('click', () => {
+  const raining = rain.ariaPressed !== 'true';
+  rain.ariaPressed = String(raining);
+  void client.command({ k: 'setRain', raining });
+});
+
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: location.search });
 const client = new WorkerClient(worker, { onFrame: (h) => view.frame(h), onError: (e) => view.error(e) });
 view.bind(client);
 client.ready.then(
-  (r) => view.ready(r.speed, r.paused),
+  (r) => {
+    view.ready(r.speed, r.paused);
+    rain.disabled = false;
+  },
   () => undefined, // reported through onError
 );
 

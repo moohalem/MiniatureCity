@@ -4,7 +4,7 @@
  * build an identical `SimConfig`.
  */
 import { toyConfig, toyModules, type ToyRunOptions } from '@cityscape/testkit';
-import type { DomainModule, SimConfig } from '@cityscape/sim-host';
+import { MINUTE, type DomainModule, type SimConfig } from '@cityscape/sim-host';
 
 /** A run of the city, or of a generated one. */
 export interface CityParams {
@@ -12,7 +12,13 @@ export interface CityParams {
   readonly generated?: { readonly character: string; readonly size: string };
   readonly seed: number;
   readonly minutes: number;
+  /** When the rain starts and stops, in game minutes. */
+  readonly rain?: readonly [number, number];
 }
+
+/** The commands for the rain, as a file for `--log`. */
+export const rainLog = ([from, to]: readonly [number, number]): string =>
+  [from, to].map((minute, cseq) => `${JSON.stringify({ applyAt: minute * MINUTE, cmd: { k: 'setRain', raining: minute === from }, cseq })}\n`).join('');
 
 /** A run of the toy. */
 export interface HarnessParams {

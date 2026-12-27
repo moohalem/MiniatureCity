@@ -5,14 +5,15 @@
  * Somebody on a journey belongs to this domain from `start` until `enter` lets them in, and to
  * `facilities` otherwise, so everybody is always in exactly one place.
  */
-import { CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type DomainScheduler, type MessageSender } from '@cityscape/contracts';
+import { commandKinds, CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type DomainScheduler, type MessageSender } from '@cityscape/contracts';
 import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, defineSchema, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { createDrives, trafficSchema, type Drives, type TrafficData } from './drive.js';
 import { createJunctions, createLights, streetsSchema, type Junction } from './junctions.js';
 import { busSchema, createLines, transportSchema, type Line, type TransportData } from './lines.js';
-import { atTime, createPavement, doorsOf, stopBeside, type Place } from './pavement.js';
+import { atTime, createPavement, doorsOf, inFrontOfDoors, stopBeside, type Place, type Zebra } from './pavement.js';
+import { createRain, hasUmbrella, HURRIES, LOOKS_FOR_ROOF, metresAt, WALKS } from './rain.js';
 import { createDiary, timed, type Diary, type MovingState, type MovingThing } from './moves.js';
 import type { Light, MobilityMessages, MobilityPorts } from './ports.js';
 import { createRoutes, pointAlong, walkingTime, type Route, type Routes } from './route.js';
@@ -34,14 +35,17 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG, TO_CAR, DRIVE] = [0, 1, 2, 3, 4, 
  * `alight` are the stops of their ride on `line`; `alight` is 0 without a ride ahead, because nobody gets off at the
  * first stop. `vehicle` is the row of the bus or train they ride on.
  *
+ * When the rain starts or stops, a new piece of the same walk begins: `start` is then that moment, `done` is how many metres are behind them, and `pace` is
+ * how they go on, as in `rain.ts`. Until when they stand under a roof follows from these three.
+ *
  * A drive goes from `fromNode` to `toNode`, one piece of a street after the other. The car leaves at `start`, after getting in or
  * waiting at the crossing, and is there at `end`, on the last piece with the time for parking. It came to `fromNode`
  * from `cameFrom`.
  */
 const JOURNEY = defineSchema({
   name: 'journey',
-  version: 6,
-  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32' },
+  version: 7,
+  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8' },
 } as const);
 
 const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
@@ -49,6 +53,13 @@ const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
 const CAR = defineSchema({ name: 'car', version: 1, columns: { place: 'u32' } } as const);
 /** One row for each line of cars, which is each street at each crossing: from when on the next car can pass. */
 const CROSSING = defineSchema({ name: 'crossing', version: 2, columns: { free: 'f64' } } as const);
+
+/** One row: does it rain? */
+const WEATHER = defineSchema({ name: 'weather', version: 1, columns: { raining: 'u8' } } as const);
+
+/** The rain starts or stops. */
+export type SetRain = { readonly k: 'setRain'; readonly raining: boolean };
+const COMMANDS = commandKinds(NAME, ['setRain']);
 
 /** `carComes`: the traveller `target` reaches the next point of their drive. The last four are those of `VehicleEvent`. */
 const EVENTS = eventKinds(NAME, { walkEnds: 6001, carComes: 6003, start: 6002, comes: 6004, opens: 6005, leaves: 6006 });
@@ -78,8 +89,9 @@ export function createMobility(): DomainModule {
   let vehicleTable!: Table<typeof VEHICLE, string>;
   /** How long people expect to walk, with the waits at the lights if there are any. */
   let expectedWalk!: (metres: number) => Duration;
-  /** The points of a walk between two places with their times, in a world with streets. */
-  let pavement: ((nodes: readonly number[], origin: number, goal: number, start: number) => number[]) | undefined;
+  /** The points of a walk between two places with their times, in a world with streets. Without `done` and `pace`, it is the whole one at the usual speed. */
+  let pavement: ((nodes: readonly number[], origin: number, goal: number, start: number, done?: number, pace?: number) => number[]) | undefined;
+  let weather!: Table<typeof WEATHER, string>;
   /** In a world with streets: where people go in at each facility, and then where they wait at each stop. */
   let places: readonly Place[] = [];
   /** The points of the last walk of each traveller, for `positionOf`. Not saved: after loading, they are calculated again. */
@@ -123,13 +135,16 @@ export function createMobility(): DomainModule {
   };
   /** The number of a stop as a place. */
   const stopPlace = (line: number, stop: number): number => lines.slice(0, line).reduce((sum, { stops }) => sum + stops.length, world.facilityCount) + stop;
+  const isRaining = (): boolean => weather.view().col('raining').get(0) === 1;
+  /** When a walk ends that goes on now. */
+  const endOf = (line: readonly number[]): SimTime => simTime(Math.max(now() + 1, Math.ceil(line.at(-1)!)));
   const walk = (traveller: number, starts: readonly number[], ends: readonly number[], origin: number, goal: number): void => {
     const { nodes, length } = routes.find(starts, ends);
-    let end = simTime(now() + walkingTime(length));
-    walks[traveller] = pavement?.(nodes, origin, goal, now());
-    if (pavement !== undefined) {
-      end = simTime(Math.max(now() + 1, Math.ceil(walks[traveller]!.at(-1)!)));
-    }
+    const pace = isRaining() && !hasUmbrella(traveller) ? HURRIES : WALKS;
+    walks[traveller] = pavement?.(nodes, origin, goal, now(), 0, pace);
+    const end = pavement === undefined ? simTime(now() + walkingTime(length)) : endOf(walks[traveller]!);
+    journeys.col('done')[traveller] = 0;
+    journeys.col('pace')[traveller] = pace;
     journeys.col('origin')[traveller] = origin;
     journeys.col('leg')[traveller] = WALK;
     journeys.col('fromNode')[traveller] = nodes[0]!;
@@ -233,9 +248,44 @@ export function createMobility(): DomainModule {
   const walkOf = (traveller: number, goal: number): readonly number[] => {
     const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
     const { nodes } = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
-    if (pavement !== undefined) return pavement(nodes, get(traveller, 'origin'), goal, start);
+    if (pavement !== undefined) return pavement(nodes, get(traveller, 'origin'), goal, start, get(traveller, 'done'), get(traveller, 'pace'));
     return timed(nodes.map((node) => ({ x: world.nodeX(node), y: world.nodeY(node) })), start, end);
   };
+  const lineOf = (traveller: number): readonly number[] => (walks[traveller] ??= walkOf(traveller, goalOf(traveller)) as number[]);
+  /** Everybody on foot without an umbrella goes on in another way (PHASE_6_PLAN.md §5.4). Without streets, rain is only a look. */
+  const setRain = (raining: boolean): void => {
+    if (raining === isRaining()) return;
+    weather.col('raining')[0] = raining ? 1 : 0;
+    if (pavement === undefined) return;
+    for (let t = 0; t < journeys.count; t++) {
+      if (![WALK, TO_CAR].includes(get(t, 'leg')) || hasUmbrella(t) || get(t, 'end') <= now()) continue;
+      const done = get(t, 'done') + metresAt(lineOf(t), now());
+      journeys.col('start')[t] = now();
+      journeys.col('done')[t] = done;
+      journeys.col('pace')[t] = raining ? LOOKS_FOR_ROOF : WALKS;
+      walks[t] = walkOf(t, goalOf(t)) as number[];
+      const end = endOf(walks[t]!);
+      journeys.col('end')[t] = end;
+      // The event of the earlier end finds that this is not the end any more.
+      scheduler.schedule(end, EVENTS.ids.walkEnds, t);
+      tell(t);
+    }
+  };
+  /** Somebody has come to the end of their walk. */
+  const walkEnds = (traveller: number): void => {
+    if (legOf(traveller) === TO_CAR) return getIn(traveller);
+    if (get(traveller, 'alight') === 0) return arrive(traveller);
+    journeys.col('leg')[traveller] = WAIT;
+    if (diary.isOpen()) diary.write(statesOf(traveller));
+    leaveIfNothingComes(traveller);
+  };
+  /** Because of the rain, somebody can come to a stop too late for the last one of the day. */
+  const leaveIfNothingComes = (traveller: number): void => {
+    if (!stillComes(get(traveller, 'line'), get(traveller, 'board'))) messages.send('boardingDenied', { traveller, facility: get(traveller, 'facility') });
+  };
+  /** Does a bus or a train come to this stop today? */
+  const stillComes = (line: number, stop: number): boolean =>
+    lines[line]!.timetable.nextTrip(today(), stop, now()) !== undefined || vehicles.all().some((v) => vehicles.lineOf(v) === line && vehicles.nextStop(v) <= stop);
   /** Where the last walk goes, as a place. */
   const goalOf = (traveller: number): number => {
     const leg = legOf(traveller);
@@ -248,14 +298,14 @@ export function createMobility(): DomainModule {
   };
   /** What somebody does now, for `city.moves`. Since when somebody rides or drives is not known, so it is since now. */
   const statesOf = (traveller: number): MovingState[] => {
-    const who = { kind: 'person', id: traveller } as const;
     const leader = legOf(traveller) === ALONG ? get(traveller, 'leader') : traveller;
+    const who = { kind: 'person', id: traveller, ...(hasUmbrella(leader) ? ({ umbrella: true } as const) : {}) } as const;
     const leg = legOf(leader);
     if (leg === RIDE) return [{ ...who, from: now(), does: 'comes along', with: vehicleThing(get(leader, 'vehicle')) }];
     if (leg === DRIVE) return [{ ...who, from: now(), does: 'comes along', with: { kind: 'car', id: leader } }];
     if (leader !== traveller) return [{ ...who, from: now(), does: 'comes along', with: { kind: 'person', id: leader } }];
     const goal = goalOf(traveller);
-    if (leg === WALK || leg === TO_CAR) return [{ ...who, from: get(traveller, 'start'), does: 'moves', line: walks[traveller] ??= walkOf(traveller, goal) as number[] }];
+    if (leg === WALK || leg === TO_CAR) return [{ ...who, from: get(traveller, 'start'), does: 'moves', line: lineOf(traveller) }];
     const node = get(traveller, 'toNode');
     const { x, y } = pavement === undefined ? { x: world.nodeX(node), y: world.nodeY(node) } : places[goal]!;
     return [{ ...who, from: get(traveller, 'end'), does: 'waits', x, y, at: leg === WAIT ? { line: get(traveller, 'line'), stop: get(traveller, 'board') } : { facility: goal } }];
@@ -310,14 +360,14 @@ export function createMobility(): DomainModule {
 
   /** A vehicle opens its doors: people get off, others get on while there is room, and the rest hear that it is full. */
   const stopAt = (vehicle: number, line: number, stop: number): void => {
-    const [aboard, queue]: [number[], number[]] = [[], []];
+    const [aboard, queue, justCame]: [number[], number[], number[]] = [[], [], []];
     const rows = journeys.view();
     const [legs, ends, lineOf, boards, on] = [rows.col('leg'), rows.col('end'), rows.col('line'), rows.col('board'), rows.col('vehicle')];
     for (let t = 0; t < journeys.count; t++) {
       const leg = legs.get(t);
       if (leg === RIDE && on.get(t) === vehicle) aboard.push(t);
       // Who comes in the same moment takes the next one.
-      else if (leg === WAIT && lineOf.get(t) === line && boards.get(t) === stop && ends.get(t) < now()) queue.push(t);
+      else if (leg === WAIT && lineOf.get(t) === line && boards.get(t) === stop) (ends.get(t) < now() ? queue : justCame).push(t);
     }
     const leaving = aboard.filter((t) => get(t, 'alight') === stop);
     const here = [lines[line]!.stops[stop]!];
@@ -338,6 +388,7 @@ export function createMobility(): DomainModule {
         tell(t);
       } else messages.send('boardingDenied', { traveller: t, facility: get(t, 'facility') });
     });
+    justCame.forEach(leaveIfNothingComes);
   };
 
   const positionOf: MobilityPorts['read']['positionOf'] = (traveller) => {
@@ -352,7 +403,7 @@ export function createMobility(): DomainModule {
     const [start, end] = [get(traveller, 'start'), get(traveller, 'end')];
     const goal = goalOf(traveller);
     if (pavement !== undefined && (leg === ARRIVED || leg === WAIT)) return { x: places[goal]!.x, y: places[goal]!.y };
-    if (pavement !== undefined) return atTime((walks[traveller] ??= walkOf(traveller, goal) as number[]), now());
+    if (pavement !== undefined) return atTime(lineOf(traveller), now());
     const way: Route = routes.find([get(traveller, 'fromNode')], [get(traveller, 'toNode')]);
     return pointAlong(world, way, way.length * Math.min(1, (now() - start) / (end - start)));
   };
@@ -377,7 +428,7 @@ export function createMobility(): DomainModule {
     cars: () => onRoad().cars,
     moves: (since) => {
       const states = diary.since(since);
-      return { now: now(), complete: states === undefined, states: states ?? allStates() };
+      return { now: now(), raining: isRaining(), complete: states === undefined, states: states ?? allStates() };
     },
     positionOf,
     standsAt,
@@ -393,6 +444,8 @@ export function createMobility(): DomainModule {
     crossings: () => (lit?.nodes ?? []).map((node) => ({ streets: lit!.junctions[node]!.arms.map(({ left, right, phase }) => ({ zebra: [left, right] as const, direction: phase })) })),
     lights: () => (lit?.nodes ?? []).map((node) => lit!.at(node)),
     leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),
+    isRaining,
+    isUnderUmbrella: (traveller) => isRaining() && hasUmbrella(legOf(traveller) === ALONG ? get(traveller, 'leader') : traveller),
     vehicles: () => {
       const riders: number[][] = [];
       for (const t of withLeg(RIDE)) (riders[get(t, 'vehicle')] ??= []).push(t, ...companionsOf(t));
@@ -483,13 +536,19 @@ export function createMobility(): DomainModule {
       cars = ctx.createTable(CAR);
       crossings = ctx.createTable(CROSSING);
       vehicleTable = ctx.createTable(VEHICLE);
+      weather = ctx.createTable(WEATHER);
       const junctions = rules && createJunctions(world, rules);
       if (rules !== undefined && junctions !== undefined) {
         const lights = createLights(rules);
         const way = createPavement(world, junctions, lights);
         lit = { nodes: junctions.flatMap(({ hasLights }, node) => (hasLights ? [node] : [])), junctions, at: (node) => lights.at(node, now()) };
         places = [...doorsOf(world), ...lines.flatMap(({ stops }, line) => stops.map((node, stop) => stopBeside(world, junctions[node]!, line, stop)))];
-        pavement = (nodes, origin, goal, start) => way(nodes, places[origin]!, places[goal]!, start);
+        const rain = createRain(places, inFrontOfDoors(world, places.slice(0, world.facilityCount), junctions), lights);
+        pavement = (nodes, origin, goal, start, done = 0, pace = WALKS) => {
+          if (done === 0 && pace === WALKS) return way(nodes, places[origin]!, places[goal]!, start);
+          const zebras: Zebra[] = [];
+          return rain.onward(way(nodes, places[origin]!, places[goal]!, start, zebras), zebras, start, done, pace);
+        };
         const free = { get: (line: number) => crossings.view().col('free').get(line), set: (line: number, time: number) => void (crossings.col('free')[line] = time) };
         streets = createTraffic(world, drives, junctions, lights, rules, free);
       }
@@ -497,21 +556,22 @@ export function createMobility(): DomainModule {
       vehicles = createVehicles(world, lines, drives, vehicleTable, now, (at, event, target, arg = 0) => void scheduler.schedule(at, EVENTS.ids[event], target, arg), onStreets, stopAt, (vehicle, ended) => {
         if (diary.isOpen()) diary.write(ended ? [{ ...vehicleThing(vehicle), from: now(), does: 'ends' }] : vehicleStates(vehicle));
       });
+      ctx.commands<SetRain>(COMMANDS, ({ raining }) => {
+        // Commands come from a client, so a bad one is ignored.
+        if (typeof raining === 'boolean') setRain(raining);
+      });
       facilities = ctx.portsOf<FacilitiesPorts>('facilities');
       messages = ctx.messages(MESSAGES);
       ctx.events(EVENTS, ({ kind, target, arg }) => {
         const event = VEHICLE_EVENTS.find((name) => kind === EVENTS.ids[name]);
         if (event !== undefined) vehicles.handle(event, target, arg);
         else if (kind === EVENTS.ids.carComes) carComes(target);
-        else if (legOf(target) === TO_CAR) getIn(target);
-        else if (get(target, 'alight') > 0) {
-          journeys.col('leg')[target] = WAIT;
-          if (diary.isOpen()) diary.write(statesOf(target));
-        } else arrive(target);
+        else if ([WALK, TO_CAR].includes(legOf(target)) && get(target, 'end') === now()) walkEnds(target);
       });
       ctx.exposePorts<MobilityPorts['read'], MobilityPorts['request']>({ read, request });
     },
     init: () => {
+      weather.alloc();
       for (let line = 0; line < (streets?.lineCount ?? 0); line++) crossings.alloc();
       vehicles.init();
     },
@@ -529,8 +589,7 @@ export function createMobility(): DomainModule {
         } else if (get(t, 'next') > 0 && legOf(get(t, 'next') - 1) !== ALONG) problems.push(`traveller ${t} takes ${get(t, 'next') - 1} along, who is not on the way`);
         if ([WALK, TO_CAR, DRIVE].includes(leg) && get(t, 'end') < ctx.now) problems.push(`the ${leg === DRIVE ? 'drive' : 'walk'} of traveller ${t} should have ended at ${get(t, 'end')}`);
         const [line, vehicle] = [get(t, 'line'), get(t, 'vehicle')];
-        const isComing = (stop: number): boolean => lines[line]!.timetable.nextTrip(today(), stop, ctx.now) !== undefined || all.some((v) => vehicles.lineOf(v) === line && vehicles.nextStop(v) <= stop);
-        if (leg === WAIT && !isComing(get(t, 'board'))) problems.push(`traveller ${t} waits at stop ${get(t, 'board')} of line ${line}, but nothing comes any more today`);
+        if (leg === WAIT && !stillComes(line, get(t, 'board'))) problems.push(`traveller ${t} waits at stop ${get(t, 'board')} of line ${line}, but nothing comes any more today`);
         if (leg === RIDE && !(all.includes(vehicle) && vehicles.lineOf(vehicle) === line && vehicles.nextStop(vehicle) <= get(t, 'alight'))) problems.push(`traveller ${t} rides past stop ${get(t, 'alight')} of line ${line}`);
       }
       for (let t = 0; t < cars.count; t++) {

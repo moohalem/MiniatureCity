@@ -1,7 +1,7 @@
 /**
  * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with the cars of Phase 4 (criteria 1 to 7 of its plan) and the lines of Phase 5 (criteria 1 and 3 to 6): seven days from Monday, with the holiday on Thursday, and 10,000 people
  * in each of the three cities. It looks every minute. The lights of Phase 6 changed three of these criteria (§9.1 of its plan), and criteria 7 and 8 of Phase 6 are new.
- * `WEEKS=4 SEEDS=1,2,3,4,5,6` runs it for longer, with other cities, and prints their numbers.
+ * `WEEKS=4 SEEDS=1,2,3,4,5,6` runs it for longer, with other cities, and prints their numbers. With `RAIN=1`, it rains on Monday and Tuesday (criterion 14 of Phase 6).
  *
  * The invariants run every hour. They say that everybody is in exactly one place, that no place holds more people than it can, that a child
  * who is not at home or at school has a grown-up of the family at the same point, and that the money of each family equals its postings.
@@ -25,10 +25,12 @@ const add = (counts: Map<number, number>, key: number, n = 1): void => void coun
 const env = (name: string, otherwise: string): number[] => (process.env[name] ?? otherwise).split(',').map(Number);
 const DAYS = 7 * env('WEEKS', '1')[0]!;
 const SEEDS = env('SEEDS', '1');
+/** The hours of rain, in minutes of the run: when most people go to work and come home, and when the last buses drive. */
+const RAIN = process.env['RAIN'] === undefined ? [] : [0, 1440].flatMap((day) => [[7 * 60 + 50, 8 * 60 + 50], [17 * 60 + 3, 18 * 60 + 5], [22 * 60, 23 * 60]].map((hours) => hours.map((minute) => day + minute)));
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-const CITIES = [['grid-city', '04d91d7b', '67e57300', 700, 800], ['old-town', '74c0e4f8', 'aa7523ab', 300, 700], ['garden-suburb', '80214e9c', 'aec0ad3e', 800, 1500]] as const;
+const CITIES = [['grid-city', '21a23bf1', '71a9fe45', 700, 800], ['old-town', 'c94e0650', '39a45fd1', 300, 700], ['garden-suburb', 'bea39e51', '713ac1df', 800, 1500]] as const;
 it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))('10,000 people live a week in a %s (%s, %s, %d to %d cars, seed %d)', (character, monday, sunday, atLeast, atMost, seed) => {
   const { sim, passes, doors } = startWithCrossings(undefined, undefined, character, seed, 'city');
   const traffic = watchCars(sim, passes);
@@ -75,8 +77,9 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   for (let minute = 0; minute <= DAYS * 1440; minute++) {
     const now = minute * MINUTE;
     sim.advanceTo(simTime(now));
+    if (RAIN.flat().includes(minute)) sim.submit({ k: 'setRain', raining: RAIN.some(([from]) => from === minute) });
     const [day, time] = [Math.floor(minute / 1440), minute % 1440];
-    if (minute === 1440 && seed === 1) expect(hashOf()).toBe(monday);
+    if (minute === 1440 && seed === 1 && RAIN.length === 0) expect(hashOf()).toBe(monday);
     if (day === DAYS) break;
     const problem = (text: string): void => void problems.push(`${text}, day ${day}, minute ${time}`);
     const [activity, since, out] = ['activity', 'since', 'out'].map((column) => cells(sim, 'citizen', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];
@@ -251,7 +254,7 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
     expect(lines.onDay(day).busAndTrain).toBeGreaterThanOrEqual(20);
   }
   expect(lines.changeShare()).toBeGreaterThanOrEqual(0.05);
-  if (seed === 1 && DAYS === 7) expect(hashOf()).toBe(sunday);
+  if (seed === 1 && DAYS === 7 && RAIN.length === 0) expect(hashOf()).toBe(sunday);
 }, (SLOW * DAYS) / 7);
 
 it('with a car in every household of a grid city, the evening jam of Tuesday is much longer', () => {

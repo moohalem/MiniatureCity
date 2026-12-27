@@ -90,6 +90,8 @@ const COLOURS: Readonly<Record<string, string>> = {
 const BUS_LINES = ['#f3c4b8', '#a9d3f0', '#f0d98a'];
 const [LOT, LOT_EDGE, FOOTWAY, TRAIN, PERSON, BUS, CAR, WAITING_CAR, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#7a4fb5', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#1d2430', '#d6006c'];
 
+/** The city in the rain, and umbrellas. */
+const [RAIN, UMBRELLA] = ['rgb(52 84 122 / 0.25)', '#f08a24'];
 const [PAVEMENT, ZEBRA, GREEN, RED] = ['#e3dccb', '#ffffff', '#17a34a', '#e02424'];
 
 /** The basic shapes, with points in metres. */
@@ -175,6 +177,11 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     ctx.restore();
   }
 
+  if (now.raining) {
+    ctx.fillStyle = RAIN;
+    ctx.fillRect(0, 0, view.width, view.height);
+  }
+
   map.facilities.forEach(({ type, footprint }, f) => {
     const { open, inside } = now.facilities[f]!;
     trace(footprint);
@@ -198,7 +205,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     for (const { zebra: [left], direction } of map.crossings[c]!.streets) dot(left, LIGHT * view.scale, light === direction ? GREEN : RED);
   });
 
-  for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, t.child ? 2.25 : 3.5, PERSON);
+  for (const t of walkers(now)) if (!isSelected(t.citizen)) dot(t, t.umbrella ? 5 : t.child ? 2.25 : 3.5, t.umbrella ? UMBRELLA : PERSON);
   // On top, because people at a stop share one point.
   for (const t of walkers(now)) if (isSelected(t.citizen)) dot(t, t.child ? 4 : 6, MARK);
 

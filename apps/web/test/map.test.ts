@@ -19,6 +19,7 @@ const map: CityMap = {
 const now: CityNow = {
   now: 0,
   holiday: false,
+  raining: false,
   facilities: [{ open: false, inside: 0, awake: 0, waiting: 0, cars: 0 }, { open: true, inside: 5, awake: 0, waiting: 2, cars: 0 }],
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }, { citizen: 4, x: 20, y: 0 }, { citizen: 6, x: 20, y: 0 }, { citizen: 7, x: 80, y: 0 }],
   vehicles: [{ line: 0, start: 7 * HOUR, x: 60, y: 0, late: 0, riders: [2, 3] }, { line: 0, start: 8 * HOUR, x: 100, y: 0, late: 239_999, riders: [] }],
@@ -81,7 +82,7 @@ describe('pick', () => {
 
 describe('drawMap', () => {
   /** What was drawn: the numbers, and the colour of each filled shape, dot, box and outline. */
-  function draw(selection?: Selection, person?: CityCitizen, shown = map, lights: CityNow['lights'] = []) {
+  function draw(selection?: Selection, person?: CityCitizen, shown = map, lights: CityNow['lights'] = [], at = now) {
     const drawn: string[] = [];
     const ctx: Record<string, unknown> = { globalAlpha: 1 };
     for (const name of ['clearRect', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'arc']) ctx[name] = () => undefined;
@@ -89,7 +90,7 @@ describe('drawMap', () => {
     ctx['fillRect'] = () => drawn.push(`box ${ctx['fillStyle']}`);
     ctx['stroke'] = () => drawn.push(`line ${ctx['strokeStyle']}`);
     ctx['fillText'] = (text: string) => drawn.push(`text ${text}`);
-    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, { ...now, lights, waiting: shown.lines.map(() => [0, 3]) }, selection, person);
+    drawMap(ctx as unknown as CanvasRenderingContext2D, view, shown, { ...at, lights, waiting: shown.lines.map(() => [0, 3]) }, selection, person);
     return drawn;
   }
   const mark = '#d6006c';
@@ -123,6 +124,15 @@ describe('drawMap', () => {
     // Green for the cars of one direction, of the other one, or of none.
     const colours = ([0, 1, 'walk', 'nobody'] as const).map((light) => draw(undefined, undefined, shown, [light]).filter((d) => /#17a34a|fill #e02424/.test(d)).map((d) => (d.includes('#17a34a') ? 'green' : 'red')));
     expect(colours).toEqual([['green', 'red'], ['red', 'green'], ['red', 'red'], ['red', 'red']]);
+  });
+
+  it('in the rain, it is darker, and who has an umbrella is under it', () => {
+    const [first, ...others] = now.travellers;
+    const drawn = draw(undefined, undefined, map, [], { ...now, raining: true, travellers: [first!, { citizen: 8, x: 50, y: 0, umbrella: true }, { ...others[0]!, umbrella: true }] });
+    expect(drawn.filter((d) => d === 'box rgb(52 84 122 / 0.25)')).toHaveLength(1);
+    // Nobody needs one in a bus.
+    expect(drawn.filter((d) => /fill #(f08a24|1f4e9e) 1/.test(d))).toEqual(['fill #1f4e9e 1', 'fill #f08a24 1']);
+    expect(draw().join()).not.toMatch(/rgb|#f08a24/);
   });
 
   it('draws all lots under the streets, as one shape', () => {

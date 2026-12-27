@@ -79,7 +79,7 @@ function dice(seed: number): () => number {
   return () => ((n = (n * 48_271) % 2_147_483_647) / 2_147_483_647);
 }
 
-it.each(['grid-city', 'old-town', 'garden-suburb'])('the sum of all answers is a complete answer, all day, with pauses of the page: %s', async (character) => {
+it.each(['grid-city', 'old-town', 'garden-suburb'])('the sum of all answers is a complete answer, all day, with pauses of the page and in the rain: %s', async (character) => {
   const sim = start(undefined, undefined, character);
   const unasked = start(undefined, undefined, character);
   const { positionOf, cars, vehicles } = mobilityOf(sim);
@@ -87,13 +87,23 @@ it.each(['grid-city', 'old-town', 'garden-suburb'])('the sum of all answers is a
   const { placeOf: insideOf } = facilitiesOf(sim);
   const [page, next] = [new Page(), dice(7)];
   const does = new Map<string, number>();
-  let [complete, asked] = [0, 0];
+  let [complete, asked, umbrellas] = [0, 0, 0];
+  /** An hour of rain when most people are on their way, and showers all day. */
+  const rain = [7 * HOUR + 50 * MINUTE, 8 * HOUR + 50 * MINUTE, 12 * HOUR + 3 * MINUTE, 12 * HOUR + 10 * MINUTE, 17 * HOUR + 3 * MINUTE, 18 * HOUR + 5 * MINUTE];
+  let showers = 0;
   while (sim.now < 24 * HOUR) {
+    if (sim.now >= (rain[showers] ?? Infinity)) {
+      const command = { k: 'setRain', raining: showers % 2 === 0 };
+      showers += 1;
+      unasked.advanceTo(sim.now);
+      for (const run of [sim, unasked]) run.submit(command);
+    }
     // A tenth of a second at 600×, at 1×, and now and then a page that was in the background.
     const kind = next();
     sim.advanceTo(simTime(sim.now + (kind < 0.02 ? Math.round(next() * 20 * MINUTE) : kind < 0.5 ? 100 : MINUTE)));
     const answer = ask(sim, page.now);
     page.hear(answer);
+    if (answer.raining) umbrellas += answer.states.filter((state) => state.umbrella).length;
     asked += 1;
     complete += answer.complete ? 1 : 0;
     for (const { kind: what, does: how } of answer.complete ? [] : answer.states) does.set(`${what} ${how}`, (does.get(`${what} ${how}`) ?? 0) + 1);
@@ -110,6 +120,7 @@ it.each(['grid-city', 'old-town', 'garden-suburb'])('the sum of all answers is a
     }
   }
   expect(asked).toBeGreaterThan(1500);
+  expect([showers, umbrellas > 50]).toEqual([6, true]);
   expect(complete).toBeGreaterThan(3);
   expect(complete).toBeLessThan(40);
   for (const seen of ['person moves', 'person waits', 'person comes along', 'person ends', 'car moves', 'car ends', 'bus moves', 'bus ends']) expect([seen, (does.get(seen) ?? 0) > 5]).toEqual([seen, true]);

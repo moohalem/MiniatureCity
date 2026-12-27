@@ -100,8 +100,13 @@ describe('cityscape run', () => {
 
   it('runs the city (--city), where a fault changes the result', async () => {
     const day = json((await cli('run', '--city', '--seed', '1', '--hours', '24')).text);
-    expect(day).toMatchObject({ city: true, seed: 1, stateHash: 'd1a34b8d', telemetry: { microSteps: 0, minutes: 1440 } });
+    expect(day).toMatchObject({ city: true, seed: 1, stateHash: 'c0303929', telemetry: { microSteps: 0, minutes: 1440 } });
     expect(day).not.toHaveProperty('agents');
+    // Rain from noon on. The district has no pavements, so only the weather is different.
+    writeFileSync(join(dir, 'rain.ndjson'), '{"applyAt":43200000,"cmd":{"k":"setRain","raining":true},"cseq":0}\n');
+    const rain = json((await cli('run', '--city', '--seed', '1', '--hours', '24', '--log', 'rain.ndjson')).text);
+    expect(rain['telemetry']).toMatchObject({ commandsApplied: 1, events: (day['telemetry'] as { events: number }).events });
+    expect(rain['stateHash']).not.toBe(day['stateHash']);
     // One more meal in a household's kitchen.
     const hurt = json((await cli('run', '--city', '--seed', '1', '--hours', '24', '--invariants', '60', '--inject', '36000000:household.portions@2')).text);
     expect(hurt['fault']).toMatchObject({ domain: 'citizens' });
@@ -147,7 +152,6 @@ describe('cityscape run', () => {
       [['run', '--city', '--agents', '5'], '--agents is for the toy, not for --city'],
       [['verify', '--determinism', '--city', '--no-micro'], '--no-micro is for the toy'],
       [['probe', '--city', '--at', '1', '--synthetic-rows', '5'], '--synthetic-rows is for the toy'],
-      [['run', '--city', '--log', 'x.ndjson'], '--log is for the toy'],
       [['run', '--city', '--character', 'old-town'], '--character and --size only work together'],
       [['verify', '--determinism', '--city', '--size', 'town'], '--character and --size only work together'],
       [['run', '--character', 'old-town', '--size', 'town'], '--character and --size need --city'],

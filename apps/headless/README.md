@@ -15,8 +15,8 @@ Build first (`pnpm build`), then `node apps/headless/dist/src/main.js <command>`
 | `probe` | Re-runs a spec and prints hash detail at given game ms as a run record: the probe contract `determinism-diff --bisect` uses |
 
 Run options (shared): `--seed <u32>` (42), `--city` (the city instead of the toy; it refuses `--agents`,
-`--no-micro`, `--synthetic-rows` and `--log`), `--character <id> --size <id>` (with `--city`: a generated city of `packs/cities`), `--agents <n>` (10,000), `--no-micro`,
-`--synthetic-rows <n>`, `--log <ndjson>` (replay a command log), `--invariants <minutes>`,
+`--no-micro` and `--synthetic-rows`), `--character <id> --size <id>` (with `--city`: a generated city of `packs/cities`), `--agents <n>` (10,000), `--no-micro`,
+`--synthetic-rows <n>`, `--log <ndjson>` (replay a command log, such as rain in the city), `--invariants <minutes>`,
 `--inject <t>:<store>.<column>[@<row>]` (debug: add 1 to one cell at the owning domain's first event
 at or after game ms `t`, to create a known divergence). Durations: `--hours` or `--minutes`.
 
