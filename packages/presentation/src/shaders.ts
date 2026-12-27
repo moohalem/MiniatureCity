@@ -253,7 +253,7 @@ void main(){
  if(lies){
   // What the mirror shows below this point. On wet stones without a puddle, it is smeared.
   float edge=pow(1.-max(dot(V,flatN),0.),4.);vec3 r=reflect(-V,level),seen=mix(uFog,uAbove*1.15,smoothstep(-.1,.7,r.y));
-  if(uMirrored>0.){vec4 m=uMirrorMatrix*vec4(vW,1.);seen=mix(seen,textureLod(uMirror,m.xy/m.w*.5+.5+(level.xz-flatN.xz)*.12,(1.-pud)*3.).rgb,uMirrored);}
+  if(uMirrored>0.){vec4 m=uMirrorMatrix*vec4(vW,1.);seen=mix(seen,textureLod(uMirror,m.xy/m.w*.5+.5+(level.xz-flatN.xz)*.04,1.+(1.-pud)*2.).rgb,uMirrored);}
   col=mix(col,col*.7+uFog*.15,uWet*.8*(1.-pud*.7));
   col=mix(col,seen,max(pud*(.28+.6*edge),look==${LOOK.grass}?0.:uWet*(.05+.4*edge)));
   col+=uSunCol*pow(max(dot(r,uSun),0.),pud>.5?120.:30.)*sun*(pud>.5?1.8:.4)*uWet;}
@@ -272,10 +272,10 @@ void main(){int k=gl_VertexID/6,c=gl_VertexID%6;float i=float(k)+1.;
  vec3 at=uCorner+fract(vec3(hash(i*12.9898),hash(i*78.233)-uDrop,hash(i*37.719))-uCorner/size)*size;
  float side=c==0||c==3||c==5?-.5:.5,up=c==0||c==1||c==3?0.:1.;
  vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+ // Right in front of the camera, a drop would be a bar. All of its corners go out of the picture, because a single one would pull it into a large triangle.
+ bool isNear=(viewMatrix*vec4(at,1.)).z>-uBox*.15;
  at+=right*side*uBox*.0005+vec3(.04,1.,.02)*up*uBox*.009;
- // Right in front of the camera, a drop would be a bar.
- vec4 seen=viewMatrix*vec4(at,1.);if(seen.z>-uBox*.15)seen.z=1.;
- gl_Position=projectionMatrix*seen;}`;
+ gl_Position=isNear?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(at,1.);}`;
 export const RAIN_FRAGMENT = `precision highp float;uniform vec3 uFog;uniform float uRain;out vec4 o;
 void main(){o=vec4(uFog*.6+.22,.4*uRain);}`;
 
