@@ -81,7 +81,7 @@ export class Lens {
 
   /** How many bytes a picture with so many pixels needs, together with the canvas. */
   static bytes(pixels: number, { glow, blur, corners }: Quality): number {
-    // Four samples with colour and depth, the picture made of them, and two pictures of the page.
-    return pixels * (4 * 8 + 4 + 2 * 4 + (corners ? 8 : 0) + (glow ? 4 / 3 + 1 / 4 : 0) + (blur > 0 ? 1 : 0));
+    // Four samples with colour and depth, the picture made of them and its depth, and two pictures of the page.
+    return pixels * (4 * 8 + 2 * 4 + 2 * 4 + (corners ? 8 : 0) + (glow ? 4 / 3 + 1 / 4 : 0) + (blur > 0 ? 1 : 0));
   }
 }

@@ -52,7 +52,7 @@ follow the camera in whole points and in few sizes. Shadows have a soft edge of 
 the sky and the city are drawn into a picture with four samples for each point, and the lens puts it onto the canvas.
 
 **Rain.** The answer to `city.moves` says whether it rains. The rain begins within 2.5 seconds, and the ground is dry again 12 seconds after it. The sky gets grey, the sun weak, and some lamps go on. Half of the people open an umbrella, not all at once.
-Whoever stands on their line for longer than any light is red waits for the rain to stop, so the view puts them in front of the next door, at most 9 m away. They are back on their line when they walk on. The drops are 1,600 streaks in a box around what the camera looks at, moved by the shader alone.
+Whoever stands on their line for longer than any light is red waits for the rain to stop, so the view puts them in front of the next door, at most 9 m away, next to each other along the wall. They are back on their line when they walk on. The drops are 1,600 streaks in a box around what the camera looks at, moved by the shader alone.
 Puddles are where Version 1's noise is high, on roads, pavements and squares, but not on grass. Houses are dry inside and outside, and nothing splashes.
 
 **The mirror.** For puddles and wet stones, the city is drawn once more from a camera that is as far below the street as the real one is above it, at half of the size. It shows the things that also throw shadows, because these are around the same place and have simple shapes: solid leaves, and people and cars as they look from far away. So nothing has to be chosen twice.
@@ -80,7 +80,7 @@ There are no forces and no springs. Four limits:
 
 
 **Where the picture is not exact.** The simulation has one line for all lanes of a street, and gives each car 7.5 m in it. In the picture, each lane empties at its own speed, and a bus needs 15 m. So in the rush hour of a large city, some cars stand further back in their line than in the simulation. While many cars go over a crossing, two of them can touch for a moment.
-Over a day (`LIFE_SIZE=city`), 3 to 4% of the cars and buses in the grid city and the garden suburb are more than a car length away from their place, and 0.3% or fewer touch another one. In an old town and in all towns, it is less than 1%. Cars that come out of a building or go into one also drive through people on the pavement, because the simulation has no rule for it.
+Over a day (`LIFE_SIZE=city`), when the view has watched for three minutes, 0.5 to 1.5% of the cars and buses are more than a car length away from their place, and 0.2% or fewer touch another one. A view that has just begun in the rush hour of a large city does not know the lines of cars yet: 6% were away from their place after 15 seconds, and 3% after another minute. Cars that come out of a building or go into one also drive through people on the pavement, because the simulation has no rule for it.
 
 **Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes one step down, in High from 1.75 pixels for each point to 1.5 and 1.25. After ten good seconds, it tries more again.
 

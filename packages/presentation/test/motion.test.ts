@@ -197,9 +197,9 @@ describe('people', () => {
   });
 
   it('go to the next door when they wait longer than any light is red, and are back on their line in time', () => {
-    const [door, MIN] = [{ x: 52, y: 9 }, 60_000];
+    const [door, MIN] = [{ x: 52, y: 9, angle: 0 }, 60_000];
     const line = [0, 5, 0, 50, 5, 30_000, 50, 5, 30_000 + 5 * MIN, 100, 5, 60_000 + 5 * MIN];
-    const under = (time: number, doors = [{ x: 500, y: 9 }, door], ...later: State[]): Mover => {
+    const under = (time: number, doors = [{ x: 500, y: 9, angle: 0 }, door], ...later: State[]): Mover => {
       const motion = new Motion(plan, doors);
       motion.hear({ now: 0, complete: true, states: [{ ...person(1), from: 0, does: 'moves', line } as State, ...later] }, 0);
       run(motion, time);
@@ -207,6 +207,8 @@ describe('people', () => {
     };
     const waits = under(3 * MIN);
     expect(Math.hypot(waits.x - door.x, waits.y - door.y)).toBeLessThan(1.6);
+    // Along the wall, and not into it.
+    expect(Math.abs(waits.y - door.y)).toBeLessThan(0.31);
     expect([waits.moves, waits.pace < 0.01, Math.hypot(waits.aside.x, waits.aside.y) > 3]).toEqual([false, true, true]);
     // They look at the street.
     expect(Math.sin(waits.angle)).toBeLessThan(-0.5);
@@ -215,7 +217,7 @@ describe('people', () => {
     const isBack = under(30_000 + 5 * MIN);
     expect(isBack.aside).toEqual({ x: 0, y: 0 });
     // No door is near: it is a stop.
-    expect(under(3 * MIN, [{ x: 60, y: 9 }]).aside).toEqual({ x: 0, y: 0 });
+    expect(under(3 * MIN, [{ x: 60, y: 9, angle: 0 }]).aside).toEqual({ x: 0, y: 0 });
     // The rain stops, and they catch up with their line while they walk.
     const on = { ...person(1), from: 2 * MIN, does: 'moves', line: [50, 5, 2 * MIN, 100, 5, 2 * MIN + 36_000] } as State;
     expect(Math.hypot(under(2 * MIN + 500, [door], on).aside.y)).toBeGreaterThan(1);

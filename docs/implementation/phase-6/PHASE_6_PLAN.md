@@ -470,7 +470,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 
 **The exceptions in criteria 6 and 7.** The owner accepted them on 2026-12-26, after step 5 had measured them. The simulation has one line for all lanes of a street, with 7.5 m for each car. In the picture, each lane empties at its own speed, and a bus needs 15 m. So, over a whole day in each city:
 
-- **6 (c):** at most 5% of the cars and buses are further than one car length from their place. *Measured in the large cities: 0.5 to 4.2%, and none in towns.*
+- **6 (c):** at most 5% of the cars and buses are further than one car length from their place. *Measured in the large cities: 0.5 to 4.2%, and none in towns.* This is for a view that has watched for some minutes. One that has just begun in the rush hour can be above 5% for about a minute (6% after 15 seconds, 3% a minute later, in the grid city).
 - **7, cars inside each other:** the pairs of cars and buses that touch are at most 0.5% of all cars and buses looked at. *Measured: at most 0.3%.*
 - **7, cars and people:** a car that comes out of a building or goes into one may drive through people on the pavement. On a zebra crossing, it stays a rare exception. *Measured in the evening rush hour: 1 to 10 cars or buses in a city in 21 minutes.*
 

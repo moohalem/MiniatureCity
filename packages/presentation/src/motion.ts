@@ -3,6 +3,7 @@
  * This puts people beside each other, cars into their lanes one behind the other, and makes the moves smooth. Nothing here depends on Three.js.
  */
 import { chance, type Point } from './geometry.js';
+import type { Door } from './pick.js';
 import { besideRoad, Roads, type Road } from './roads.js';
 import { PAVEMENT_WIDTH } from './style.js';
 import type { CityPlan, Kind, Moves, State } from './types.js';
@@ -46,8 +47,8 @@ const HURRY = 0.014;
 const [OFF_LINE, SIDE] = [0.3, 0.62];
 /** In ms: whoever stands on their line for longer than this is under a roof. It is at most so many metres away, and they go there at this speed, in metres for each ms. */
 const [LONG_WAIT, ROOF, HURRIES] = [150_000, 9, 0.0021];
-/** Whoever waits stands in three rows, this far apart at a door and at a stop, and at most `QUEUE` metres to each side. */
-const [ROW, STOP_ROW, QUEUE] = [0.8, 0.55, 7];
+/** Whoever waits stands in three rows, this far apart, with so many metres from one to the next in a row, and at most `QUEUE` metres to each side. */
+const [ROW, NEXT, QUEUE] = [0.55, 0.8, 7];
 
 /** Why a car is not in the picture: it stands at a building, its street is full, or it is on its way past a line of cars to its building (§5.1.1). */
 export type Hidden = 'at a building' | 'behind a full street' | 'past a line';
@@ -121,8 +122,8 @@ class Thing implements Mover {
   /** In which queue they wait. */
   queue: Thing[] | undefined;
   readonly company: Thing[] = [];
-  /** Where this person goes under a roof, seen from their line. */
-  roof: Point | undefined;
+  /** Where this person goes under a roof, seen from their line, and where they look then. */
+  roof: Door | undefined;
   aside: Point = { x: 0, y: 0 };
   drive: Drive | undefined;
   lane: number | undefined;
@@ -160,7 +161,7 @@ const smooth = (x: number): number => {
 const turned = (from: number, to: number, part: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 
 export class Motion {
-  readonly #doors: readonly Point[];
+  readonly #doors: readonly Door[];
   readonly #roads: Roads;
   readonly #things: Readonly<Record<Kind, Map<number, Thing>>> = { person: new Map(), car: new Map(), bus: new Map(), train: new Map() };
   readonly #queues = new Map<string, Thing[]>();
@@ -172,7 +173,7 @@ export class Motion {
   #isNew = false;
 
   /** `doors` are the places in front of the houses where people stand under a roof. */
-  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Point[] = []) {
+  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = []) {
     this.#doors = doors;
     this.#roads = new Roads(plan);
     this.#traffic = new Map(this.#roads.all.map((road) => [road, { cars: [], gone: [] }]));
@@ -359,11 +360,12 @@ export class Motion {
         [thing.x, thing.y] = [thing.x - thing.aside.x, thing.y - thing.aside.y];
         walk(thing, thing.state.line, time, passed);
         if (kind === 'person') this.#goUnderRoof(thing, thing.state.line, time, passed);
+        // On both sides, and then behind. Under a roof the wall is there, so they stand in front.
+        const behind = 1 - Math.min(2, Math.hypot(thing.aside.x, thing.aside.y));
         thing.company.forEach((other, i) => {
-          // On both sides, and then behind.
           const [aside, back] = [[SIDE, 0], [-SIDE, 0], [0, SIDE], [SIDE, SIDE / 2], [-SIDE, SIDE / 2]][i % 5] as [number, number];
           const [c, s] = [Math.cos(thing.angle), Math.sin(thing.angle)];
-          Object.assign(other, { x: thing.x + s * aside - c * back, y: thing.y - c * aside - s * back, angle: thing.angle, moves: thing.moves, way: thing.way, aside: thing.aside, isPlaced: true });
+          Object.assign(other, { x: thing.x + s * aside - c * back * behind, y: thing.y - c * aside - s * back * behind, angle: thing.angle, moves: thing.moves, way: thing.way, aside: thing.aside, isPlaced: true });
         });
       }
     }
@@ -379,12 +381,11 @@ export class Motion {
     const stands = line[who.piece] === x && line[who.piece + 1] === y && to - from > LONG_WAIT;
     if (stands && who.roof === undefined) {
       const far = ({ x: a, y: b }: Point): number => Math.hypot(a - x, b - y);
-      const door = this.#doors.reduce<Point>((a, b) => (far(b) < far(a) ? b : a), { x: Infinity, y: 0 });
+      const door = this.#doors.reduce<Door>((a, b) => (far(b) < far(a) ? b : a), { x: Infinity, y: 0, angle: 0 });
       // Under a stop, there is no door.
-      const away = far(door);
-      // Not all in the same place.
-      const beside = ((chance(who.id + 90_000) - 0.5) * 2.4) / Math.max(1, away);
-      who.roof = away > ROOF ? { x: 0, y: 0 } : { x: door.x - x - (door.y - y) * beside, y: door.y - y + (door.x - x) * beside };
+      // Not all in the same place, but next to each other along the wall.
+      const beside = (chance(who.id + 90_000) - 0.5) * 2.4;
+      who.roof = far(door) > ROOF ? { x: 0, y: 0, angle: who.angle } : { x: door.x - x + Math.cos(door.angle) * beside, y: door.y - y + Math.sin(door.angle) * beside, angle: door.angle - Math.PI / 2 };
     } else if (!stands) who.roof = undefined;
     const { aside } = who;
     if (who.roof === undefined && aside.x === 0 && aside.y === 0) return;
@@ -399,8 +400,8 @@ export class Motion {
     who.way += step;
     if (!stands) return;
     who.moves = step > 0;
-    // At the door, they look at the street.
-    const angle = step > 0 ? Math.atan2(dy, dx) : Math.atan2(-goal.y, -goal.x);
+    // At the door, they turn their back to the wall.
+    const angle = step > 0 ? Math.atan2(dy, dx) : who.roof!.angle;
     who.angle = turned(who.angle, angle, 1 - Math.exp((-2 * passed) / EASE));
   }
 
@@ -418,9 +419,9 @@ export class Motion {
         for (const who of [person, ...person.company]) {
           const [row, column] = [place % 3, Math.floor(place / 3)];
           place += 1;
-          // At a stop from the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. At a door towards the street.
-          const aside = 'facility' in at ? -0.4 - row * ROW : row * STOP_ROW;
-          const far = Math.ceil(column / 2) * ROW;
+          // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
+          const aside = ('facility' in at ? 2 - row : row) * ROW;
+          const far = Math.ceil(column / 2) * NEXT;
           const along = (column % 2 === 1 ? 1 : -1) * QUEUE * (1 - Math.exp(-far / QUEUE));
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);
         }
