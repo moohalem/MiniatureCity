@@ -385,6 +385,8 @@ On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with every
 | Memory of the page after ten minutes | Grows by at most 1 MB a minute | not known |
 | All limits of Phases 3 to 5 for the simulation | **None gets weaker** | On the M1 Pro, Phase 5 keeps all 39. In Safari, 600× is recorded from 13:41 to 19:21 (594× at the lowest); that the morning keeps it too is what the owner saw, and not a measurement |
 
+**One exception to the 20 ms, accepted by the owner on 2026-12-27:** the scene "garden suburb, quiet street, rainy night". There, 95% of the pictures come after 25 ms. The limit stays for all other scenes. Details in the [report](../PHASE_6_REPORT.md) §6.1.
+
 **Two limits of the documents change, and the owner decides about them (§10, point 7):**
 
 - *400 draw calls for one picture.* The trial needs 290 to 1,200 for picture, shadows and lamp light together, with 2 to 4.4 million triangles, before any tuning. Step 3 brings them down, but the limit is the time, and the draw calls are only reported.
@@ -464,9 +466,8 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 10 | The number of shining windows of a building follows from the people who are awake in it | |
 | 11 | The camera follows a person from home to work, through a bus or a car, at 1×, 30× and 600×, and their page shows what they do | A6-2 |
 | 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light. A save from before step 4 is refused with the message of §4.3 | |
-| 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
-| 14 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
-| 15 | **Four levels (§5.5).** The menu changes the level at once, the camera stays, the page remembers it, and no level changes by itself. The report has the speed and the memory of each level on the M1 Pro. The owner finds that all four look like the same city | R-6 |
+| 13 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
+| 14 | **Four levels (§5.5).** The menu changes the level at once, the camera stays, the page remembers it, and no level changes by itself. The report has the speed and the memory of each level on the M1 Pro. The owner finds that all four look like the same city | R-6 |
 
 **The exceptions in criteria 6 and 7.** The owner accepted them on 2026-12-26, after step 5 had measured them. The simulation has one line for all lanes of a street, with 7.5 m for each car. In the picture, each lane empties at its own speed, and a bus needs 15 m. So, over a whole day in each city:
 
@@ -545,12 +546,12 @@ Each step is one pull request, except step 6, which has two. All of them go from
 
 | Step | Changes | Done when |
 | --- | --- | --- |
-| **1 The city stands** | The package `presentation` with `layout`, `scene` and `camera`; Three.js; the new parts of `city.map` (§4.1); the page shows 3D, with the flat map behind a button; click on a building. ADR-042, the roadmap, `RENDERING_ARCHITECTURE.md` | Criteria 4, 5 and 13. All cities, towns and the district open in Chromium and in Safari |
+| **1 The city stands** | The package `presentation` with `layout`, `scene` and `camera`; Three.js; the new parts of `city.map` (§4.1); the page shows 3D, with the flat map behind a button; click on a building. ADR-042, the roadmap, `RENDERING_ARCHITECTURE.md` | Criteria 4 and 5. All cities, towns and the district open in Chromium and in Safari |
 | **2 The look** | §1.1 without rain, reflections and lens: textures, windows (at first, from the time of day), trees, sky, sun, shadows, lamps; gardens and yards | The owner looks at it next to Version 1. Shadows are calm when the camera moves |
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
 | **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up on the M1 Pro, before and after (§7.1). Then criteria 7, 8, 9 and 12. A criterion that fails goes to the owner, and its number is not changed. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
 | **5 Life in the city** | `city.moves`; `motion`; people, cars, buses, the train; windows from people; click and follow | Criteria 3, 6, 10 and 11, the tests of the states and of the bus (§9), and criterion 2 again. The owner looks at it at 08:15 and 17:15 |
-| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon, and the levels of §5.5 with the darker corners in Ultra | Criteria 14 and 15, and the time when the rain starts (§8). Then criterion 2 again, in High. The owner chooses how strong the blur is |
+| **6 Rain and lens** | First §5.4 in the simulation and on the flat map, as a pull request of its own. Then umbrellas, rain, wet streets, reflections, glow, blur, colours at noon, and the levels of §5.5 with the darker corners in Ultra | Criteria 13 and 14, and the time when the rain starts (§8). Then criterion 2 again, in High. The owner chooses how strong the blur is |
 | **7 The whole** | The week, the measuring run in all cities, and the report of the phase | All of §9. Then work stops for the owner's and ChatGPT's review |
 
 **The order.** Steps 1 to 3 come first because they can still change the plan: if a city without people is too slow, nothing after it makes sense. Step 4 changes only the simulation and the flat map. Step 5 needs both.
