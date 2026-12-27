@@ -23,11 +23,24 @@ const noWebGl = (page: Page): Promise<unknown> =>
     } as typeof original;
   });
 
-async function open(page: Page, { path = '', search = '', state = 'running', in3d = false }: { path?: string; search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
+async function open(page: Page, { path = '', search = '', state = 'running', in3d = false, small = false }: { path?: string; search?: string; state?: string; in3d?: boolean; small?: boolean } = {}): Promise<string[]> {
   // The processor draws the 3D view here, so it is small, and in the lowest quality.
   if (in3d) {
     await page.setViewportSize({ width: 640, height: 480 });
     await page.addInitScript(() => void (localStorage.getItem('quality') ?? localStorage.setItem('quality', 'low')));
+    // The first picture takes the longest, and a city starts at 600×. On a slow machine, people would be at work before that picture is there.
+    if (small) await page.addInitScript(() => {
+      let styled = false;
+      new MutationObserver((_, observer) => {
+        if (!styled && document.head !== null) {
+          styled = true;
+          document.head.append(Object.assign(document.createElement('style'), { textContent: '#scene { width: 160px !important; height: 120px !important; min-height: 0 !important; }' }));
+        }
+        if (document.getElementById('status')?.dataset['state'] !== 'running') return;
+        observer.disconnect();
+        document.getElementById('speed-1')!.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
   }
   else await noWebGl(page);
   if (!existsSync(join(app, 'index.html'))) throw new Error('apps/web/dist/app is missing: run `pnpm build` first');
@@ -246,10 +259,10 @@ test.describe('in 3D', () => {
 
   for (const search of ['', ...['grid-city', 'old-town', 'garden-suburb'].flatMap((character) => ['town', 'city'].map((size) => `?character=${character}&size=${size}`))]) {
     test(`the city is there in 3D: ${search || 'the district'}`, async ({ page }) => {
-      test.setTimeout(150_000);
-      const problems = await open(page, { search, in3d: true });
+      test.setTimeout(240_000);
+      const problems = await open(page, { search, in3d: true, small: true });
       await page.locator('#pause').click();
-      await expect.poll(() => coloursIn3d(page), { timeout: 90_000 }).toBeGreaterThan(20);
+      await expect.poll(() => coloursIn3d(page), { timeout: 150_000 }).toBeGreaterThan(20);
       await expect(page.locator('#no-3d')).toHaveText('');
       expect(problems).toEqual([]);
     });
@@ -346,15 +359,7 @@ test.describe('in 3D', () => {
   test('the camera follows people to work, by car and by bus, at 1×, 30× and 600×', async ({ page }) => {
     test.setTimeout(600_000);
     const { car, bus } = commuters('garden-suburb');
-    // A city starts at 600×, and on a slow machine people are at work before the first picture is there.
-    await page.addInitScript(() => {
-      new MutationObserver((_, observer) => {
-        if (document.getElementById('status')?.dataset['state'] !== 'running') return;
-        observer.disconnect();
-        document.getElementById('speed-1')!.click();
-      }).observe(document, { subtree: true, childList: true, attributes: true });
-    });
-    const problems = await open(page, { search: '?character=garden-suburb', in3d: true });
+    const problems = await open(page, { search: '?character=garden-suburb', in3d: true, small: true });
     // The bar at the top must not hide the picture, and a small one is fast enough to follow.
     await page.setViewportSize({ width: 480, height: 900 });
     await page.addStyleTag({ content: '#scene { width: 300px !important; height: 300px !important; min-height: 0 !important; }' });
@@ -387,14 +392,14 @@ test.describe('in 3D', () => {
     await expect.poll(() => now(page), { timeout: 90_000, intervals: [50] }).toBeGreaterThan(car.at - 40 * 60_000);
     // At 600×, ten minutes of the city pass in a second, and a busy machine would miss the ride.
     await speed(30);
-    await expect.poll(() => now(page), { timeout: 120_000, intervals: [50] }).toBeGreaterThan(car.at - 3 * 60_000);
+    await expect.poll(() => now(page), { timeout: 120_000, intervals: [50] }).toBeGreaterThan(car.at - 8 * 60_000);
     await speed(1);
     await page.locator('#show-3d').click();
     await page.locator('#person').fill(String(car.citizen));
     await expect(page.locator('#follow')).toHaveAttribute('aria-pressed', 'true');
     await isFollowed();
     await speed(5);
-    await expect(inspector).toContainText(/to work, in a car/, { timeout: 120_000 });
+    await expect(inspector).toContainText(/to work, in a car/, { timeout: 240_000 });
     await speed(1);
     await isFollowed();
     await expect(inspector).toContainText('in a car');
