@@ -1,7 +1,7 @@
 # Phase 2 audit: cities with a character
 
 **Status:** Phase 2 is **accepted** by the owner on 2026-12-25, with its known limits. The owner chose "Accept Phase 2" as the answer to "Accept Phase 2 with its known
-limits, as ChatGPT now recommends?" ([ChatGPT's review](https://github.com/moohalem/MiniatureCity/pull/63#issuecomment-8061902309)). The tests on macOS were still open then (§2).
+limits, as ChatGPT now recommends?" ([ChatGPT's review](https://github.com/moohalem/MiniatureCity/pull/63#issuecomment-8061902309)). The tests on macOS were still open then, and passed on 2026-12-26 (§2).
 No code of Phase 3 is written before the owner's explicit yes to that phase.
 
 **What is audited:** commit `34e418c3d61521166a072cc5026e36f0e6039343` of `v3-development`, the merge of Phase 2 step 6 (#61). Date: 2026-12-25.
@@ -41,7 +41,7 @@ In a fresh clone of `34e418c`, in a cloud container (Intel Xeon, 4 cores, Linux 
 **On GitHub's machines, for the same commit:**
 
 - The CI run of the merge, [51752902374](https://github.com/moohalem/MiniatureCity/actions/runs/51752902374), is green.
-- The nightly run [51752963726](https://github.com/moohalem/MiniatureCity/actions/runs/51752963726), started by hand: five of six jobs are green. The sixth, the long property tests on macOS (ARM), did not run. GitHub had no free machine, and cancelled the job after 15 minutes, twice. The scheduled run [51863589745](https://github.com/moohalem/MiniatureCity/actions/runs/51863589745) of 2026-12-25 had no free machine either. **Open:** the next nightly run tries it again. The benchmark on the owner's M1 Pro did run on a Mac (ARM), and its state hashes are the same as those on Linux, but it does not replace these tests.
+- The nightly run [51752963726](https://github.com/moohalem/MiniatureCity/actions/runs/51752963726), started by hand: five of six jobs are green. The sixth, the long property tests on macOS (ARM), did not run. GitHub had no free machine, and cancelled the job after 15 minutes, twice. The scheduled run [51863589745](https://github.com/moohalem/MiniatureCity/actions/runs/51863589745) of 2026-12-25 had no free machine either. The run [52019488319](https://github.com/moohalem/MiniatureCity/actions/runs/52019488319) of 2026-12-26 got one, and **macOS (ARM) passes**: all 1,053 tests and all 23 long property tests. That run had the newer code `cd58a73`, which holds Phases 3 to 5 and half of Phase 6 too. So it shows that the code works on macOS now, and not that the audited commit alone did.
 - Its benchmark runs the final code, unlike the file of the M1 Pro (§3). A day with 10,000 people takes 6.4 to 6.8 s there, creating the run 3.0 to 3.2 s, and all limits are met.
 
 ## 3. The criteria
@@ -124,5 +124,5 @@ pnpm --filter @cityscape/web exec vite                                          
 ## 8. After the owner's yes
 
 The owner accepted the points of §5 as they are proposed there, so the families without money for food and the hungry mornings are work for Phase 3. The owner decided on
-2026-12-25 to merge this pull request before the macOS job has run ("yes, then merge it now"). The job is still open, and its result is added to §2 when it is there. The roadmap cuts a tag at each milestone, which only the
+2026-12-25 to merge this pull request before the macOS job has run ("yes, then merge it now"). The job ran on 2026-12-26 and passed (§2). The roadmap cuts a tag at each milestone, which only the
 owner can create.

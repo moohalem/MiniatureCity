@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { createSimulation } from '@cityscape/sim-host';
 import {
   advanceEquivalenceBench,
   advanceSparseBench,
@@ -406,9 +407,11 @@ describe('fixtures and suites', () => {
     expect(evaluateGates({ [name]: r }, false).filter((g) => g.value !== null)).toHaveLength(11);
   }, 60_000);
 
-  it('the data packs still allow the city with 50,000 people, whose bench runs only on the reference machine', () => {
-    expect(loadLarge().config).toMatchObject({ sizePreset: 'large' });
-  }, 60_000);
+  it('the city with 50,000 people can still be created, although its bench runs only at night and on the reference machine', () => {
+    const { config, modules, simulation } = loadLarge();
+    expect(config).toMatchObject({ sizePreset: 'large' });
+    expect(() => createSimulation(config, modules(), simulation)).not.toThrow();
+  }, 180_000);
 
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {
     const smoke = ['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision', 'a2-town-grid-city', 'a2-town-old-town', 'a2-town-garden-suburb'];
