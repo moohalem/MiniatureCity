@@ -218,7 +218,6 @@ Together about two a day.
 | 10 | After a fire alarm of 15 to 60 minutes in the working day, at least 90% of the workers who still have an hour of work or more are back inside 15 minutes after its end. No small child is alone |
 | 11 | On an evening with a concert, people come and all of them get home, in each city. How many come is a result and is reported |
 | 12 | **The densest moments.** Criteria 1 to 3a hold, at 1× and 5×, in four scenes: the end of a concert with a full park, an office with 76 people that is emptied, a full bus that breaks down, and the fire engine that passes a line of waiting cars. The limits of §7 hold there too, measured in Safari on the M1 Pro |
-| 13 | A child of 8 understands what happens, without any text that frightens |
 
 **Tests:** `apart` and the rules for spaces are pure functions, with property tests. The situations that the owner named each get a small scene: two people towards each other, a crowd, a door, an occupied zebra crossing, a bus stop, a car park, several cars at one crossing.
 The four dense scenes of criterion 12 are built with a command that starts the event, so they are the same in every run, as tests and as scenes of the speed check.
