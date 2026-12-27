@@ -466,9 +466,9 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 | 10 | The number of shining windows of a building follows from the people who are awake in it | |
 | 11 | The camera follows a person from home to work, through a bus or a car, at 1×, 30× and 600×, and their page shows what they do | A6-2 |
 | 12 | The same choice gives the same state in Node and Chromium, and after saving and loading while people wait at a light. A save from before step 4 is refused with the message of §4.3 | |
-| 13 | A child of 8 can use it: one hand on the trackpad, a button that brings the whole city back, and the camera never goes below the ground or gets lost | |
-| 14 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
-| 15 | **Four levels (§5.5).** The menu changes the level at once, the camera stays, the page remembers it, and no level changes by itself. The report has the speed and the memory of each level on the M1 Pro. The owner finds that all four look like the same city | R-6 |
+
+| 13 | **Rain (§5.4).** Umbrellas open and close with the rain. Everybody without one either stands under a roof for at most 5 minutes, or hurries. Everybody comes to the goal they had. With the three hours of rain of the trial, on a Monday and a Tuesday in each city, all criteria about people of Phases 3 to 5 still hold. The state is the same in Node and Chromium, and after saving while people stand under a roof | |
+| 14 | **Four levels (§5.5).** The menu changes the level at once, the camera stays, the page remembers it, and no level changes by itself. The report has the speed and the memory of each level on the M1 Pro. The owner finds that all four look like the same city | R-6 |
 
 **The exceptions in criteria 6 and 7.** The owner accepted them on 2026-12-26, after step 5 had measured them. The simulation has one line for all lanes of a street, with 7.5 m for each car. In the picture, each lane empties at its own speed, and a bus needs 15 m. So, over a whole day in each city:
 
