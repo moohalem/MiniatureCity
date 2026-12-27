@@ -385,6 +385,8 @@ On the owner's M1 Pro, in Safari, in a window of 1600 × 1000 points, with every
 | Memory of the page after ten minutes | Grows by at most 1 MB a minute | not known |
 | All limits of Phases 3 to 5 for the simulation | **None gets weaker** | On the M1 Pro, Phase 5 keeps all 39. In Safari, 600× is recorded from 13:41 to 19:21 (594× at the lowest); that the morning keeps it too is what the owner saw, and not a measurement |
 
+**One exception to the 20 ms, accepted by the owner on 2026-12-27:** the scene "garden suburb, quiet street, rainy night". There, 95% of the pictures come after 25 ms. The limit stays for all other scenes. Details in the [report](../PHASE_6_REPORT.md) §6.1.
+
 **Two limits of the documents change, and the owner decides about them (§10, point 7):**
 
 - *400 draw calls for one picture.* The trial needs 290 to 1,200 for picture, shadows and lamp light together, with 2 to 4.4 million triangles, before any tuning. Step 3 brings them down, but the limit is the time, and the draw calls are only reported.

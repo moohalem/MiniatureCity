@@ -400,10 +400,10 @@ stores are synthetic random data; citizen, routing, micro-step and memory estima
 | Browser at 600×: achieved speed | ≥ 95% | 100% (Chromium) | 100% (600×, Safari, 03:50 to 10:10) |
 | One game day, 50,000 people | reported | 724 s | 365 s |
 
-**G4 (Phase 5, with buses and a train, 10,000 people for a week, seed 1).** Measured like G3. The run on the M1 Pro is still open. Details in `docs/implementation/PHASE_5_REPORT.md` §6.
+**G4 (Phase 5, with buses and a train, 10,000 people for a week, seed 1).** Measured like G3. All limits hold on the M1 Pro. Details in `docs/implementation/PHASE_5_REPORT.md` §6.
 
 | Measurement | Target [T] | Container [M] | M1 Pro [M] |
 | --- | --- | --- | --- |
-| Asking for the best way by bus and train in a city that was just loaded, p95 | ≤ 5 ms | 0.37 ms | open |
-| One wake-up of a citizen with all it causes at once, p95 | ≤ 40 µs | 53 µs | open |
-| One game day, on average over the week | ≤ 10 s | 3.2 s | open |
+| Asking for the best way by bus and train in a city that was just loaded, p95 | ≤ 5 ms | 0.37 ms | 0.28 ms |
+| One wake-up of a citizen with all it causes at once, p95 | ≤ 40 µs | 53 µs | 30 µs |
+| One game day, on average over the week | ≤ 10 s | 3.2 s | 1.8 s |
