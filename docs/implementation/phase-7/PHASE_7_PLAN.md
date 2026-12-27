@@ -244,7 +244,7 @@ Saving and loading while somebody walks from their car, while a space is reserve
 
 These points become ADR-045 in step 1. It names each older rule that it changes, and the documents are corrected in the same pull request:
 
-- point 5 of ADR-042, "what is visible close up is exactly what happens": who goes where and when stays exactly that, and only the place in the picture may differ, by the distances of points 1 and 4 and by no others;
+- point 5 of ADR-042, "what is visible close up is exactly what happens": who goes where and when stays exactly that, and only the place in the picture may differ, by the limits of Phase 6 and the distances of points 1 and 4, and by no others;
 - point 3 of ADR-042, car parks as decoration;
 - criterion 6 of Phase 6, with the new distances;
 - "every contact" in `EVENT_SYSTEM.md` §5;
