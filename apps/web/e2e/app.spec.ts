@@ -388,11 +388,15 @@ test.describe('in 3D', () => {
 
     // The flat map leaves the processor to the simulation.
     await page.locator('#show-map').click();
-    await speed(600);
-    await expect.poll(() => now(page), { timeout: 90_000, intervals: [50] }).toBeGreaterThan(car.at - 40 * 60_000);
-    // At 600×, ten minutes of the city pass in a second, and a busy machine would miss the ride.
-    await speed(30);
-    await expect.poll(() => now(page), { timeout: 120_000, intervals: [50] }).toBeGreaterThan(car.at - 8 * 60_000);
+    // The pictures that were already ordered must be done first. Else the page stands still for seconds, which are hours of the city at 600×.
+    await page.screenshot();
+    // Slower and slower, so that a busy machine does not miss the ride: at each speed, it can be ten seconds late.
+    for (const [times, minutes] of [[600, 120], [120, 25], [30, 8]] as const) {
+      await speed(times);
+      await expect.poll(() => now(page), { timeout: 120_000, intervals: [50] }).toBeGreaterThan(car.at - minutes * 60_000);
+    }
+    // If this fails, the ride was missed, and what follows cannot work.
+    expect(await now(page)).toBeLessThan(car.at);
     await speed(1);
     await page.locator('#show-3d').click();
     await page.locator('#person').fill(String(car.citizen));
