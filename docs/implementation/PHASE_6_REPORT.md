@@ -172,7 +172,7 @@ All are corrections or details, which the Builder may make, or were decided by t
 | Two smaller exceptions with the same cause: a car also waits at a door for a gap, and a few cars start late while people have green | The owner was told before the merge of step 5 |
 | Vehicles roll on their axles, and buses steer with their rear wheels | The owner's wish |
 | High ends at a sharpness of 1.75 and not 2 | The 500 MB of §7.1. §5.5 expected it |
-| The criterion "a child of 8 can use it" is gone, so rain is number 13 now and the four levels are number 14 | Removed by the commit `f7e747f` from the owner's account. The tests behind it stay: 2,000 wild movements never lose the city or go below the ground, and one button leads back |
+| The criterion "a child of 8 can use it" is gone, so rain is number 13 now and the four levels are number 14 | The owner removed it on 2026-12-27, together with the rule "safe for a child of 8" for all phases. The finished Phases 2 to 5 were still judged by that rule, so their plans and reports keep it. The tests behind it stay: 2,000 wild movements never lose the city or go below the ground, and one button leads back |
 | One scene is later than the limit of §7.1 | An exception that the owner accepted on 2026-12-27 (§6.1) |
 | Squares of 40 m, trees with five levels of detail, solid leaves from 170 m on | The speed on the M1 Pro (step 3) |
 
@@ -213,7 +213,6 @@ All are corrections or details, which the Builder may make, or were decided by t
 | --- | --- |
 | Works offline | No request to another computer. Three.js and all textures are part of the built page |
 | Safari on an M1 Pro with 16 GB | §6 |
-| Safe for a child of 8 | Nobody is hurt, and nothing shows an accident. No small child was alone at home in any run |
 | No unnecessary complexity | One package, one dependency, one table for the levels, no physics |
 | What worked still works | All tests of the phases before run. The criteria that changed are in §9.1 of the plan, which the owner approved |
 
