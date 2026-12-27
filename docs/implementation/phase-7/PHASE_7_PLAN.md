@@ -1,6 +1,6 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** a proposal, checked by the Reviewer on 2026-12-27, and now with the owner and ChatGPT. Nothing is built before the owner has approved it, has accepted Phase 6, and says that the break is over. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+**State:** a proposal, checked by the Reviewer on 2026-12-27, and by ChatGPT, whose conditions of the same day are in it. Now it waits for the owner. Nothing is built before the owner has approved it, has accepted Phase 6, and says that the break is over. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
 [DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decides.**
 
 **In short**
@@ -138,7 +138,8 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
   had a place for stairs. **The other two get a bridge over the track** from the platform with stairs.
 - **People walk past the stairs:** 1.3 m of the pavement stay free, and `apart` leads them there.
 - **People wait on the platform.** In the simulation, climbing or going down takes about one minute (a number in the data pack, long enough for the longest way at walking speed). In this minute, the picture leads them over the stairs. Without this, nobody would ever use the new stairs (§10, point 4).
-- **Houses close to a station become lower,** at most two floors, because the platforms are wider: 21 houses at 27 stations.
+  This distance from their place in the simulation counts **only from the foot of the stairs to the platform and back.** Then they walk on from their place in the simulation as everybody else, without a jump. Who gets on which train, and when, is decided by the simulation alone.
+- **Houses close to a station become lower,** at most two floors, because the platforms are wider: 21 houses at 27 stations. Only these lots change, and there is no general rule for the height of buildings. Step 2 reports how many homes each city has before and after.
 
 ### 5.4 Events (steps 6 to 9)
 
@@ -205,9 +206,9 @@ Together about two a day.
 | 3 | **People and vehicles.** In the same times, at most 1 in 100 of the pairs of today is left. On zebra crossings: none. Nobody steps into a house, a stairway or onto the road. At 1× and 5×. *Not tried yet. If step 1 cannot reach it, the owner gets the number* |
 | 3a | **Where they are in the picture,** at 1× and 5×. People: at most 1.5 m to the side, and at most 3 m behind in the rows at a zebra crossing or while they let a car pass, without a jump. Cars and buses: the limit of Phase 6 stays for all that did not wait for people (at most 5% are further than one car length from their place). **In addition, at most 5% are further because they wait for people or catch up after it,** and none of these more than 120 m. The test counts the two groups apart. The train is always at its place. *The second 5% is an estimate: in the trial, 2 to 4 cars in a city would wait at a door at one moment. If step 1 cannot keep it, the owner gets the number* |
 | 4 | **The simulation does not notice.** Step 1 leaves the state hash of a day unchanged. For all steps, the hash is the same with and without the picture |
-| 5 | **Car parks.** Every car park can be reached from the street, by car and on foot, for 100 seeds of each character. Never more cars than spaces, and never two in one space. In each large city, at least 95% of the cars that need a space have one, at every full hour of a week. No car stands on grass while a space is free within 250 m |
+| 5 | **Car parks.** Every car park can be reached from the street, by car and on foot, for 100 seeds of each character. Never more cars than spaces, and never two in one space. In each large city, at least 95% of the cars that need a space have one, at every full hour of a week, with six seeds. No car stands on grass while a space is free within 250 m |
 | 6 | **Everybody finds their car again,** and brings it home. The criteria for late workers and late small children of Phases 3 to 6 hold, with six seeds of each character |
-| 7 | **Stations.** Each city has its style. For 100 seeds of each character: all stairs end on a pavement, nothing of a station touches a building, and each platform can be reached. People use the stairs |
+| 7 | **Stations.** Each city has its style. For 100 seeds of each character: all stairs end on a pavement, nothing of a station touches a building, and each platform can be reached. People climb the stairs, wait on the platform, get on, and after the ride they are back at their usual distance from the simulation as soon as they leave the stairs, without a jump. **Homes:** the lower houses take at most 2% of the homes of a city, and the number is reported. *Two or three houses in a city are lower, and the 2% is an estimate. If a city loses more, the owner gets the number* |
 | 8 | All criteria and limits of earlier phases hold, with the changes of §10 and no others |
 | 9 | The owner likes it |
 
@@ -217,6 +218,7 @@ Together about two a day.
 | --- | --- |
 | 10 | After a fire alarm of 15 to 60 minutes in the working day, at least 90% of the workers who still have an hour of work or more are back inside 15 minutes after its end. No small child is alone |
 | 11 | On an evening with a concert, people come and all of them get home, in each city. How many come is a result and is reported |
+| 11a | **How often.** The 30 days of EV-5 report how many events of each type there were, and how they are spread over the days, before the phase is accepted |
 | 12 | **The densest moments.** Criteria 1 to 3a hold, at 1× and 5×, in four scenes: the end of a concert with a full park, an office with 76 people that is emptied, a full bus that breaks down, and the fire engine that passes a line of waiting cars. The limits of §7 hold there too, measured in Safari on the M1 Pro |
 
 **Tests:** `apart` and the rules for spaces are pure functions, with property tests. The situations that the owner named each get a small scene: two people towards each other, a crowd, a door, an occupied zebra crossing, a bus stop, a car park, several cars at one crossing.
@@ -240,7 +242,15 @@ Saving and loading while somebody walks from their car, while a space is reserve
 6. **After a fire alarm, workers go back in on the same day** (§5.4). It is a small new rule. *Alternative:* the office stays empty until the next working day, as today when it closes.
 7. **About two events a day** in the whole city (§5.4). These are numbers in a data file, so they are easy to change later.
 
-These points become ADR-045, which also corrects the sentence in `EVENT_SYSTEM.md`. Changes to them, to §3 or to the limits of §7 come back to the owner.
+These points become ADR-045 in step 1. It names each older rule that it changes, and the documents are corrected in the same pull request:
+
+- point 5 of ADR-042, "what is visible close up is exactly what happens": who goes where and when stays exactly that, and only the place in the picture may differ, by the distances of points 1 and 4 and by no others;
+- point 3 of ADR-042, car parks as decoration;
+- criterion 6 of Phase 6, with the new distances;
+- "every contact" in `EVENT_SYSTEM.md` §5;
+- the saves that no longer load.
+
+Changes to them, to §3 or to the limits of §7 come back to the owner.
 
 ## 11. The steps
 
