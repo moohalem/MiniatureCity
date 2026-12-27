@@ -97,10 +97,10 @@ Tests named here run on every pull request, if nothing else is said.
 | --- | --- |
 | `pnpm build`, `pnpm lint`, `pnpm deps` | Pass |
 | `tools/checks` (deliberate violations) | 55 of 55 behave as declared |
-| `pnpm test:coverage` | 1,161 tests in 105 files pass, and the limits for coverage hold (GitHub, `068c6e6`) |
+| `pnpm test:coverage` | 1,161 tests in 105 files pass at `068c6e6`, the final code. That job was stopped later, at its limit of 20 minutes. The complete run is the one of [this pull request](https://github.com/moohalem/MiniatureCity/pull/100/checks) |
 | `pnpm test:week` | 6 of 6 |
 | `pnpm test:e2e` in Chromium | 27 of 27 |
-| Long tests at night, on Linux and macOS (ARM) | Pass at `cd58a73`, [run 52019488319](https://github.com/moohalem/MiniatureCity/actions/runs/52019488319): 1,053 tests and 23 long property tests. It closes the open point of the audit of Phase 2 |
+| Long tests at night, on Linux and macOS (ARM) | Pass at `cd58a73`: 1,053 tests and 23 long property tests. It closes the open point of the audit of Phase 2. [Run 52019488319](https://github.com/moohalem/MiniatureCity/actions/runs/52019488319) as a whole is red, because its benchmark failed on the city of 50,000 people (below). It has step 4, but not steps 5 and 6: **the long tests have not run on the final code yet.** The next run at night does that by itself |
 
 No test is skipped. Safari is not part of the automatic tests.
 
@@ -183,7 +183,7 @@ All are corrections or details, which the Builder may make, or were decided by t
 - **A bus that turns round at the end of its line slides** by 7 to 9 m, because the crossing is too small for it. At one stop of the garden suburb, it touches people who wait, 5 times in an hour.
 - **A view that was just opened in the rush hour** needs about a minute until it knows every line of cars.
 - **A stop has no roof in the picture,** so whoever waits there for the rain to stop stands beside it.
-- **The stairs of the train stations** do not reach the pavement everywhere. The owner has three designs, and none is chosen yet.
+- **The stairs of the train stations** do not reach the pavement everywhere. The owner has chosen new stations, in another style for each city, and they are built in Phase 7.
 - **All water lies at one height,** so a reflection on a pavement is up to 14 cm beside its place.
 - The camera can go into a house.
 - After Ultra, about 75 MB of pictures stay on the graphics chip until the page is closed.
@@ -200,12 +200,12 @@ All are corrections or details, which the Builder may make, or were decided by t
 
 | What | Where |
 | --- | --- |
-| Accidents, broken buses, closed streets, crowds after a concert, fog and heavy rain | Phase 7 |
+| People and vehicles that do not pass through each other, public car parks, the new stations; then a broken bus, a concert in the park, a fire alarm and, as an option, a small car bump (ADR-043) | Phase 7 |
 | Real room on streets and real lanes, if the owner wants them | A plan of its own |
-| Stairs of the stations, and models from Blender | Waiting for the owner |
+| Models from Blender | Waiting for the owner |
 | A city of 50,000 people | Phase 9 |
 
-**What this means for later phases:** the picture has no time left on the M1 Pro, because the sharpness is already at 1.25 in most scenes. So whatever Phase 7 adds to it (crowds, fog, heavy rain) must be measured in Safari early, or it makes the picture late. In the simulation, a wake-up of a person has about 0.01 ms left.
+**What this means for later phases:** the picture has no time left on the M1 Pro, because the sharpness is already at 1.25 in most scenes. So whatever Phase 7 adds to it (more people in one place, new stations) must be measured in Safari early, or it makes the picture late. In the simulation, a wake-up of a person has about 0.01 ms left.
 
 ## 11. The owner's rules for all phases
 
