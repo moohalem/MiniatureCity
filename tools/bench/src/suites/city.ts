@@ -204,11 +204,14 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
 
 /** An old town with 50,000 people and the lines of a city. */
 export function loadLarge(): ReturnType<typeof loadCity> {
-  type Row = { id?: string; size?: string };
+  type Row = { id?: string; size?: string; bus?: { weekday: string[]; weekend: string[] } };
   const pack = JSON.parse(packText('cities')) as { sections: { characters: Row[]; sizes: Row[]; transport: Row[] } };
   const { characters, sizes, transport } = pack.sections;
   sizes.push({ ...sizes.find(({ id }) => id === 'city'), ...{ id: 'large', width: 4500, people: 50_000 } });
-  transport.push({ ...transport.find(({ size }) => size === 'city'), size: 'large' });
+  const lines = transport.find(({ size }) => size === 'city')!;
+  // A bus needs more than an hour and a half from end to end here, and has to arrive before midnight.
+  const upTo = (hours: string[]): string[] => [hours[0]!, '21:00'];
+  transport.push({ ...lines, size: 'large', bus: { ...lines.bus!, weekday: upTo(lines.bus!.weekday), weekend: upTo(lines.bus!.weekend) } });
   // The main street has not five times as many lots.
   Object.assign(characters.find(({ id }) => id === 'old-town')!, { mainStreet: 15 });
   return loadGenerated('old-town', 'large', JSON.stringify(pack));

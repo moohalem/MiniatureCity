@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { LENGTH, Motion, touch, type Mover, type State } from '@cityscape/presentation';
+import { doorsOf, layoutCity, LENGTH, Motion, touch, type Mover, type State } from '@cityscape/presentation';
 import { createSimulation, loadCity, simTime, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 
@@ -13,6 +13,8 @@ const [core, cities] = [read('core'), read('cities')];
 const [SECOND, HOUR] = [1000, 3_600_000];
 /** Coming, going and standing at a crossing: how many metres a car takes in a line. */
 const PLACE = 7.5;
+/** A view that begins in the rush hour needs some minutes until it knows every line of cars. In a town, it knows them at once. In ms. */
+const WATCHES = process.env['LIFE_SIZE'] === undefined ? 0 : 180_000;
 const SIZE = process.env['LIFE_SIZE'] ?? 'town';
 
 function open(character: string) {
@@ -30,18 +32,19 @@ function dice(seed: number): () => number {
 describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s', (character) => {
   it('has everybody and everything once, where the simulation says, and the simulation does not notice', { timeout: 1_800_000 }, () => {
     const { sim, map, now, moves } = open(character);
-    const motion = new Motion(map);
+    const { houses } = layoutCity(map, character);
+    const motion = new Motion(map, doorsOf(houses));
     const alone = open(character).sim;
     const next = dice(7);
     const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, touching: 0 };
-    let raining = false;
+    let [raining, roofs] = [false, 0];
     for (let begin = 5 * HOUR; begin < 24 * HOUR; begin += 10 * 60 * SECOND + Math.floor(next() * 10 * 60 * SECOND)) {
       for (const run of [sim, alone]) run.advanceTo(simTime(begin));
       // Every now and then, the rain starts or stops while the view looks.
       if (next() < 0.3) for (const run of ((raining = !raining), [sim, alone])) run.submit({ k: 'setRain', raining });
-      // A quarter of a minute, as at 1×.
-      for (const end = begin + 15 * SECOND; sim.now < end; ) {
-        sim.advanceTo(simTime(sim.now + 100));
+      // The last quarter of a minute as at 1×.
+      for (const end = begin + WATCHES + 15 * SECOND; sim.now < end; ) {
+        sim.advanceTo(simTime(sim.now + (sim.now < begin + WATCHES ? 500 : 100)));
         motion.hear(moves(motion.heard) as Parameters<Motion['hear']>[0], 0);
         motion.moveTo(sim.now);
       }
@@ -51,7 +54,8 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     expect(sim.stateHash()).toEqual(alone.stateHash());
     expect(Math.min(seen.person, seen.car, seen.bus)).toBeGreaterThan(20);
     // The README of `presentation` says why some cars are elsewhere, above all in the rush hour of a large city.
-    if (SIZE !== 'town') console.log(character, seen);
+    if (SIZE !== 'town') console.log(character, seen, roofs);
+    expect(roofs).toBeGreaterThan(0);
     expect(seen.far / (seen.car + seen.bus)).toBeLessThan(SIZE === 'town' ? 0.01 : 0.05);
     expect(seen.touching / (seen.car + seen.bus)).toBeLessThan(0.005);
 
@@ -87,7 +91,18 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         const mover = get('person', citizen);
         if (mover.inside !== undefined) continue;
         seen.person++;
-        expect(Math.hypot(mover.x - x, mover.y - y), `person ${citizen} at ${sim.now}`).toBeLessThan(doesWait(mover) ? 10 : 1);
+        // Under a roof, or on the way there.
+        const { aside } = mover;
+        expect(Math.hypot(aside.x, aside.y)).toBeLessThan(10.3);
+        if (aside.x !== 0) {
+          roofs++;
+          const isIn = ({ x: a, y: b, angle, width, depth, floors }: (typeof houses)[number]): boolean => {
+            const [dx, dy, c, s] = [mover.x - a, mover.y - b, Math.cos(angle), Math.sin(angle)];
+            return floors > 0 && Math.abs(dx * c + dy * s) < width / 2 && Math.abs(dy * c - dx * s) < depth / 2;
+          };
+          if (!mover.moves) expect(houses.some(isIn), `person ${citizen} in a wall at ${sim.now}`).toBe(false);
+        }
+        expect(Math.hypot(mover.x - aside.x - x, mover.y - aside.y - y), `person ${citizen} at ${sim.now}`).toBeLessThan(doesWait(mover) ? 10 : 1);
       }
     }
 

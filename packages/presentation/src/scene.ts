@@ -139,6 +139,8 @@ export class CityScene {
   readonly picture = new Scene();
   readonly shadows = new Scene();
   readonly lamps = new Scene();
+  /** What a wet street shows upside down: the same things that throw shadows, because they stand around the same place. */
+  readonly mirror = new Scene();
   readonly #layout: Layout;
   readonly squares: readonly Square[];
   /** For the picture and for the shadows: boxes, roofs, gables, and the trees by species and level of detail. */
@@ -200,7 +202,7 @@ export class CityScene {
     this.picture.add(...ground, paint, this.#mark);
     for (const mesh of [...ground, paint]) mesh.layers.set(LAYER.ground);
     this.lamps.add(lights.mesh(materials.lamp));
-    for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.treeShadow, SOLID]] as const) {
+    for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.treeShadow, SOLID], [this.mirror, this.#drawn.shadows, materials.city, materials.farTree, materials.farTree, SOLID]] as const) {
       const houses = [boxes, roofs, gables].map((batch) => batch.mesh(city));
       const all = trees.flatMap((levels) => levels.map((batch, i) => {
         const solid = first + i >= SOLID;
@@ -241,12 +243,12 @@ export class CityScene {
     return paint.geometry();
   }
 
-  /** Chooses what is drawn: for the picture what the camera sees from `eye`, with fewer leaves far away. */
-  pictureFor(sight: Frustum, eye: Vector): void {
+  /** Chooses what is drawn: for the picture what the camera sees from `eye`, with fewer leaves far away. `times` moves these distances. */
+  pictureFor(sight: Frustum, eye: Vector, times = 1): void {
     const from = new Vector3(eye.x, eye.up, -eye.y);
     const all = this.squares.filter(({ box }) => sight.intersectsBox(box)).map((square) => {
       const far = square.middle.distanceTo(from);
-      return { square, far, level: LEVELS.filter((end) => far >= end).length, small: far < SMALL };
+      return { square, far, level: LEVELS.filter((end) => far >= end * times).length, small: far < SMALL * times };
     });
     // The nearest first, because they hide others.
     this.#choose('picture', all.sort((a, b) => a.far - b.far));

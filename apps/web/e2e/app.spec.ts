@@ -24,8 +24,11 @@ const noWebGl = (page: Page): Promise<unknown> =>
   });
 
 async function open(page: Page, { path = '', search = '', state = 'running', in3d = false }: { path?: string; search?: string; state?: string; in3d?: boolean } = {}): Promise<string[]> {
-  // The processor draws the 3D view here, so it is small.
-  if (in3d) await page.setViewportSize({ width: 640, height: 480 });
+  // The processor draws the 3D view here, so it is small, and in the lowest quality.
+  if (in3d) {
+    await page.setViewportSize({ width: 640, height: 480 });
+    await page.addInitScript(() => void (localStorage.getItem('quality') ?? localStorage.setItem('quality', 'low')));
+  }
   else await noWebGl(page);
   if (!existsSync(join(app, 'index.html'))) throw new Error('apps/web/dist/app is missing: run `pnpm build` first');
   const problems: string[] = [];
@@ -252,6 +255,45 @@ test.describe('in 3D', () => {
     });
   }
 
+  test('the quality changes at once, the camera stays, and the page remembers it, also in the rain', async ({ page }) => {
+    test.setTimeout(240_000);
+    const problems = await open(page, { search: '?character=grid-city', in3d: true });
+    await page.addStyleTag({ content: '#scene { width: 300px !important; height: 200px !important; min-height: 0 !important; }' });
+    const quality = page.locator('#quality');
+    await expect(quality).toHaveValue('low', { timeout: 60_000 });
+    const picture = async (): Promise<string> => (await page.locator('#scene').screenshot()).toString('base64');
+    // Near enough for the mirror.
+    for (let i = 0; i < 6; i++) await page.locator('#nearer').click();
+    await page.locator('#rain').click();
+    await page.waitForTimeout(3000);
+    await page.locator('#pause').click();
+    await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
+    /** The picture of a level when nothing changes any more. */
+    const still = async (): Promise<string> => {
+      let [before, now] = ['', await picture()];
+      while (before !== now) {
+        await page.waitForTimeout(500);
+        [before, now] = [now, await picture()];
+      }
+      return now;
+    };
+    const low = await still();
+    const pictures = [low];
+    for (const level of ['medium', 'high', 'ultra']) {
+      await quality.selectOption(level);
+      pictures.push(await still());
+    }
+    expect(new Set(pictures).size).toBe(4);
+    await quality.selectOption('low');
+    expect(await still()).toBe(low);
+    await quality.selectOption('medium');
+    await page.reload();
+    await expect(quality).toHaveValue('medium', { timeout: 60_000 });
+    expect(problems).toEqual([]);
+    // The page is large again now. Its last pictures would take the time of the next test.
+    await page.goto('about:blank');
+  });
+
   test('a click selects a building, and "Whole city" always leads back', async ({ page }) => {
     test.setTimeout(240_000);
     const problems = await open(page, { search: '?character=old-town', in3d: true });
@@ -387,7 +429,7 @@ test.describe('in 3D', () => {
     await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 300px !important; }' });
     await page.locator('#all').click();
     // The numbers of a machine without a graphics chip say nothing. It is enough that there are some.
-    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, life [\d.]+, picture at 2 /, { timeout: 200_000 });
+    await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, life [\d.]+, picture at 1.75 [\d.]+, picture at 1.25 /, { timeout: 200_000 });
     expect(problems).toEqual([]);
   });
 });

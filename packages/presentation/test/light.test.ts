@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CameraState, Vector } from '../src/camera.js';
-import { boxFor, lightAt } from '../src/light.js';
+import { boxFor, inRain, lightAt, type Light } from '../src/light.js';
 
 describe('lightAt', () => {
   it('has the sun in the south at noon, and the moon and the lamps at midnight', () => {
@@ -14,6 +14,19 @@ describe('lightAt', () => {
     expect(lightAt(7).sun.x).toBeGreaterThan(0);
     expect(lightAt(17).sun.x).toBeLessThan(0);
     expect(Math.max(...midnight.colour)).toBeLessThan(0.4);
+  });
+
+  it('is grey and weaker in the rain, with shadows in the same direction, and with lamps by day', () => {
+    for (const hour of [0, 8, 12, 18.5]) {
+      const [dry, half, wet] = [0, 0.5, 1].map((rain) => inRain(lightAt(hour), rain)) as [Light, Light, Light];
+      expect(dry).toEqual(lightAt(hour));
+      expect(wet.from).toEqual(dry.from);
+      expect(wet.colour[0]).toBeLessThanOrEqual(dry.colour[0] * 0.3);
+      expect(wet.lamps).toBeGreaterThan(0.3);
+      const colours = ({ zenith }: Light): number => Math.max(...zenith) - Math.min(...zenith);
+      expect(colours(wet)).toBeLessThan(colours(dry) / 2);
+      expect([half.lamps >= dry.lamps, half.lamps <= wet.lamps]).toEqual([true, true]);
+    }
   });
 
   it('changes slowly, also at midnight', () => {

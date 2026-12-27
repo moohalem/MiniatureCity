@@ -333,7 +333,7 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 
 | | Low | Medium | **High** | Ultra |
 | --- | --- | --- | --- | --- |
-| Sharpness: drawn pixels for each point | 1 | 1.5 to 1.25 | **2 to 1.25** | as the screen, 2 on the Mac |
+| Sharpness: drawn pixels for each point | 1 | 1.5 to 1.25 | **1.75 to 1.25** | as the screen, 2 on the Mac |
 | Shadow picture | 1024 | 2048 | **4096** | 4096 |
 | Trees and small things keep their details up to | half as far | three quarters as far | **as far as in step 3** | twice as far |
 | Reflections in wet streets | none, only shine | none, only shine | **the mirror, at half the size** | the mirror, at full size |
@@ -341,7 +341,7 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 | Blur at the edges | no | no | **yes** | yes |
 | Darker corners, and darker ground under trees | no | no | **no** | yes |
 
-The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is probably a little below 2.
+The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is 1.75.
 
 1. **High is the look of this plan, with everything on except the darker corners.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
 2. **The level never changes by itself,** and the page remembers it on this computer. In Medium and High, only the sharpness goes down and up again within the range of the table, as point 7 of §10 says. The page shows the sharpness of the moment. In Low and Ultra it is fixed.
@@ -470,7 +470,7 @@ If it is still too slow, work stops and the owner decides between fewer effects 
 
 **The exceptions in criteria 6 and 7.** The owner accepted them on 2026-12-26, after step 5 had measured them. The simulation has one line for all lanes of a street, with 7.5 m for each car. In the picture, each lane empties at its own speed, and a bus needs 15 m. So, over a whole day in each city:
 
-- **6 (c):** at most 5% of the cars and buses are further than one car length from their place. *Measured in the large cities: 0.5 to 4.2%, and none in towns.*
+- **6 (c):** at most 5% of the cars and buses are further than one car length from their place. *Measured in the large cities: 0.5 to 4.2%, and none in towns.* This is for a view that has watched for some minutes. One that has just begun in the rush hour can be above 5% for about a minute (6% after 15 seconds, 3% a minute later, in the grid city).
 - **7, cars inside each other:** the pairs of cars and buses that touch are at most 0.5% of all cars and buses looked at. *Measured: at most 0.3%.*
 - **7, cars and people:** a car that comes out of a building or goes into one may drive through people on the pavement. On a zebra crossing, it stays a rare exception. *Measured in the evening rush hour: 1 to 10 cars or buses in a city in 21 minutes.*
 

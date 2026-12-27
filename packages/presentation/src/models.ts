@@ -247,9 +247,18 @@ function farPerson(): BufferGeometry {
   return shape.geometry(PERSON);
 }
 
+/** An open umbrella as somebody holds it, around the same point as a person: it leans over the head. */
+function umbrella(): BufferGeometry {
+  const shape = new Shape();
+  const [hand, top]: At[] = [[0.13, 0.3, 0.05], [0.05, 0.585, 0.01]];
+  shape.paint(PAINT.own, [0.55, 0.56, 0.58]).bar(hand!, top!, 0.008);
+  shape.paint(PAINT.shirt).stack(top![0], top![2], [[0.5, 0.185, 0.185], [0.535, 0.155, 0.155], [0.565, 0.1, 0.1], [0.58, 0.02, 0.02]]);
+  return shape.geometry(PERSON);
+}
+
 /** The radius of the wheels of each car and of a bus, in metres. */
 export const WHEELS = { cars: CARS.map(({ wheel }) => WHEEL * wheel * UNIT), bus: WHEEL * BUS_WHEEL * UNIT } as const;
 
 /** Every shape once. The near ones are for the picture from close by. */
-export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson() }) as const;
+export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella() }) as const;
 export type Models<T> = { readonly [K in keyof ReturnType<typeof makeModels>]: ReturnType<typeof makeModels>[K] extends readonly unknown[] ? readonly T[] : T };

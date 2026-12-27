@@ -54,6 +54,28 @@ export function lightAt(hour: number): Light {
   };
 }
 
+/** The same light through the clouds of Version 1's rain. `rain` goes from 0 to 1. Its direction stays, so the shadows do too. */
+export function inRain(light: Light, rain: number): Light {
+  if (rain === 0) return light;
+  const grey = (c: Colour, k: number): Colour => {
+    const middle = (c[0] + c[1] + c[2]) / 3;
+    return mixed(c, scaled(mixed(c, [middle, middle, middle], 0.75), k), rain);
+  };
+  /** At night, the clouds send some of the light of the city back. Version 1 is darker here. */
+  const lit = (c: Colour, k: number): Colour => [c[0] + 0.055 * k * rain * light.lamps, c[1] + 0.057 * k * rain * light.lamps, c[2] + 0.075 * k * rain * light.lamps];
+  return {
+    ...light,
+    colour: scaled(light.colour, mix(1, 0.28, rain)),
+    sunColour: scaled(light.sunColour, mix(1, 0.03, rain)),
+    zenith: grey(light.zenith, 0.82),
+    horizon: lit(grey(light.horizon, 0.82), 0.5),
+    above: lit(grey(light.above, 0.9), 1),
+    below: lit(light.below, 0.6),
+    lamps: Math.min(1, light.lamps + 0.35 * rain),
+    stars: light.stars * mix(1, 0.1, rain),
+  };
+}
+
 /** A square that a light looks at, seen from the light. */
 export interface LightBox {
   readonly middle: Vector;

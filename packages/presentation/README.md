@@ -1,7 +1,7 @@
 # @cityscape/presentation
 
-The city in 3D (PHASE_6_PLAN.md, ADR-042), drawn with Three.js. So far it is steps 1 to 5 of the phase: the city itself with the look
-of Version 1, by day and at night, with everybody and everything that moves in it. A camera, a click on whatever there is, and following somebody. Rain, reflections and lens effects come later.
+The city in 3D (PHASE_6_PLAN.md, ADR-042), drawn with Three.js. It has the look of Version 1:
+the city by day, at night and in the rain, with everybody and everything that moves in it. A camera, a click on whatever there is, following somebody, and four levels of quality.
 
 It gets the answers to `city.map` and `city.moves`, and imports no code of the simulation (RA-3; dependency-cruiser `layer-presentation`). `CityPlan` says which parts
 of the answer it needs, and TypeScript checks in `apps/web` that they fit.
@@ -14,6 +14,7 @@ view.time(17.5); // the time of day, for the light
 view.mark({ kind: 'person', id: 12 }); // marks somebody or something, or a building
 view.follow(); // and goes along with them
 view.home(); // shows the whole city
+view.quality('ultra'); // low, medium, high or ultra
 ```
 
 | File | Contents |
@@ -34,6 +35,8 @@ view.home(); // shows the whole city
 | `src/scene.ts` | Everything that stands in the city, for the picture, for the shadows and for the lamp light |
 | `src/squares.ts` | Everything that stands in the city, sorted into squares of 40 m |
 | `src/sight.ts` | What a camera sees, with some room around it |
+| `src/lens.ts` | Glow, blur, darker corners, and the way of the picture onto the canvas |
+| `src/quality.ts` | The table of the four levels of quality |
 | `src/sharpness.ts` | How many pixels are drawn for each point. Less when pictures come late. Pure |
 | `src/batch.ts` | Many things of one shape in one draw call |
 | `src/trees.ts` | The shapes of the trees, each with five levels of detail |
@@ -46,10 +49,21 @@ In an old town, about one of 4,000 lots is too narrow for that. Its house takes 
 
 **How a picture is made.** The shadows of the sun or the moon are drawn into a picture of 4096 × 4096 points, and the light of all lamps from above into one of 2048 × 2048. Both
 follow the camera in whole points and in few sizes. Shadows have a soft edge of about 30 cm, as in Version 1, however near the camera is. So shadows stay calm, and both are drawn again only when the camera has moved far enough or the light has changed. Then
-the sky and the city are drawn, straight onto the canvas.
+the sky and the city are drawn into a picture with four samples for each point, and the lens puts it onto the canvas.
+
+**Rain.** The answer to `city.moves` says whether it rains. The rain begins within 2.5 seconds, and the ground is dry again 12 seconds after it. The sky gets grey, the sun weak, and some lamps go on. Half of the people open an umbrella, not all at once.
+Whoever stands on their line for longer than any light is red waits for the rain to stop, so the view puts them in front of the next door, at most 9 m away, next to each other along the wall. They are back on their line when they walk on. The drops are 1,600 streaks in a box around what the camera looks at, moved by the shader alone.
+Puddles are where Version 1's noise is high, on roads, pavements and squares, but not on grass. Houses are dry inside and outside, and nothing splashes.
+
+**The mirror.** For puddles and wet stones, the city is drawn once more from a camera that is as far below the street as the real one is above it, at half of the size. It shows the things that also throw shadows, because these are around the same place and have simple shapes: solid leaves, and people and cars as they look from far away. So nothing has to be chosen twice.
+It fades out when the camera is between 280 and 420 m away, where nobody can see a puddle. All water lies at one height, 8 cm above the road, so on the pavement a reflection is up to 14 cm beside its place.
+
+**The lens** follows Version 1. Everything brighter than 0.8 glows: it is kept at half of the size with its smaller copies, and added up at a quarter of the size. The blur at the upper and lower edge has 24 looks, at half of the size. The darker corners have six looks for each point, and need the depth of the picture. They are only in Ultra.
+
+**The levels of quality** are one table (`quality.ts`). The level never changes by itself. Within High and Medium, only the sharpness goes down and up again.
 
 **Only what is in sight is drawn.** The scene copies the things of all squares in sight into one batch for each shape. So a picture needs about 30 draw calls, however many squares there are. It chooses again only
-when the camera has moved by 3% of its distance or turned by 3 degrees, and once when it stops. Trees have five levels of detail by the distance of their square. From 170 m on, their leaves are solid pieces, because the graphics chip must draw everything behind leaves that are cut out. The signs and roofs of houses are drawn at every distance, and doors, lamps and what stands in gardens end at 700 m. The light changes at most ten times a second.
+when the camera has moved by 3% of its distance or turned by 3 degrees, and once when it stops. Trees have five levels of detail by the distance of their square. The distances are those of High; Low halves them, and Ultra doubles them. From 170 m on, their leaves are solid pieces, because the graphics chip must draw everything behind leaves that are cut out. The signs and roofs of houses are drawn at every distance, and doors, lamps and what stands in gardens end at 700 m. The light changes at most ten times a second.
 
 **How everything moves.** The simulation says for each person, car, bus and train what it does from which moment on: it moves along a line, it waits, it comes along with somebody, or it ends. The picture is 0.2 seconds
 behind the last answer, so it knows what comes next. `motion` puts people beside each other and into rows where they wait, and cars into lanes, one behind the other. A car for which its street has no room is held back, and so is a car that drives past a line to its building (PHASE_6_PLAN.md §5.1.1).
@@ -66,9 +80,9 @@ There are no forces and no springs. Four limits:
 
 
 **Where the picture is not exact.** The simulation has one line for all lanes of a street, and gives each car 7.5 m in it. In the picture, each lane empties at its own speed, and a bus needs 15 m. So in the rush hour of a large city, some cars stand further back in their line than in the simulation. While many cars go over a crossing, two of them can touch for a moment.
-Over a day (`LIFE_SIZE=city`), 3 to 4% of the cars and buses in the grid city and the garden suburb are more than a car length away from their place, and 0.3% or fewer touch another one. In an old town and in all towns, it is less than 1%. Cars that come out of a building or go into one also drive through people on the pavement, because the simulation has no rule for it.
+Over a day (`LIFE_SIZE=city`), when the view has watched for three minutes, 0.5 to 1.5% of the cars and buses are more than a car length away from their place, and 0.2% or fewer touch another one. A view that has just begun in the rush hour of a large city does not know the lines of cars yet: 6% were away from their place after 15 seconds, and 3% after another minute. Cars that come out of a building or go into one also drive through people on the pavement, because the simulation has no rule for it.
 
-**Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes from 2 pixels for each point to 1.75, 1.5 and 1.25. After ten good seconds, it tries more again.
+**Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes one step down, in High from 1.75 pixels for each point to 1.5 and 1.25. After ten good seconds, it tries more again.
 
 Everything is in metres. In the layout, `y` goes to the north. In the scene, heights are `y`, and the north is at `-z`.
 

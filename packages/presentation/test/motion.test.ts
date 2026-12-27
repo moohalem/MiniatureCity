@@ -196,6 +196,34 @@ describe('people', () => {
     expect(a.way).toBeCloseTo(50, 0);
   });
 
+  it('go to the next door when they wait longer than any light is red, and are back on their line in time', () => {
+    const [door, MIN] = [{ x: 52, y: 9, angle: 0 }, 60_000];
+    const line = [0, 5, 0, 50, 5, 30_000, 50, 5, 30_000 + 5 * MIN, 100, 5, 60_000 + 5 * MIN];
+    const under = (time: number, doors = [{ x: 500, y: 9, angle: 0 }, door], ...later: State[]): Mover => {
+      const motion = new Motion(plan, doors);
+      motion.hear({ now: 0, complete: true, states: [{ ...person(1), from: 0, does: 'moves', line } as State, ...later] }, 0);
+      run(motion, time);
+      return motion.get('person', 1)!;
+    };
+    const waits = under(3 * MIN);
+    expect(Math.hypot(waits.x - door.x, waits.y - door.y)).toBeLessThan(1.6);
+    // Along the wall, and not into it.
+    expect(Math.abs(waits.y - door.y)).toBeLessThan(0.31);
+    expect([waits.moves, waits.pace < 0.01, Math.hypot(waits.aside.x, waits.aside.y) > 3]).toEqual([false, true, true]);
+    // They look at the street.
+    expect(Math.sin(waits.angle)).toBeLessThan(-0.5);
+    const goes = under(29_000 + 5 * MIN);
+    expect(Math.hypot(goes.x - 50, goes.y - 5)).toBeGreaterThan(0.31);
+    const isBack = under(30_000 + 5 * MIN);
+    expect(isBack.aside).toEqual({ x: 0, y: 0 });
+    // No door is near: it is a stop.
+    expect(under(3 * MIN, [{ x: 60, y: 9, angle: 0 }]).aside).toEqual({ x: 0, y: 0 });
+    // The rain stops, and they catch up with their line while they walk.
+    const on = { ...person(1), from: 2 * MIN, does: 'moves', line: [50, 5, 2 * MIN, 100, 5, 2 * MIN + 36_000] } as State;
+    expect(Math.hypot(under(2 * MIN + 500, [door], on).aside.y)).toBeGreaterThan(1);
+    expect(under(2 * MIN + 4000, [door], on).aside).toEqual({ x: 0, y: 0 });
+  });
+
   it('are where the answers of the last moment said, a little later on the clock on the wall', () => {
     const motion = start(moves(person(1), 0, 5, 0, 100, 5, 100_000));
     motion.at(0);

@@ -18,6 +18,17 @@ export function aim(camera: PerspectiveCamera, at: CameraState, aspect: number):
   camera.updateMatrixWorld();
 }
 
+/** So high is the water in a puddle, between the road and the pavement, in metres. */
+const WATER = 0.08;
+
+/** Puts a camera below the street that sees what the water in it shows to the other one. */
+export function mirrored(camera: PerspectiveCamera, at: CameraState, aspect: number): void {
+  aim(camera, at, aspect);
+  camera.position.y = 2 * WATER - camera.position.y;
+  camera.lookAt(at.x, 2 * WATER, -at.y);
+  camera.updateMatrixWorld();
+}
+
 /** The planes around everything that a camera sees. */
 export const sightOf = (camera: Camera): Frustum => new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 
