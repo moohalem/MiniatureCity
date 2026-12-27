@@ -289,6 +289,8 @@ test.describe('in 3D', () => {
     await quality.selectOption('medium');
     await page.reload();
     await expect(quality).toHaveValue('medium', { timeout: 60_000 });
+    // The page is large again now. Its last pictures would take the time of the next test.
+    await page.goto('about:blank');
     expect(problems).toEqual([]);
   });
 
