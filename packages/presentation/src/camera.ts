@@ -1,4 +1,4 @@
-/** Where the camera is, and how it moves (PHASE_6_PLAN.md §9, criterion 13). Pure functions; `y` goes to the north, and heights go up from the ground. */
+/** Where the camera is, and how it moves (PHASE_6_PLAN.md §9). Pure functions; `y` goes to the north, and heights go up from the ground. */
 import type { Point } from './geometry.js';
 import type { Layout } from './types.js';
 

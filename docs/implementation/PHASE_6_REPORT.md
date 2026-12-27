@@ -67,7 +67,6 @@ Tests named here run on every pull request, if nothing else is said.
 | 10 | Shining windows follow from who is awake | The share of shining windows is the number of people awake in the building, divided by how many it holds. `presentation` tests it | Met |
 | 11 | The camera follows a person from home to work | `app.spec.ts` in Chromium: on foot, by car and by bus, at 1×, 30× and 600× | Met |
 | 12 | The same state in Node and Chromium, and after saving at a light | `pnpm test:e2e`: a day in a town, and a city until 09:00 with rain, equal after every minute. `pavement.test.ts`, and `generated-city.test.ts` for old saves | Met |
-
 | 13 | Rain | `rain.test.ts` in `mobility` and in `sim-host`. 18 rainy weeks (three cities, six seeds, `RAIN=1`, once, in step 6) | Met, see the text under the table |
 | 14 | Four levels | A test in Chromium: the level changes at once, the camera stays, and the page remembers it. Speed and memory of each level: §6.1 | Met. The owner on 2026-12-27, asked whether all four look like the same city: "its the same" |
 
@@ -173,6 +172,7 @@ All are corrections or details, which the Builder may make, or were decided by t
 | Two smaller exceptions with the same cause: a car also waits at a door for a gap, and a few cars start late while people have green | The owner was told before the merge of step 5 |
 | Vehicles roll on their axles, and buses steer with their rear wheels | The owner's wish |
 | High ends at a sharpness of 1.75 and not 2 | The 500 MB of §7.1. §5.5 expected it |
+| The criterion "a child of 8 can use it" is gone, so rain is number 13 now and the four levels are number 14 | Removed by the commit `f7e747f` from the owner's account. The tests behind it stay: 2,000 wild movements never lose the city or go below the ground, and one button leads back |
 | One scene is later than the limit of §7.1 | An exception that the owner accepted on 2026-12-27 (§6.1) |
 | Squares of 40 m, trees with five levels of detail, solid leaves from 170 m on | The speed on the M1 Pro (step 3) |
 
@@ -221,7 +221,7 @@ All are corrections or details, which the Builder may make, or were decided by t
 
 This report is also the audit of Phase 6.
 
-1. **The look, and how strong the blur is** (criterion 1), and the four levels (criterion 15). The owner has said yes to both.
+1. **The look, and how strong the blur is** (criterion 1), and the four levels (criterion 14). The owner has said yes to both.
 2. **The speed in Safari** (§6.1), above all the one late scene.
 3. **The known limits** (§8). Which of them would disturb you most?
 4. **The deviations** (§7). The Builder holds that none changes the architecture or the scope, and that no limit is changed: one scene has an exception.
