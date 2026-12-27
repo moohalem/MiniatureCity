@@ -17,6 +17,10 @@ export const [HOUSES, HOUSES_ACROSS] = [4096, 64];
 
 /** What people have on, and how they look: shared out by the number in `iScl.z`. */
 export const [TROUSERS, SKINS, HAIRS] = [8, 5, 6];
+/** Added to the colours of whoever holds an umbrella. */
+export const HOLDS = TROUSERS * SKINS * HAIRS;
+/** So many drops of rain are in the picture. */
+export const DROPS = 1600;
 const glsl = (x: number): string => x.toFixed(4);
 
 /** The layers of the texture. */
@@ -44,6 +48,8 @@ vec2 leg(float f){float t=(sin(f)+.12*sin(2.*f))*.5*iMat;return vec2(t,t-(.06+.7
 vec3 bent(vec3 v,float point){
  int k=int(aJoint.w+.5);if(k==0&&iMat==0.)return v;
  vec2 at=aJoint.xy*point;
+ // The right hand holds the umbrella.
+ if(k==7&&iScl.z>=${glsl(HOLDS)})v.xy=at+spin(v.xy-at,.85);
  if(k==1||k>7){
   v.xy=at+spin(v.xy-at,-iScl.y);
   if(k>7){vec3 to=vec3(at,aJoint.z*point);v=to+turned(v-to,k==8?iScl.z:-iScl.z*${glsl(REAR_STEER)});}
@@ -52,7 +58,8 @@ vec3 bent(vec3 v,float point){
   vec2 l=leg(iScl.y),r=leg(iScl.y+3.14159),m=k==0?l:(k&1)==0?l:r;
   if(k==2||k==3)v.xy=at+spin(v.xy-at,m.x);
   else if(k==4||k==5)v.xy=at+vec2(0.,${glsl(THIGH)}*point)+spin(vec2(0.,-${glsl(THIGH)}*point),m.x)+spin(v.xy-at,m.y);
-  else if(k>=6)v.xy=at+spin(v.xy-at,-m.x*.8);
+  else if(k==6)v.xy=at+spin(v.xy-at,-m.x*.8);
+  else if(k==7&&iScl.z<${glsl(HOLDS)})v.xy=at+spin(v.xy-at,-m.x*.8);
   // The lower foot stands on the ground.
   v.y-=point*(${glsl(THIGH + SHIN)}-max(cos(l.x)*${glsl(THIGH)}+cos(l.y)*${glsl(SHIN)},cos(r.x)*${glsl(THIGH)}+cos(r.y)*${glsl(SHIN)}));
  }
@@ -115,6 +122,9 @@ export const CITY_FRAGMENT = `precision highp float;precision highp int;precisio
 in vec3 vW,vN,vL,vC,vLN,vS;flat in float vM,vPart,vWide;flat in vec3 vT;in vec3 vUV;in float vSun;
 uniform vec3 uSun,uSunCol,uAbove,uBelow,uFog,cameraPosition;uniform float uLamps,uFogDensity,uShadowPixel;uniform highp sampler2D uWindows;
 uniform sampler2DShadow uShadow;uniform sampler2DArray uTextures;uniform sampler2D uLampLight;uniform mat4 uLampMatrix;
+#ifdef GROUND
+uniform float uWet,uFall,uMirrored;uniform sampler2D uMirror;uniform mat4 uMirrorMatrix;
+#endif
 out vec4 o;
 // How large one tile of each texture is, and how deep its bumps are.
 const vec2 TILE[13]=vec2[13](vec2(4.),vec2(2.),vec2(3.),vec2(1.6),vec2(1.1),vec2(.8),vec2(3.),vec2(3.),vec2(5.),vec2(1.6),vec2(1.6),vec2(3.2,4.),vec2(2.5));
@@ -132,6 +142,14 @@ float sunlight(bool rough){
  return s/float(n);}
 vec3 lampLight(vec3 at){vec4 p=uLampMatrix*vec4(at,1.);vec2 u=p.xy*.5+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.);return texture(uLampLight,u).rgb;}
 ${FINISH}
+#ifdef GROUND
+float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+/** Version 1's drops in a puddle: rings that grow, in two layers that are not in step. */
+vec2 rings(vec2 p){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*2.6+float(k)*17.3,c=floor(q),f=fract(q)-.5;
+ float h=hash(c+float(k)*3.1);vec2 at=f-(vec2(fract(h*91.3),fract(h*57.7))-.5)*.45;
+ float t=fract(uFall+h),r=length(at),R=t*.42;g+=at/max(r,1e-3)*sin((r-R)*45.)*smoothstep(.09,0.,abs(r-R))*(1.-t)*(1.-t);}
+ return g*.5;}
+#endif
 void main(){
  float type=floor(vM+.001),seed=vM-type;int look=int(type);
  vec3 an=abs(vLN),n=normalize(vN),flatN=n;bool top=an.y>.9;
@@ -208,6 +226,16 @@ void main(){
   vec3 T=top?vec3(1.,0.,0.):vT,B=top?vec3(0.,0.,1.):cross(n,T);if(!top&&B.y<0.)B=-B;
   vec2 b=(t.ba*2.-1.-.00392)*BUMP[layer]*keep;n=normalize(n+T*b.x+B*b.y);
  }
+#ifdef GROUND
+ // Version 1's puddles: they fill where the ground is low, and it is dark and damp around them. Grass only gets wet.
+ float pud=0.;vec3 level=flatN;bool lies=top&&uWet>.01&&look!=${LOOK.water};
+ if(lies&&look!=${LOOK.grass}){
+  vec2 at=vW.xz/3.;float low=.55*cloud(at*.42)+.3*cloud(at*1.1+7.)+.15*cloud(at*3.1+3.),from=mix(.98,.53,uWet)-(look==${LOOK.asphalt}?.05:0.),w=fwidth(low)+.026;
+  pud=smoothstep(from,from+w,low);
+  base*=mix(1.,.62,smoothstep(from-.1,from,low)*(1.-pud))*mix(1.,.3,pud);
+  if(far<150.){vec2 r=rings(at)*pud*(1.-smoothstep(60.,150.,far));level=normalize(level+vec3(r.x,0.,r.y));}
+  n=normalize(mix(n,level,pud));}
+#endif
  float facing=max(dot(n,uSun),0.)*smoothstep(-.02,.06,dot(flatN,uSun)),sun;
 #if defined(TREE) && !defined(SOLID)
  sun=vSun;
@@ -221,10 +249,35 @@ void main(){
   col=mix(col,mix(uFog,uAbove*1.15,smoothstep(-.1,.7,r.y)),gloss*(.1+.55*edge));
   col+=uSunCol*pow(max(dot(r,uSun),0.),40.)*sun*.6*gloss;}
  if(leaf>0.)col+=base*vec3(1.2,1.25,.45)*uSunCol*pow(max(dot(-V,uSun),0.),3.)*sun*.8;
+#ifdef GROUND
+ if(lies){
+  // What the mirror shows below this point. On wet stones without a puddle, it is smeared.
+  float edge=pow(1.-max(dot(V,flatN),0.),4.);vec3 r=reflect(-V,level),seen=mix(uFog,uAbove*1.15,smoothstep(-.1,.7,r.y));
+  if(uMirrored>0.){vec4 m=uMirrorMatrix*vec4(vW,1.);seen=mix(seen,textureLod(uMirror,m.xy/m.w*.5+.5+(level.xz-flatN.xz)*.12,(1.-pud)*3.).rgb,uMirrored);}
+  col=mix(col,col*.7+uFog*.15,uWet*.8*(1.-pud*.7));
+  col=mix(col,seen,max(pud*(.28+.6*edge),look==${LOOK.grass}?0.:uWet*(.05+.4*edge)));
+  col+=uSunCol*pow(max(dot(r,uSun),0.),pud>.5?120.:30.)*sun*(pud>.5?1.8:.4)*uWet;}
+#endif
  if(look==${LOOK.shining})col=mix(col,vC*1.7,uLamps);
  if(look==${LOOK.water}){float edge=pow(1.-max(dot(V,n),0.),3.);col=mix(col,uFog*.9,.25+.6*edge);col+=uSunCol*pow(max(dot(reflect(-uSun,n),V),0.),60.)*sun;}
  o=vec4(finish(mix(col,uFog,fog)),alpha);
 }`;
+
+/** Version 1's rain: thin streaks in a box around what the camera looks at. They fall through the city, and the box only decides which ones are drawn. */
+export const RAIN_VERTEX = `precision highp float;precision highp int;
+uniform mat4 projectionMatrix,viewMatrix;uniform vec3 uCorner;uniform float uBox,uDrop;
+float hash(float n){return fract(sin(n)*43758.5453);}
+void main(){int k=gl_VertexID/6,c=gl_VertexID%6;float i=float(k)+1.;
+ vec3 size=vec3(uBox,uBox*.45,uBox);
+ vec3 at=uCorner+fract(vec3(hash(i*12.9898),hash(i*78.233)-uDrop,hash(i*37.719))-uCorner/size)*size;
+ float side=c==0||c==3||c==5?-.5:.5,up=c==0||c==1||c==3?0.:1.;
+ vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+ at+=right*side*uBox*.0005+vec3(.04,1.,.02)*up*uBox*.009;
+ // Right in front of the camera, a drop would be a bar.
+ vec4 seen=viewMatrix*vec4(at,1.);if(seen.z>-uBox*.15)seen.z=1.;
+ gl_Position=projectionMatrix*seen;}`;
+export const RAIN_FRAGMENT = `precision highp float;uniform vec3 uFog;uniform float uRain;out vec4 o;
+void main(){o=vec4(uFog*.6+.22,.4*uRain);}`;
 
 /** Only how far away everything is from the sun. */
 export const SHADOW_VERTEX = `precision highp float;
@@ -326,3 +379,50 @@ void main(){vec2 u=gl_FragCoord.xy/uSize;float e=1./uSize;vec3 m=mat(u);
  vec2 g=vec2(m.x-mat(u+vec2(e,0.)).x,m.x-mat(u+vec2(0.,e)).x)*uSize/160.;
  g/=sqrt(1.+dot(g,g));
  o=vec4(clamp(m.y,0.,1.),m.z,g*.5+.5);}`;
+
+/** Version 1's darker corners, where walls meet the ground and under trees ("ambient occlusion"): six looks around each point. */
+export const CORNERS_FRAGMENT = `precision highp float;
+uniform sampler2D uPicture;uniform highp sampler2D uDepth;uniform mat4 uSee,uBack;uniform vec2 uSize,uFar;out vec4 o;
+float ahead(float d){float z=d*2.-1.;return 2.*uFar.x*uFar.y/(uFar.y+uFar.x-z*(uFar.y-uFar.x));}
+void main(){
+ vec2 uv=gl_FragCoord.xy/uSize;vec3 c=texture(uPicture,uv).rgb;float d=texture(uDepth,uv).r;
+ vec4 h=uBack*vec4(vec3(uv,d)*2.-1.,1.);vec3 p=h.xyz/h.w,across=cross(dFdx(p),dFdy(p));
+ if(d<.99999&&dot(across,across)>0.){
+  vec3 n=normalize(across),t=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(n,t);
+  float w=ahead(d),r=clamp(w*.012,.66,3.),turn=6.283*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),dark=0.;
+  for(int i=0;i<6;i++){
+   float k=float(i)+.5,a=turn+k*2.39996,s=sqrt(k/6.);
+   vec4 q=uSee*vec4(p+n*(.09+r*sqrt(1.-s*s)*.8)+(t*cos(a)+b*sin(a))*s*r,1.);
+   float in_=q.w-ahead(texture(uDepth,q.xy/q.w*.5+.5).r);dark+=step(.06,in_)*(1.-smoothstep(r*.6,r*2.5,in_));}
+  c*=1.-dark/6.*.75;}
+ o=vec4(c,1.);}`;
+
+/** Only what is bright, at half of the size. */
+export const BRIGHT_FRAGMENT = `precision highp float;uniform sampler2D uPicture;uniform vec2 uSize;out vec4 o;
+void main(){vec2 uv=gl_FragCoord.xy*2./uSize,e=1./uSize;vec3 c=.25*(texture(uPicture,uv+e).rgb+texture(uPicture,uv-e).rgb+texture(uPicture,uv+vec2(e.x,-e.y)).rgb+texture(uPicture,uv-vec2(e.x,-e.y)).rgb);
+ o=vec4(c*smoothstep(.8,1.,max(c.r,max(c.g,c.b))),1.);}`;
+
+/** The glow: the bright things in five sizes, one over the other. */
+export const SPREAD_FRAGMENT = `precision highp float;uniform sampler2D uBright;uniform vec2 uSize;out vec4 o;
+void main(){vec2 uv=gl_FragCoord.xy*4./uSize,e=2./uSize;vec3 b=vec3(0.);
+ for(int i=1;i<6;i++){float l=float(i);vec2 s=e*exp2(l)*.75;b+=(textureLod(uBright,uv+s,l).rgb+textureLod(uBright,uv-s,l).rgb+textureLod(uBright,uv+vec2(s.x,-s.y),l).rgb+textureLod(uBright,uv-vec2(s.x,-s.y),l).rgb)*.25*(1.-l*.15);}
+ o=vec4(b*.5,1.);}`;
+
+/** How much of the blur is at a height of the picture. */
+const EDGES = 'float edges(float y){return smoothstep(.12,.48,abs(y-.5));}';
+
+/** The blurred edges of the picture, at half of the size. */
+export const SOFT_FRAGMENT = `precision highp float;uniform sampler2D uPicture;uniform vec2 uSize;uniform float uBlur;out vec4 o;
+${EDGES}
+void main(){vec2 uv=gl_FragCoord.xy*2./uSize;float r=edges(uv.y)*uBlur;vec3 c=texture(uPicture,uv).rgb;
+ if(r>0.){for(int i=1;i<24;i++){float k=float(i),a=k*2.39996;c+=texture(uPicture,uv+vec2(cos(a)*uSize.y/uSize.x,sin(a))*sqrt(k/24.)*r).rgb;}c/=24.;}
+ o=vec4(c,1.);}`;
+
+/** Everything together, on the canvas. Like Version 1, a lens also makes the four corners of the picture darker. */
+export const LENS_FRAGMENT = `precision highp float;uniform sampler2D uPicture,uSpread,uSoft;uniform vec2 uSize;uniform float uBlur,uGlow;out vec4 o;
+${EDGES}
+void main(){vec2 uv=gl_FragCoord.xy/uSize;vec3 c=texture(uPicture,uv).rgb;
+ if(uBlur>0.)c=mix(c,texture(uSoft,uv).rgb,smoothstep(0.,1.5/uSize.y,edges(uv.y)*uBlur));
+ if(uGlow>0.)c+=texture(uSpread,uv).rgb*2.*uGlow;
+ if(uBlur>0.)c*=1.-.28*pow(length(uv-.5)*1.25,2.2);
+ o=vec4(c,1.);}`;

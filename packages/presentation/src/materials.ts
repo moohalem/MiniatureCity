@@ -1,26 +1,30 @@
 /** The textures and materials of the city. All of them are made when the page starts, and nothing is loaded. */
 import { AddEquation, CustomBlending, DataTexture, DepthTexture, DoubleSide, FloatType, GLSL3, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, BufferGeometry, Camera, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedIntType, Vector3, ZeroFactor, WebGLArrayRenderTarget, WebGLRenderTarget, Float32BufferAttribute, type IUniform, type ShaderMaterialParameters, type WebGLRenderer } from 'three';
+import type { CameraState } from './camera.js';
 import type { Colour, Light } from './light.js';
-import { CITY_FRAGMENT, CITY_VERTEX, FULL_VERTEX, HOUSES, HOUSES_ACROSS, LAMP_FRAGMENT, LAMP_VERTEX, LAYERS, LAYER_SIZE, SHADOW_FRAGMENT, SHADOW_VERTEX, SKY_FRAGMENT, TEXTURE_FRAGMENT } from './shaders.js';
+import { QUALITY } from './quality.js';
+import { CITY_FRAGMENT, CITY_VERTEX, DROPS, FULL_VERTEX, HOUSES, HOUSES_ACROSS, LAMP_FRAGMENT, LAMP_VERTEX, LAYERS, LAYER_SIZE, RAIN_FRAGMENT, RAIN_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX, SKY_FRAGMENT, TEXTURE_FRAGMENT } from './shaders.js';
 
-/** Pixels in each direction, of the picture of all shadows and of the picture of all lamp light. */
-export const [SHADOW_PIXELS, LAMP_PIXELS] = [4096, 2048];
+/** Pixels in each direction of the picture of all lamp light. */
+export const LAMP_PIXELS = 2048;
 
 /** Smooth edges for leaves and paint. The picture itself must stay opaque there, or the page shines through it. */
 const SOFT = { alphaToCoverage: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor } as const;
 
 /** Drawn over the whole picture. */
-function fullMesh(material: RawShaderMaterial): Mesh {
+export function fullMesh(material: RawShaderMaterial, corners = 3): Mesh {
   // The shader does not use the corners, but Three.js counts them.
-  const mesh = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(9), 3)), material);
+  const mesh = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(3 * corners), 3)), material);
   mesh.frustumCulled = false;
   return mesh;
 }
 
 export class Materials {
   readonly #textures = new WebGLArrayRenderTarget(LAYER_SIZE, LAYER_SIZE, LAYERS, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 8, depthBuffer: false });
-  readonly shadowTarget = new WebGLRenderTarget(SHADOW_PIXELS, SHADOW_PIXELS, { format: RedFormat, depthTexture: new DepthTexture(SHADOW_PIXELS, SHADOW_PIXELS, UnsignedIntType) });
+  readonly shadowTarget = new WebGLRenderTarget(QUALITY.high.shadows, QUALITY.high.shadows, { format: RedFormat, depthTexture: new DepthTexture(QUALITY.high.shadows, QUALITY.high.shadows, UnsignedIntType) });
   readonly lampTarget = new WebGLRenderTarget(LAMP_PIXELS, LAMP_PIXELS, { depthBuffer: false });
+  /** The city upside down, as a street in the rain shows it. Its smaller copies are for stones that are wet and rough. */
+  readonly mirrorTarget = new WebGLRenderTarget(1, 1, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
   /** For each building, the part of its windows that shine, from 0 to 1. */
   readonly windows = new DataTexture(new Float32Array(HOUSES), HOUSES_ACROSS, HOUSES / HOUSES_ACROSS, RedFormat, FloatType);
   readonly #uniforms = {
@@ -42,6 +46,15 @@ export class Materials {
     uLampLight: { value: this.lampTarget.texture },
     uLampMatrix: { value: new Matrix4() },
     uTextures: { value: this.#textures.texture },
+    uWet: { value: 0 },
+    uRain: { value: 0 },
+    uFall: { value: 0 },
+    uDrop: { value: 0 },
+    uBox: { value: 1 },
+    uCorner: { value: new Vector3() },
+    uMirror: { value: this.mirrorTarget.texture },
+    uMirrorMatrix: { value: new Matrix4() },
+    uMirrored: { value: 0 },
     // Version 1's lamps light a circle of 22 m.
     uReach: { value: 23 },
     uColour: { value: new Vector3(0.31, 0.22, 0.12) },
@@ -62,13 +75,16 @@ export class Materials {
   readonly movingShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { defines: { MOVING: 1 }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly treeShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly lamp = this.#make(LAMP_VERTEX, LAMP_FRAGMENT, { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, depthTest: false, depthWrite: false, side: DoubleSide });
-  readonly sky = fullMesh(this.#make(FULL_VERTEX, SKY_FRAGMENT, { depthTest: false, depthWrite: false }));
+  /** One for the picture, and one for the mirror. */
+  readonly skies = [0, 1].map(() => fullMesh(this.#make(FULL_VERTEX, SKY_FRAGMENT, { depthTest: false, depthWrite: false }))) as [Mesh, Mesh];
+  readonly rain = fullMesh(this.#make(RAIN_VERTEX, RAIN_FRAGMENT, { transparent: true, depthWrite: false, side: DoubleSide }), DROPS * 6);
 
   constructor() {
     const depth = this.shadowTarget.depthTexture!;
     depth.compareFunction = LessEqualCompare;
     depth.minFilter = depth.magFilter = LinearFilter;
-    this.sky.renderOrder = -1;
+    for (const sky of this.skies) sky.renderOrder = -1;
+    this.rain.renderOrder = 3;
   }
 
   #make(vertexShader: string, fragmentShader: string, more: ShaderMaterialParameters = {}): RawShaderMaterial {
@@ -94,7 +110,28 @@ export class Materials {
   /** What the textures, the shadows and the lamp light need on the graphics chip. */
   get bytes(): number {
     // The textures with their smaller copies, depth and an unused colour for the shadows, and four bytes for the lamp light.
-    return (LAYER_SIZE ** 2 * LAYERS * 4 * 4) / 3 + SHADOW_PIXELS ** 2 * (4 + 1) + LAMP_PIXELS ** 2 * 4;
+    return (LAYER_SIZE ** 2 * LAYERS * 4 * 4) / 3 + this.shadowTarget.width ** 2 * (4 + 1) + LAMP_PIXELS ** 2 * 4;
+  }
+
+  /** Rain in a box around the point that the camera looks at, from 0 to 1, and how wet the ground is. `time` is how long it has rained, in seconds. */
+  pour(rain: number, wet: number, time: number, { x, y, distance }: CameraState): void {
+    const u = this.#uniforms;
+    // The box has few sizes, so that the drops do not swarm when the camera goes nearer.
+    const box = 2 ** Math.ceil(Math.log2(Math.max(16, distance * 1.6)));
+    this.rain.visible = rain > 0;
+    u.uRain.value = rain;
+    u.uWet.value = wet;
+    u.uBox.value = box;
+    u.uCorner.value.set(x - box / 2, 0, -y - box / 2);
+    u.uDrop.value = (time * 1.4) % 1;
+    u.uFall.value = (time * 0.85) % 1;
+  }
+
+  /** The camera that draws the mirror, and how much of it is seen: from 0 to 1. */
+  mirror(camera: Camera, part: number): void {
+    const u = this.#uniforms;
+    u.uMirrored.value = part;
+    u.uMirrorMatrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   }
 
   shine(light: Light, fogDensity: number): void {

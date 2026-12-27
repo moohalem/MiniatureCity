@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { LENGTH, Motion, touch, type Mover, type State } from '@cityscape/presentation';
+import { doorsOf, layoutCity, LENGTH, Motion, touch, type Mover, type State } from '@cityscape/presentation';
 import { createSimulation, loadCity, simTime, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 
@@ -30,11 +30,11 @@ function dice(seed: number): () => number {
 describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s', (character) => {
   it('has everybody and everything once, where the simulation says, and the simulation does not notice', { timeout: 1_800_000 }, () => {
     const { sim, map, now, moves } = open(character);
-    const motion = new Motion(map);
+    const motion = new Motion(map, doorsOf(layoutCity(map, character).houses));
     const alone = open(character).sim;
     const next = dice(7);
     const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, touching: 0 };
-    let raining = false;
+    let [raining, roofs] = [false, 0];
     for (let begin = 5 * HOUR; begin < 24 * HOUR; begin += 10 * 60 * SECOND + Math.floor(next() * 10 * 60 * SECOND)) {
       for (const run of [sim, alone]) run.advanceTo(simTime(begin));
       // Every now and then, the rain starts or stops while the view looks.
@@ -51,7 +51,8 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     expect(sim.stateHash()).toEqual(alone.stateHash());
     expect(Math.min(seen.person, seen.car, seen.bus)).toBeGreaterThan(20);
     // The README of `presentation` says why some cars are elsewhere, above all in the rush hour of a large city.
-    if (SIZE !== 'town') console.log(character, seen);
+    if (SIZE !== 'town') console.log(character, seen, roofs);
+    expect(roofs).toBeGreaterThan(0);
     expect(seen.far / (seen.car + seen.bus)).toBeLessThan(SIZE === 'town' ? 0.01 : 0.05);
     expect(seen.touching / (seen.car + seen.bus)).toBeLessThan(0.005);
 
@@ -87,7 +88,11 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         const mover = get('person', citizen);
         if (mover.inside !== undefined) continue;
         seen.person++;
-        expect(Math.hypot(mover.x - x, mover.y - y), `person ${citizen} at ${sim.now}`).toBeLessThan(doesWait(mover) ? 10 : 1);
+        // Under a roof, or on the way there.
+        const { aside } = mover;
+        expect(Math.hypot(aside.x, aside.y)).toBeLessThan(10);
+        roofs += Number(aside.x !== 0);
+        expect(Math.hypot(mover.x - aside.x - x, mover.y - aside.y - y), `person ${citizen} at ${sim.now}`).toBeLessThan(doesWait(mover) ? 10 : 1);
       }
     }
 

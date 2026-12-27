@@ -156,6 +156,8 @@ describe('a walk', () => {
     // Nobody is faster than on foot, and `atTime` is on this line.
     expect(atTime(points, points.at(-1)! + 1)).toEqual(eastNorth);
     expect(atTime(points, 0)).toEqual(westSouth);
+    // Somebody who changes at a stop has only one point.
+    expect(atTime(points.slice(0, 3), 7)).toEqual(westSouth);
     for (let time = 0; time < points.at(-1)!; time += SECOND) {
       const [a, b] = [atTime(points, time), atTime(points, time + SECOND)];
       expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1.3501);

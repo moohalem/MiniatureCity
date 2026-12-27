@@ -21,7 +21,7 @@
       #camera button { font-size: 1.25rem; min-width: 3rem; margin: 0.2rem 0 0 0.2rem; border: 0; border-radius: 0.5rem; background: #fffd; }
       #city-3d[hidden], #map[hidden] { display: none; }
       #person { font: inherit; width: 5rem; }
-      #character, #size, #seed { font: inherit; margin-right: 0.8rem; }
+      #character, #size, #seed, #quality { font: inherit; margin-right: 0.8rem; }
       #seed { width: 8rem; }
       #inspector { white-space: pre-line; min-height: 10em; }
       button { font: inherit; padding: 0.3rem 0.9rem; margin-right: 0.4rem; }
@@ -72,6 +72,14 @@
     <div id="views" role="group" aria-label="View">
       <button id="show-3d" type="button" aria-pressed="true">City in 3D</button>
       <button id="show-map" type="button" aria-pressed="false">Flat map</button>
+      <label>Quality
+        <select id="quality">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high" selected>High</option>
+          <option value="ultra">Ultra</option>
+        </select></label>
+      <span id="pictures"></span>
       <span id="no-3d" role="status"></span>
     </div>
     <div id="city-3d">

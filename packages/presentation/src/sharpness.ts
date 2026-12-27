@@ -1,6 +1,6 @@
 /** Smooth before sharp (PHASE_6_PLAN.md §10, point 7): how many pixels are drawn for each point of the page. */
+import type { Quality } from './quality.js';
 
-/** The screen of the Mac can show 2. Below the last one, the limits of §7.1 are missed. */
 const LEVELS = [2, 1.75, 1.5, 1.25] as const;
 /** So many pictures are looked at together. At most 5% of them may come later than after 20 ms, as in §7.1. */
 const [PICTURES, LATE, ALLOWED] = [60, 20, 3];
@@ -19,9 +19,10 @@ export class Sharpness {
   /** Rounds since it last became sharper by itself. */
   #tried = Infinity;
 
-  /** `screen` is how many pixels the screen has for each point. */
-  constructor(screen: number) {
-    this.#levels = [...new Set([Math.min(LEVELS[0], screen), ...LEVELS.filter((l) => l < screen)])];
+  /** `screen` is how many pixels the screen has for each point. It stays between `most` and `least` if the screen has so many. */
+  constructor(screen: number, [most, least]: Quality['sharpness'] = [LEVELS[0], LEVELS.at(-1)!]) {
+    const first = Math.min(most, screen);
+    this.#levels = [first, ...LEVELS.filter((l) => l < first && l >= least)];
   }
 
   get value(): number {

@@ -3,7 +3,7 @@
  * shows the clock, the city in 3D or as a flat map, and the inspector. The page only asks questions and sends commands; the
  * simulation runs in the worker.
  */
-import { CityView, layoutCity, type Picked, type Target } from '@cityscape/presentation';
+import { CityView, layoutCity, QUALITY, type Level, type Picked, type Target } from '@cityscape/presentation';
 import { WorkerClient, type CityCitizen, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
 import { buildingsOf } from './buildings.js';
 import { readChoice } from './choice.js';
@@ -94,6 +94,22 @@ function start3d(map: CityMap, onPick: ConstructorParameters<typeof CityView>[3]
       follow: () => view.follow(!view.follows),
     };
     for (const [id, move] of Object.entries(buttons)) byId(id).addEventListener('click', move);
+    const quality = byId<HTMLSelectElement>('quality');
+    const remembered = localStorage.getItem('quality');
+    if (remembered !== null && remembered in QUALITY) quality.value = remembered;
+    view.quality(quality.value as Level);
+    quality.addEventListener('change', () => {
+      localStorage.setItem('quality', quality.value);
+      view.quality(quality.value as Level);
+    });
+    let pictures = 0;
+    view.onPicture = () => pictures++;
+    // Often enough to see a change, and slow enough to read.
+    const EVERY = 2;
+    setInterval(() => {
+      byId('pictures').textContent = pictures === 0 || city3d.hidden ? '' : `${Math.round(pictures / EVERY)} pictures a second, sharpness ${view.sharpness}`;
+      pictures = 0;
+    }, EVERY * 1000);
     return view;
   } catch (e) {
     show(false);

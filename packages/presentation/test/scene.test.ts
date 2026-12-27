@@ -134,7 +134,7 @@ describe('CityScene', () => {
   scene.pictureFor(everything, { x: 50, y: 40, up: 100 });
   scene.shadowsFor(everything, 100);
   /** The first meshes are those of people and cars. */
-  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(9) : shadows.children.slice(4)) as Mesh[];
+  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(10) : shadows.children.slice(5)) as Mesh[];
   const [ground] = meshesOf(scene) as [Mesh];
   /** The ground seen from above: how high, and what it looks like. */
   const groundAt = (x: number, y: number): { up: number; look: number } => {
@@ -248,29 +248,37 @@ describe('CityScene', () => {
   });
 
   it('draws people, cars, buses, trains and parked cars, simpler ones far away, and only what is in sight', () => {
-    const at = (kind: Drawn['kind'], x: number, y = 0): Drawn => ({ kind, id: 1, x, y, angle: 0, way: 0, steer: 0, pace: 0 });
-    const movers = [at('person', 5), at('person', 200), at('car', 10), at('car', 300), at('bus', 20), at('train', 30), at('person', 5000)];
-    /** People, simple people, cars, simple cars, buses, wagons. */
+    const at = (kind: Drawn['kind'], x: number, y = 0): Drawn => ({ kind, id: 1, x, y, angle: 0, way: 0, steer: 0, pace: 0, umbrella: false });
+    const movers = [{ ...at('person', 5), umbrella: true }, at('person', 200), at('car', 10), at('car', 300), at('bus', 20), at('train', 30), at('person', 5000)];
+    /** People, simple people, umbrellas, cars, simple cars, buses, wagons. */
     const counts = (which: 'picture' | 'shadows' = 'picture'): number[] => {
       const all = (scene[which].children as Mesh[]).map((mesh) => inside(mesh).length);
       const sum = (from: number, to: number): number => all.slice(from, to).reduce((a, b) => a + b);
-      return which === 'picture' ? [sum(0, 2), all[2]!, sum(3, 6), all[6]!, all[7]!, all[8]!] : all.slice(0, 4);
+      return which === 'picture' ? [sum(0, 2), all[2]!, all[3]!, sum(4, 7), all[7]!, all[8]!, all[9]!] : all.slice(0, 5);
     };
     const eye = { x: 0, y: 0, up: 10 };
     scene.life.pictureOf(movers, above(0, 0, 400), eye);
-    expect(counts()).toEqual([1, 1, 1, 1, 1, 60 / WAGON]);
+    expect(counts()).toEqual([1, 1, 0, 1, 1, 1, 60 / WAGON]);
+    // The umbrella opens in the rain.
+    scene.life.rain = 1;
+    scene.life.pictureOf(movers, above(0, 0, 400), eye);
+    expect(counts()).toEqual([1, 1, 1, 1, 1, 1, 60 / WAGON]);
+    // Twice as far with all parts.
+    scene.life.pictureOf([at('person', 60), at('car', 100)], above(0, 0, 400), eye, 2);
+    expect(counts()).toEqual([1, 0, 0, 1, 0, 0, 0]);
     // More cars than places: the others are behind the house.
     const [places] = layout.parking as [(typeof layout.parking)[number]];
     expect(places.length).toBeGreaterThan(0);
     scene.life.park([places.length + 5, 0]);
     scene.life.pictureOf([], above(0, 0, 400), eye);
-    expect(counts()).toEqual([0, 0, places.length, 0, 0, 0]);
+    expect(counts()).toEqual([0, 0, 0, places.length, 0, 0, 0]);
     scene.life.park([]);
     scene.life.shadowsOf(movers, { middle: { x: 0, y: 0, up: 0 }, half: 100 }, false);
-    expect(counts('shadows')).toEqual([1, 1, 1, 60 / WAGON]);
+    expect(counts('shadows')).toEqual([1, 1, 1, 1, 60 / WAGON]);
+    scene.life.rain = 0;
     // In a wide box, they would stay behind.
     scene.life.shadowsOf(movers, { middle: { x: 0, y: 0, up: 0 }, half: 700 }, true);
-    expect(counts('shadows')).toEqual([0, 0, 0, 0]);
+    expect(counts('shadows')).toEqual([0, 0, 0, 0, 0]);
     expect(scene.bytes).toBeGreaterThan(1e6);
   });
 
@@ -281,6 +289,12 @@ describe('CityScene', () => {
     scene.mark({ x: 4, y: 5, up: 2 });
     expect(inside(meshesOf(scene)[3]!)[0]!.place).toEqual(near([4, 2, -5]));
     scene.mark(undefined);
+  });
+
+  it('has the same things in the mirror as in the shadows', () => {
+    const shapes = (which: Scene) => (which.children as Mesh[]).map(({ geometry }) => geometry);
+    expect(shapes(scene.mirror)).toEqual(shapes(scene.shadows));
+    expect(scene.mirror.children.every((mesh) => (mesh as Mesh).material !== undefined && !scene.shadows.children.includes(mesh))).toBe(true);
   });
 
   it('shares no shapes between the picture and the shadows, because a batch that grows deletes its own', () => {

@@ -333,7 +333,7 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 
 | | Low | Medium | **High** | Ultra |
 | --- | --- | --- | --- | --- |
-| Sharpness: drawn pixels for each point | 1 | 1.5 to 1.25 | **2 to 1.25** | as the screen, 2 on the Mac |
+| Sharpness: drawn pixels for each point | 1 | 1.5 to 1.25 | **1.75 to 1.25** | as the screen, 2 on the Mac |
 | Shadow picture | 1024 | 2048 | **4096** | 4096 |
 | Trees and small things keep their details up to | half as far | three quarters as far | **as far as in step 3** | twice as far |
 | Reflections in wet streets | none, only shine | none, only shine | **the mirror, at half the size** | the mirror, at full size |
@@ -341,7 +341,7 @@ A menu on the page has Low, Medium, High and Ultra. They are one table in `prese
 | Blur at the edges | no | no | **yes** | yes |
 | Darker corners, and darker ground under trees | no | no | **no** | yes |
 
-The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is probably a little below 2.
+The numbers of Low, Medium and Ultra are a start. Step 6 sets them with the measurements. The upper end of High also follows from the 500 MB of §7.1: step 3 adds up 454 MB at a sharpness of 2 already, without mirror, glow and blur. So it is 1.75.
 
 1. **High is the look of this plan, with everything on except the darker corners.** A new visitor starts with it. **All limits of §7.1 count for High on the M1 Pro, as before.** If High misses them, a lower level is no way around that: the numbers go to the owner.
 2. **The level never changes by itself,** and the page remembers it on this computer. In Medium and High, only the sharpness goes down and up again within the range of the table, as point 7 of §10 says. The page shows the sharpness of the moment. In Low and Ultra it is fixed.

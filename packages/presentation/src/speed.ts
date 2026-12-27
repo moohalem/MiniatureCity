@@ -20,6 +20,7 @@ export function crowdAt(time: number, middle: Point, count: number, radius: numb
       way,
       steer: 0,
       pace: 1,
+      umbrella: id % 2 === 0,
     };
   });
 }

@@ -2,13 +2,15 @@
 import { OrthographicCamera, PerspectiveCamera, WebGLRenderer, type Camera, type Scene, type WebGLRenderTarget } from 'three';
 import { between, drag, eyeOf, groundAt, keepInside, rayThrough, turn, wholeCity, zoom, type CameraState, type Vector } from './camera.js';
 import { contains, type Point } from './geometry.js';
-import { boxFor, lightAt, type Light, type LightBox } from './light.js';
-import { LAMP_PIXELS, Materials, SHADOW_PIXELS } from './materials.js';
+import { boxFor, inRain, lightAt, type Light, type LightBox } from './light.js';
+import { Lens } from './lens.js';
+import { LAMP_PIXELS, Materials } from './materials.js';
 import { middleUp, sizeOf, type Drawn } from './life.js';
 import { LENGTH, Motion, type Mover } from './motion.js';
-import { houseAt, nearestTo } from './pick.js';
+import { doorsOf, houseAt, nearestTo } from './pick.js';
 import { CityScene, LAYER } from './scene.js';
-import { aim, near, sightOf, wideSight } from './sight.js';
+import { QUALITY, type Level, type Quality } from './quality.js';
+import { aim, mirrored, near, sightOf, wideSight } from './sight.js';
 import { Sharpness } from './sharpness.js';
 import type { CityPlan, Kind, Layout, Moves, Use } from './types.js';
 
@@ -24,6 +26,10 @@ const EASE = 90;
 /** A pointer that moves by fewer pixels than this has clicked. */
 const CLICK = 5;
 
+/** So long the rain takes to begin and to end, and the ground to dry, in ms. */
+const [SHOWER, DRIES] = [2500, 12_000];
+/** Between these distances of the camera, the mirror goes away: from further, nobody can see a puddle. In metres. */
+const MIRROR = [280, 420] as const;
 /** Nearer than this, the camera sees what somebody does. In metres. */
 const CLOSE = 45;
 
@@ -51,8 +57,8 @@ export interface Picture {
   readonly triangles: number;
 }
 
-/** Ground, houses, trees and life are the picture with nothing else in it. */
-export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'life', 'picture'] as const;
+/** Ground, houses, trees and life are the picture with nothing else in it. The picture is everything, with the mirror and the lens, but without shadows and lamps. */
+export const PARTS = ['shadows', 'lamps', 'ground', 'houses', 'trees', 'life', 'mirror', 'picture'] as const;
 export type Part = (typeof PARTS)[number];
 
 export class CityView {
@@ -82,7 +88,15 @@ export class CityView {
   /** Does the camera go along with the target? And where the target was in the last picture, and in which house. */
   #follows = false;
   #before: (Point & { readonly inside: number | undefined }) | undefined;
-  readonly #sharpness = new Sharpness(devicePixelRatio);
+  readonly #lens = new Lens();
+  #quality: Quality = QUALITY.high;
+  #sharpness = new Sharpness(devicePixelRatio, this.#quality.sharpness);
+  readonly #mirror = new PerspectiveCamera();
+  /** Does it rain in the city? And how much in the picture, how wet is the ground, and how long has it rained, in ms. */
+  #raining = false;
+  #rain = 0;
+  #wet = 0;
+  #rained = 0;
   #at: CameraState;
   /** Where the camera goes. */
   #goal: CameraState;
@@ -95,14 +109,15 @@ export class CityView {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#onPick = onPick;
-    this.#motion = new Motion(plan);
-    this.#renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.#motion = new Motion(plan, doorsOf(layout.houses));
+    this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
     this.#size = Math.max(layout.east - layout.west, layout.north - layout.south);
     this.#materials.paint(this.#renderer);
     this.#city = new CityScene(layout, plan.lines.length, this.#materials);
-    this.#city.picture.add(this.#materials.sky);
+    this.#city.picture.add(this.#materials.skies[0], this.#materials.rain);
+    this.#city.mirror.add(this.#materials.skies[1]);
     this.#camera.layers.enableAll();
     this.#at = this.#goal = wholeCity(layout, this.#aspect);
     new ResizeObserver(() => this.#redraw()).observe(canvas);
@@ -127,7 +142,9 @@ export class CityView {
   hear(moves: Moves): void {
     const isNew = moves.complete || moves.now !== this.#motion.heard;
     this.#motion.hear(moves, performance.now());
-    if (isNew) this.#redraw();
+    const isChanged = moves.raining !== this.#raining;
+    this.#raining = moves.raining;
+    if (isNew || isChanged) this.#redraw();
   }
 
   /** For each building, the part of its windows that shine, and how many cars stand there. And who is a small child. */
@@ -179,6 +196,20 @@ export class CityView {
     this.#hour = step;
     this.#light = lightAt(step);
     this.#redraw();
+  }
+
+  /** One of the four levels of quality. The camera stays where it is. */
+  quality(level: Level): void {
+    this.#quality = QUALITY[level];
+    this.#sharpness = new Sharpness(devicePixelRatio, this.#quality.sharpness);
+    this.#materials.shadowTarget.setSize(this.#quality.shadows, this.#quality.shadows);
+    this.#shadow = this.#chosen = undefined;
+    this.#redraw();
+  }
+
+  /** Pixels for each point at the moment. */
+  get sharpness(): number {
+    return this.#sharpness.value;
   }
 
   /** Shows the whole city again. */
@@ -299,17 +330,29 @@ export class CityView {
     const time = this.#motion.time;
     this.#motion.at(start);
     this.#moving = this.#motion.time !== time || this.#crowd.length > 0;
+    const isSame = this.#pour(this.#last === undefined ? 16 : now - this.#last);
     this.#goAlong();
     this.#at = between(this.#at, this.#goal, 1 - Math.exp(-(now - (this.#last ?? now - 16)) / EASE));
     this.#renderer.info.reset();
     this.#aim();
     this.#shade();
     this.#paint();
-    const arrived = this.#at === this.#goal;
+    const arrived = this.#at === this.#goal && isSame;
     this.#last = arrived && !this.#moving ? undefined : now;
     if (!arrived || this.#motion.time !== time || this.#motion.isBehind) this.#redraw();
     const { calls, triangles } = this.#renderer.info.render;
     this.onPicture?.({ at: now, work: performance.now() - start, sharpness: this.#sharpness.value, calls, triangles });
+  }
+
+  /** Rain begins and ends slowly, and falls only while time goes on in the city. True if it stays as it is. */
+  #pour(passed: number): boolean {
+    const goal = Number(this.#raining);
+    const towards = (from: number, time: number): number => (goal > from ? Math.min(goal, from + passed / time) : Math.max(goal, from - passed / time));
+    this.#rain = towards(this.#rain, SHOWER);
+    this.#wet = towards(this.#wet, this.#raining ? SHOWER : DRIES);
+    if (this.#moving) this.#rained += passed;
+    this.#city.life.rain = this.#rain;
+    return this.#rain === goal && this.#wet === goal;
   }
 
   /** The mark goes along with whom it marks, and the camera too if it follows. */
@@ -346,14 +389,15 @@ export class CityView {
   #aim(): void {
     const [at, aspect] = [this.#at, this.#aspect];
     aim(this.#camera, at, aspect);
-    this.#city.life.pictureOf(this.#drawn(), sightOf(this.#camera), eyeOf(at));
+    this.#city.life.pictureOf(this.#drawn(), sightOf(this.#camera), eyeOf(at), this.#quality.far);
     // The whole city is far away, and must not be hidden in the haze.
-    this.#materials.shine(this.#light, 0.7 / (at.distance + 2000));
+    this.#materials.shine(inRain(this.#light, this.#rain), 0.7 / (at.distance + 2000) + this.#rain / (7 * at.distance + 850));
+    this.#materials.pour(this.#rain, this.#wet, this.#rained / 1000, at);
     // Where the camera stops, everything is chosen for exactly this place. So the picture does not depend on the way there.
     const stops = at === this.#goal && !this.#moving;
     if (this.#chosen?.aspect === aspect && (stops ? this.#chosen.at === at : near(this.#chosen.at, at))) return;
     this.#chosen = { at, aspect };
-    this.#city.pictureFor(wideSight(at, aspect), eyeOf(at));
+    this.#city.pictureFor(wideSight(at, aspect), eyeOf(at), this.#quality.far);
   }
 
   /** Everybody and everything that can be seen outside of the buildings. */
@@ -363,22 +407,36 @@ export class CityView {
   }
 
   #paint(): void {
-    this.#renderer.setRenderTarget(null);
+    this.#reflect();
+    this.#lens.paint(this.#renderer, this.#city.picture, this.#camera, this.#quality);
+  }
+
+  /** Draws what wet streets show, once more and smaller, from below the street. */
+  #reflect(): void {
+    const [from, to] = MIRROR;
+    const part = this.#wet * Math.max(0, Math.min(1, (to - this.#at.distance) / (to - from)));
+    if (this.#quality.mirror === 0 || part === 0) return this.#materials.mirror(this.#mirror, 0);
+    mirrored(this.#mirror, this.#at, this.#aspect);
+    const target = this.#materials.mirrorTarget;
+    const { width, height } = this.#canvas;
+    target.setSize(Math.ceil(width * this.#quality.mirror), Math.ceil(height * this.#quality.mirror));
+    this.#renderer.setRenderTarget(target);
     this.#renderer.clear();
-    this.#renderer.render(this.#city.picture, this.#camera);
+    this.#renderer.render(this.#city.mirror, this.#mirror);
+    this.#materials.mirror(this.#mirror, part);
   }
 
   /** Draws the shadows and the lamp light again, if the camera needs others or the light has changed. */
   #shade(): void {
     const [light, largest] = [this.#light, this.#size * 0.75 + 100];
     const same = (a: LightBox, b: LightBox | undefined): boolean => b !== undefined && a.half === b.half && a.middle.x === b.middle.x && a.middle.y === b.middle.y && a.middle.up === b.middle.up;
-    const box = boxFor(this.#at, light.from, SHADOW_PIXELS, largest);
+    const box = boxFor(this.#at, light.from, this.#quality.shadows, largest);
     if ((this.#moving && box.half < STILL) || this.#shadow?.light !== light || !same(box, this.#shadow.box)) {
       const chosen = this.#shadow?.light === light && same(box, this.#shadow.box);
       this.#shadow = { box, light };
       this.#look(box, light.from, 'shadow', chosen);
     }
-    if (light.lamps < 0.01) return;
+    if (inRain(light, this.#rain).lamps < 0.01) return;
     const lamps = boxFor(this.#at, DOWN, LAMP_PIXELS, largest);
     if (same(lamps, this.#lamps)) return;
     this.#lamps = lamps;
@@ -422,9 +480,11 @@ export class CityView {
     wait();
     const start = performance.now();
     if (part === 'picture') this.#paint();
+    else if (part === 'mirror') this.#reflect();
     else if (part === 'ground' || part === 'houses' || part === 'trees' || part === 'life') {
       this.#camera.layers.set(LAYER[part]);
-      this.#paint();
+      this.#renderer.setRenderTarget(null);
+      this.#lens.paint(this.#renderer, this.#city.picture, this.#camera, { ...this.#quality, glow: false, blur: 0, corners: false });
       this.#camera.layers.enableAll();
     } else if (part === 'shadows') this.#look(this.#shadow!.box, this.#light.from, 'shadow', true);
     else this.#look(boxFor(this.#at, DOWN, LAMP_PIXELS, this.#size * 0.75 + 100), DOWN, 'lamps');
@@ -435,9 +495,10 @@ export class CityView {
   /** What the view needs on the graphics chip at a sharpness, added up, in MB. */
   memory(sharpness: number): number {
     const { clientWidth, clientHeight } = this.#canvas;
-    // Four samples with colour and depth, and two pictures of the page.
-    const canvas = clientWidth * clientHeight * sharpness ** 2 * (4 * 8 + 2 * 4);
-    return (canvas + this.#materials.bytes + this.#city.bytes) / 1e6;
+    const pixels = clientWidth * clientHeight * sharpness ** 2;
+    // The mirror has colour with smaller copies, and depth.
+    const mirror = pixels * this.#quality.mirror ** 2 * (16 / 3 + 4);
+    return (Lens.bytes(pixels, this.#quality) + mirror + this.#materials.bytes + this.#city.bytes) / 1e6;
   }
 
   /** Frees the graphics memory. The canvas cannot be used again. */

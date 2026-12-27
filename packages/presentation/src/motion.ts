@@ -44,6 +44,8 @@ const [MOVE_UP, CREEP] = [0.0025, 0.008];
 const HURRY = 0.014;
 /** People walk at most this far beside their line, and companions beside the one whom they come along with, in metres. */
 const [OFF_LINE, SIDE] = [0.3, 0.62];
+/** In ms: whoever stands on their line for longer than this is under a roof. It is at most so many metres away, and they go there at this speed, in metres for each ms. */
+const [LONG_WAIT, ROOF, HURRIES] = [150_000, 9, 0.0021];
 /** Whoever waits stands in three rows, this far apart at a door and at a stop, and at most `QUEUE` metres to each side. */
 const [ROW, STOP_ROW, QUEUE] = [0.8, 0.55, 7];
 
@@ -68,6 +70,10 @@ export interface Mover {
   steer: number;
   /** From 0 for somebody who stands to 1 for somebody who walks. */
   pace: number;
+  /** Has this person an umbrella? */
+  umbrella: boolean;
+  /** Of somebody who stands under a roof in the rain: how far beside their line that is, in metres. */
+  aside: Point;
   /** What it does now. */
   state: State;
 }
@@ -104,6 +110,7 @@ class Thing implements Mover {
   moves = false;
   steer = 0;
   pace = 0;
+  umbrella = false;
   state!: State;
   /** The present state is the first one. */
   states: State[] = [];
@@ -114,6 +121,9 @@ class Thing implements Mover {
   /** In which queue they wait. */
   queue: Thing[] | undefined;
   readonly company: Thing[] = [];
+  /** Where this person goes under a roof, seen from their line. */
+  roof: Point | undefined;
+  aside: Point = { x: 0, y: 0 };
   drive: Drive | undefined;
   lane: number | undefined;
   /** Of a car or a bus: where its front is on the road. Missing while it is not there. */
@@ -150,6 +160,7 @@ const smooth = (x: number): number => {
 const turned = (from: number, to: number, part: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 
 export class Motion {
+  readonly #doors: readonly Point[];
   readonly #roads: Roads;
   readonly #things: Readonly<Record<Kind, Map<number, Thing>>> = { person: new Map(), car: new Map(), bus: new Map(), train: new Map() };
   readonly #queues = new Map<string, Thing[]>();
@@ -160,7 +171,9 @@ export class Motion {
   #time = 0;
   #isNew = false;
 
-  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>) {
+  /** `doors` are the places in front of the houses where people stand under a roof. */
+  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Point[] = []) {
+    this.#doors = doors;
     this.#roads = new Roads(plan);
     this.#traffic = new Map(this.#roads.all.map((road) => [road, { cars: [], gone: [] }]));
   }
@@ -181,7 +194,7 @@ export class Motion {
   }
 
   /** An answer came at `wall`. */
-  hear({ now, complete, states }: Moves, wall: number): void {
+  hear({ now, complete, states }: Omit<Moves, 'raining'>, wall: number): void {
     if (complete) {
       this.#answers = [];
       this.#time = now;
@@ -264,6 +277,10 @@ export class Motion {
   /** Somebody or something begins with another state. */
   #begin(thing: Thing, state: State): void {
     thing.state = state;
+    thing.umbrella = state.umbrella === true;
+    thing.roof = undefined;
+    // To a queue, they go from where they are.
+    if (state.does !== 'moves') thing.aside = { x: 0, y: 0 };
     thing.piece = 3;
     thing.inside = undefined;
     if (thing.queue !== undefined) {
@@ -338,12 +355,15 @@ export class Motion {
     for (const kind of ['train', 'person'] as const) {
       for (const thing of this.#things[kind].values()) {
         if (thing.state?.does !== 'moves') continue;
+        // From their line, not from the roof.
+        [thing.x, thing.y] = [thing.x - thing.aside.x, thing.y - thing.aside.y];
         walk(thing, thing.state.line, time, passed);
+        if (kind === 'person') this.#goUnderRoof(thing, thing.state.line, time, passed);
         thing.company.forEach((other, i) => {
           // On both sides, and then behind.
           const [aside, back] = [[SIDE, 0], [-SIDE, 0], [0, SIDE], [SIDE, SIDE / 2], [-SIDE, SIDE / 2]][i % 5] as [number, number];
           const [c, s] = [Math.cos(thing.angle), Math.sin(thing.angle)];
-          Object.assign(other, { x: thing.x + s * aside - c * back, y: thing.y - c * aside - s * back, angle: thing.angle, moves: thing.moves, way: thing.way, isPlaced: true });
+          Object.assign(other, { x: thing.x + s * aside - c * back, y: thing.y - c * aside - s * back, angle: thing.angle, moves: thing.moves, way: thing.way, aside: thing.aside, isPlaced: true });
         });
       }
     }
@@ -351,6 +371,37 @@ export class Motion {
     this.#placeQueues(passed);
     const change = 1 - Math.exp(-passed / PACE);
     for (const person of people.values()) person.pace += (Number(person.moves) - person.pace) * change;
+  }
+
+  /** Whoever stands on the pavement for longer than any red light waits for the rain to stop, so they go to the next door. In time, they come back to their line. */
+  #goUnderRoof(who: Thing, line: readonly number[], time: number, passed: number): void {
+    const [x, y, from, to] = [line[who.piece - 3]!, line[who.piece - 2]!, line[who.piece - 1]!, line[who.piece + 2]!];
+    const stands = line[who.piece] === x && line[who.piece + 1] === y && to - from > LONG_WAIT;
+    if (stands && who.roof === undefined) {
+      const far = ({ x: a, y: b }: Point): number => Math.hypot(a - x, b - y);
+      const door = this.#doors.reduce<Point>((a, b) => (far(b) < far(a) ? b : a), { x: Infinity, y: 0 });
+      // Under a stop, there is no door.
+      const away = far(door);
+      // Not all in the same place.
+      const beside = ((chance(who.id + 90_000) - 0.5) * 2.4) / Math.max(1, away);
+      who.roof = away > ROOF ? { x: 0, y: 0 } : { x: door.x - x - (door.y - y) * beside, y: door.y - y + (door.x - x) * beside };
+    } else if (!stands) who.roof = undefined;
+    const { aside } = who;
+    if (who.roof === undefined && aside.x === 0 && aside.y === 0) return;
+    const out = Math.hypot(aside.x, aside.y);
+    const goal = who.roof !== undefined && to - time > out / HURRIES ? who.roof : { x: 0, y: 0 };
+    const [dx, dy] = [goal.x - aside.x, goal.y - aside.y];
+    const left = Math.hypot(dx, dy);
+    const step = Math.min(left, passed * HURRIES);
+    if (left > 0) who.aside = step === left ? goal : { x: aside.x + (dx * step) / left, y: aside.y + (dy * step) / left };
+    who.x += who.aside.x;
+    who.y += who.aside.y;
+    who.way += step;
+    if (!stands) return;
+    who.moves = step > 0;
+    // At the door, they look at the street.
+    const angle = step > 0 ? Math.atan2(dy, dx) : Math.atan2(-goal.y, -goal.x);
+    who.angle = turned(who.angle, angle, 1 - Math.exp((-2 * passed) / EASE));
   }
 
   #placeQueues(passed: number): void {

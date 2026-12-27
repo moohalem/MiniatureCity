@@ -171,6 +171,8 @@ export function stopBeside(world: WorldView, { arms }: Junction, line: number, s
 
 /** Where somebody is at `time` who walks along these points. */
 export function atTime(points: readonly number[], time: number): Point {
+  // Whoever changes at a stop goes nowhere.
+  if (points.length === 3) return { x: points[0]!, y: points[1]! };
   let i = 3;
   while (i < points.length - 3 && points[i + 2]! < time) i += 3;
   const [ax, ay, from, bx, by, to] = points.slice(i - 3, i + 3) as [number, number, number, number, number, number];

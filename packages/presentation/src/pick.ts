@@ -12,6 +12,8 @@ export const KERB = 0.15;
 
 /** How far the walls go up from the ground. A place without a house is a thin plate. */
 export const wallsOf = ({ floors }: House): number => (floors === 0 ? 0.05 : floors * FLOOR_HEIGHT);
+/** In front of the door of each house. */
+export const doorsOf = (houses: readonly House[]): Point[] => houses.filter(({ floors }) => floors > 0).map(({ x, y, angle, depth }) => ({ x: x + Math.sin(angle) * (depth / 2 + 0.7), y: y - Math.cos(angle) * (depth / 2 + 0.7) }));
 export const roofOf = ({ pitched, width, depth }: House): number => (pitched ? Math.min(width, depth) * 0.4 : 0);
 
 /** The nearest thing that a ray passes at most as far away as it is large, and how many times the ray goes there. From far away, everything is a little larger, so that a hand can hit it. */

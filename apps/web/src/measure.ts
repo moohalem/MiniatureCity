@@ -2,7 +2,7 @@
  * The speed check (PHASE_6_PLAN.md §7.2), a page of its own: it opens each city with its simulation, flies through fixed scenes, and writes
  * down how smooth they are and what each part of a picture costs.
  */
-import { CityView, crowdAt, layoutCity, PARTS, summary, wholeCity, type CameraState, type Drawn, type Layout, type Part, type Picture } from '@cityscape/presentation';
+import { CityView, crowdAt, layoutCity, PARTS, summary, wholeCity, type CameraState, type Drawn, type Layout, type Level, type Part, type Picture } from '@cityscape/presentation';
 import { WorkerClient, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
 import { buildingsOf } from './buildings.js';
 
@@ -12,14 +12,19 @@ const SAFARI = /Version\/[\d.]+ .*Safari/.test(navigator.userAgent);
 /** `?seconds=1` makes all scenes shorter, for tests. */
 const SECONDS = Number(new URLSearchParams(location.search).get('seconds') ?? 20);
 const LONG = SECONDS * 30;
-/** The hours of the light. In all scenes, the people and cars are those of the evening rush hour, which begins at `RUSH`: there are never more. */
+/** The hours of the light. At night, it rains. In all scenes, the people and cars are those of the evening rush hour, which begins at `RUSH`: there are never more. */
 const [DAY, NIGHT] = [8.5, 21];
 const [HOUR, RUSH] = [3_600_000, SECONDS < 5 ? 0.02 : 17.2];
 /** As the page of the city: how often it asks who moves where, and how it is in the buildings, in ms. */
 const [MOVES, BUILDINGS] = [100, 500];
 /** How often each part is measured. Half of the times are shorter than the number in the report. */
 const TIMES = SECONDS < 5 ? 3 : 11;
-const SHARPNESS = [2, 1.25] as const;
+const SHARPNESS = [1.75, 1.25] as const;
+/** The limits are for High. The other levels are only looked at in the three hardest scenes, at night. */
+const OTHERS: readonly Level[] = ['low', 'medium', 'ultra'];
+const HARDEST = ['grid-city, whole city', 'garden-suburb, quiet street', 'grid-city, 1,000 people'];
+/** So long it takes until the rain has begun or ended, in ms. */
+const SHOWER = 4000;
 
 const byId = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const report = byId<HTMLTextAreaElement>('report');
@@ -103,7 +108,7 @@ async function partsOf(view: CityView, night: boolean): Promise<string> {
     return summary(times).half;
   };
   for (const part of PARTS) {
-    if (part === 'lamps' && !night) continue;
+    if ((part === 'lamps' || part === 'mirror') && !night) continue;
     for (const sharpness of part === 'picture' ? SHARPNESS : [SHARPNESS[0]]) texts.push(`${part}${part === 'picture' ? ` at ${sharpness}` : ''} ${(await measure(part, sharpness)).toFixed(1)}`);
   }
   return texts.join(', ');
@@ -113,6 +118,8 @@ interface City {
   readonly view: CityView;
   readonly scenes: readonly Scene[];
   speed(times: number): Promise<unknown>;
+  /** Starts or stops the rain, and waits until it is there. */
+  rain(raining: boolean): Promise<void>;
   close(): void;
 }
 
@@ -141,7 +148,7 @@ async function open(character: string): Promise<City> {
   view.look(wholeCity(layout, canvas.clientWidth / canvas.clientHeight));
   const first = view.measure('picture', SHARPNESS[0]);
   write(`\n${character}, ${canvas.clientWidth} × ${canvas.clientHeight} points`);
-  write(`  first picture after ${Math.round(performance.now() - start)} ms (layout ${Math.round(built - start)}, picture itself ${Math.round(first)}); graphics memory at sharpness 2: ${Math.round(view.memory(2))} MB, at 1.25: ${Math.round(view.memory(1.25))} MB`);
+  write(`  first picture after ${Math.round(performance.now() - start)} ms (layout ${Math.round(built - start)}, picture itself ${Math.round(first)}); graphics memory at sharpness ${SHARPNESS.map((s) => `${s}: ${Math.round(view.memory(s))} MB`).join(', ')}`);
   await speed(600);
   for (let now = 0; now < RUSH * HOUR; await new Promise((done) => setTimeout(done, 200))) {
     now = (await ask<CityNow>('city.now')).now;
@@ -158,9 +165,16 @@ async function open(character: string): Promise<City> {
     }, often);
   };
   const asks = [repeat(MOVES, async () => view.hear(await ask<CityMoves>('city.moves', { since: view.heard }))), repeat(BUILDINGS, async () => view.city(buildingsOf(map, await ask<CityNow>('city.now'))))];
+  let isRaining = false;
   return {
     view,
     speed,
+    rain: async (raining) => {
+      if (raining === isRaining) return;
+      isRaining = raining;
+      await client.command({ k: 'setRain', raining });
+      await new Promise((done) => setTimeout(done, SHOWER));
+    },
     scenes: scenesOf(layout, map, canvas.clientWidth / canvas.clientHeight),
     close: () => {
       asks.forEach(clearInterval);
@@ -170,20 +184,21 @@ async function open(character: string): Promise<City> {
   };
 }
 
-function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }: Awaited<ReturnType<typeof fly>>): boolean {
+/** `level`: another one than High, for which there are no limits. */
+function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }: Awaited<ReturnType<typeof fly>>, level?: Level): boolean {
   const [g, w] = [summary(gaps), summary(work)];
   const good = gaps.length > 0 && g.p95 <= 20 && w.p95 <= 8 && sharpness >= Math.min(1.25, devicePixelRatio) && slowestLater <= 100;
-  write(`  ${good ? 'ok  ' : 'LATE'} ${name.padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles`);
+  write(`  ${level !== undefined ? '    ' : good ? 'ok  ' : 'LATE'} ${(level ?? name).padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles`);
   return good;
 }
 
 async function run(what: () => Promise<void>): Promise<void> {
   for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
-  write(`Speed check, Phase 6 step 5, ${new Date().toISOString().slice(0, 16)}Z`);
+  write(`Speed check, Phase 6 step 6, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
   if (!SAFARI) write('NOT SAFARI: these numbers do not count for the limits.');
-  write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25.');
+  write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25. They are for the quality High.');
   try {
     await what();
     say('Done. Please copy the report.');
@@ -203,11 +218,21 @@ const check = (characters: readonly string[]) => (): void => void run(async () =
     const city = await open(character);
     const { view, scenes, close } = city;
     for (const scene of scenes) {
-      const name = `${scene.name}, ${scene.hour === NIGHT ? 'night' : 'day'}`;
+      const name = `${scene.name}, ${scene.hour === NIGHT ? 'rainy night' : 'day'}`;
       say(`${character}: ${name} (${++all} of ${scenes.length * characters.length})`);
       view.time(scene.hour);
+      await city.rain(scene.hour === NIGHT);
       if (writeScene(name, await fly(city, scene, SECONDS))) good++;
       write(`       alone: ${await partsOf(view, scene.hour === NIGHT)}`);
+      if (scene.hour !== NIGHT || !HARDEST.includes(`${character}, ${scene.name}`)) continue;
+      for (const level of OTHERS) {
+        say(`${character}: ${name}, in ${level}`);
+        view.quality(level);
+        const flown = await fly(city, scene, SECONDS);
+        writeScene(name, flown, level);
+        write(`       ${Math.round(view.memory(flown.last.sharpness))} MB of graphics memory`);
+      }
+      view.quality('high');
     }
     close();
   }

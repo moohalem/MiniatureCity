@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { QUALITY } from '../src/quality.js';
 import { Sharpness } from '../src/sharpness.js';
 import { crowdAt, summary } from '../src/speed.js';
 
@@ -19,6 +20,15 @@ describe('Sharpness', () => {
     draw(sharpness, 1, 60);
     expect([draw(sharpness, 9), draw(sharpness, 1), draw(sharpness, 1, 60)]).toEqual([1.75, 2, 1.75]);
     expect([draw(sharpness, 19), draw(sharpness, 1)]).toEqual([1.75, 2]);
+  });
+
+  it('stays inside the range of the level, and does not change in Low and Ultra', () => {
+    const range = (level: keyof typeof QUALITY, screen: number) => {
+      const sharpness = new Sharpness(screen, QUALITY[level].sharpness);
+      return [sharpness.value, draw(sharpness, 9, 60)];
+    };
+    expect([range('low', 2), range('medium', 2), range('high', 2), range('ultra', 2), range('ultra', 3)]).toEqual([[1, 1], [1.5, 1.25], [1.75, 1.25], [2, 2], [3, 3]]);
+    expect([range('high', 1), range('high', 1.5)]).toEqual([[1, 1], [1.5, 1.25]]);
   });
 
   it('knows what the screen can show, and that a long pause is not a late picture', () => {
