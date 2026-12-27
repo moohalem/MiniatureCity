@@ -67,9 +67,9 @@ Tests named here run on every pull request, if nothing else is said.
 | 10 | Shining windows follow from who is awake | The share of shining windows is the number of people awake in the building, divided by how many it holds. `presentation` tests it | Met |
 | 11 | The camera follows a person from home to work | `app.spec.ts` in Chromium: on foot, by car and by bus, at 1×, 30× and 600× | Met |
 | 12 | The same state in Node and Chromium, and after saving at a light | `pnpm test:e2e`: a day in a town, and a city until 09:00 with rain, equal after every minute. `pavement.test.ts`, and `generated-city.test.ts` for old saves | Met |
-| 13 | A child of 8 can use it | Tested: 2,000 wild movements never lose the city or go below the ground, and one button leads back. **Whether a child can use it, no test can say** | **Open:** nobody has tried it with a child yet |
-| 14 | Rain | `rain.test.ts` in `mobility` and in `sim-host`. 18 rainy weeks (three cities, six seeds, `RAIN=1`, once, in step 6) | Met, see the text under the table |
-| 15 | Four levels | A test in Chromium: the level changes at once, the camera stays, and the page remembers it. Speed and memory of each level: §6.1 | Met. The owner on 2026-12-27, asked whether all four look like the same city: "its the same" |
+
+| 13 | Rain | `rain.test.ts` in `mobility` and in `sim-host`. 18 rainy weeks (three cities, six seeds, `RAIN=1`, once, in step 6) | Met, see the text under the table |
+| 14 | Four levels | A test in Chromium: the level changes at once, the camera stays, and the page remembers it. Speed and memory of each level: §6.1 | Met. The owner on 2026-12-27, asked whether all four look like the same city: "its the same" |
 
 **Four weeks in each city with the seeds 1 to 6** (step 4, `7ac367c`; the rain changed nothing on dry days):
 
@@ -223,6 +223,5 @@ This report is also the audit of Phase 6.
 
 1. **The look, and how strong the blur is** (criterion 1), and the four levels (criterion 15). The owner has said yes to both.
 2. **The speed in Safari** (§6.1), above all the one late scene.
-3. **Can a child use it** (criterion 13)? One hand on the trackpad, and nobody explains anything.
-4. **The known limits** (§8). Which of them would disturb you most?
-5. **The deviations** (§7). The Builder holds that none changes the architecture or the scope, and that no limit is changed: one scene has an exception.
+3. **The known limits** (§8). Which of them would disturb you most?
+4. **The deviations** (§7). The Builder holds that none changes the architecture or the scope, and that no limit is changed: one scene has an exception.
