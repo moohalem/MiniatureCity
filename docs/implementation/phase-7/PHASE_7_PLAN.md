@@ -1,7 +1,7 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** a proposal, checked by the Reviewer on 2026-12-27, and by ChatGPT, whose conditions of the same day are in it. Now it waits for the owner. Nothing is built before the owner has approved it, has accepted Phase 6, and says that the break is over. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
-[DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decides.**
+**State:** approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. Nothing is built before the owner has accepted Phase 6 and says that work on step 1 can begin. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+[DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decided.**
 
 **In short**
 
@@ -225,7 +225,7 @@ Together about two a day.
 The four dense scenes of criterion 12 are built with a command that starts the event, so they are the same in every run, as tests and as scenes of the speed check.
 Saving and loading while somebody walks from their car, while a space is reserved, and in the middle of each event.
 
-## 10. What the owner decides
+## 10. What the owner decided
 
 1. **The picture keeps people and vehicles apart, not the simulation** (§2.1). A car that waits for people waits only in the picture, and nobody comes later because of it. Three things change for this:
    - *Criterion 6 of Phase 6, people (b):* who walks is at most 1 m from their place in the simulation today. **New: at most 1.5 m to the side, and up to 3 m behind,** only in the rows at a zebra crossing or while they let a car pass.
