@@ -1,6 +1,6 @@
 # Phase 6 report: the city in 3D
 
-**Status:** all seven steps are built. One of 27 scenes in Safari misses the limit for late pictures, and the owner accepted this one exception on 2026-12-27. **The owner decides whether Phase 6 is accepted.** After this report the work stops, and nothing of Phase 7 begins before the owner's clear yes.
+**Status:** all seven steps are built. One of 27 scenes in Safari misses the limit for late pictures, and the owner accepted this one exception on 2026-12-27. **The owner accepted Phase 6 on 2026-12-27,** with the three rare flaws in long runs as they are. The work stops here, and nothing of Phase 7 begins before the owner gives a separate signal.
 
 Steps are called "Phase 6 step 1" to "step 7" here.
 "Container" is a shared cloud machine (4 cores, no graphics chip, Node 24.24.0). Its times only inform.

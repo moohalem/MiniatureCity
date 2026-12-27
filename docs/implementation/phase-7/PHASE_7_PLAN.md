@@ -1,6 +1,6 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. Nothing is built before the owner has accepted Phase 6 and says that work on step 1 can begin. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+**State:** approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. Nothing is built before the owner gives a separate signal to begin. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
 [DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decided.**
 
 **In short**
@@ -165,7 +165,7 @@ Together about two a day.
 
 | Phase | What matters |
 | --- | --- |
-| 6 The city in 3D | It must be accepted before step 1 begins. One of its 27 scenes is late, and the owner accepted this on 2026-12-27 (§7) |
+| 6 The city in 3D | Accepted by the owner on 2026-12-27. One of its 27 scenes is late, and the owner accepted this on 2026-12-27 (§7) |
 | 4 and 5 Traffic and lines | Their criteria about jams and late buses stay. Car parks and the minute for the stairs can move these numbers (§8) |
 | 8 Economy | Concerts and car parks are free. Nothing here has a price |
 | 9 Scale | A new event type changes a data pack, and that ends older saves. Phase 9 needs an answer, as ADR-043 says |
