@@ -99,7 +99,7 @@ Tests named here run on every pull request, if nothing else is said.
 | `pnpm test:coverage` | 1,161 tests in 105 files pass at `068c6e6`, the final code. That job was stopped later, at its limit of 20 minutes. The complete run is the one of [this pull request](https://github.com/moohalem/MiniatureCity/pull/100/checks) |
 | `pnpm test:week` | 6 of 6 |
 | `pnpm test:e2e` in Chromium | 27 of 27 |
-| Long tests at night, on Linux and macOS (ARM) | Pass at `cd58a73`: 1,053 tests and 23 long property tests. It closes the open point of the audit of Phase 2. [Run 52019488319](https://github.com/moohalem/MiniatureCity/actions/runs/52019488319) as a whole is red, because its benchmark failed on the city of 50,000 people (below). It has step 4, but not steps 5 and 6: **the long tests have not run on the final code yet.** The next run at night does that by itself |
+| Long tests at night, on Linux and macOS (ARM) | Pass at `cd58a73`: 1,053 tests and 23 long property tests. It closes the open point of the audit of Phase 2. [Run 52019488319](https://github.com/moohalem/MiniatureCity/actions/runs/52019488319) as a whole is red, because its benchmark failed on the city of 50,000 people (below). It has step 4, but not steps 5 and 6, so [run 52181616624](https://github.com/moohalem/MiniatureCity/actions/runs/52181616624) repeats them on the final code. Its result is in the text of the pull request |
 
 No test is skipped. Safari is not part of the automatic tests.
 

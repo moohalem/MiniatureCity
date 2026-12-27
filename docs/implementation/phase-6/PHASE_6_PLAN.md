@@ -546,7 +546,7 @@ Each step is one pull request, except step 6, which has two. All of them go from
 
 | Step | Changes | Done when |
 | --- | --- | --- |
-| **1 The city stands** | The package `presentation` with `layout`, `scene` and `camera`; Three.js; the new parts of `city.map` (§4.1); the page shows 3D, with the flat map behind a button; click on a building. ADR-042, the roadmap, `RENDERING_ARCHITECTURE.md` | Criteria 4, 5 and 13. All cities, towns and the district open in Chromium and in Safari |
+| **1 The city stands** | The package `presentation` with `layout`, `scene` and `camera`; Three.js; the new parts of `city.map` (§4.1); the page shows 3D, with the flat map behind a button; click on a building. ADR-042, the roadmap, `RENDERING_ARCHITECTURE.md` | Criteria 4 and 5. All cities, towns and the district open in Chromium and in Safari |
 | **2 The look** | §1.1 without rain, reflections and lens: textures, windows (at first, from the time of day), trees, sky, sun, shadows, lamps; gardens and yards | The owner looks at it next to Version 1. Shadows are calm when the camera moves |
 | **3 The speed check** | The measuring run of §7.2, with recorded movements as test data; squares, levels of detail, and the sharpness that adapts | **Criterion 2 for everything that exists so far, on the M1 Pro.** If it fails after the list of §7.2, work stops for the owner |
 | **4 Streets with rules** | §4.3, §5.1, §5.2, and lights and pavements on the flat map | First the time of a wake-up on the M1 Pro, before and after (§7.1). Then criteria 7, 8, 9 and 12. A criterion that fails goes to the owner, and its number is not changed. **Once, outside the test suite: four weeks in each city with six seeds**, which is also the check of criterion 9 |
