@@ -11,8 +11,8 @@ it('has everything in the wide sight that a camera sees which is still near', ()
   for (let i = 0; i < 3000; i++) {
     const [aspect, distance] = [between(0.6, 2.4), 20 * Math.exp(between(0, 5))];
     const at: CameraState = { x: 0, y: 0, distance, yaw: between(0, 6), pitch: between(0.12, 1.5) };
-    const step = (): number => between(-0.03, 0.03) * distance;
-    const next = { x: step(), y: step(), distance: distance + step(), yaw: at.yaw + between(-0.05, 0.05), pitch: at.pitch + between(-0.05, 0.05) };
+    const step = (): number => between(-0.12, 0.12) * distance;
+    const next = { x: step(), y: step(), distance: distance + step(), yaw: at.yaw + between(-0.12, 0.12), pitch: at.pitch + between(-0.12, 0.12) };
     if (!near(at, next)) continue;
     const [camera, sight] = [new PerspectiveCamera(), wideSight(at, aspect)];
     aim(camera, next, aspect);

@@ -93,7 +93,7 @@ function across({ x, y, up }: Vector): readonly [Vector, Vector] {
 /** Every size is this much larger than the one before. */
 const [STEP, SMALLEST] = [1.25, 90];
 /** The box moves in steps of its size divided by this. */
-const MOVES = 32;
+const MOVES = 16;
 
 /**
  * What needs shadows or lamp light, for a camera, in a picture with `pixels` in each direction. The box follows the camera in whole

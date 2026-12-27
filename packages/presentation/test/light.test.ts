@@ -52,17 +52,18 @@ describe('the box with shadows', () => {
     const start = boxFor(camera, from, PIXELS, LARGEST);
     const flat = Math.hypot(from.x, from.y);
     const right: Vector = { x: -from.y / flat, y: from.x / flat, up: 0 };
-    let same = 0;
+    let [same, last] = [0, start];
     for (let k = 1; k <= 200; k++) {
       const next = boxFor({ ...camera, x: camera.x + k * 0.07, y: camera.y - k * 0.03, yaw: camera.yaw + k * 1e-4 }, from, PIXELS, LARGEST);
       expect(next.half).toBe(start.half);
       const moved = { x: next.middle.x - start.middle.x, y: next.middle.y - start.middle.y, up: next.middle.up - start.middle.up };
       const pixels = dot(moved, right) / ((2 * start.half) / PIXELS);
       expect(Math.abs(pixels - Math.round(pixels))).toBeLessThan(1e-6);
-      if (pixels === 0 && moved.up === 0) same++;
+      if (next.middle.x === last.middle.x && next.middle.y === last.middle.y && next.middle.up === last.middle.up) same++;
+      last = next;
     }
     // Most small steps of the camera need no new picture of the shadows at all.
-    expect(same).toBeGreaterThan(20);
+    expect(same).toBeGreaterThan(180);
   });
 
   it('has few sizes, is fine close up, and is large enough for the whole city', () => {

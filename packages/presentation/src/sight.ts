@@ -2,8 +2,8 @@
 import { Frustum, Matrix4, PerspectiveCamera, type Camera } from 'three';
 import { eyeOf, VIEW_ANGLE, type CameraState } from './camera.js';
 
-/** They are chosen again when the camera has moved by this part of its distance, or turned by this angle. */
-const [MOVED, TURNED] = [0.03, 0.05];
+/** Each choice sends all things to the graphics chip, and that picture can come late. So it is rare, and the sight is wide enough for it. They are chosen again when the camera has moved by this part of its distance, or turned by this angle. */
+const [MOVED, TURNED] = [0.12, 0.12];
 
 /** Puts a camera where a state says. */
 export function aim(camera: PerspectiveCamera, at: CameraState, aspect: number): void {
@@ -36,10 +36,10 @@ export const sightOf = (camera: Camera): Frustum => new Frustum().setFromProject
 export function wideSight(at: CameraState, aspect: number): Frustum {
   const camera = new PerspectiveCamera();
   aim(camera, at, aspect);
-  camera.fov += 12;
-  camera.aspect = aspect * 1.1;
+  camera.fov += 20;
+  camera.aspect = aspect * 1.15;
   camera.near = 0.1;
-  camera.translateZ(at.distance * 0.2);
+  camera.translateZ(at.distance * 0.35);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   return sightOf(camera);
