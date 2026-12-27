@@ -80,6 +80,8 @@ it('when the rain stops, people walk on as usual, but first leave a zebra crossi
 
 it('at any time and in any rain, somebody goes on from where they are, on the same way to the same goal, with at most one roof for five minutes', () => {
   const place = fc.nat({ max: 200 });
+  /** As in `rain.ts`, with room for the last digits. */
+  const NEARLY = 0.01 + 1e-6;
   fc.assert(
     fc.property(fc.array(place, { maxLength: 5 }), fc.nat({ max: 8 }), fc.array(fc.tuple(fc.nat({ max: 400 * SECOND }), fc.constantFrom(WALKS, HURRIES, LOOKS_FOR_ROOF)), { minLength: 1, maxLength: 5 }), (doors, zebra, changes) => {
       const [way, zebras, rain] = [wayTo(200), [{ point: zebra, node: 7 }], rainAt(doors)];
@@ -88,15 +90,19 @@ it('at any time and in any rain, somebody goes on from where they are, on the sa
         const now = Math.min(start + after, line.at(-1)!);
         done += metresAt(line, now);
         const next = rain.onward(way, zebras, now, done, pace);
-        expect(next.slice(0, 2)).toEqual([expect.closeTo(Math.min(done, 200), 6), expect.closeTo(Math.max(0, done - 200), 6)]);
+        // Whoever is less than 1 cm before a corner begins at the corner.
+        expect(Math.abs(next[0]! - Math.min(done, 200))).toBeLessThanOrEqual(NEARLY);
+        expect(Math.abs(next[1]! - Math.max(0, done - 200))).toBeLessThanOrEqual(NEARLY);
         expect(next.at(-3)).toBe(200);
         expect(next.at(-2)).toBe(5);
-        expect(metresAt(next, Infinity)).toBeCloseTo(205 - done, 6);
+        expect(Math.abs(metresAt(next, Infinity) - (205 - done))).toBeLessThanOrEqual(NEARLY);
         for (let i = 3; i < next.length; i += 3) expect(next[i + 2]).toBeGreaterThanOrEqual(next[i - 1]!);
         // At most one minute for the light, and 5 minutes under a roof.
         expect(next.at(-1)! - now).toBeLessThanOrEqual(walk(205 - done) + MINUTE + (pace === LOOKS_FOR_ROOF ? 5 * MINUTE : 0) + 1);
         [line, start] = [next, now];
       }
     }),
+    // 9 mm before the corner at 60 m.
+    { examples: [[[], 0, [[44_438, WALKS], [0, WALKS]]]] },
   );
 });

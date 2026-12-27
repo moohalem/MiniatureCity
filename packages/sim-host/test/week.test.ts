@@ -1,7 +1,7 @@
 /**
  * The week of Phase 3 (criteria 1 to 7 and 9 of its plan), with the cars of Phase 4 (criteria 1 to 7 of its plan) and the lines of Phase 5 (criteria 1 and 3 to 6): seven days from Monday, with the holiday on Thursday, and 10,000 people
  * in each of the three cities. It looks every minute. The lights of Phase 6 changed three of these criteria (§9.1 of its plan), and criteria 7 and 8 of Phase 6 are new.
- * `WEEKS=4 SEEDS=1,2,3,4,5,6` runs it for longer, with other cities, and prints their numbers. With `RAIN=1`, it rains on Monday and Tuesday (criterion 14 of Phase 6).
+ * `WEEKS=4 SEEDS=1,2,3,4,5,6` runs it for longer, with other cities, and prints their numbers. With `RAIN=1`, it rains on Monday and Tuesday (criterion 13 of Phase 6).
  *
  * The invariants run every hour. They say that everybody is in exactly one place, that no place holds more people than it can, that a child
  * who is not at home or at school has a grown-up of the family at the same point, and that the money of each family equals its postings.
