@@ -247,7 +247,7 @@ to be measured at gate G2.
 | `core-micro` | Scheduler 10⁶ events; ALT 1k queries; RAPTOR 1k queries; IDM 1k vehicles × 1k steps; ped 2k × 1k steps; advance loop over 10⁶ sparse events | ≤ +10% vs baseline |
 | `day-headless` | Canonical weekday, medium preset (15k) and large (50k) | s/day ≤ target (§10) |
 | `rush-hour-interactive` | Large preset 07:30–09:30 at 5× with attention region over CBD | achieved speed ≥ 4.8×, micro-step p95 ≤ budget |
-| `concert-egress` | 4,000 attendees leaving to station and parking | micro-step p95 within budget, no conservation errors |
+| `concert-egress` | Everybody leaves a park concert (ADR-043) | G4, no conservation errors |
 | `soak-90d` | 90 canonical days at max speed (nightly/weekly) | heap growth ≤ 5%/30 days, zero invariant violations |
 | `browser-frame` | Reference scenes × presets (V2 method) | p95 frame ≤ preset target on M1 Pro |
 

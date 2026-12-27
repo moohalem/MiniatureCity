@@ -24,7 +24,7 @@ a new ADR that references it.
 | 015 | Routing algorithms: A*/ALT, RAPTOR, skims | Proposed; ADR-040 applies to cars, and ADR-041 to public transport |
 | 016 | Event-based mesoscopic link-queue traffic outside the attention region | Proposed; events everywhere, without limited room (ADR-040, ADR-042) |
 | 017 | Facility capability model | Proposed; until Phase 3, facility types are data (Phase 1 amendment, ADR-039) |
-| 018 | City events as entities that act through impositions | Proposed |
+| 018 | City events as entities that act through impositions | Proposed; in 3.0, the smaller form of ADR-043 |
 | 019 | General planar road graph from day one | Proposed |
 | 020 | Semantic-first world generation; visuals derived | Proposed |
 | 021 | Three.js WebGL2 renderer, WebGPU evaluated later | Proposed |
@@ -47,8 +47,10 @@ a new ADR that references it.
 | 038 | Generated cities: a bent chessboard, identified by the config | Accepted (2026-12-25). Pavements come in Phase 6 instead of Phase 4 (ADR-040) |
 | 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
 | 040 | Traffic by events only: simple crossings, and one car with one driver for a household | Accepted (2026-12-25) |
-| 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25) |
+| 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25). No taxis in 3.0 (ADR-043) |
 | 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26). It changes ADR-040: lights, lanes, pavements |
+| 043 | City events in 3.0: one small framework, four effects, and three or four events | Accepted (2026-12-26). It makes ADR-018 smaller |
+| 044 | Nobody dies in 3.0, and injuries can only come later | Accepted (2026-12-26) |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -301,6 +303,8 @@ messages; cascades are new reported events with explicit causes.
 **Alternatives.** Event handlers calling domain internals directly (spaghetti, ownership violations);
 pure message broadcast (no lifecycle, no lifting of effects).
 **Consequences.** Effects are always lifted on resolution (EV-2); new events are mostly data.
+
+**In 3.0,** ADR-043 applies: four effects, which are read from the active events, and no cascades.
 
 ## ADR-019 General planar road graph from day one
 
@@ -590,3 +594,56 @@ camera is; full streets that block the crossing behind them, with which a city c
 
 **Consequences.** `packages/presentation` draws the city from the answer to `city.map`, and gets no code of the simulation. The world does not change:
 each house of the view is the best rectangle that fits into its lot, and not the outline on the flat map.
+
+## ADR-043 City events in 3.0: one small framework, four effects, and three or four events
+
+**Status.** Accepted by the owner on 2026-12-26. Not built yet: it belongs to the second half of Phase 7. In 3.0, it replaces what ADR-018 says about templates,
+kinds of impositions and cascades. Changes to these points come back to the owner.
+
+**Context.** The documents described a large event system: 17 kinds of effects, accident chances calculated from rain and traffic, events that cause events, fire that spreads,
+and an `emergency` domain with crews and patrols. None of it is built. Phase 7 also got three other items from the owner. In a trial, closing a building in a running city
+already worked: people left, did something else, and it opened again the next day.
+
+**Decision.** The details are in [EVENT_SYSTEM.md](EVENT_SYSTEM.md).
+1. **Three events, and a fourth as an option:** bus breakdown, park concert, fire alarm, and the small car bump, which is removed first if Phase 7 exceeds its budget. Nobody is hurt in any of them.
+   Medical emergencies and burglaries wait until after 3.0.
+2. **One package, `cityevents`,** with one table and a small list of event types as data. No language for formulas in the data, no events that cause events, and no `emergency` domain.
+3. **Four effects:** a building is closed, a crowd is invited, a bus is out of service, a street is slower. The other domains read them from the active events. Nothing is
+   applied and undone.
+4. **The fire alarm is simple:** people leave, a fire engine comes, and the building opens again by itself. No fire that spreads, no injuries, no lasting damage, no detailed work of the fire brigade.
+5. **Accidents and keeping distance are independent.** Collision avoidance prevents contact. A car bump is always an event of its own, and never follows from models that overlap.
+6. **Random events can be switched on or off for each run.** Without them, tests and benchmarks of earlier phases keep their meaning. The same seed gives the same events.
+7. **Phase 7 has two halves,** with a review by the owner between them: first collision avoidance, car parks and train stations, then the events.
+8. **Closed stops, detours, extra buses and taxis are not in 3.0.** ADR-041 had left them to Phase 7 or to a phase that needs them.
+
+**Alternatives.** The large system as written, which is more than a city of 10,000 people needs; events as a phase of their own, which moves the economy back; a separate
+program for each kind of event.
+
+**Consequences.** More events come after 3.0, mostly as data. A new event type changes a data pack, and today that ends older saves; this needs an answer before types are added
+to a released 3.0. The name `emergency` is still reserved in the list of domains in `packages/contracts`, and nothing uses it.
+
+## ADR-044 Nobody dies in 3.0, and injuries can only come later
+
+**Status.** Accepted by the owner on 2026-12-26. Nothing is built for it.
+
+**Context.** If citizens can die, the simulation also needs family trees, inheritance, new members for households and new people for the city. That is far more than 3.0 needs.
+The documents had no rule for it, and some of them described injured people.
+
+**Decision.**
+1. **Citizens stay.** In 3.0, nobody dies, and no incident removes anybody from the city for good. So there are no family trees, no inheritance or succession of households, and nothing
+   that replaces people.
+2. **3.0 has no injuries either.** The events of ADR-043 hurt nobody, and the scope of Phase 7 does not change.
+3. **After 3.0, injuries are possible,** if the owner approves them: traffic accidents, accidents at work, being the victim of a crime, and sudden illness such as a heart attack.
+   Whoever is hurt or ill always recovers.
+4. **Three things stay apart** if injuries come:
+
+   | Part | Question |
+   | --- | --- |
+   | Incident | What happened to the citizen? |
+   | Health state | How does it affect the citizen? For example healthy, injured, incapacitated, in hospital, recovering |
+   | Recovery | How does the citizen get back to normal days? |
+
+**Alternatives.** Death with everything that follows from it; a general health system now, before anything needs it.
+
+**Consequences.** 3.0 gets no health state, no field and no package in advance. Deaths, which the roadmap named for the time after 3.0, are no longer planned there. They would need a new decision
+of the owner.

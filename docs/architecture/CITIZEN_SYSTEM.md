@@ -59,7 +59,7 @@ Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-034 in
 | `walkSpeed` | f32 | m/s, immutable base (fixes V2's `v0` decay class of bug) |
 | `mobilityFlags` | u8 bits | driving licence, has transit pass, mobility-impaired, needs escort |
 | `needs` | (f32 n0, i32 t0, f32 rate) × N | analytic needs (§4) |
-| `location` | u8 tag + handle | `AtFacility(f)`, `AtSite(siteId)`, `InJourney(j)`, `Incapacitated(f)` |
+| `location` | u8 tag + handle | `AtFacility(f)`, `AtSite(siteId)`, `InJourney(j)`. `Incapacitated(f)` is not in 3.0 (ADR-044) |
 | `activity` | u16 kind + i32 start + i32 plannedEnd | current activity |
 | `agenda` | arena ref | today's agenda (§5) |
 | `state` | u8 | execution HFSM state (§8) |
@@ -144,7 +144,7 @@ All draws use the `popsynth/<stage>` sequential streams, so synthesis is determi
 | `leisure` | work/study time, chores | leisure activities (park, sport, culture, events) | |
 | `supplies` (household) | per member-day | grocery shopping | Household-level |
 | `errands` | accumulates by Poisson draws | errands (post, pharmacy, services) | |
-| `health` | illness events | clinic/hospital, rest | Medical incidents may set it low |
+| `health` | illness events | clinic/hospital, rest | *Not in 3.0 (ADR-044)* |
 
 Representation: value in [0, 1], 1 = satisfied. Analytic linear model per activity (rate table in
 the data pack). The citizen schedules a single `NeedsReview` DES event at the earliest threshold
@@ -305,6 +305,8 @@ stateDiagram-v2
   Incapacitated --> AtPlace: discharged
 ```
 
+**Not in 3.0:** the states `Emergency` and `Incapacitated` (ADR-043, ADR-044). Nobody is injured, and nobody dies.
+
 - **Parent-state interrupts:** `Emergency` can be entered from any state; it suspends the agenda
   item (stored) and resumes or replans when the hazard ends.
 - States are a `u8` column; transitions are table-driven; entry/exit actions schedule DES events
@@ -357,6 +359,9 @@ allowed to a limit; sustained debt raises a `HouseholdInDistress` message (futur
 ---
 
 ## 11. Reactions and replanning
+
+**For city events, 3.0 builds something simpler (ADR-043, `EVENT_SYSTEM.md`):** people leave a closed building and decide again, look for another way when their bus breaks down, and
+can choose a concert as their outing. There are no hazard zones, onlookers or injuries, and no list of what each person knows (§11.3).
 
 ### 11.1 Message handlers
 
@@ -529,7 +534,7 @@ journey within 1 game minute of being aware.
 | CS-1 | In a canonical 7-day run (10k citizens), ≥ 97% of employed citizens reach work within 15 min of their shift start on weekdays without disruptions. |
 | CS-2 | Every school-age child attends school on school days; school occupancy ≤ capacity at all times. |
 | CS-3 | 100 randomly sampled followed citizens per run pass the plausibility checklist (§14). |
-| CS-4 | Conservation: Σ citizens = Σ facility occupants + Σ in-journey + Σ incapacitated at every check. |
+| CS-4 | Conservation: Σ citizens = Σ facility occupants + Σ in-journey at every check. (Σ incapacitated joins the sum only if injuries come after 3.0, ADR-044.) No event changes the number of citizens. |
 | CS-5 | A forced closure of a citizen's destination produces a decision within the same game minute and a valid alternative or a logged drop. |
 | CS-6 | Decision cost ≤ 40 µs (p95) per utility decision on M1 Pro; agenda build ≤ 50 µs (p95) per citizen. |
 | CS-7 | Tier changes do not bias behaviour: for the same walk or drive, micro and meso travel times differ by ≤ 5% on average and ≤ 15% at p95 (calibration test), and aggregate daily KPIs (trips by purpose and mode, spend) differ by ≤ 2% between "all meso" and "large micro region" runs of the same seed. |

@@ -14,8 +14,8 @@ Cityscape 3.0 is a **living, autonomous city**. A seed produces a city with terr
 rail lines, parcels and buildings that each have a purpose. The city is then populated by
 households of citizens who have homes, jobs or schools, money, friends, needs and plans. They wake
 up, travel, work, study, shop, eat out, meet friends, go to concerts and go home again. Buses and
-trains run to timetables and fill up. Roads congest. Accidents, fires and breakdowns happen and
-ripple outward. Emergency services respond. Over weeks and months, businesses earn and spend,
+trains run to timetables and fill up. Roads congest. A bus breaks down, a fire alarm
+empties an office, a park has a concert, and the city reacts. Over weeks and months, businesses earn and spend,
 households budget, and the city's activity shifts.
 
 **The city must feel alive when the player does nothing.** Everything visible is the result of
@@ -25,8 +25,8 @@ Three sentences define success:
 
 1. *Citizens have lives:* every person on screen is a persistent individual who can be followed for
    a month, and whose day makes sense.
-2. *Systems have consequences:* a road accident changes traffic, delays buses, makes passengers late
-   for work and occupies an ambulance that is then unavailable elsewhere.
+2. *Systems have consequences:* a jam delays a bus, its passengers come late to work, and a bus that
+   breaks down leaves them looking for another way.
 3. *It looks wonderful:* the visual quality of Version 2 (procedural buildings, detailed vehicles,
    lighting, weather, wet streets, cinematic optics) is the floor, not the ceiling.
 
@@ -62,19 +62,20 @@ Three sentences define success:
 **Facilities**
 - Homes, offices, factories and warehouses, shops, supermarkets, shopping centres, restaurants and
   cafés, schools, a university, hospital, clinics, police, fire stations, parks, stadium or arena,
-  concert venue, transit stations, civic buildings.
+  concert venue, transit stations, civic buildings. Hospital, clinics, stadium, arena and concert venue wait for
+  events that need them, after 3.0 (ADR-043).
 - Capacity, occupancy, opening hours, staffing, services and queues.
 
 **Mobility**
-- Walking, private cars with parking, taxis, buses, trains, and multimodal journeys
-  (walk → bus → train → walk), timetables, waiting, crowding, capacity, congestion, disruption
-  and rerouting.
+- Walking, private cars with parking, buses, trains, and multimodal journeys
+  (walk → bus → train → walk), timetables, waiting, crowding, capacity, congestion and
+  disruption. No taxis, and no detours around closed streets or stops (ADR-043).
 
 **Events**
-- Scheduled gatherings (concerts, festivals, markets, sports), incidents (traffic accidents,
-  building fires, medical emergencies, crime, vehicle breakdowns), infrastructure failures,
-  transit disruptions and weather disruptions, each with a lifecycle and cross-system effects.
-- Emergency services: police, fire and ambulance with stations, units, dispatch and response.
+- A small framework for city events, and a few of them: a bus breakdown, a park concert, a fire alarm, and as an
+  option a small car bump. Each has a beginning and an end, and the city reacts to it. Nobody is hurt (ADR-043).
+- A fire engine that comes to the alarm, and a police car if the car bump is built.
+- More kinds of events come after 3.0 (`EVENT_SYSTEM.md` §8).
 
 **Economy (foundations)**
 - Jobs and wages, household income and spending, prices, business revenue and costs, stock and
@@ -96,7 +97,9 @@ Three sentences define success:
 - Detailed indoor simulation (rooms, furniture). Indoors is abstracted to facility occupancy.
 - Bicycles, trams, metros, ferries, air travel. The mobility model must be able to add them as
   new modes without redesign.
-- Realistic crime/justice systems beyond incident, response and resolution.
+- Death, and everything that follows from it: family trees, inheritance, people who replace others (ADR-044).
+- Injuries and illness. If they come after 3.0, everybody recovers (ADR-044).
+- Medical emergencies, crime, closed streets, outages, strikes and other events of `EVENT_SYSTEM.md` §8.
 - Audio (planned later; the event log is designed so audio can subscribe to it).
 
 ## 4. Simulation features in detail
@@ -124,9 +127,9 @@ day happens at lower movement fidelity, with the same decisions, spending and oc
 - Morning and evening rush hours that come from schedules, not from demand curves.
 - Bus bunching after a delay; crowded platforms after a cancelled train.
 - Queues outside a popular café at lunch; empty shops on a rainy Sunday.
-- Traffic spilling back from an accident across a junction; buses rerouted around it.
-- Concert crowds flooding the nearest station after the show; taxis concentrating at the venue.
-- A fire closing a street, evacuating a building and leaving its workers unable to work.
+- A line of cars behind a small car bump, and buses that are late because of it (if the car bump is built).
+- A crowd that walks home or to the next stop after a concert in the park.
+- A fire alarm that empties an office, whose workers then go home or shopping.
 - A household that cannot afford eating out switching to groceries.
 
 ### 4.3 Player-facing features (3.0)
@@ -137,7 +140,7 @@ day happens at lower movement fidelity, with the same decisions, spending and oc
 | Follow | Follow any citizen or vehicle; see its agenda, journey, money and relationships. |
 | Inspect | Click any building, stop, vehicle, road or event; see live state and history. |
 | Overlays | Traffic flow and speed, transit load, occupancy, land use, incidents, economy heatmaps. |
-| Directing | Change weather, schedule or trigger events (concert, accident, fire, breakdown), close a road. |
+| Directing | Change weather, start an event (concert, fire alarm, bus breakdown). |
 | Cities | Generate from a seed and size preset; save, load and share seeds. |
 | Cinematics | Camera optics (DoF, tilt-shift), time-lapse, follow-cam, photo mode. |
 
@@ -163,7 +166,7 @@ The full principles and how each is enforced are in `ARCHITECTURE.md` §2.
 | Horizon | Direction |
 | --- | --- |
 | 3.1 | Bicycles and micromobility; trams; richer social life (dating, family events). |
-| 3.2 | Population dynamics: births, ageing, deaths, migration, household formation. |
+| 3.2 | Population dynamics: births, ageing, migration, household formation. Deaths only after a new decision of the owner (ADR-044). |
 | 3.3 | Urban development: vacancy-driven redevelopment, new buildings on parcels, densification. |
 | 3.4 | Player intervention: zoning, transit editing, road building, policy levers, budgets. |
 | 4.x | Larger regions (several cities), multi-threaded simulation partitions, WebGPU-first rendering. |
@@ -183,9 +186,9 @@ under "Keeps open".
 | **Activity** | Something a citizen does at a place for a time (work, shop, sleep). |
 | **Journey** | Travel from one activity location to the next, made of legs. |
 | **Leg** | One mode segment of a journey (walk, wait, ride, drive). |
-| **City event** | A thing that happens in the city with a lifecycle (concert, fire, accident). |
+| **City event** | A thing that happens in the city with a beginning and an end (concert, fire alarm, bus breakdown). |
 | **Message** | A notification between domains inside the simulation (not a city event). |
-| **Imposition** | A declarative effect a city event applies to another domain (closure, hazard …). |
+| **Imposition** | An effect of a city event that another domain reads (a building is closed, a street is slower …). |
 | **Fidelity tier** | How detailed a citizen, vehicle or area is simulated right now. |
 | **Attention region** | The area simulated at highest fidelity, usually around the camera. |
 | **Tick** | One fixed micro step (100 ms of game time). |

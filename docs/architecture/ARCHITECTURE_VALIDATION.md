@@ -117,204 +117,69 @@ School occupancy ≤ seats at all times; every enrolled child present by 08:15 o
 
 ---
 
-## Scenario 3: Concert with thousands of visitors
+*ADR-043 made scenarios 3 to 6 smaller. They describe what the second half of Phase 7 builds (`EVENT_SYSTEM.md`), and its plan sets the numbers that are missing here.
+Each event is started by command, with random events off.*
 
-**Setup.** Arena (capacity 6,000) books a concert Saturday 20:00–22:30 (gates 18:30). Announced 10
-days earlier.
+## Scenario 3: Concert in a park
 
-### Systems involved
-cityevents (gathering template, programme, announcement, phases, `DemandAttractor`), facilities
-(Venue capability: tickets, gates, capacity; FoodService), citizens (awareness, attendance decision,
-companions, travel mode choice), economy (ticket sales, F&B spend), mobility (car trips, parking
-capacity, taxis, transit crowding, extra services, crowd cohorts at egress), emergency (police
-presence per template), presentation.
+**Setup.** On a Tuesday, a park has a concert in the evening. The city knows it before people plan their day at 03:00.
 
-### Progression
+**Systems.** cityevents (the event), citizens (the outing), facilities (room in the park), mobility (the ways there and back), presentation (stage and audience).
 
-1. ⏱ Day −10: the arena's Venue programme (facilities) reserves the slot → `cityevents.schedule()`
-   → `CityEventAnnounced{event, genre, price}` (broadcast channel; reach by traits).
-2. Days −10…0: citizens aware of it evaluate attendance during agenda planning or social
-   invitations (utility: culture trait, genre taste, price vs. budget, travel time skim, friends
-   going). Accepting buys a ticket: `facilities.book()` (seat capacity) + `economy.book()` (payment).
-   Joint activity groups form. Expected ~5,200 tickets sold (an outcome, not a target).
-3. The venue emits `VenueDemandForecast{event, ticketsSold}` (facilities message). The transit
-   operator's `OperatorPolicy.onEventDemand` (`MOBILITY_SYSTEM.md` §7.5) decides: above a threshold, add
-   **extra trips** on lines serving the venue's station (timetable extension ⏱ applied at
-   −1 day; RAPTOR sees them).
-4. Day 0 ⏱ 17:00–19:45: attendees' agendas contain `event.attend` with gate time; each chooses a
-   departure time and mode: car (parking capacity near venue limited → planner's parking choice
-   returns farther garages, walking egress), transit (crowding forecast lowers utility), taxi
-   (taxi dispatcher sees demand; rebalancing rule moves idle taxis to venue rank). Road meso queues
-   on links near the arena exceed capacity → speeds drop → observed in TravelTimeModel → other
-   citizens' routes avoid the area.
-5. ⏱ 18:30 `gatesOpen`: arrivals → `requestEntry(arena, event.attend)` with ticket → admitted
-   through gates with service rate (gate queue in forecourt; micro if watched).
-6. ⏱ 20:00 `show`; F&B purchases during the event (economy postings at activity completion).
-7. ⏱ 22:30 `egress`: ~5,000 activity ends at once. Journeys start in a burst. The routing budget
-   queues requests; most are **habit/precomputed reverse options** (the arrival journey reversed,
-   validated), so few exact queries are needed. Walkers to the station travel as **crowd cohorts**
-   (meso) or individuals (micro). Station platform queues grow; denied boardings trigger
-   `JourneyDisrupted{crowding}` → some choose to walk, wait, or take taxis.
-8. ⏱ 23:30 `resolving`: venue teardown; event resolved; summary in event log (attendance, revenue,
-   peak station crowding, average egress time).
+**Progression.**
+1. At 03:00, some people choose the concert as their outing, alone, with family or with friends. How many come is a result, not a target.
+2. They leave home in time, and walk, drive or take a line, as for every outing.
+3. The park lets them in while there is room.
+4. After the end, they leave over a few minutes and decide what to do next.
 
-### Data exchanged
-`CityEventAnnounced`, bookings and tickets, ticket/F&B postings, extra trips (timetable delta),
-parking capacity queries, taxi requests, link observations, platform queue sizes, crowding
-messages; frames with high pedestrian counts (presentation uses crowd LOD).
-
-### Assertions
-Attendance ≤ capacity; every attendee holds a ticket; ≥ 90% of attendees arrive before 20:15;
-egress: venue empty by 23:15; station queue drains by 00:15; no conservation errors; arena-area link
-speeds drop ≥ 30% during arrival peak (traffic changes) and recover after.
+**Assertions.** There are never more people in the park than it has room for. Nobody loses work or school for the concert, and no small child is alone. After the end, everybody has left, and the park has its normal room again.
+The speed limits hold at the end of the concert (gate G4).
 
 ---
 
-## Scenario 4: Road accident
+## Scenario 4: Small car bump (only if it is built)
 
-**Setup.** 08:05 weekday, wet road. A collision on arterial link *L* (2+2 lanes) used by bus 7.
+**Setup.** At 08:05 on a working day, two cars bump into each other on a main street that a bus line uses.
 
-### Systems involved
-cityevents (hazard model, collision template, impositions, cascade to medical), mobility (vehicles
-involved, closure overlay, rerouting, bus detour, disrupted journeys), citizens (drivers, bus riders,
-waiting passengers, onlookers), emergency (dispatch police, ambulance, tow), facilities (hospital
-admission), economy (lateness), presentation.
+**Systems.** cityevents, mobility (the slower street, the police car), presentation.
 
-### Progression
+**Progression.**
+1. The event begins, by command. No overlap of vehicles has a part in it.
+2. Cars and buses pass the line at the next crossing with larger gaps. A longer line forms, and buses can be late.
+3. A police car comes, stays for a while, and drives back. The street is as before.
 
-```mermaid
-sequenceDiagram
-  participant H as cityevents (hazard)
-  participant E as cityevents (event)
-  participant M as mobility
-  participant C as citizens
-  participant EM as emergency
-  participant F as facilities
-  H->>H: ⏱ Poisson draw: collision on L at 08:05 (rate ∝ vehicle-km × wetness × density)
-  H->>E: report(collision, L@offset, vehicles v1,v2) → CityEvent#91 triggered (severity 150)
-  E->>M: Imposition LaneClosure{L eastbound, both lanes}
-  E->>M: Imposition VehicleDisabled{v1, v2}
-  M->>M: overlay: L eastbound capacity 0, micro: vehicles stop behind, meso: queue holds
-  M->>M: byLinkSoon[L] → 38 drive legs → reroute (budget) → ETA deltas
-  M-->>C: JourneyDisrupted{cause:closure, options} to drivers with ETA +>5 min
-  M->>M: bus 7 pattern uses L → detour variant (skip stops S22, S23)
-  M-->>C: JourneyDisrupted to riders aboard bus 7 alighting at S22/S23 and to waiting at S22/S23
-  C->>C: riders choose: alight earlier + walk, stay and walk back, or other route
-  E->>E: awareness radius 80 m: nearby citizen calls after 1.5 min ⏱ → phase reported
-  E-->>EM: IncidentReported{#91, needs: police 1, ambulance (1 casualty), tow 2}
-  EM->>M: fleets.dispatch(police P3), (ambulance A1), (tow T2, T5) with emergency priority
-  M-->>EM: UnitArrived ⏱ 08:15 (A1), 08:13 (P3)
-  EM->>E: markPhase(onScene), casualty → report(medical trauma) → CityEvent#92 (cause #91)
-  EM->>M: A1 transports patient → hospital, F: requestEntry(hospital ER) → Admitted
-  EM->>E: tow complete ⏱ 08:47 → markPhase(clearing) → LaneClosure reduced to 1 lane
-  E->>E: ⏱ clearing timer 15 min → resolved: lift impositions
-  E->>M: overlays restored, networkVersion bump, detour removed
-```
-
-### Effects on systems
-- **Traffic:** spillback upstream of L (meso storage fills → upstream links block → measured as
-  travel-time increases), alternative routes load up.
-- **Buses:** bus 7 runs a detour (delay +6 min), real-time delay propagates to downstream stops
-  and to RAPTOR; following trips also delayed until closure lifts (bunching may emerge).
-- **Passengers:** riders and waiters replan (walk, other line); some arrive late to work →
-  lateness KPI (economy).
-- **Emergency:** three units busy ~45 min, reducing coverage (a second incident nearby would get a
-  slower response: emergent).
-- **Citizens:** onlookers (low-severity curiosity) briefly stop; the injured driver becomes
-  `Incapacitated(hospital)`; their household is notified (`HouseholdMemberHospitalised`) and may
-  change plans.
-
-### Assertions
-Drive legs through L rerouted within 1 game minute; bus 7 detour applied at the same instant; no vehicle
-enters closed lanes; ambulance arrival time equals routed ETA ±10%; hospital occupancy +1; all
-impositions lifted at `resolved`; event log contains causal chain #91 → #92.
+**Assertions.** Nobody is hurt. No car and no bus takes another way because of it. After the end, the gaps are as before, and the line gets shorter again. The police car is back at its station.
 
 ---
 
-## Scenario 5: Building fire
+## Scenario 5: Fire alarm
 
-**Setup.** 14:20, a restaurant on the ground floor of a mixed-use building (Residence 24 units +
-FoodService) ignites.
+**Setup.** At 14:20 on a working day, there is a fire alarm in an office.
 
-### Systems involved
-cityevents (fire hazard model, FireBehaviour, impositions), facilities (closure, evacuation,
-damage), citizens (occupants evacuate, nearby citizens react, residents displaced), mobility
-(street closure, hazard zone costs, stop closure), emergency (fire units, ambulance, police),
-economy (lost revenue, temporary housing costs), environment (wind for spread).
+**Systems.** cityevents, facilities (closed), citizens (what to do next), mobility (the ways, the fire engine), presentation (smoke, alarm, fire engine).
 
-### Progression
+**Progression.**
+1. The office is closed. Everybody inside walks out over a short time, and decides what to do next.
+2. The nearest fire engine drives there. It may pass waiting cars and red lights.
+3. It stays for a while, and drives back. The event is over, and the office may open again. It does so by itself when staff come: today, that is the next working day (`EVENT_SYSTEM.md` §4).
 
-1. ⏱ Hazard draw → `report(fire, facility B)` → CityEvent#140 `triggered`, intensity 0.1.
-2. Large facility with alarm → auto `reported` after 60 s; `Imposition Evacuation{B}`;
-   `FacilityClosure{B}`; `HazardZone{circle 30 m, smoke}`.
-3. **Facilities** handles evacuation: all occupants (restaurant customers, staff, residents at
-   home) receive `EvacuationOrdered` → citizens enter `Emergency` state → mobility walk journeys to
-   the assembly point (site in front of the neighbouring plaza) with `AreaAvoid`. Restaurant
-   activity aborted: purchases not settled (economy rule: unpaid meals written off to business).
-4. **Citizens nearby** (perception via HazardZone) avoid the area or watch from outside the
-   cordon (onlooker utility by curiosity trait); passers-by reroute.
-5. **Emergency:** fire engines F1, F2 + ambulance + police dispatched; ETA via routing (traffic
-   may delay them; signal pre-emption in micro).
-6. **FireBehaviour** ⏱ every 30 s: intensity grows until suppression > growth; damage accumulates;
-   spread hazard to adjacent building if intensity > 0.6 for 5 min (wind from environment).
-7. **Mobility:** `LinkClosure` on the street segment in front (fire engines on scene), bus stop
-   in front closed (`StopClosure`) → bus detour/skip, riders notified.
-8. ⏱ Contained (intensity → 0) → overhaul 20 min → `clearing` → resolved. Impositions lifted
-   except `FacilityDamage{B, 0.35}` which keeps B closed for a repair period (days, by damage) via
-   facilities' own state.
-9. **Aftermath:** residents of B are **displaced**: households get a temporary residence (Lodging
-   capability: hotel/shelter; economy: cost to city account in 3.0) until repair; their agendas use
-   the new home; the restaurant's staff have no workplace (shift cancelled → `ShiftCancelled`;
-   economy: wages policy), customers choose other restaurants (demand shifts emergently).
-
-### Data exchanged
-Evacuation lists (facilities → citizens), hazard zones (citizens perception, mobility costs),
-dispatch and unit states, closures, damage state, lodging assignments, postings.
-
-### Assertions
-All occupants out of B within 5 game minutes of evacuation order (or recorded as casualties);
-B occupancy 0 until repaired; impositions lifted at resolution except damage-driven closure owned by
-facilities; residents have a valid home each night; no citizen enters B while closed.
+**Assertions.** Everybody is out within the time that the plan sets, and nobody goes in before the end. Nobody is hurt, and nothing is damaged. If the fire engine does not come, the time limit ends
+the event. A second alarm in the same office at the same time keeps it closed until both are over.
 
 ---
 
-## Scenario 6: Public transport disruption (bus breakdown)
+## Scenario 6: Bus breakdown
 
-**Setup.** 17:20, bus 4 (trip 4-1712, load 52/60) breaks down between stops S9 and S10.
+**Setup.** At 17:20 on a working day, a full bus has a problem at a stop. This was criterion A5-2.
 
-### Systems involved
-cityevents (breakdown hazard or report), mobility (VehicleDisabled handler, TransitOps
-cancellation/replacement policy, JourneyManager reverse indexes, planner), citizens (stranded
-riders, waiting passengers, planned riders), emergency/service (tow/recovery), presentation.
+**Systems.** cityevents, mobility (the trip that ends), citizens (another way), presentation.
 
-### Progression
+**Progression.**
+1. The bus opens its doors at the stop, and its trip ends there.
+2. Everybody aboard gets off and looks for the best way again: the next bus, another line, or on foot.
+3. The people at the later stops do not know it, and take the next bus. It can be full, and then they decide again, as today.
 
-1. ⏱ Breakdown hazard selects bus B-17 (vehicle-km weighted, older vehicle) → CityEvent#201 →
-   `VehicleDisabled{B-17}` and `LaneClosure{link, lane 0}` (bus blocks the right lane).
-2. **TransitOps:** trip 4-1712 cancelled from current position; operator policy: spare bus at depot
-   → replacement trip 4-1712R starting at S10 in ~18 min (block extended); timetable view updated;
-   RAPTOR real-time sees cancellation + replacement.
-3. **JourneyManager** lookups:
-   - `byVehicle[B-17]` → 52 riders aboard: they are **stranded**; mobility moves them to the
-     curb (micro: they step off; meso: placed at the link position) and sends
-     `JourneyDisrupted{cause:'vehicleDisabled', options}` with options computed by the planner:
-     walk to S10 and take the next bus 4 (+12 min), walk to a different line, walk all the way,
-     taxi (if affordable).
-   - `byStop[S10…S15]` → 31 waiting passengers: notified the trip is cancelled; next trip ETA.
-   - `byTrip[4-1712]` → citizens whose planned journeys include this trip later (e.g. planning to
-     board at S14) → re-validated; options updated before they arrive at the stop.
-4. **Citizens decide** (utility with punctuality, walking tolerance, weather, money): e.g. 20 walk
-   to S10, 15 walk to line 9, 10 walk home (short distance), 7 take taxis → taxi demand spike.
-5. **Secondary effects (emergent):** next bus 4 trip receives both its own riders and the stranded
-   ones → crowding, denied boardings at S11–S12 → more replanning; dwell times increase → that bus
-   is delayed → **bunching**; line 9 loads increase; taxi wait times rise; some citizens arrive home
-   late → evening agendas shift (e.g. skip gym), restaurants near S10 get walk-in customers.
-6. Recovery vehicle (service unit) tows B-17 ⏱ 18:05 → lane reopened; event resolved.
-
-### Assertions
-Every rider aboard B-17 gets a disruption message at the same instant; no rider remains in a
-manifest of a disabled vehicle; replacement trip appears in RAPTOR results; stranded riders all
-reach their destination or a chosen alternative activity by 20:00; conservation holds.
+**Assertions.** Nobody is left in the bus, and all of its riders reach their goal or choose something else. The next trips start on time. No small child is alone.
 
 ---
 
@@ -327,7 +192,7 @@ continued interactively.
 All. Key long-run mechanisms: calendar (weeks, holidays, seasons), environment (seasonal weather),
 economy (payroll cycles, rent, prices, business stock and solvency, freight), citizens (needs,
 habits, social tie maintenance, budgets), facilities (hours, staffing, damage repair), mobility
-(skims learned from observations), cityevents (programmes, hazards), sim-host (autosaves, log
+(skims learned from observations), cityevents (the events of 3.0, by chance), sim-host (autosaves, log
 compaction, invariants).
 
 ### Progression and what keeps it stable
@@ -338,7 +203,7 @@ compaction, invariants).
 | Weekly | Payroll, school week, weekend patterns, market days, social tie decay/strengthening | Wages = sum of postings; ties bounded (cap 12) |
 | Monthly | Rent, transit passes, business accounting (profit), restock policy adjustment | Ledger conservation; solvency KPIs |
 | Seasonal | Weather distributions, daylight, holiday calendar | Outdoor activity shares shift plausibly |
-| Continuous | Hazards → incidents → repairs; vehicle wear → breakdown rates | Damage repaired, vehicles replaced from depot spares |
+| Continuous | City events by chance | Every event ends within its time limit and leaves nothing behind (EV-2) |
 
 **Data growth control:** event log `city` level only kept long-term (compact), domain logs in ring
 buffers; journeys freed on arrival (arena free lists); ledger detail kept for 7 days then summarised;
@@ -368,9 +233,9 @@ while individual jobs change.
 | --- | --- | --- |
 | Citizen enters/leaves a building | requests to facilities, two-phase hand-over with mobility | ✓ |
 | Any movement | mobility journeys/legs only | ✓ |
-| Event consequences | impositions → handlers → messages | ✓ |
+| Event consequences | four effects, read from the active events (ADR-043) | ✓ |
 | Money | economy requests/postings at activity completion or schedules | ✓ |
-| Emergency vehicles | emergency → mobility `dispatch` | ✓ |
+| Fire engine, police car | a service vehicle of mobility, sent because of an active event | ✓ |
 | Rendering | frames only; commands back | ✓ |
 | Randomness | keyed RNG per entity/purpose | ✓ |
 | Time | One advance loop: next-event DES + gated 100 ms micro steps | ✓ |

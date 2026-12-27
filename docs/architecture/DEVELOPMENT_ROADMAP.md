@@ -22,7 +22,8 @@ flowchart LR
   P4 --> P5["Phase 5\nPublic transport\n(buses and a train)"]
   P4 --> P6["Phase 6\nPresentation\nparity"]
   P6a --> P6
-  P5 --> P7["Phase 7\nEvents &\nemergency"]
+  P6 --> P7
+  P5 --> P7["Phase 7\nOrder in the streets\n& city events"]
   P5 --> P8["Phase 8\nEconomy"]
   P3 --> P8
   P7 --> P9["Phase 9\nScale, stability\n& 3.0 release"]
@@ -40,7 +41,7 @@ flowchart LR
 | 4 | Cars and rush hour: household cars, crossings that let one car through at a time, jams, by events only (ADR-040) | 3 | L |
 | 5 | Public transport: three bus lines and a train, changes, late and full buses, jobs in the whole city (ADR-041) | 4 | L |
 | 6 | The city in 3D: the look of Version 1 on V3 contracts (ADR-042, steps 1 to 3 approved), and traffic with lights and lanes (not approved yet) | 2, 4 | XL |
-| 7 | City events, hazards, impositions, emergency services, gatherings, disrupted buses | 5 | L |
+| 7 | First half: people and vehicles keep their distance, car parks that work, new train stations. Second half: a small framework for city events, with three or four of them (ADR-043) | 5, 6 | L |
 | 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5 | M |
 | 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 8 | L |
 | 10+ | Population dynamics, urban development, player intervention | 9 | — |
@@ -54,10 +55,10 @@ architecture documents and ADR-001…029 still use the earlier numbers. Read the
 | --- | --- |
 | 1 World model and generation | 2 |
 | 2 Citizens and facilities | 1 (first slice), 2 (population at city scale) and 3 (the rest) |
-| 3 Mobility core | 4 (meso walking is in 1, the micro model is in 6, bus delays are in 5, taxis in 7 if they are needed) |
+| 3 Mobility core | 4 (meso walking is in 1, the micro model is in 6, bus delays are in 5, taxis are not in 3.0) |
 | 4 Public transport | 5 (one bus route is in 1) |
 | 5 Presentation, 5a static city | 6, 6a |
-| 6 Events and emergency | 7 |
+| 6 Events and emergency | 7 (a small part, ADR-043) |
 | 7 Economy | 8 (the economy core is in 1) |
 | 8 Scale and release | 9 |
 | 9+ Growth | 10+ |
@@ -202,20 +203,29 @@ close-up cars the M1 Pro can calculate, before its plan.
 - A6-3 RA-6 synthesized traffic at 600×.
 - A6-4 MO-3 across the border between the two models (10⁵ transitions fuzz), MO-4 and CS-7 (both models agree), WG-6 (junction geometry), formerly A4-1 and A4-5.
 
-### Phase 7 — City events and emergency services
+### Phase 7 — Order in the streets, and city events
 
-**Scope.** `cityevents` (templates, lifecycle, impositions registry, hazard models, gatherings with
-programmes, ticketing hook, awareness channels) and `emergency` (stations, units with crews,
-dispatch, on-scene procedures, patient transport, fire behaviour). Director commands for triggering.
+**Scope.** The owner decided it on 2026-12-26 (ADR-043). The phase has two halves, and **the owner reviews the first one before the second one begins.**
 
-Moved here from Phase 5 (ADR-041): broken buses, closed stops, cancelled trips, detours, crowds after a concert and extra buses. Taxis,
-if the end of a concert or a broken bus needs them.
+1. **First half: the city behaves properly.** People and vehicles do not pass through each other, public car parks work, and the elevated train gets new stations. The
+   three notes below describe them.
+2. **Second half: the city surprises.** The event framework of [EVENT_SYSTEM.md](EVENT_SYSTEM.md) in the package `cityevents`, the bus breakdown (moved here from Phase 5, ADR-041), the park
+   concert, the fire alarm, and as an option the small car bump. If the phase exceeds its budget, the car bump is removed first.
+
+The detailed plan comes when all steps of Phase 6 are built, and it is reviewed separately. Nothing is built before that.
+
+**Not in 3.0:** medical emergencies, burglaries, closed streets and stops, detours, extra buses, taxis, and a separate `emergency` domain. `EVENT_SYSTEM.md` §8 lists what can come later.
+Nobody is injured, and nobody dies (ADR-044).
 
 **Acceptance.**
-- A7-1 EV-1..EV-7.
-- A7-2 Scenarios 3, 4, 5 executable tests pass.
-- A7-3 30 canonical days: hazard counts in bands, response-time KPI met.
-- A7-4 Scenario 6 (bus breakdown) executable test passes (`ARCHITECTURE_VALIDATION.md` §6), formerly A5-2.
+- A7-1 First half: each of the three notes below meets its "Done when". The collision note has none yet, so the plan writes one from its goals and tests.
+- A7-2 Second half: EV-1 to EV-8 (`EVENT_SYSTEM.md` §7), with scenarios 3, 5 and 6 of `ARCHITECTURE_VALIDATION.md`, and scenario 4 if the car bump is built. Scenario 6 (bus breakdown) was A5-2.
+- A7-3 The criteria and speed limits of earlier phases hold with random events off.
+
+**For the plan of the second half:**
+- The fire engine needs a station. That is a new building, and car parks change the generated cities too. If both come in one step, the cities change only once.
+- People inside a park are not drawn today, so a concert would look empty. A park has room for 60 visitors.
+- After a concert or an alarm, hundreds of people would come out of a door in the same instant. They should leave over a few minutes.
 
 **Backlog: people and vehicles do not pass through each other.** The owner asked for this on 2026-12-26. It is a note for the plan of Phase 7,
 not a plan. Phase 6 and its criteria stay as they are.
@@ -342,12 +352,12 @@ determinism across Node/Chrome, UX polish (speed presets, notifications, city re
 **Acceptance (= 3.0 release criteria).**
 - A9-1 All initial targets in `PERFORMANCE_STRATEGY.md` §10.2 met on M1 Pro.
 - A9-2 Scenario 7 (90 days) passes with zero invariant violations and stable KPIs.
-- A9-3 All seven validation scenarios pass as executable tests in CI.
+- A9-3 All seven validation scenarios pass as executable tests in CI (scenarios 3 to 6 in their smaller form of ADR-043; scenario 4 only if the car bump is built).
 - A9-4 SD-1..SD-7.
 
 ### Phase 10+ (post-3.0)
 
-Population dynamics (births, ageing, deaths, migration), urban development (vacancy-driven
+Population dynamics (births, ageing, migration; deaths only after a new decision of the owner, ADR-044), urban development (vacancy-driven
 redevelopment via local regeneration W7–W10), player intervention (zoning, transit editing,
 closures, policies), bicycles/trams, long-term targets (50k).
 
@@ -370,7 +380,7 @@ closures, policies), bicycles/trams, long-term targets (50k).
 | M4 | Phase 4 | Cars and pedestrians commuting on the 2D debug map; rush hour emerges; follow a citizen |
 | M5 | Phase 5 | Multimodal commutes with buses and trains; crowding |
 | M6 | Phase 6 | Visual parity with V2 on V3 architecture (6a earlier: a generated city rendered statically) |
-| M7/M8 | Phases 7 & 8 | Incidents with consequences; money flows |
+| M7/M8 | Phases 7 & 8 | Nobody walks or drives through others; a concert, a fire alarm and a bus breakdown, and the city reacts; money flows |
 | **3.0** | Phase 9 | Release |
 
 ---

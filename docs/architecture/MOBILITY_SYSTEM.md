@@ -1,8 +1,8 @@
 # Cityscape 3.0: Mobility System
 
 **Status:** Proposed · **Package:** `packages/mobility` · **Depends on:** kernel, data, world,
-environment. **Used by:** citizens, economy (freight), emergency (unit dispatch), cityevents
-(through impositions only).
+environment. **Used by:** citizens, economy (freight).
+**Reads:** the active effects of city events (ADR-043).
 
 Mobility is the critical subsystem. It owns **all movement in the city**: every network's
 runtime status, every journey, every vehicle (private, taxi, bus, train, freight, emergency),
@@ -33,7 +33,7 @@ Details: `../implementation/phase-1/PHASE_1_ARCHITECTURE.md`, ADR-035 in
 
 | ID | Requirement |
 | --- | --- |
-| M-1 | Walking, private cars (with parking), taxis, buses, trains and freight on shared, connected networks. |
+| M-1 | Walking, private cars (with parking), taxis (not in 3.0, ADR-043), buses, trains and freight on shared, connected networks. |
 | M-2 | Multimodal journeys, e.g. Home → walk → bus → train → walk → Work, planned and executed as one journey. |
 | M-3 | Timetables, stops, stations, platforms, depots, vehicle capacity, boarding/alighting, waiting. |
 | M-4 | Congestion emerges from vehicles on roads; transit delays emerge from congestion and dwell times. |
@@ -260,7 +260,7 @@ fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE
 
 **Phase 6 adds the rules of the street (ADR-042):** fixed traffic lights at every crossing, two lanes in each direction on main streets, and
 zebra crossings. It is still one model by events for the whole city, so the micro model of §6.1 and the border of §6.3 are not built. The rules are
-in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 come when a phase needs them (ADR-041). No phase needs the full car parks of §6.4 yet.
+in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 are not in 3.0 (ADR-043). No phase needs the full car parks of §6.4 yet.
 
 ### 6.1 Micro model (attention region)
 
@@ -331,7 +331,7 @@ idle. Event demand (concert egress) concentrates taxis via a simple rebalancing 
 **Phase 5 builds something simpler (ADR-041):** a line is a way there and back with stops, for a bus or a train. The train goes straight
 from station to station above the city, without signals, platforms and depots. Every trip starts on time, buses are late because of the
 traffic of Phase 4, and people know only the timetable. A plain function finds the best way with at most one change, and whoever gets off decides again. The rules
-are in `../implementation/phase-5/PHASE_5_PLAN.md` §5. Disruptions (§7.2) come with Phase 7, and fares (§7.4) with Phase 8. No phase needs the rest of §7.5 yet.
+are in `../implementation/phase-5/PHASE_5_PLAN.md` §5. The broken bus comes with Phase 7 in a simpler form than in §7.2 (ADR-043), and fares (§7.4) with Phase 8. No phase needs the rest of §7.5 yet.
 
 ### 7.1 Supply model
 
@@ -395,16 +395,19 @@ The **transit operator** is a component inside `mobility` (`TransitOps` for buse
 trains) with its own economy account. It owns the supply side; citizens, facilities and economy
 supply people, places and money through their ports.
 
+**Not in 3.0 (ADR-043):** spare vehicles and replacement trips (also in §7.2), breakdowns that depend on wear, and extra trips for events, although the table marks them with ✓. In 3.0, a breakdown
+is a city event, and passengers take the next bus or another way.
+
 | Concept | Owner | Data / mechanism | 3.0 (foundational) | Later extension |
 | --- | --- | --- | --- | --- |
 | **Vehicle duties (blocks)** | TransitOps/RailOps | `Block{vehicleClass, depot, trips[]}` built at generation by chaining trips with layover | ✓ Static blocks per day type (weekday/weekend/holiday) | Daily re-blocking after timetable changes |
 | **Crew shifts (runs)** | TransitOps/RailOps (rostering); economy (job positions); citizens (agendas) | `CrewRun{block, startDepot, start, end, reliefPoint?}`; each run is bound to a `JobPosition` (occupation `driver`/`train operator`) held by a citizen | ✓ One run per block (no mid-block relief); driver must be admitted at the depot (facilities `Workplace`) before pull-out; absence → `CrewMissing` | Relief points and run-cutting; spare-driver pool; overtime rules |
 | **Depot pull-out / pull-in** | TransitOps/RailOps | DES at block start/end; depot capacity (facility `Depot` capability: bays, stabling tracks) | ✓ Pull-out only when vehicle and crew are available; pull-in frees the bay | Depot yard movements, refuelling/charging time |
 | **Spare vehicles** | TransitOps/RailOps | Spare pool per depot (≥ 10% of peak requirement, generated) | ✓ Replacement policy on breakdown or missing vehicle: dispatch a spare from the nearest depot if available, as a replacement trip (§7.2) | Strategic reserves, inter-depot transfers |
-| **Maintenance** | TransitOps/RailOps | Per-vehicle wear counter (km); overnight maintenance window makes a share of vehicles unavailable; breakdown hazard rate grows with wear (`EVENT_SYSTEM.md` §6.2) | ✓ Wear + overnight maintenance + post-breakdown repair time | Workshop capacity, scheduled overhauls, maintenance crews as citizens |
+| **Maintenance** | TransitOps/RailOps | Per-vehicle wear counter (km); overnight maintenance window makes a share of vehicles unavailable; breakdown hazard rate grows with wear | ✓ Wear + overnight maintenance + post-breakdown repair time | Workshop capacity, scheduled overhauls, maintenance crews as citizens |
 | **Station / platform crowd capacity** | facilities (`TransitStation` capability: concourse and platform areas, capacities); mobility (queues, access edges) | Capacity = usable area × max density (data pack, e.g. 2 persons/m²). When a platform is full, its access edge from the concourse is gated (FIFO queue at the gate); when the concourse is full, the station entrance queues | ✓ Gated access + crowding level exposed to planner (crowding term in utility) | Crowd-flow dynamics on stairs/escalators, fare gates throughput, station closures for overcrowding |
 | **Missed connections** | JourneyManager | On each real-time delay update, for journeys with a later `wait` leg: if expected arrival at the transfer stop + transfer walk > planned departure, the connection is at risk | ✓ Automatic rebooking to the next trip of the same pattern if the delay is ≤ 1 headway (message `ConnectionRebooked`, no decision needed); otherwise `JourneyDisrupted{cause:'missedConnection', options}` | Timed-transfer protection (holding the connecting vehicle up to N minutes) |
-| **Demand-responsive frequency** | TransitOps (planning component) | Timetables are fixed within a day | ✓ Event-driven extra trips from venue bookings (`ARCHITECTURE_VALIDATION.md` Scenario 3); replacement trips | Weekly timetable adjustment by observed load factor; on-demand microtransit as a new leg kind |
+| **Demand-responsive frequency** | TransitOps (planning component) | Timetables are fixed within a day | ✓ Event-driven extra trips from venue bookings; replacement trips | Weekly timetable adjustment by observed load factor; on-demand microtransit as a new leg kind |
 | **Fares and revenue** | economy (accounts); TransitOps (fare events) | Fare posting at boarding or monthly pass | ✓ | Zonal fares, concessions |
 | **Real-time information** | TransitOps → TravelTimeModel, JourneyManager | Trip delay estimates, cancellations, detours | ✓ | Passenger information displays in presentation |
 
@@ -468,6 +471,9 @@ with position interpolated on demand.
 
 ## 10. Disruption handling (how events reach journeys)
 
+**3.0 builds something simpler (ADR-043, `EVENT_SYSTEM.md` §4):** a bus can be out of service, a street can be slower, and a service vehicle drives to an event and
+back. There are no closed streets and stops, no detours, no extra trips and no taxis. The rest of this section, the emergency vehicles of §9 and MO-5 can come after 3.0.
+
 Mobility registers handlers for imposition kinds:
 
 | Imposition | Mobility reaction |
@@ -492,8 +498,7 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | citizens | `options()`, `start()`, `JourneyArrived`, `JourneyDisrupted`, ETAs | journey choices, cancellations |
 | facilities | arrivals at entrances | `leave` and `requestEntry`: mobility calls them when a journey starts and when the traveller goes in; station capability state (concourse capacity) |
 | economy | `FreightDelivered`, fare events, fuel use per car-km | `FreightOrder` |
-| emergency | `dispatch()` results, unit positions, ETAs | dispatch requests |
-| cityevents | link/edge/vehicle facts for hazard models (vehicle-km, speeds, densities); `VehicleBrokeDown`/`CollisionOccurred` *detections* in micro | impositions |
+| cityevents | when the service vehicle arrives | the active effects (ADR-043) |
 | environment | — | weather, visibility, wetness |
 | presentation (via host) | frame data: micro vehicles/pedestrians/trains; meso link densities, stop crowding | attention region |
 
@@ -507,7 +512,7 @@ alternative from the planner) so the citizen's decision is a cheap utility compa
 | MO-2 | A journey Home → walk → bus → train → walk → Work is planned by RAPTOR + access/egress and executed with correct boarding/alighting and timestamps (scenario test). |
 | MO-3 | Conservation: vehicles and travellers counted per container (lane, queue, stop, vehicle, parking) equal totals at every invariant check, including across micro↔meso boundaries (fuzz test, 10⁵ transitions). |
 | MO-4 | Meso vs micro calibration: link travel times agree within ±10% at flows below 80% capacity; queue discharge rate within ±10% of capacity. |
-| MO-5 | A link closure on a bus route causes a detour at the same instant, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. |
+| MO-5 | A link closure on a bus route causes a detour at the same instant, affected riders notified within 1 game minute, no vehicle stranded inside a closed link without a logged reason. *Not in 3.0 (ADR-043).* |
 | MO-6 | Transit KPIs reported per day: on-time performance, average load, denied boardings, average wait. Default city: ≥ 85% of departures within 3 min of schedule on an undisrupted weekday. |
 | MO-7 | Transit query p95 ≤ 5 ms; drive ALT query p95 ≤ 2 ms; walk query p95 ≤ 1 ms (M1 Pro, large preset). |
 | MO-8 | Results identical with 0, 1 and 4 route workers (hash test). *Not needed yet (ADR-041).* |

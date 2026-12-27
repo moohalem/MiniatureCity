@@ -124,7 +124,7 @@ camera. These need a fixed step for stable integration.
 | Journeys at meso fidelity (walk legs, road links, waiting) | DES events at link exits / leg ends |
 | Transit: departures, arrivals at stops (meso), dwell completion | DES |
 | Economy: payroll, rent, restock checks, daily ledger compaction | DES (recurring) |
-| City events: lifecycle transitions, hazard sampling, fire growth | DES (fire growth every 30 s game time) |
+| City events: dice once a day, stages, time limits | DES |
 | Weather | DES every game minute |
 | Micro road traffic, micro pedestrians, micro transit vehicles, trains on track | Fixed micro step on a 100 ms grid, only while micro entities exist |
 
@@ -243,6 +243,9 @@ on every 100 ms grid point produces exactly the same state hash as a run that ju
 because empty grid instants do no work and flushes are per instant. This is what makes the skip
 safe.
 
+In 3.0, step 4 has nothing to do: domains read the effects of city events, and hear by message when they change (ADR-043). There is no `emergency` domain either, so its place
+in the order below stays empty.
+
 Other ordering rules (unchanged):
 
 - **Same-time ordering** between domains is fixed by the `order` field: environment (0) →
@@ -303,7 +306,7 @@ per-step need updates exist anywhere.
 4. **Overlays on immutable world data.** E.g. `mobility.network.linkStatus[linkId]` overlays the
    immutable `world.roads.links[linkId]`. Clearing an overlay restores the definition exactly.
 5. **Conservation invariants** are checked per domain (examples): every citizen is in exactly one
-   of {AtFacility, InJourney, Incapacitated}; facility occupancy equals the number of citizens whose
+   of {AtFacility, InJourney} (`Incapacitated` is not in 3.0, ADR-044); facility occupancy equals the number of citizens whose
    location references it; every vehicle is on exactly one link/lane/stop/depot/parking space;
    ledger postings balance (sum of all accounts constant except for external sources/sinks, which
    are explicit accounts).
@@ -463,7 +466,7 @@ are empty.
 
 | Level | Content | Retention |
 | --- | --- | --- |
-| `city` | City events and their phase changes, major incidents, daily summaries | Kept for the whole run (compact records). |
+| `city` | City events and their stages, daily summaries | Kept for the whole run (compact records). |
 | `domain` | Domain messages (journeys disrupted, admissions refused, dispatches) | Ring buffer, last 2 game hours; streamable to file headless. |
 | `trace` | Per-entity decision traces for *followed* entities (why a choice was made, with utility scores) | Flight recorder per followed entity, last 7 game days. |
 | `debug` | Verbose developer logs | Off by default. |
