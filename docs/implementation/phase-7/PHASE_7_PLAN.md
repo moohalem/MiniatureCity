@@ -5,7 +5,7 @@
 
 **In short**
 
-- **First half: the city behaves properly.** People and vehicles no longer go through each other, cars use real car parks, and each city gets its own stations. Then work stops,
+- **First half: the city behaves properly.** At 1× and 5×, people and vehicles make room for each other, and contacts become rare. From 30× on, they still go through each other. Cars use real car parks, and each city gets its own stations. Then work stops,
   and the owner looks at it.
 - **Second half: the city surprises.** A bus breaks down, an office has a fire alarm, a park has a concert. The small car bump comes last and can be left out.
 - **The simulation stays the simulation.** It decides who goes where and when. The picture decides where exactly they stand and walk, so that nobody is inside somebody else.
@@ -99,15 +99,18 @@ What the owner asked for stays true: the simulation gives the same result in eve
 
 ### 5.1 Keeping apart (picture, step 1)
 
+**All rules count at 1× and 5×.** From 30× on, things jump from picture to picture, so only rules 1 and 3 count there, and nobody promises that contacts stay away.
+
 1. **People keep to the right** of their line, by about half a metre. So two who meet have room.
-2. **Whoever comes too close to another person** (less than 0.6 m) steps aside, both of them half of the way, at most 1 m a second, and at most 1.5 m from their place in the simulation, which is half of the pavement. Then they go back. Families stay together. Whoever goes under a roof in the rain is faster and goes further, as today.
+2. **Whoever comes too close to another person** (less than 0.6 m) steps aside, both of them half of the way, at most 1 m a second, and **to the side** at most 1.5 m from their place in the simulation, which is half of the pavement. Then they go back. Families stay together. Whoever goes under a roof in the rain is faster and goes further, as today.
 3. **At a zebra crossing, people wait side by side** in rows, as at a stop, and cross on its whole width.
 4. **Nobody steps into a house, a stairway or a vehicle,** and nobody steps from the pavement onto the road.
-5. **A vehicle stops for people in front of it:** before the pavement at a building or a car park, and at a zebra crossing. If a car is still on the crossing when people get green, they wait for it.
+5. **A vehicle stops for people in front of it:** before the pavement at a building or a car park, and at a zebra crossing. If a car is still on the crossing when people get green, they wait for it. In the rows at a zebra crossing and while they let a car pass, and only then, they can be **up to 3 m behind** their place in the simulation. They catch up by walking a little faster, at most half as fast again, without a jump.
    Today, 290 to 420 different pairs of a vehicle and a person meet inside each other in five minutes after 17:00. In the trial, a car at a door would wait 1 to 2 seconds on average, and up to 10 in 95% of
    all cases.
-6. **Nobody waits forever:** after 20 seconds, a car goes slowly, and people make room. In the trial, a single door was busy for 4 minutes.
-7. **Only neighbours count.** Everybody is sorted into squares of 1 m, as in the trial, and only people near enough to be seen as people are moved. From 30× on, things jump from picture to picture, so only rules 1 and 3 count there.
+6. **Nobody waits forever, and nobody falls far behind.** A vehicle that waits for people falls behind its place in the simulation. After 20 seconds, or as soon as it is 120 m behind, it goes slowly, and people make room. In the trial, a single door was busy for 4 minutes.
+   Afterwards it catches up as cars do today, a little faster than the others and never through them. Today, cars that wait for a gap are up to 115 m behind, so 120 m is nearly what exists. The train never waits.
+7. **Only neighbours count.** Everybody is sorted into squares of 1 m, as in the trial, and only people near enough to be seen as people are moved.
 
 What stays: the picture never tells the simulation about it. Whoever is held up catches up on the way.
 
@@ -161,7 +164,7 @@ Together about two a day.
 
 | Phase | What matters |
 | --- | --- |
-| 6 The city in 3D | It must be accepted before step 1 begins. One of its 27 scenes was too slow on 2026-12-27 (§8) |
+| 6 The city in 3D | It must be accepted before step 1 begins. One of its 27 scenes is late, and the owner accepted this on 2026-12-27 (§7) |
 | 4 and 5 Traffic and lines | Their criteria about jams and late buses stay. Car parks and the minute for the stairs can move these numbers (§8) |
 | 8 Economy | Concerts and car parks are free. Nothing here has a price |
 | 9 Scale | A new event type changes a data pack, and that ends older saves. Phase 9 needs an answer, as ADR-043 says |
@@ -173,8 +176,8 @@ Together about two a day.
 
 | | Limit | What is known |
 | --- | --- | --- |
-| Time from one picture to the next, in Safari, level High | 95% at most 20 ms | 26 of 27 scenes keep it. The garden suburb's quiet street on a rainy night had 25 ms |
-| Work of the page for one picture | 95% at most 8 ms | `apart` took 1.6 to 1.9 ms on average in the slower container, with everybody in the city. Only those near the camera need it |
+| Time from one picture to the next, in Safari, level High | 95% at most 20 ms in 26 of the 27 scenes. **The garden suburb's quiet street on a rainy night: at most 25 ms,** as the owner accepted it for Phase 6. Phase 7 need not repair it, and must not make it worse | 26 scenes keep the 20 ms. The late one had 25 ms in four runs |
+| Work of the page for one picture | 95% at most 8 ms | 4 to 7 ms today, so 1 to 4 ms are left. `apart` took 1.6 to 1.9 ms on average in the slower container, with everybody in the city. Only those near the camera need it. **That is no proof for the Mac: step 1 measures it there, in Safari,** also in the late scene |
 | Wake-up of a person | 95% at most 0.04 ms | 0.026 to 0.030 ms today. Step 2 measures it first |
 | Triangles of the three stations | Reported | 35,000 to 80,000 in a city, of 1.1 to 2.4 million in a picture. Solid shapes are cheap. The glass is measured in Safari |
 | Events | At most 0.2 ms for each second in the city, with 20 active events (EV-7) | not known |
@@ -183,10 +186,10 @@ Together about two a day.
 
 | Risk | What we do |
 | --- | --- |
-| **Little time is left for the picture,** most of all in the garden suburb at night in the rain | The Builder is looking into that scene as part of Phase 6. Steps 1, 3 and 4 each measure the slowest scenes before they merge. If one is too slow, the step gets cheaper, and the limit stays |
+| **Little time is left for the picture,** most of all in the garden suburb at night in the rain | Steps 1, 3 and 4 each measure the slowest scenes in Safari on the M1 Pro before they merge, always with the late one of Phase 6. Steps 7 and 8 do it with their crowds. If one is too slow, the step gets cheaper, and the limit stays |
 | **Car parks change the traffic.** Drives take a little longer, so fewer people drive, and the lines and late buses of Phases 4 and 5 can change. Buses of the grid city between 17:00 and 18:00, more than 3 minutes late, mean of six seeds: 8.2% today, and **5.5%** when each drive takes one minute longer at both ends (a trial of the Reviewer). At least 5% is asked, so there is little room. In the garden suburb, it stays at 10% | Step 2 first runs a week with six seeds of each character. A criterion that fails goes to the owner, and its number does not change silently |
 | **People tremble** when many push each other | People move at walking speed at most, and slowly back. The test of criterion 2 measures it, and the owner looks at 08:15 and 17:15 |
-| A car that waits for people holds up the cars behind it | Only in the picture, and for at most 20 seconds. Criteria 6 and 7 of Phase 6 are measured again |
+| A car that waits for people holds up the cars behind it | Only in the picture, and for at most 20 seconds. Criterion 3a limits how many and how far, and criteria 6 and 7 of Phase 6 are measured again |
 | 76 people of an office stand in front of one door | The rows in front of a door become longer for them, along the building. Step 7 looks at it |
 | At the end of a concert, hundreds of people leave | They leave over five minutes. EV-7 measures it |
 | The phase becomes too large | The car bump is left out first (ADR-043) |
@@ -199,7 +202,8 @@ Together about two a day.
 | --- | --- |
 | 1 | **People and people.** From 17:00 to 17:10 and from 08:00 to 08:10 in each large city, at 1× and 5×: on average, at most 1% of the people outside are inside another person (middles less than 0.4 m apart). *Trial: about 0.4% in the grid city, and less than 0.1% in the others* |
 | 2 | **Nobody jumps or trembles.** Nobody moves to the side faster than 1 m a second, except to a roof in the rain, and nobody changes direction more than twice a second |
-| 3 | **People and vehicles.** In the same times, at most 1 in 100 of the pairs of today is left. On zebra crossings: none. Nobody steps into a house, a stairway or onto the road. *Not tried yet. If step 1 cannot reach it, the owner gets the number* |
+| 3 | **People and vehicles.** In the same times, at most 1 in 100 of the pairs of today is left. On zebra crossings: none. Nobody steps into a house, a stairway or onto the road. At 1× and 5×. *Not tried yet. If step 1 cannot reach it, the owner gets the number* |
+| 3a | **Where they are in the picture,** at 1× and 5×. People: at most 1.5 m to the side, and at most 3 m behind in the rows at a zebra crossing or while they let a car pass, without a jump. Cars and buses: the limit of Phase 6 stays for all that did not wait for people (at most 5% are further than one car length from their place). **In addition, at most 5% are further because they wait for people or catch up after it,** and none of these more than 120 m. The test counts the two groups apart. The train is always at its place. *The second 5% is an estimate: in the trial, 2 to 4 cars in a city would wait at a door at one moment. If step 1 cannot keep it, the owner gets the number* |
 | 4 | **The simulation does not notice.** Step 1 leaves the state hash of a day unchanged. For all steps, the hash is the same with and without the picture |
 | 5 | **Car parks.** Every car park can be reached from the street, by car and on foot, for 100 seeds of each character. Never more cars than spaces, and never two in one space. In each large city, at least 95% of the cars that need a space have one, at every full hour of a week. No car stands on grass while a space is free within 250 m |
 | 6 | **Everybody finds their car again,** and brings it home. The criteria for late workers and late small children of Phases 3 to 6 hold, with six seeds of each character |
@@ -213,15 +217,18 @@ Together about two a day.
 | --- | --- |
 | 10 | After a fire alarm of 15 to 60 minutes in the working day, at least 90% of the workers who still have an hour of work or more are back inside 15 minutes after its end. No small child is alone |
 | 11 | On an evening with a concert, people come and all of them get home, in each city. How many come is a result and is reported |
-| 12 | A child of 8 understands what happens, without any text that frightens |
+| 12 | **The densest moments.** Criteria 1 to 3a hold, at 1× and 5×, in four scenes: the end of a concert with a full park, an office with 76 people that is emptied, a full bus that breaks down, and the fire engine that passes a line of waiting cars. The limits of §7 hold there too, measured in Safari on the M1 Pro |
+| 13 | A child of 8 understands what happens, without any text that frightens |
 
 **Tests:** `apart` and the rules for spaces are pure functions, with property tests. The situations that the owner named each get a small scene: two people towards each other, a crowd, a door, an occupied zebra crossing, a bus stop, a car park, several cars at one crossing.
+The four dense scenes of criterion 12 are built with a command that starts the event, so they are the same in every run, as tests and as scenes of the speed check.
 Saving and loading while somebody walks from their car, while a space is reserved, and in the middle of each event.
 
 ## 10. What the owner decides
 
-1. **The picture keeps people and vehicles apart, not the simulation** (§2.1). A car that waits for people waits only in the picture, and nobody comes later because of it. Two things change for this:
-   - *A criterion of Phase 6:* who walks is at most 1 m from their place in the simulation today. **New: at most 1.5 m to the side, and up to 3 m behind for a moment,** when they wait for a car.
+1. **The picture keeps people and vehicles apart, not the simulation** (§2.1). A car that waits for people waits only in the picture, and nobody comes later because of it. Three things change for this:
+   - *Criterion 6 of Phase 6, people (b):* who walks is at most 1 m from their place in the simulation today. **New: at most 1.5 m to the side, and up to 3 m behind,** only in the rows at a zebra crossing or while they let a car pass.
+   - *Criterion 6 of Phase 6, cars and buses (c):* at most 5% are further than one car length from their place, and this stays. **New: at most 5% more may be further, because they wait for people or catch up after it,** never more than 120 m, and never the train.
    - *"Prevent every contact"* (`EVENT_SYSTEM.md` §5, after your words of 2026-12-26) becomes **"nearly every contact, at 1× and 5×".** What remains: about 1 in 100 people for a moment, 1 in 100 of the contacts of today with vehicles, and none on zebra crossings.
      **From 30× on, people and vehicles still go through each other,** because everything jumps from picture to picture.
 
@@ -242,14 +249,14 @@ Each step is one pull request, built by one builder and checked by the Reviewer.
 
 | Step | Changes | Done when |
 | --- | --- | --- |
-| **1 Keeping apart** | `apart`, the vehicles that wait (§5.1), and ADR-045. No change in the simulation | Criteria 1 to 4, and the slowest scenes on the M1 Pro |
+| **1 Keeping apart** | `apart`, the vehicles that wait (§5.1), and ADR-045. No change in the simulation | Criteria 1 to 4, and the slowest scenes in Safari on the M1 Pro, with the late one of Phase 6 |
 | **2 Car parks in the simulation** | §5.2, the station of the fire engine and the police car as a building, the minute for the stairs, the flat map. All changes to the generated cities of this phase are here, so they change only once | First the time of a wake-up on the M1 Pro. Then criteria 5 and 6, with six seeds |
 | **3 Car parks in the 3D city** | Ways in and out, painted spaces with the right cars, drives at family houses. The hedges on the wrong side of the lots | Criteria 3 and 5 in the picture |
 | **4 The stations** | §5.3 | Criterion 7, and the slowest scenes on the M1 Pro. The owner compares them with the pictures |
 | **5 The first half is checked** | A week in each city, the measuring runs on the M1 Pro, a short report | Criteria 1 to 9. **Then work stops for the owner's review** |
-| **6 Events and the bus breakdown** | `cityevents`, the switch, the list on the page, the bus out of service | Scenario 6, EV-3 to EV-6 and EV-8 |
-| **7 The fire alarm** | The closed building, workers who wait, the service vehicle, smoke | Scenario 5, criterion 10 |
-| **8 The concert** | The invitation, more room, stage and audience | Scenario 3, criterion 11 |
+| **6 Events and the bus breakdown** | `cityevents`, the switch, the list on the page, the bus out of service | Scenario 6, EV-3 to EV-6 and EV-8, criterion 12 for the bus |
+| **7 The fire alarm** | The closed building, workers who wait, the service vehicle, smoke | Scenario 5, criteria 10 and 12 for the office and the fire engine |
+| **8 The concert** | The invitation, more room, stage and audience | Scenario 3, criteria 11 and 12 for the concert |
 | **9 The car bump** | The slower street, the police car. **Only if the owner still wants it after step 8** | Scenario 4 |
 | **10 The whole** | 30 days with events, the measuring runs, the report of the phase | All of §9. Then work stops for the review of the phase |
 
