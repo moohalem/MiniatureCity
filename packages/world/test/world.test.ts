@@ -121,6 +121,15 @@ it('a world needs no public transport', () => {
   expect(world.hash).not.toBe(build(block()).hash);
 });
 
+it('a car park has room for cars instead of people, and counts for the hash', () => {
+  const nobody = { staff: 0, visitor: 0, resident: 0, student: 0 };
+  const withPark = (spaces: number) => edited((p) => Object.assign(p.facilities[0]!, { capacity: nobody, spaces }));
+  const [small, large] = [build(withPark(8)), build(withPark(9))];
+  expect([small.spaces(0), small.spaces(1), large.spaces(0)]).toEqual([8, 0, 9]);
+  expect(small.hash).not.toBe(large.hash);
+  expect(() => small.spaces(2)).toThrow(KernelError);
+});
+
 /** The block with a second line: a train from node 0 to node 2 and back. */
 const withTrain = (): Parts =>
   edited((p) => p.lines.push({ kind: 'train', path: [{ x: 0, y: 0, node: 0 }, { x: 30, y: 40, node: 2 }, { x: 0, y: 0 }], stops: [{ at: 0, node: 0 }, { at: 1, node: 2 }, { at: 2, node: 0 }] }));
@@ -276,6 +285,8 @@ describe('createWorld', () => {
     ['entrances exist', 'facilities[1].entrances[1]', (p) => (p.facilities[1]!.entrances[1] = 4)],
     ['entrances differ', 'facilities[1].entrances[1]', (p) => (p.facilities[1]!.entrances[1] = 1)],
     ['capacities are whole numbers from 0', 'facilities[1].capacity.staff', (p) => (p.facilities[1]!.capacity.staff = 2.5)],
+    ['spaces are whole numbers from 0', 'facilities[1].spaces', (p) => Object.assign(p.facilities[1]!, { spaces: -1 })],
+    ['a car park has no room for people', 'facilities[1].spaces', (p) => Object.assign(p.facilities[1]!, { spaces: 4 })],
     ['a facility holds someone', 'facilities[0].capacity', (p) => (p.facilities[0]!.capacity = { staff: 0, visitor: 0, resident: 0, student: 0 })],
     ['a line has 2 points', 'lines[0].path', (p) => (p.lines[0]!.path.length = 1)],
     ['line coordinates are finite', 'lines[0].path[3]', (p) => (p.lines[0]!.path[3]!.x = NaN)],

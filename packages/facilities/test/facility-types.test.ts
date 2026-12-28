@@ -25,6 +25,12 @@ describe('facilityTypesSchema', () => {
     expect(problems({ cafe })[0]).toMatch(/^: /);
   });
 
+  it('gives a car park no room for people', () => {
+    const park = { id: 'car-park', hours: 'always', cars: 'park', activities: {}, capacity: none };
+    expect(facilityTypesSchema.parse([park])).toEqual([park]);
+    expect(problems([{ ...cafe, cars: 'park' }])).toEqual(['0.capacity: a car park has no room for people']);
+  });
+
   it('refuses an activity whose role has no room, or that names no role', () => {
     expect(problems([{ ...cafe, activities: { study: 'student' } }])).toEqual(["0.activities.study: there is no room for the role 'student'"]);
     expect(problems([{ ...cafe, activities: { eat: 'guest' } }])[0]).toMatch(/^0\.activities\.eat: /);
