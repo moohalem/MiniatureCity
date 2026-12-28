@@ -660,11 +660,12 @@ In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met insi
 
 **Decision.** The details are in [PHASE_7_PLAN.md](../implementation/phase-7/PHASE_7_PLAN.md) §5 and §10.
 1. **The picture keeps people and vehicles apart, and not the simulation.** People step aside, and cars wait for them, only in the picture. Nobody comes later because of it.
-   Whoever walks is at most 1.5 m to the side of their place in the simulation, and up to 3 m behind it in the rows at a zebra crossing or while they let a car pass. Up to 5% more of the
+   Whoever walks is at most 1.5 m to the side of their place in the simulation, and up to 3 m behind it in the rows at a zebra crossing or while they let a car pass.
+   Whoever leaves the rows at a stop begins where they stood, up to 10 m from their place, and walks back to it instead of jumping. Up to 5% more of the
    cars and buses may be further than a car length from their place because they wait for people or catch up after it, never more than 120 m, and never the train.
    From 30× on, people and vehicles still go through each other, because everything jumps from picture to picture.
-   *Measured in step 1:* 8 in 100 of the contacts between people and vehicles are left, and not the 1 in 100 of the plan. 21 of these 183 pairs were at zebra crossings. The owner accepted this on
-   2026-12-28 for step 1. It is measured again after the car parks of step 2, and the owner decides about the rest in the review after step 5.
+   *Measured in step 1:* 7 in 100 of the contacts between people and vehicles are left, and not the 1 in 100 of the plan. On the zebra crossings themselves there are few, but more than before:
+   23 pairs instead of 14 in an hour of three other cities, because vehicles now stop there and start again. The owner accepted 8 in 100 on 2026-12-28 for step 1. It is measured again after the car parks of step 2, and the owner decides about the rest in the review after step 5.
 2. **Cars that touch each other stay as rare as in Phase 6:** at most 0.5% of all cars and buses looked at.
 3. **Car parks become real, in all three cities:** about one in five empty lots. Family houses keep their own drive.
 4. **People wait for the train on the platform.** On the stairs and on the platform, they can be up to about 40 m from their place in the simulation, which stays below at the crossing.

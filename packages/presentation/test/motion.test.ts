@@ -309,6 +309,21 @@ describe('people and vehicles', () => {
     expect(motion.get('car', 1)!.x + LENGTH.car / 2).toBeCloseTo(LINE, 0);
   });
 
+  it('a car that waited for somebody drives to the end of its street before it follows the simulation over the crossing', () => {
+    // Somebody stands on the road for some seconds. Meanwhile, the simulation sends the car over the crossing.
+    const [there, over] = [140 / SPEED, LINE / SPEED];
+    const motion = start(moves(person(1), 140, -1.75, 0, 140, -1.75, there + 4500, 140, -5, there + 7000, 140, -5, 90_000), drives(car(1), 0, LINE, 0), moves(car(1), 200, 0, over, 390, 0, over + 19_000));
+    let [last, behind] = [motion.get('car', 1)?.x ?? 0, 0];
+    run(motion, 45_000, (time) => {
+      const { x } = motion.get('car', 1)!;
+      if (time > 1000) expect(x - last, `at ${time}`).toBeLessThan(2);
+      if (time < over) behind = LINE - x;
+      last = x;
+    });
+    expect(behind).toBeGreaterThan(40);
+    expect(last).toBeGreaterThan(300);
+  });
+
   it('a car that is in the way when people get green lets them wait, at most 3 m behind their place', () => {
     const motion = start(crosses(1, 0, 20_000), drives(car(1), 0, LINE, 0), moves(car(1), 200, 0, 19_000, 390, 0, 38_000));
     run(motion, 45_000, (time) => {

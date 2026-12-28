@@ -308,7 +308,14 @@ export class Motion {
     for (const { cars } of this.#traffic.values()) cars.length = 0;
     for (const kind of ['train', 'bus', 'car', 'person'] as const) {
       for (const thing of this.#things[kind].values()) {
-        while (thing.states.length > 1 && thing.states[1]!.from <= time) thing.states.shift();
+        while (thing.states.length > 1 && thing.states[1]!.from <= time) {
+          if (passed <= CLOSE && !isNew && isStillOnItsWay(thing)) {
+            if (thing.drive!.end - thing.front! + farAhead(thing, time) < FAR_BEHIND) break;
+            // It is too late, so it goes out of the picture, and comes back where it belongs.
+            hide(thing, 'behind a full street', thing);
+          }
+          thing.states.shift();
+        }
         const [state] = thing.states;
         if (state !== undefined && state !== thing.state && state.from <= time) this.#begin(thing, state);
         if (thing.state?.does === 'ends' && thing.states.length === 1) this.#things[kind].delete(thing.id);
@@ -676,6 +683,23 @@ export class Motion {
   }
 }
 
+/** Has it waited for people, so that it must first come to the end of its road before it drives over the next one? */
+function isStillOnItsWay({ kind, drive, front, states }: Thing): boolean {
+  if ((kind !== 'car' && kind !== 'bus') || drive === undefined || front === undefined || states[1]!.does !== 'moves') return false;
+  return drive.end - front > MOST_BEHIND;
+}
+
+/** How far the simulation has sent it on the roads after this one, in metres. */
+function farAhead({ states }: Thing, time: number): number {
+  let far = 0;
+  for (const state of states.slice(1)) {
+    if (state.from > time || state.does !== 'moves') break;
+    const { line } = state;
+    for (let i = 3; i < line.length && line[i - 1]! < time; i += 3) far += Math.hypot(line[i]! - line[i - 3]!, line[i + 1]! - line[i - 2]!) * Math.min(1, (time - line[i - 1]!) / Math.max(1, line[i + 2]! - line[i - 1]!));
+  }
+  return far;
+}
+
 /** Has it begun? */
 const isThere = ({ state }: Thing): boolean => state !== undefined && state.does !== 'ends';
 
@@ -936,7 +960,7 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     // Whoever comes from a building drives over the lanes on its right.
     const comes = (front = goal): boolean => over === undefined && front < begin + SHIFT + length;
     const isInBay = stops && car.kind === 'bus' && goal > road.mouth;
-    if (before === undefined && !isInBay && !isNew && goal > road.mouth && rear[lane]! - LEAST_GAP < road.mouth + length) {
+    if (before === undefined && !isInBay && !isNew && (goal > road.mouth ? rear[lane]! - LEAST_GAP < road.mouth + length : car.hidden === 'behind a full street' && people !== undefined)) {
       hide(car, 'behind a full street', besideRoad(road, 0, ASIDE));
       continue;
     }
@@ -968,7 +992,7 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       const isOver = (stops && before > end - IN + 0.1) || (over === undefined && before < begin + OUT) || (before < begin && comesOut(car)) || (begin < road.mouth && before > begin + 0.1 && before < road.mouth + length);
       const isAtGate = begin < road.mouth && Math.abs(before - begin) < 1.5;
       car.patience = isOver ? ON_THE_WAY : isAtGate ? RED : stops && Math.abs(before - end + IN) < 1.5 ? NO_GAP : WAITS;
-      const isTired = car.waited > car.patience || (!isOver && !isAtGate && wanted.get(car)! - before > FAR_BEHIND);
+      const isTired = car.waited > car.patience || (!isOver && !isAtGate && wanted.get(car)! + farAhead(car, time) - before > FAR_BEHIND);
       if (isOver && car.kind === 'car') slowly = 2 * SLOWLY;
       const most = before + Math.max(isTired ? slowly : 0, roomBefore(people, car, isOver ? 0.8 : BRAKES) / 300) * passed;
       isHeld = car.front > most;
@@ -1018,6 +1042,9 @@ function boxesOf(car: Thing, from: number, to: number): Vehicle[] {
   });
 }
 
+/** So many ms lie between two looks at where people will be. In this time, they walk less than the width of a car. */
+const LOOKS = 600;
+
 /** Is it still on the pavement in front of a building, although the simulation has it on the next road already? */
 const comesOut = ({ left, front, drive }: Thing): boolean => left !== undefined && left.drive.over === undefined && left.drive.end + front! - drive!.begin < left.drive.begin + OUT;
 
@@ -1025,9 +1052,11 @@ const comesOut = ({ left, front, drive }: Thing): boolean => left !== undefined 
 const isClear = (people: Grid<Body>, car: Thing, from: number, to: number): boolean => {
   const boxes = boxesOf(car, from, to);
   return boxes.every((box, i) => {
-    const later = 200 + ((to - from) * i) / (boxes.length - 1) / OVER_PAVEMENT;
+    // It comes there at the earliest when it is in a hurry, and at the latest when it goes slowly.
+    const far = ((to - from) * i) / (boxes.length - 1);
+    const [first, later] = [i === 0 ? 0 : 200 + far / HURRY, 900 + far / OVER_PAVEMENT];
     for (const { x, y, dx, dy, waits } of people.near(box, 4 + later * WALKS)) {
-      for (const at of [i === 0 ? 0 : later, later + 700]) {
+      for (let at = first; at < later + LOOKS; at += LOOKS) {
         const walked = Math.max(0, at - waits);
         if (isIn(box, { x: x + dx * walked, y: y + dy * walked }, 0.45)) return false;
       }
