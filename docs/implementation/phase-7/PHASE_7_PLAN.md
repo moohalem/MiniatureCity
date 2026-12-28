@@ -183,6 +183,12 @@ Together about two a day.
 | Triangles of the three stations | Reported | 35,000 to 80,000 in a city, of 1.1 to 2.4 million in a picture. Solid shapes are cheap. The glass is measured in Safari |
 | Events | At most 0.2 ms for each second in the city, with 20 active events (EV-7) | not known |
 
+**Exception for step 1, accepted by the owner on 2026-12-28.** In step 1, two scenes of the garden suburb on a rainy night may be late: the quiet street (95% at 27 ms) and the middle of the city (23 ms). The limits of 20 and 25 ms stay for everything else and for all later steps, and steps 3 and 4 measure again.
+
+- The numbers come from a page that shows the garden suburb with the movements of Phase 6 and of step 1 in turns, in one run in Safari on the M1 Pro. Step 1 is 0 to 2 ms slower there, and no scene becomes late because of it: Phase 6 has 26 and 22 ms in the same two scenes. The page's work is at most 7 ms.
+- That page carries both versions, so it is a little slower than the real one. On the real page, the middle of the city on a rainy night had 19 ms in Phase 6 and also with step 1 before it was made faster (a71e5e6).
+- No full run of the 27 scenes counts for the final code of step 1 (2fa28aa): in the only one, 17 of 27 kept the limits, but another window lay over Safari. The last one that counts, on a71e5e6, had 23 of 27.
+
 ## 8. Risks
 
 | Risk | What we do |
