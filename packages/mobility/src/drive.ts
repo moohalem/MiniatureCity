@@ -16,6 +16,8 @@ export const trafficSchema = z.strictObject({
   /** Minutes for getting into the car, and for parking it. */
   getIn: positive,
   park: positive,
+  /** The longest walk between a car park and the building of the driver, in metres. */
+  walk: positive,
   /** People drive if it saves at least this many minutes compared with walking. */
   mustSave: positive,
 });

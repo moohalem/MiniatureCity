@@ -19,11 +19,13 @@ const facilityType = z
     /** What people do here, and in which role. The role decides which capacity counts. */
     activities: z.record(name, z.enum(CAPACITY_ROLES)),
     /** People one facility of this type holds, per role. */
-    capacity: z
-      .strictObject({ staff: people, visitor: people, resident: people, student: people })
-      .refine((c) => c.staff + c.visitor + c.resident + c.student > 0, 'needs room for at least 1 person'),
+    capacity: z.strictObject({ staff: people, visitor: people, resident: people, student: people }),
+    /** `park`: it is a car park, with room for cars instead of people. `own`: the cars of this building stand beside it, and never in a car park. */
+    cars: z.enum(['park', 'own']).optional(),
   })
-  .superRefine(({ activities, capacity }, ctx) => {
+  .superRefine(({ activities, capacity, cars }, ctx) => {
+    const holdsPeople = CAPACITY_ROLES.some((role) => capacity[role] > 0);
+    if (holdsPeople === (cars === 'park')) ctx.addIssue({ code: 'custom', path: ['capacity'], message: holdsPeople ? 'a car park has no room for people' : 'needs room for at least 1 person' });
     for (const [activity, role] of Object.entries(activities)) {
       if (capacity[role] === 0) ctx.addIssue({ code: 'custom', path: ['activities', activity], message: `there is no room for the role '${role}'` });
     }

@@ -172,12 +172,12 @@ export function startWithCrossings(...texts: Parameters<typeof load>) {
 
 /** Looks at every car once a minute with `look`, from minute 1 on. */
 export function watchCars(sim: Simulation, passes: ReturnType<typeof startWithCrossings>['passes']) {
-  const { carOf, cars, driveTime } = mobilityOf(sim);
+  const { carOf, carStands, cars } = mobilityOf(sim);
   const { placeOf } = facilitiesOf(sim);
   const drivers = upTo(citizensOf(sim).count()).filter((c) => carOf(c) !== undefined).map((c) => {
     const { home, duty } = citizensOf(sim).describe(c);
     // Where the car was in the minute before.
-    return { c, home, duty, was: home as number | 'road', trip: { left: 0, free: 0, to: 0 } };
+    return { c, home, duty, was: home as number | 'road', stood: carStands(c)!.facility, trip: { left: 0, from: 0, to: 0 } };
   });
   const problems: string[] = [];
   /** For each hour of the run, how many cars left, and how long the drives that began then waited in lines, in ms. */
@@ -186,35 +186,39 @@ export function watchCars(sim: Simulation, passes: ReturnType<typeof startWithCr
   const lunches = new Set<number>();
   let most = 0;
   const parking = (traffic.getIn + traffic.park) * MINUTE;
-  /** People expect a drive to take longer than on empty streets without lights. */
-  const emptyTime = (time: number): number => Math.floor((time - parking) / expected.drive) + parking;
+  /** Nobody can be faster than in a straight line, at the speed of a main street. */
+  const leastTime = (from: number, to: number): number => {
+    const [a, b] = [from, to].map((f) => sim.world!.entrance(f, 0)) as [number, number];
+    return parking + (Math.hypot(sim.world!.nodeX(a) - sim.world!.nodeX(b), sim.world!.nodeY(a) - sim.world!.nodeY(b)) * 3600) / traffic.speed.mainStreet;
+  };
   const look = (minute: number): void => {
-    const [since, facility] = [cells(sim, 'citizen', 'since'), cells(sim, 'journey', 'facility')];
+    const facility = cells(sim, 'journey', 'facility');
     const onRoad = new Set(cars().map((car) => car.people[0]!));
     most = Math.max(most, onRoad.size);
     for (const d of drivers) {
       const { c, was, trip } = d;
-      const [is, place, now] = [carOf(c)!, placeOf(c), since.get(c)];
+      const [is, place] = [carOf(c)!, placeOf(c)];
+      /** Whoever brings a child to school can park there and drive on within a minute. */
+      const drivesOn = is === 'road' && was === 'road' && facility.get(c) !== trip.to;
       // Criterion 2: at a building, or on the road with the driver in it, and at 03:00 at home.
       if ((is === 'road') !== onRoad.has(c) || (is === 'road' && place !== undefined)) problems.push(`the car of ${c} is in two places at minute ${minute}`);
       if (minute % 1440 === 180 && is !== d.home) problems.push(`the car of ${c} is not at home at 03:00, minute ${minute}`);
       if (is === d.duty && was === d.duty && place !== undefined && place !== d.duty && facilityTypes[sim.world!.facilityType(place)]!.id === 'cafe') lunches.add(c);
-      // Whoever brings a child to school can park there and drive on within a minute.
-      if (was === 'road' && now !== trip.left) {
+      if (was === 'road' && (is !== 'road' || drivesOn)) {
         if (is !== 'road' && is !== trip.to) problems.push(`the drive of ${c} ended at ${is} and not at ${trip.to}`);
-        const less = trip.free - (now - trip.left);
+        // It left up to a minute before it was seen.
+        const less = is === 'road' ? 0 : leastTime(trip.from, carStands(c)!.facility) - (minute * MINUTE - trip.left);
         if (less > 0) problems.push(`the drive of ${c} took ${less} ms less than on empty streets`);
         const lines = passes.waits.get(c)?.filter(({ came }) => came > trip.left) ?? [];
         passes.waits.delete(c);
         (waits[Math.floor(trip.left / HOUR)] ??= []).push(lines.reduce((sum, { waited }) => sum + waited, 0));
       }
-      if (is === 'road' && now !== trip.left) {
-        const from = was === 'road' ? trip.to : was;
-        d.trip = { left: now, free: emptyTime(driveTime(from, facility.get(c))), to: facility.get(c) };
-        const hour = Math.floor(now / HOUR);
+      if (is === 'road' && (was !== 'road' || drivesOn)) {
+        d.trip = { left: (minute - 1) * MINUTE, from: was === 'road' ? facility.get(c) : d.stood, to: facility.get(c) };
+        const hour = Math.floor(d.trip.left / HOUR);
         departures[hour] = (departures[hour] ?? 0) + 1;
       }
-      d.was = is;
+      [d.was, d.stood] = [is, carStands(c)?.facility ?? d.stood];
     }
   };
   const inHour = (hour: number) => ({ left: departures[hour] ?? 0, wait: average(waits[hour] ?? [0]) });

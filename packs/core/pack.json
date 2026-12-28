@@ -1,12 +1,12 @@
 {
-  "manifest": { "format": 1, "id": "core", "version": "0.15.0", "title": "Core district" },
+  "manifest": { "format": 1, "id": "core", "version": "0.16.0", "title": "Core district" },
   "sections": {
     "calendar": {"holidays": [3, 94, 185, 276]},
     "facilityTypes": [
       {"id": "apartments", "hours": "always",
        "activities": {"sleep": "resident", "eat": "resident", "relax": "resident"},
        "capacity": {"staff": 0, "visitor": 8, "resident": 16, "student": 0}},
-      {"id": "house", "hours": "always",
+      {"id": "house", "hours": "always", "cars": "own",
        "activities": {"sleep": "resident", "eat": "resident", "relax": "resident"},
        "capacity": {"staff": 0, "visitor": 4, "resident": 5, "student": 0}},
       {"id": "school", "hours": {"weekday": ["07:00", "17:00"], "weekend": null},
@@ -29,7 +29,13 @@
        "capacity": {"staff": 0, "visitor": 60, "resident": 0, "student": 0}},
       {"id": "swimming-pool", "hours": {"weekday": ["09:00", "21:00"], "weekend": ["09:00", "21:00"]},
        "activities": {"swim": "visitor", "work": "staff"},
-       "capacity": {"staff": 4, "visitor": 60, "resident": 0, "student": 0}}
+       "capacity": {"staff": 4, "visitor": 60, "resident": 0, "student": 0}},
+      {"id": "rescue-station", "hours": "always",
+       "activities": {},
+       "capacity": {"staff": 0, "visitor": 10, "resident": 0, "student": 0}},
+      {"id": "car-park", "hours": "always", "cars": "park",
+       "activities": {},
+       "capacity": {"staff": 0, "visitor": 0, "resident": 0, "student": 0}}
     ],
     "economy": {
       "reserve": 25000,
@@ -120,6 +126,7 @@
       "speed": {"mainStreet": 50, "otherStreets": 30},
       "getIn": 1,
       "park": 1,
+      "walk": 250,
       "mustSave": 5
     },
     "district": {

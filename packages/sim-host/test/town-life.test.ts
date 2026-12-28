@@ -13,7 +13,7 @@ import { msOfDay } from './people-support.js';
 const SLOW = 180_000;
 const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 /** The state after Monday, with seed 1. A PR that changes it on purpose says so. */
-const TOWNS = [['grid-city', '1a6f9639'], ['old-town', '4274f05b'], ['garden-suburb', 'c5d06b24']] as const;
+const TOWNS = [['grid-city', '3b3bc04e'], ['old-town', 'd278647c'], ['garden-suburb', '68c7ac65']] as const;
 
 const run = (character: string) => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character, size: 'town' });
 const start = (character: string, more: SimulationOptions = {}): Simulation => {

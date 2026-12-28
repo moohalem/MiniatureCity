@@ -8,18 +8,18 @@ const { sections } = JSON.parse(readFileSync(new URL('../../../packs/cities/pack
 const characters = charactersSchema.parse(sections['characters']);
 const sizes = sizesSchema.parse(sections['sizes']);
 const { facilityTypes: types, traffic } = (JSON.parse(readFileSync(new URL('../../../packs/core/pack.json', import.meta.url), 'utf8')) as { sections: { facilityTypes: FacilityTypeCapacity[]; traffic: Pick<BuildingRules, 'speed'> } }).sections;
-const RULES = { buildings: buildingsSchema.parse(sections['buildings']), types, speed: traffic.speed };
+const RULES = { buildings: buildingsSchema.parse(sections['buildings']), types, speed: traffic.speed, widths: sections['streets'] as BuildingRules['widths'] };
 /** Every character in every size. */
 const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `${character.id} ${size.id}`, character, size })));
 
 /** The world hash of seed 1. It changes only with the generator or the pack; a new hash for an old choice needs a new `GENERATOR_VERSION`. */
 const GOLDEN: Readonly<Record<string, string>> = {
-  'grid-city town': '3062003f',
-  'grid-city city': 'f4ca665e',
-  'old-town town': '19add230',
-  'old-town city': '760c2460',
-  'garden-suburb town': 'b62b564c',
-  'garden-suburb city': '0aab9220',
+  'grid-city town': 'd1424a83',
+  'grid-city city': '50e7df06',
+  'old-town town': '7a23b1a4',
+  'old-town city': '881a873c',
+  'garden-suburb town': '358309b5',
+  'garden-suburb city': 'e7fe43cc',
 };
 /** The blocks from west to east and from south to north. */
 const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {

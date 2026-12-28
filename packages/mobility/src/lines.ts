@@ -27,12 +27,14 @@ const transport = z.strictObject({
   size: z.string(),
   /** People take a line if it saves at least this many minutes compared with walking. */
   mustSave: z.int().min(0),
+  /** Seconds between the street and a platform of the train. */
+  stairs: z.int().min(0),
   bus: busSchema,
   train: busSchema,
 });
 /** The `transport` section of the `cities` pack. */
 export const transportSchema = z.array(transport).refine((rows) => rows.every(({ size }, i) => rows.findIndex((r) => r.size === size) === i), 'repeats a size');
-export type TransportData = Omit<z.output<typeof transport>, 'size' | 'train'> & { readonly train?: VehicleData };
+export type TransportData = Pick<z.output<typeof transport>, 'mustSave' | 'bus'> & { readonly train?: VehicleData; readonly stairs?: number };
 
 const SECOND = 1000;
 const msOfDay = (hhmm: string): number => Number(hhmm.slice(0, 2)) * HOUR + Number(hhmm.slice(3)) * MINUTE;

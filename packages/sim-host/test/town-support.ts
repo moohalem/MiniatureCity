@@ -9,6 +9,8 @@ import { CORE_TEXT } from './city-support.js';
 export const SLOW = 240_000;
 export const CITIES_TEXT = readFileSync(new URL('../../../packs/cities/pack.json', import.meta.url), 'utf8');
 export const load = (core = CORE_TEXT, packText = CITIES_TEXT, character = 'old-town', seed = 1, size = 'town') => loadCity(core, seed, { packText, character, size });
+/** The town of a grid city where every car stands at its building. */
+export const withoutCarParks = (core = CORE_TEXT) => load(core, CITIES_TEXT.replace(/"carParks": \d+/g, '"carParks": 0'), 'grid-city');
 export const start = (...texts: Parameters<typeof load>): Simulation => {
   const { config, modules, simulation } = load(...texts);
   return createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } });

@@ -135,6 +135,7 @@ export function createFacilities(): DomainModule {
       typeOf(facility);
       return nextVisitor(facility);
     },
+    carsAt: (facility) => typeOf(facility).cars,
     placesFor: (activity) => (places[activity] ??= Object.freeze(Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => roleIn(typeOf(f), activity) === 'visitor'))),
   };
   const request: FacilitiesPorts['request'] = {

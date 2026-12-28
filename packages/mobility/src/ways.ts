@@ -27,8 +27,9 @@ interface Reached {
  * The function looks for a way from any of `starts` to any of `ends` at `now`; `undefined` if no trip comes any more today. It knows
  * only the timetable. On each line, people take the first trip that they can reach, and get on where they walk least for it. The earliest arrival wins,
  * then the shorter walk, then one line instead of two, then the lower numbers. People want to be at the first stop `early` ms before the trip.
+ * `stairs` says for each line how long it takes between the street and its stops, in ms.
  */
-export function createWays(lines: readonly Line[], routes: Routes, expectedWalk: (metres: number) => Duration = walkingTime, early = 0): (starts: readonly number[], ends: readonly number[], now: number) => Way | undefined {
+export function createWays(lines: readonly Line[], routes: Routes, expectedWalk: (metres: number) => Duration = walkingTime, early = 0, stairs: readonly number[] = lines.map(() => 0)): (starts: readonly number[], ends: readonly number[], now: number) => Way | undefined {
   const nodes = lines.flatMap((line) => line.stops).sort((a, b) => a - b).filter((node, i, all) => node !== all[i - 1]);
   /** For each stop of each line, the place of its node in `nodes`. */
   const places = lines.map((line) => line.stops.map((node) => nodes.indexOf(node)));
@@ -39,7 +40,8 @@ export function createWays(lines: readonly Line[], routes: Routes, expectedWalk:
         ? []
         : lines
             .flatMap((from, other) => (other === line ? [] : from.stops.map((n, s) => ({ line: other, stop: s, walk: expectedWalk(routes.length([n], [node])) }))))
-            .filter((change) => change.stop > 0 && change.walk <= CHANGE),
+            .filter((change) => change.stop > 0 && change.walk <= CHANGE)
+            .map((change) => ({ ...change, walk: change.walk + stairs[change.line]! + stairs[line]! })),
     ),
   );
 
@@ -57,7 +59,8 @@ export function createWays(lines: readonly Line[], routes: Routes, expectedWalk:
           const at = timetable.timeAt(day, aboard.trip, stop);
           visit(stop, at, aboard.from, aboard.board);
           const { first } = aboard.from;
-          const [end, walked] = [at + fromStop[places[line]![stop]!]!, aboard.from.walked + fromStop[places[line]![stop]!]!];
+          const onFoot = stairs[line]! + fromStop[places[line]![stop]!]!;
+          const [end, walked] = [at + onFoot, aboard.from.walked + onFoot];
           if (best === undefined || end < best.at || (end === best.at && walked < best.walked)) best = { ...(first ?? { line, board: aboard.board, alight: stop }), at: end, walked };
         }
         const from = readyAt(stop);
@@ -69,7 +72,10 @@ export function createWays(lines: readonly Line[], routes: Routes, expectedWalk:
     /** For each line and stop, who gets off there. */
     const reached = lines.map((line) => line.stops.map((): Reached | undefined => undefined));
     lines.forEach((_, line) => {
-      const onFoot = (stop: number): Reached => ({ at: now + toStop[places[line]![stop]!]! + early, walked: toStop[places[line]![stop]!]! });
+      const onFoot = (stop: number): Reached => {
+        const walked = toStop[places[line]![stop]!]! + stairs[line]!;
+        return { at: now + walked + early, walked };
+      };
       follow(line, onFoot, (stop, at, { walked }, board) => (reached[line]![stop] = { at, walked, first: { line, board, alight: stop } }));
     });
     lines.forEach((_, line) => {

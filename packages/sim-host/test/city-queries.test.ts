@@ -76,7 +76,7 @@ it('all questions pass the ownership audit, with people on the bus', () => {
 
 it('shows cars and everybody in them, and says where the car of a driver is', () => {
   const sim = start(undefined, undefined, 'garden-suburb');
-  const { carOf, positionOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+  const { carOf, carStands, positionOf } = sim.readPorts<MobilityPorts['read']>('mobility');
   const { placeOf } = facilitiesOf(sim);
   const everybody = Array.from({ length: citizensOf(sim).count() }, (_, c) => c);
   const person = (c: number): CityCitizen => ask['city.citizen'](sim, { citizen: c }) as CityCitizen;
@@ -84,7 +84,11 @@ it('shows cars and everybody in them, and says where the car of a driver is', ()
   for (let minute = 7 * 60; minute <= 9 * 60; minute += 2) {
     sim.advanceTo(simTime(minute * MINUTE));
     const { travellers, cars, facilities } = ask['city.now'](sim, {}) as CityNow;
-    expect(facilities.map((f) => f.cars)).toEqual(facilities.map((_, f) => everybody.filter((c) => carOf(c) === f).length));
+    expect(facilities.map((f) => f.cars)).toEqual(facilities.map((_, f) => everybody.filter((c) => carStands(c)?.facility === f).length));
+    // A car park says which car is in which space, and everything else has none.
+    facilities.forEach(({ parked }, f) => {
+      expect(parked?.map(({ citizen, space }) => ({ citizen, space })).sort((a, b) => a.citizen - b.citizen)).toEqual(sim.world!.spaces(f) === 0 ? undefined : everybody.flatMap((c) => (carStands(c)?.facility === f ? [{ citizen: c, space: carStands(c)!.space }] : [])));
+    });
     expect(travellers.map((t) => t.citizen)).toEqual(everybody.filter((c) => placeOf(c) === undefined));
     for (const { citizen: c, x, y } of travellers) expect({ x, y }).toEqual(positionOf(c));
     expect(cars.map((car) => car.people[0]!).sort((a, b) => a - b)).toEqual(everybody.filter((c) => carOf(c) === 'road'));
@@ -97,8 +101,8 @@ it('shows cars and everybody in them, and says where the car of a driver is', ()
   }
   expect(families).toBeGreaterThan(0);
   expect(most).toBeGreaterThan(10);
-  const [driver, place] = everybody.map((c) => [c, carOf(c)] as const).find(([, car]) => typeof car === 'number')!;
-  expect(person(driver).car).toBe(place);
+  const [driver, place] = everybody.map((c) => [c, carStands(c)] as const).find(([, car]) => car?.space !== undefined)!;
+  expect(person(driver).car).toBe(place!.facility);
 }, SLOW);
 
 it('`city.map` is the district of the pack', () => {

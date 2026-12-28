@@ -30,7 +30,7 @@ const RAIN = process.env['RAIN'] === undefined ? [] : [0, 1440].flatMap((day) =>
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-const CITIES = [['grid-city', '21a23bf1', '71a9fe45', 700, 800], ['old-town', 'c94e0650', '39a45fd1', 300, 700], ['garden-suburb', 'bea39e51', '713ac1df', 800, 1500]] as const;
+const CITIES = [['grid-city', '43cec578', 'b7a542ef', 750, 950], ['old-town', '27f85847', '8be77e2a', 300, 700], ['garden-suburb', 'c33e45e3', '0ba628f5', 800, 1500]] as const;
 it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))('10,000 people live a week in a %s (%s, %s, %d to %d cars, seed %d)', (character, monday, sunday, atLeast, atMost, seed) => {
   const { sim, passes, doors } = startWithCrossings(undefined, undefined, character, seed, 'city');
   const traffic = watchCars(sim, passes);
@@ -40,7 +40,7 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   const { describe: person } = citizensOf(sim);
   const { placeOf, isOpen, occupancy, waiting } = facilitiesOf(sim);
   const { positionOf: jobOf } = sim.readPorts<EconomyPorts['read']>('economy');
-  const { positionOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+  const { positionOf, carOf, carStands } = sim.readPorts<MobilityPorts['read']>('mobility');
   const all = upTo(citizensOf(sim).count());
   expect(all).toHaveLength(10_000);
 
@@ -70,6 +70,8 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   type Plan = { c: number; place: number; activity: number; end: number; relatives: number[]; done: boolean };
   let plans: Plan[] = [];
   const onTime: number[] = [];
+  /** At each full hour, the share of the parked cars that have a space, without those of the family houses. */
+  const inSpaces: number[] = [];
   const hungry: number[] = [];
   /** For each day, how many workers have a shift, and how many of them come too late. */
   const shifts = upTo(DAYS).map(() => ({ all: 0, late: 0 }));
@@ -167,6 +169,12 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
       }
     }
 
+    // Criterion 5 of Phase 7.
+    if (time % 60 === 0) {
+      const parked = all.filter((c) => typeof carOf(c) === 'number' && facilitiesOf(sim).carsAt(carOf(c) as number) === undefined);
+      inSpaces.push(parked.filter((c) => carStands(c)!.space !== undefined).length / parked.length);
+    }
+
     // Criterion 9: very few are awake and very hungry.
     if (time % 60 === 0) hungry.push(all.filter((c) => activity.get(c) !== SLEEP && person(c).hunger < 10).length);
 
@@ -201,6 +209,7 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   expect(onTime).toHaveLength(days.filter((day) => kindOfDay(day) === 'weekday').length);
   expect(Math.min(...onTime)).toBeGreaterThanOrEqual(0.99);
   expect(Math.max(...hungry)).toBeLessThanOrEqual(100);
+  expect(Math.min(...inSpaces)).toBeGreaterThanOrEqual(0.95);
   // Most people who wait get in, and nearly everybody with a shared plan meets the others.
   expect(admitted).toBeGreaterThan(3 * gaveUp);
   expect(planned).toBeGreaterThan(20_000);
@@ -240,12 +249,14 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   });
   if (process.env['SEEDS'] !== undefined) {
     const share = (hour?: number): string => (100 * lines.lateShare('bus', hour)).toFixed(1);
-    console.log(`${character}, seed ${seed}, ${DAYS} days: buses late in % ${share()}, 17:00 ${share(17)}; too long lines in % ${tooLong.map((n) => (100 * n).toFixed(1)).join(', ')}; wait in s ${[morning, noon, evening].map(({ wait }) => Math.round(wait / 1000)).join(', ')}; most cars ${traffic.most()}; late for work in % ${((100 * shifts.reduce((sum, d) => sum + d.late, 0)) / shifts.reduce((sum, d) => sum + d.all, 0)).toFixed(2)}; at school ${Math.min(...onTime)}; by line in % ${(100 * lines.onDay(1).toWork).toFixed(0)}`);
+    console.log(`${character}, seed ${seed}, ${DAYS} days: buses late in % ${share()}, 17:00 ${share(17)}; too long lines in % ${tooLong.map((n) => (100 * n).toFixed(1)).join(', ')}; wait in s ${[morning, noon, evening].map(({ wait }) => Math.round(wait / 1000)).join(', ')}; most cars ${traffic.most()}; late for work in % ${((100 * shifts.reduce((sum, d) => sum + d.late, 0)) / shifts.reduce((sum, d) => sum + d.all, 0)).toFixed(2)}; at school ${Math.min(...onTime)}; by line in % ${(100 * lines.onDay(1).toWork).toFixed(0)}; cars with a space in % ${(100 * Math.min(...inSpaces)).toFixed(1)}`);
   }
   for (const share of tooLong) expect(share).toBeLessThanOrEqual(0.06);
   // Phase 5. Criterion 4: punctual on the whole, and late in the jam.
   expect(lines.lateShare('all')).toBeLessThanOrEqual(0.15);
-  if (character !== 'old-town') expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(seed === 1 ? 0.05 : 0.01);
+  // The owner accepted one city below the limit of a single city (PHASE_7_PLAN.md §5.2).
+  const isAccepted = character === 'garden-suburb' && seed === 5;
+  if (character !== 'old-town' && !isAccepted) expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(seed === 1 ? 0.05 : 0.01);
   expect(lines.lateShare('bus', 12)).toBe(0);
   expect(lines.stops.filter(({ line, late }) => late > 0 && world.lineKind(line) === 'train')).toEqual([]);
   // Criterion 6: people use them.
@@ -271,7 +282,7 @@ it('with a car in every household of a grid city, the evening jam of Tuesday is 
   expect(all.wait).toBeGreaterThanOrEqual(1.5 * some.wait);
 }, SLOW);
 
-it.each([['afternoon', 14 * HOUR + 57 * MINUTE + 4_567], ['evening', 17 * HOUR + 12 * MINUTE + 567]] as const)('a grid city that was saved in the traffic of the %s goes on in the same way', async (when, time) => {
+it.each([['afternoon', 14 * HOUR + 57 * MINUTE + 4_567], ['evening', 17 * HOUR + 17 * MINUTE + 567]] as const)('a grid city that was saved in the traffic of the %s goes on in the same way', async (when, time) => {
   const { config, modules, simulation } = load(undefined, undefined, 'grid-city', 1, 'city');
   const options = { ...simulation, audit: 'off' } as const;
   const sim = createSimulation(config, modules(), options);

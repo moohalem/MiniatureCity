@@ -260,7 +260,10 @@ fastest way for empty streets. The rules are in `../implementation/phase-4/PHASE
 
 **Phase 6 adds the rules of the street (ADR-042):** fixed traffic lights at every crossing, two lanes in each direction on main streets, and
 zebra crossings. It is still one model by events for the whole city, so the micro model of §6.1 and the border of §6.3 are not built. The rules are
-in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 are not in 3.0 (ADR-043). No phase needs the full car parks of §6.4 yet.
+in `../implementation/phase-6/PHASE_6_PLAN.md` §5.1. The taxis of §6.5 are not in 3.0 (ADR-043). 
+
+**Phase 7 adds car parks (ADR-045):** whoever drives keeps the nearest free space within 250 m on foot of their goal from the moment they leave, so nobody searches. Without a free space, the car stands at the building,
+as the cars of family houses always do. This is simpler than §6.4. The rules are in `../implementation/phase-7/PHASE_7_PLAN.md` §5.2.
 
 ### 6.1 Micro model (attention region)
 

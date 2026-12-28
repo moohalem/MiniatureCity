@@ -23,7 +23,7 @@ The district is in `packs/core/pack.json`. Changing it changes the golden hash i
 ## Generated cities
 
 ```ts
-const r = generateCity(character, size, { buildings, types, speed }, seed); // Result<WorldView, WorldIssue[]>
+const r = generateCity(character, size, { buildings, types, speed, widths }, seed); // Result<WorldView, WorldIssue[]>
 ```
 
 The method is in `docs/implementation/phase-2/PHASE_2_PLAN.md` §4: every city is a chessboard that is bent. The buildings and
@@ -44,4 +44,5 @@ lines are in `docs/implementation/phase-5/PHASE_5_PLAN.md` §4.
   `test/city.test.ts`.
 - **A change that alters an existing city needs a new `GENERATOR_VERSION`.** Saves of older versions are then refused.
 - The checks and measurements see only the finished world, so they also find mistakes in the generator.
-- Too few lots for the buildings are an error. Lots that stay free are open land.
+- Too few lots for the buildings are an error. Lots that stay free are open land, and some of them become car parks:
+  first those near the buildings where many people work. Their two rows of spaces keep clear of the roads and pavements, for which `widths` is needed.

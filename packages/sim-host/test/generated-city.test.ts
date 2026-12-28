@@ -21,7 +21,7 @@ it('refuses a save of Phase 1 and says why', async () => {
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
     ok: false,
-    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.15.0: people live by other rules now, so older runs cannot go on" },
+    error: { code: 'incompatible', message: "the snapshot was made with version 0.7.0 of the 'core' data pack, and this build has version 0.16.0: people live by other rules now, so older runs cannot go on" },
   });
 });
 
@@ -78,14 +78,15 @@ describe('a generated city', () => {
     const { queries } = loadCity(CORE_TEXT, 1, OLD_TOWN);
     const sim = start(1, OLD_TOWN);
     const { measurements, footways, lots, facilities, lines, streets } = queries['city.map'](sim, {}) as CityMap;
-    expect(facilities).toHaveLength(189);
-    expect(facilities.at(-1)!.type).toBe('house');
+    expect(facilities).toHaveLength(226);
+    expect(facilities.filter(({ spaces }) => spaces !== undefined)).toHaveLength(36);
+    expect(facilities.at(-1)!.type).toBe('car-park');
     // Nine blocks with four points each, there and back. The bus ends where it began.
     expect(lines).toHaveLength(1);
     const { kind, path, stops } = lines[0]!;
     expect([kind, path.length, stops.length]).toEqual(['bus', 2 * 9 * 4 + 1, 5]);
     expect(stops[4]).toEqual(stops[0]);
-    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 189, beds: 1403, apartmentBeds: 848, businesses: 20, mainStreetBusinesses: 7 });
+    expect(measurements).toMatchObject({ blocks: 62, junctions: 64, fourWayJunctions: 26, lots: 486, buildings: 190, beds: 1403, apartmentBeds: 848, businesses: 20, mainStreetBusinesses: 7 });
     // Each street has four footways. The main street crosses nine blocks, and the bus drives on it.
     expect(streets).toHaveLength(footways.length / 4);
     const main = streets.filter((street) => street.main);

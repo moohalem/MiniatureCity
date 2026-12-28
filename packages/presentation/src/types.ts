@@ -4,7 +4,8 @@ import type { Point, Rectangle } from './geometry.js';
 /** What the view needs to know about a city. The answer to `city.map` has all of it. */
 export interface CityPlan {
   readonly footways: readonly (readonly [Point, Point])[];
-  readonly facilities: readonly { readonly type: string; readonly footprint: readonly Point[] }[];
+  /** A car park has `spaces`. The side between the first two points of its footprint is its front. */
+  readonly facilities: readonly { readonly type: string; readonly spaces?: number; readonly footprint: readonly Point[] }[];
   readonly lines: readonly { readonly kind: string; readonly path: readonly Point[]; readonly stops: readonly Point[] }[];
   /** The side between the first two points of a lot is its front. */
   readonly lots: readonly (readonly Point[])[];
@@ -21,6 +22,8 @@ export interface House extends Rectangle {
   /** 0 for a place without a house, such as a park. */
   readonly floors: number;
   readonly pitched: boolean;
+  /** How many cars a car park has room for. */
+  readonly spaces?: number;
 }
 
 /** One side of all streets around a block, or around the whole city. */
@@ -118,7 +121,7 @@ export interface Thing extends Rectangle {
 /** For each building, where cars can stand beside it. */
 export type Parking = readonly (readonly (Point & { readonly angle: number })[])[];
 
-export type Use = 'garden' | 'meadow' | 'courtyard' | 'square' | 'car park' | 'playground';
+export type Use = 'garden' | 'meadow' | 'courtyard' | 'square' | 'playground';
 
 /** A lot that no building of the simulation uses. */
 export interface FreeLot {

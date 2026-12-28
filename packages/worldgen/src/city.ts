@@ -6,14 +6,14 @@
 import { createRng, dmath, err, type Result, type Rng } from '@cityscape/kernel';
 import { createWorld, type WorldIssue, type WorldParts, type WorldView } from '@cityscape/world';
 import { mainStreet, round, shuffle, type Board, type BoardLot, type Place, type Point, type Street } from './board.js';
-import { placeBuildings, type NodeOn } from './buildings.js';
+import { atPlatform, placeBuildings, type NodeOn, type StreetWidths } from './buildings.js';
 import type { Buildings, Character, CitySize } from './characters.js';
 import { checkLots, checkStreets } from './checks.js';
 import type { FacilityTypeCapacity } from './district.js';
 import { createLines, type StreetSpeed } from './lines.js';
 
 /** Goes up when a change alters the world of a choice that existed before. It is part of the config (§3). */
-export const GENERATOR_VERSION = 6;
+export const GENERATOR_VERSION = 7;
 
 /** How much the distance between two lines varies. */
 const VARIATION = 0.15;
@@ -38,6 +38,8 @@ export interface BuildingRules {
   readonly types: readonly FacilityTypeCapacity[];
   /** From the `traffic` section of the `core` pack. */
   readonly speed: StreetSpeed;
+  /** From the `streets` section of the `cities` pack: how wide a road is, and the pavement on each side of it, in metres. */
+  readonly widths: StreetWidths;
 }
 
 /** Makes a city, or returns every problem found. The same arguments always give the same world. */
@@ -52,13 +54,14 @@ export function generateCity(character: Character, size: CitySize, rules: Buildi
   const streets = removeStreets(board, character, rng);
   const lots = cutLots(board, character.block, streets.removed);
   const { nodes, edges, streets: carStreets, nodeOn } = network(board, streets.kept, place);
-  const facilities = placeBuildings(board, lots, place, nodeOn, { ...rules, character, size, seed });
+  const lines = createLines(nodes, carStreets, rules.speed, size.lines);
+  const facilities = placeBuildings(board, lots, place, nodeOn, { ...rules, character, size, seed, isAtPlatform: atPlatform(lines) });
   if (!facilities.ok) return facilities;
   const world = createWorld({
     nodes,
     edges,
     facilities: facilities.value,
-    lines: createLines(nodes, carStreets, rules.speed, size.lines),
+    lines,
     lots: lots.map(({ block, outline }) => ({ block, outline: outline.map(([s, t]) => place(s, t)) })),
     streets: carStreets,
   });

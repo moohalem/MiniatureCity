@@ -134,6 +134,12 @@ function besideRoads([from, to]: readonly [Point, Point], roads: readonly Strip[
   return first < last ? [[at(first), at(last)]] : [];
 }
 
+/** Where the cars stand is a rectangle already. */
+function carPark(footprint: readonly Point[]): Rectangle {
+  const [a, b, c] = footprint as readonly [Point, Point, Point, Point];
+  return { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x), width: Math.hypot(b.x - a.x, b.y - a.y), depth: Math.hypot(c.x - b.x, c.y - b.y) };
+}
+
 function housesOf({ facilities, lots, lines }: CityPlan, roads: readonly Strip[], style: Style, { west, east, south, north }: Pick<Layout, 'west' | 'east' | 'south' | 'north'>): { readonly houses: House[]; readonly grounds: Ground[] } {
   const lotsNear = nearby(lots, (lot) => lot, 0);
   // Every road that can reach into a lot is near the middle of the lot.
@@ -142,15 +148,15 @@ function housesOf({ facilities, lots, lines }: CityPlan, roads: readonly Strip[]
   const radius = Math.max(east - west, north - south) / 2;
 
   const built = new Map<readonly Point[], House>();
-  const tall = facilities.map(({ type, footprint }, facility) => {
+  const tall = facilities.map(({ type, footprint, spaces }, facility) => {
     const [centre, look] = [middleOf(footprint), style.houses[type] ?? style.other];
     const lot = lotsNear(centre).find((outline) => contains(outline, centre));
-    const place = lot === undefined ? onFootprint(footprint, roads) : inLot(lot, roadsNear(middleOf(lot)), look);
+    const place = spaces !== undefined ? carPark(footprint) : lot === undefined ? onFootprint(footprint, roads) : inLot(lot, roadsNear(middleOf(lot)), look);
     /** 1 in the middle of the city, and 0 at its edge. */
     const central = Math.max(0, 1 - Math.hypot(centre.x - middle.x, centre.y - middle.y) / radius);
     const [low, high] = look.floors;
     const floors = Math.round(low + (high - low) * chance(facility) + (look.towers ?? 0) * central ** 2);
-    const house = { ...place, facility, type, floors, pitched: look.pitched ?? false };
+    const house = { ...place, facility, type, floors, pitched: look.pitched ?? false, ...(spaces === undefined ? {} : { spaces }) };
     if (lot !== undefined) built.set(lot, house);
     return house;
   });
