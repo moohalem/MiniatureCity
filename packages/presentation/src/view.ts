@@ -25,6 +25,8 @@ const DOWN: Vector = { x: 0, y: 0, up: 1 };
 const EASE = 90;
 /** A pointer that moves by fewer pixels than this has clicked. */
 const CLICK = 5;
+/** So near to the camera, in metres, people and vehicles make room for each other. Further away, somebody is about three pixels wide. */
+const PEOPLE = 200;
 
 /** So long the rain takes to begin and to end, and the ground to dry, in ms. */
 const [SHOWER, DRIES] = [2500, 12_000];
@@ -328,6 +330,8 @@ export class CityView {
     if (this.#last !== undefined) this.#sharpness.picture(now - this.#last);
     this.#fit(this.#sharpness.value);
     const time = this.#motion.time;
+    const eye = eyeOf(this.#at);
+    this.#motion.look({ x: eye.x, y: eye.y, reach: eye.up < PEOPLE ? PEOPLE : 0 });
     this.#motion.at(start);
     this.#moving = this.#motion.time !== time || this.#crowd.length > 0;
     const isSame = this.#pour(this.#last === undefined ? 16 : now - this.#last);

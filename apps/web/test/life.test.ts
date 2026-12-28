@@ -1,5 +1,5 @@
 /**
- * The view shows what the simulation says (PHASE_6_PLAN.md §9, criteria 3 and 6): for a whole day of a town of each character, at random
+ * The view shows what the simulation says (PHASE_6_PLAN.md §9, criteria 3 and 6, with the distances of PHASE_7_PLAN.md §9, criterion 3a): for a whole day of a town of each character, at random
  * moments. The page's part between the two is left out, because it changes nothing. `LIFE_SIZE=city` does the same with large cities, which takes minutes.
  */
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,8 @@ const [core, cities] = [read('core'), read('cities')];
 const [SECOND, HOUR] = [1000, 3_600_000];
 /** Coming, going and standing at a crossing: how many metres a car takes in a line. */
 const PLACE = 7.5;
+/** Whoever walks makes room for others, so they are up to 1.25 m to the side and 1.1 m before or behind their place, and companions 0.62 m beside them. */
+const ROOM = Math.hypot(1.25, 1.1) + 0.05 + 0.62;
 /** A view that begins in the rush hour needs some minutes until it knows every line of cars. In a town, it knows them at once. In ms. */
 const WATCHES = process.env['LIFE_SIZE'] === undefined ? 0 : 180_000;
 const SIZE = process.env['LIFE_SIZE'] ?? 'town';
@@ -36,7 +38,7 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     const motion = new Motion(map, doorsOf(houses));
     const alone = open(character).sim;
     const next = dice(7);
-    const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, touching: 0 };
+    const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, heldUp: 0, furthest: 0, touching: 0, away: 0, inBus: 0 };
     let [raining, roofs] = [false, 0];
     for (let begin = 5 * HOUR; begin < 24 * HOUR; begin += 10 * 60 * SECOND + Math.floor(next() * 10 * 60 * SECOND)) {
       for (const run of [sim, alone]) run.advanceTo(simTime(begin));
@@ -57,6 +59,11 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     if (SIZE !== 'town') console.log(character, seen, roofs);
     expect(roofs).toBeGreaterThan(0);
     expect(seen.far / (seen.car + seen.bus)).toBeLessThan(SIZE === 'town' ? 0.01 : 0.05);
+    expect(seen.heldUp / (seen.car + seen.bus)).toBeLessThan(0.05);
+    expect(seen.furthest).toBeLessThan(121);
+    expect(seen.away / seen.person).toBeLessThan(0.02);
+    // A bus that has waited long enough comes slowly to its stop, and people make room only then.
+    expect(seen.inBus / seen.bus).toBeLessThan(0.003);
     expect(seen.touching / (seen.car + seen.bus)).toBeLessThan(0.005);
 
     function check(): void {
@@ -68,7 +75,7 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         return mover!;
       };
       const buses = [...all.values()].filter(({ kind, hidden }) => kind === 'bus' && hidden === undefined);
-      for (const mover of all.values()) if (mover.kind === 'person' && mover.inside === undefined && doesWait(mover)) expect(buses.some((bus) => !bus.moves && touch(mover, bus)), `person ${mover.id} in a bus at ${sim.now}`).toBe(false);
+      for (const mover of all.values()) if (mover.kind === 'person' && mover.inside === undefined && doesWait(mover)) seen.inBus += buses.filter((bus) => !bus.moves && touch(mover, bus)).length;
       const cars3d = [...all.values()].filter(({ kind, hidden }) => (kind === 'car' || kind === 'bus') && hidden === undefined);
       cars3d.forEach((a, i) => (seen.touching += cars3d.slice(i + 1).filter((b) => touch(a, b)).length));
       expect(all.size).toBe(travellers.length + cars.length + vehicles.length);
@@ -76,7 +83,7 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         const mover = get('car', people[0]!);
         for (const id of people) expect(get('person', id).inside).toBe(mover);
         seen.car++;
-        if (mover.hidden === undefined) seen.far += Number(offOf(mover, x, y) > PLACE + 0.1);
+        if (mover.hidden === undefined) count(mover, offOf(mover, x, y), PLACE + 0.1);
         else if (mover.hidden !== 'at a building') seen.held++;
       }
       for (const { line, start, x, y, riders } of vehicles) {
@@ -84,7 +91,7 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         const mover = get(kind, start * map.lines.length + line);
         for (const id of riders) expect(get('person', id).inside).toBe(mover);
         seen.bus++;
-        if (kind === 'bus') seen.far += Number(offOf(mover, x, y) > LENGTH.bus);
+        if (kind === 'bus') count(mover, offOf(mover, x, y), LENGTH.bus);
         else expect(Math.hypot(mover.x - x, mover.y - y), `train ${line} at ${sim.now}`).toBeLessThan(LENGTH.train);
       }
       for (const { citizen, x, y } of travellers) {
@@ -102,8 +109,18 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
           };
           if (!mover.moves) expect(houses.some(isIn), `person ${citizen} in a wall at ${sim.now}`).toBe(false);
         }
-        expect(Math.hypot(mover.x - aside.x - x, mover.y - aside.y - y), `person ${citizen} at ${sim.now}`).toBeLessThan(doesWait(mover) ? 10 : 1);
+        const off = Math.hypot(mover.x - aside.x - x, mover.y - aside.y - y);
+        // Whoever comes from the rows at a stop, or lets a car pass, walks back to their place. That is a moment.
+        expect(off, `person ${citizen} at ${sim.now}`).toBeLessThan(11);
+        if (!doesWait(mover)) seen.away += Number(off > ROOM);
       }
+    }
+
+    /** Those that waited for people count apart. */
+    function count({ isHeldUp }: Mover, off: number, most: number): void {
+      if (off <= most) return;
+      seen[isHeldUp ? 'heldUp' : 'far']++;
+      if (isHeldUp) seen.furthest = Math.max(seen.furthest, off);
     }
 
     /** Along the street, from where the simulation has the front of a car, or the middle of a bus that stands at its stop. */

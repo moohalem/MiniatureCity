@@ -27,6 +27,7 @@ view.quality('ultra'); // low, medium, high or ultra
 | `src/camera.ts` | Where the camera is, how it moves, and where it may not go. Pure |
 | `src/light.ts` | The light of a time of day, and which part of the city gets shadows. Pure |
 | `src/motion.ts` | Where everybody and everything is in the picture, from the states of `city.moves`. Pure |
+| `src/apart.ts` | How people keep out of each other's way and out of vehicles. Pure |
 | `src/roads.ts` | A point on a street, from how far along it and how far beside its middle it is. Pure |
 | `src/life.ts` | Draws people, cars, buses and trains, and the parked cars |
 | `src/models.ts`, `src/shape.ts` | The shapes of people, cars, buses and trains, after those of Version 1 |
@@ -69,23 +70,34 @@ when the camera has moved by 3% of its distance or turned by 3 degrees, and once
 behind the last answer, so it knows what comes next. `motion` puts people beside each other and into rows where they wait, and cars into lanes, one behind the other. A car for which its street has no room is held back, and so is a car that drives past a line to its building (PHASE_6_PLAN.md §5.1.1).
 From the second picture on, each car follows its place smoothly, and never goes back. When more than two seconds of the city lie between two pictures, as at 600×, everything stands at once where it belongs.
 
+**How they keep apart** (PHASE_7_PLAN.md §5.1, ADR-045). The simulation knows no width of people, so the picture makes room, and never tells the simulation.
+
+- *People* (`apart.ts`) keep to the right of their line, and two who come closer than 62 cm both move aside, at most 1 m a second and 1.25 m far. Families stay together. At a zebra crossing and at a stop, they wait in rows.
+- *Cars and buses* (`motion.ts`) have a gate before each crossing, and before the pavement at their building. It opens when nobody will be in front of them. Afterwards they catch up as from a line.
+- *People wait for vehicles, too:* for one that is still on the crossing, and for one that crosses the pavement. They stop up to about 3 m behind their place, look for a way past it, and catch up at most half as fast again.
+- *Nobody waits forever.* A vehicle goes slowly, and people make room, after 20 seconds at a building, 5 seconds on a street, and 2 seconds where it stands in the way of others. At a crossing it waits up to 45 seconds, while people have green. The same when it is more than 120 m behind.
+- *A car that is late does not jump.* It drives to the end of its street before it follows the simulation over the crossing. Only one that is still 120 m behind then leaves the picture and comes back at its place: 5 to 24 in ten minutes of the evening, in a whole city.
+- *Only what can be seen:* people make room for each other within 200 m around the camera, and only while the city goes slower than about 25×. From 30× on, only the sides and the rows stay.
+
 **How cars and buses turn.** The front wheels follow the way, and the rear wheels only roll after them, as in Version 1 (`put` in `motion.ts`). In a normal turn, no wheel slides,
 a long bus has its rear wheels further inside, and its rear end swings out. The rear wheels of a bus steer, too, against the front wheels and half as far, so it cuts corners less.
 There are no forces and no springs. Four limits:
 
 - On a street of 7 m, a bus that turns right still rolls over the corner of the pavement with a rear wheel, up to 2.2 m inside. Without rear wheels that steer, it is 3.2 m.
-- A bus that turns round at the end of its line, back into the street it came from, still slides: about 7 m at the rear and 9 m at the front, and it rolls back about 2 m. The crossing is too small for a bus of 12 m to turn round. At one stop of the garden suburb, it touches people who wait: 5 in an hour of the morning.
+- A bus that turns round at the end of its line, back into the street it came from, still slides: about 7 m at the rear and 9 m at the front, and it rolls back about 2 m. The crossing is too small for a bus of 12 m to turn round.
 - Both front wheels have the same angle, and all wheels of a car turn at the same speed.
 - After a complete answer or a jump in time, and always at 600×, a car is put on its way at once, with its rear wheels on the way too.
 
 
 **Where the picture is not exact.** The simulation has one line for all lanes of a street, and gives each car 7.5 m in it. In the picture, each lane empties at its own speed, and a bus needs 15 m. So in the rush hour of a large city, some cars stand further back in their line than in the simulation. While many cars go over a crossing, two of them can touch for a moment.
-Over a day (`LIFE_SIZE=city`), when the view has watched for three minutes, 0.5 to 1.5% of the cars and buses are more than a car length away from their place, and 0.2% or fewer touch another one. A view that has just begun in the rush hour of a large city does not know the lines of cars yet: 6% were away from their place after 15 seconds, and 3% after another minute. Cars that come out of a building or go into one also drive through people on the pavement, because the simulation has no rule for it.
+Over a day (`LIFE_SIZE=city`), when the view has watched for three minutes, 1 to 1.6% of the cars and buses are more than a car length away from their place, another 0.2 to 0.4% because they wait for people or catch up after it, and 0.2% or fewer touch another one. A view that has just begun in the rush hour of a large city does not know the lines of cars yet: 6% were away from their place after 15 seconds, and 3% after another minute.
+
+People and vehicles still touch now and then: in ten minutes of the evening 25 to 36 pairs in a large city instead of 450 to 780, and in the morning 15 to 52 instead of 110 to 280. Most of them cross the street straight from a door, through a line of standing cars. They can wait only 3 m behind their place and go 1.25 m aside, and that is not always enough to get past a car or a bus. In the crowds after 17:00, 0.4 to 0.9% of the people are closer than 40 cm to somebody else. In the grid city of seed 2, it is 1.5%, because of one bus stop with very many people.
 
 **Smooth before sharp.** While the view draws all the time, it counts pictures that come more than 20 ms after the one before. When more than 5% of 60 are late, it goes one step down, in High from 1.75 pixels for each point to 1.5 and 1.25. After ten good seconds, it tries more again.
 
 Everything is in metres. In the layout, `y` goes to the north. In the scene, heights are `y`, and the north is at `-z`.
 
-Tests: `test/` has the camera, the scene, small cities, and cars and a bus in small worlds with fixed choices. `apps/web/test/life.test.ts` compares a whole day of a town of each character with the simulation, at random moments
+Tests: `test/` has the camera, the scene, small cities, and cars and a bus in small worlds with fixed choices, and how people keep apart: two people, a crowd, a door, a zebra crossing, a bus stop. `apps/web/test/life.test.ts` compares a whole day of a town of each character with the simulation, at random moments
 (`LIFE_SIZE=city` for large cities). `apps/web/test/layout.test.ts` checks 100 real towns and 3 real cities of each character
 (`CITY_SEEDS=100` for as many cities), and `apps/web/e2e/app.spec.ts` opens all of them in Chromium.

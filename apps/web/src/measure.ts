@@ -188,14 +188,14 @@ async function open(character: string): Promise<City> {
 function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }: Awaited<ReturnType<typeof fly>>, level?: Level): boolean {
   const [g, w] = [summary(gaps), summary(work)];
   const good = gaps.length > 0 && g.p95 <= 20 && w.p95 <= 8 && sharpness >= Math.min(1.25, devicePixelRatio) && slowestLater <= 100;
-  write(`  ${level !== undefined ? '    ' : good ? 'ok  ' : 'LATE'} ${(level ?? name).padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles`);
+  write(`  ${level !== undefined ? '    ' : good ? 'ok  ' : 'LATE'} ${(level ?? name).padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles${slowestLater > 100 ? `, later one picture after ${ms(slowestLater).trim()}` : ''}`);
   return good;
 }
 
 async function run(what: () => Promise<void>): Promise<void> {
   for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
-  write(`Speed check, Phase 6 step 6, ${new Date().toISOString().slice(0, 16)}Z`);
+  write(`Speed check, Phase 7 step 1 (faster), ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
   if (!SAFARI) write('NOT SAFARI: these numbers do not count for the limits.');
   write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25. They are for the quality High.');
