@@ -1,8 +1,8 @@
 /** @cityscape/presentation: the city in 3D (PHASE_6_PLAN.md §2). It gets answers of the simulation, and none of its code. */
 export { layoutCity, SMALLEST_HOUSE } from './layout.js';
 export { LANES, PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
-export type { Block, CityPlan, House, Layout, Moves, State, Tree, Use } from './types.js';
-export { besides, cornersOf, type Point, type Rectangle } from './geometry.js';
+export type { Block, CityPlan, House, Layout, Moves, ParkedCar, State, Tree, Use } from './types.js';
+export { besides, contains, cornersOf, type Point, type Rectangle } from './geometry.js';
 export { doorsOf } from './pick.js';
 export { eyeOf, wholeCity, type CameraState } from './camera.js';
 export { crowdAt, summary } from './speed.js';

@@ -1,12 +1,14 @@
 /** The track of the train, on pillars above the houses, and its stations (PHASE_6_PLAN.md §5.3). Pure functions. */
 import { along, besides, cornersOf, distanceTo, lengthOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
-import type { CityPlan, House, Thing } from './types.js';
+import type { CityPlan, House, Parking, Thing } from './types.js';
 
 /** From the ground to the rails, in metres. */
 export const TRACK_HEIGHT = 9;
 /** Half of the width of the track, and of what stays free around it. */
 const [HALF, ROOM] = [1.9, 3];
 const PILLAR_GAP = 22;
+/** From the edge of the pavement at a car park to the street, and how wide the way in is, in metres. */
+const [WAY_IN, LANE_WIDTH] = [6, 5.4];
 const [PLATFORM_LENGTH, PLATFORM_WIDTH, PLATFORM_HEIGHT] = [62, 2.6, 1];
 /** Each step of the stairs is so long. */
 const STEP = 0.6;
@@ -29,13 +31,22 @@ export const isAtTrack = (plan: Pick<CityPlan, 'lines'>): ((p: Point) => boolean
   return (p) => strips.some((strip) => distanceTo(strip, p) < ROOM + 2);
 };
 
-export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, roads: readonly Strip[], houses: readonly House[]): Thing[] {
+export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, roads: readonly Strip[], houses: readonly House[], parking: Parking): Thing[] {
   const things: Thing[] = [];
   const add = (rectangle: Rectangle, from: number, height: number, kind: Thing['kind'] = 'stone'): void => void things.push({ ...rectangle, from, height, kind, isLarge: true });
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 25);
   const crossings = plan.streets.flatMap(({ path }) => [path[0]!, path.at(-1)!]);
   const crossingsNear = nearby(crossings, (p) => [p], 15);
-  const housesNear = nearby(houses.filter(({ floors }) => floors > 0), cornersOf, 25);
+  // Also none in a car park, or in the way into it.
+  const waysIn = parking.flatMap((places): Rectangle[] => {
+    const lane = places[0]?.lane;
+    if (lane === undefined) return [];
+    const [c, s, last] = [Math.cos(lane.angle), Math.sin(lane.angle), places.at(-1)!];
+    const long = (last.x - lane.x) * c + (last.y - lane.y) * s;
+    const middle = (long - WAY_IN) / 2;
+    return [{ x: lane.x + c * middle, y: lane.y + s * middle, angle: lane.angle, width: long + WAY_IN, depth: LANE_WIDTH }];
+  });
+  const housesNear = nearby<Rectangle>([...houses.filter(({ floors, spaces }) => floors > 0 || spaces !== undefined), ...waysIn], cornersOf, 25);
   for (const { path, stops } of trackOf(plan)) {
     const length = lengthOf(path);
     for (const [i, b] of path.slice(1).entries()) {

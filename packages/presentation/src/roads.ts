@@ -14,6 +14,8 @@ export interface Road {
   readonly half: number;
   /** Behind the zebra crossing at its beginning. Whoever stands in this street has all of the car behind this point. */
   mouth: number;
+  /** The same street in the other direction. */
+  back?: Road;
 }
 
 /** From the middle of the zebra crossing to its end. */
@@ -36,6 +38,7 @@ export class Roads {
     // The bus of the district drives on a road of its own.
     const ways = streets.length > 0 ? streets : lines.filter(({ kind }) => kind === 'bus').map(({ path }) => ({ path, main: false }));
     this.all = ways.flatMap(({ path, main }) => [path, [...path].reverse()].map((points) => roadOf(points, main)));
+    this.all.forEach((road, i) => (road.back = this.all[i % 2 === 0 ? i + 1 : i - 1]!));
     for (const road of this.all) {
       for (let i = 1; i < road.points.length; i++) {
         const [a, b] = [road.points[i - 1]!, road.points[i]!];
@@ -91,6 +94,20 @@ export class Roads {
     const on = pointOn(road, far);
     return (p.x - on.x) * Math.sin(angle) - (p.y - on.y) * Math.cos(angle) >= 0 ? angle : angle + Math.PI;
   }
+}
+
+/** How far along the road the nearest point to `p` is, and how far on its right side `p` is. */
+export function seenFromRoad({ points, far: fars }: Road, p: Point): { readonly far: number; readonly aside: number } {
+  let best = { far: 0, aside: Infinity };
+  let nearest = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b, length] = [points[i - 1]!, points[i]!, fars[i]! - fars[i - 1]!];
+    const [dx, dy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+    const along = Math.min(length, Math.max(0, (p.x - a.x) * dx + (p.y - a.y) * dy));
+    const away = Math.hypot(p.x - a.x - dx * along, p.y - a.y - dy * along);
+    if (away < nearest) [nearest, best] = [away, { far: fars[i - 1]! + along, aside: (p.x - a.x) * dy - (p.y - a.y) * dx }];
+  }
+  return best;
 }
 
 function roadOf(path: readonly Point[], main: boolean): Road {

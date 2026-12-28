@@ -12,7 +12,7 @@ import { CityScene, LAYER } from './scene.js';
 import { QUALITY, type Level, type Quality } from './quality.js';
 import { aim, mirrored, near, sightOf, wideSight } from './sight.js';
 import { Sharpness } from './sharpness.js';
-import type { CityPlan, Kind, Layout, Moves, Use } from './types.js';
+import type { CityPlan, Kind, Layout, Moves, ParkedCar, Use } from './types.js';
 
 /** The light changes in steps of this many hours, which is a quarter of a minute. */
 const LIGHT_STEP = 1 / 240;
@@ -111,7 +111,7 @@ export class CityView {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#onPick = onPick;
-    this.#motion = new Motion(plan, doorsOf(layout.houses));
+    this.#motion = new Motion(plan, doorsOf(layout.houses), layout.parking);
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
@@ -149,15 +149,16 @@ export class CityView {
     if (isNew || isChanged) this.#redraw();
   }
 
-  /** For each building, the part of its windows that shine, and how many cars stand there. And who is a small child. */
-  city({ windows, cars, children }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly children: Iterable<number> }): void {
+  /** For each building, the part of its windows that shine, and how many cars stand there. Whose car is in which space of the car parks, and who is a small child. */
+  city({ windows, cars, parked, children }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly parked: readonly ParkedCar[]; readonly children: Iterable<number> }): void {
     const texture = this.#materials.windows;
     const shine = texture.image.data as Float32Array;
     if (windows.some((part, i) => shine[i] !== Math.fround(part))) {
       shine.set(windows.slice(0, shine.length));
       texture.needsUpdate = true;
     }
-    this.#city.life.park(cars);
+    this.#motion.park(parked);
+    this.#city.life.park(cars, this.#motion.parked);
     this.#city.life.addChildren(children);
     this.#redraw();
   }

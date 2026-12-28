@@ -1,0 +1,1767 @@
+{
+  "kind": "cityscape.bench-result",
+  "format": 1,
+  "suite": "g0",
+  "createdAt": "2026-12-28T13:40:47.520Z",
+  "commit": {
+    "sha": "14fea5b05e9d97a319adb63cfd38d3d8820c35e9",
+    "dirty": false
+  },
+  "machine": {
+    "machineId": "reference-m1pro",
+    "node": "v24.24.0",
+    "v8": "13.6.233.17-node.66",
+    "platform": "darwin",
+    "osRelease": "27.3.0",
+    "arch": "arm64",
+    "cpuModel": "Apple M1 Pro",
+    "cores": 10,
+    "memoryGiB": 16,
+    "power": "ac"
+  },
+  "method": {
+    "warmup": 3,
+    "iterations": 10,
+    "gcBeforeSample": true
+  },
+  "benches": {
+    "sched-1e6": {
+      "description": "schedule 1000000 events (random times over 1 game day, 10% duplicates), drain all",
+      "facts": {
+        "drained": 1000000,
+        "orderHash": "f52d67ef"
+      },
+      "info": {},
+      "timings": {
+        "total": {
+          "n": 10,
+          "min": 587.612,
+          "median": 605.967,
+          "p95": 642.816,
+          "max": 642.816,
+          "mean": 611.403,
+          "cv": 0.02867,
+          "samples": [
+            604.80762,
+            642.8155,
+            587.61237,
+            639.38762,
+            619.27963,
+            600.55075,
+            601.96771,
+            608.64225,
+            607.127,
+            601.84254
+          ]
+        }
+      },
+      "derived": {
+        "perEventNs": {
+          "value": 605.967,
+          "unit": "ns/event",
+          "better": "lower"
+        }
+      },
+      "gc": {
+        "countMedian": 3,
+        "heapDeltaMedianBytes": 78842900
+      }
+    },
+    "advance-sparse": {
+      "description": "advanceTo over 1000000 sparse no-op events 1009 ms apart, micro inactive",
+      "facts": {
+        "instants": 1016800,
+        "events": 1016816,
+        "microSteps": 0,
+        "stateHash": "a14b11ef"
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 10,
+          "min": 450.541,
+          "median": 626.91,
+          "p95": 639.388,
+          "max": 639.388,
+          "mean": 575.878,
+          "cv": 0.1494,
+          "samples": [
+            450.54146,
+            451.68321,
+            451.69629,
+            639.38817,
+            629.30642,
+            625.16671,
+            624.39333,
+            628.65242,
+            629.19,
+            628.76625
+          ]
+        }
+      },
+      "derived": {
+        "perInstantUs": {
+          "value": 0.616552,
+          "unit": "µs/instant",
+          "better": "lower"
+        },
+        "perSparseEventUs": {
+          "value": 0.62691,
+          "unit": "µs/event",
+          "better": "lower"
+        }
+      },
+      "gc": {
+        "countMedian": 7,
+        "heapDeltaMedianBytes": 28003900
+      }
+    },
+    "advance-equivalence-cost": {
+      "description": "100000 sparse no-op events 1009 ms apart with a forced 100 ms grid (the cost the next-event loop avoids; reported only)",
+      "facts": {
+        "instants": 1108000,
+        "events": 101681,
+        "microSteps": 0,
+        "stateHash": "b2158f5c"
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 10,
+          "min": 275.237,
+          "median": 280.095,
+          "p95": 281.631,
+          "max": 281.631,
+          "mean": 279.046,
+          "cv": 0.008272,
+          "samples": [
+            280.87425,
+            278.44337,
+            280.39671,
+            275.237,
+            281.63117,
+            276.6595,
+            280.46,
+            275.99725,
+            279.794,
+            280.96458
+          ]
+        }
+      },
+      "derived": {
+        "perInstantUs": {
+          "value": 0.252793,
+          "unit": "µs/instant",
+          "better": "lower"
+        },
+        "perSparseEventUs": {
+          "value": 2.80095,
+          "unit": "µs/event",
+          "better": "lower"
+        }
+      },
+      "gc": {
+        "countMedian": 4,
+        "heapDeltaMedianBytes": 37780200
+      }
+    },
+    "snapshot-50k": {
+      "description": "save and load synthetic stores sized like 50000 citizens (27.5 MiB raw), deflate and uncompressed",
+      "facts": {
+        "stateHash": "8bc909f0",
+        "rawBytes": 42901638
+      },
+      "info": {
+        "deflateBytes": 26349983,
+        "rawBytes": 42901638
+      },
+      "timings": {
+        "save": {
+          "n": 10,
+          "min": 788.039,
+          "median": 790.922,
+          "p95": 798.24,
+          "max": 798.24,
+          "mean": 791.281,
+          "cv": 0.003553,
+          "samples": [
+            791.51121,
+            792.97746,
+            791.37862,
+            798.24046,
+            791.12079,
+            789.34829,
+            790.20183,
+            789.27342,
+            788.0395,
+            790.72287
+          ]
+        },
+        "load": {
+          "n": 10,
+          "min": 234.518,
+          "median": 242.042,
+          "p95": 257.731,
+          "max": 257.731,
+          "mean": 242.058,
+          "cv": 0.0261,
+          "samples": [
+            242.39908,
+            242.97725,
+            234.51796,
+            257.73083,
+            241.68492,
+            235.65875,
+            243.66712,
+            242.54762,
+            240.31108,
+            239.09025
+          ]
+        },
+        "saveRaw": {
+          "n": 10,
+          "min": 133.561,
+          "median": 134.517,
+          "p95": 135.758,
+          "max": 135.758,
+          "mean": 134.472,
+          "cv": 0.004632,
+          "samples": [
+            135.75804,
+            134.9135,
+            133.61367,
+            133.56137,
+            134.50638,
+            134.604,
+            134.44654,
+            134.54038,
+            134.5285,
+            134.24913
+          ]
+        },
+        "loadRaw": {
+          "n": 10,
+          "min": 198.473,
+          "median": 200.295,
+          "p95": 201.816,
+          "max": 201.816,
+          "mean": 200.257,
+          "cv": 0.006371,
+          "samples": [
+            198.47313,
+            201.795,
+            201.37525,
+            200.77429,
+            199.56717,
+            198.84533,
+            201.81588,
+            201.15067,
+            199.81554,
+            198.9565
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 42,
+        "heapDeltaMedianBytes": 53985100
+      }
+    },
+    "hash-50k": {
+      "description": "global state hash of the 50000-row synthetic stores",
+      "facts": {
+        "stateHash": "8bc909f0"
+      },
+      "info": {},
+      "timings": {
+        "hash": {
+          "n": 10,
+          "min": 12.4719,
+          "median": 12.6735,
+          "p95": 13.2787,
+          "max": 13.2787,
+          "mean": 12.7284,
+          "cv": 0.01905,
+          "samples": [
+            13.27867,
+            12.66563,
+            12.90629,
+            12.86217,
+            12.76975,
+            12.47187,
+            12.58279,
+            12.68133,
+            12.58425,
+            12.48096
+          ]
+        }
+      },
+      "derived": {
+        "mibPerSecond": {
+          "value": 2167.19,
+          "unit": "MiB/s",
+          "better": "higher"
+        }
+      },
+      "gc": {
+        "countMedian": 0,
+        "heapDeltaMedianBytes": 15816
+      }
+    },
+    "rng-throughput": {
+      "description": "10000000 draws each of rand and rand53 (keyed, consecutive counters)",
+      "facts": {
+        "sumRand": 5000377.174648004,
+        "sumRand53": 5000377.1758098435
+      },
+      "info": {},
+      "timings": {
+        "rand": {
+          "n": 10,
+          "min": 45.711,
+          "median": 46.0177,
+          "p95": 47.2541,
+          "max": 47.2541,
+          "mean": 46.1128,
+          "cv": 0.009897,
+          "samples": [
+            45.711,
+            45.73967,
+            47.25412,
+            46.01783,
+            46.502,
+            46.01767,
+            46.06817,
+            45.90558,
+            45.89392,
+            46.01829
+          ]
+        },
+        "rand53": {
+          "n": 10,
+          "min": 129.68,
+          "median": 129.869,
+          "p95": 130.233,
+          "max": 130.233,
+          "mean": 129.904,
+          "cv": 0.001239,
+          "samples": [
+            129.85904,
+            129.77921,
+            129.87925,
+            129.90454,
+            130.23267,
+            129.98662,
+            129.8035,
+            129.67996,
+            130.08787,
+            129.82642
+          ]
+        }
+      },
+      "derived": {
+        "randPerSecond": {
+          "value": 217308000,
+          "unit": "draws/s",
+          "better": "higher"
+        },
+        "rand53PerSecond": {
+          "value": 77000700,
+          "unit": "draws/s",
+          "better": "higher"
+        }
+      },
+      "gc": {
+        "countMedian": 4,
+        "heapDeltaMedianBytes": 52947700
+      }
+    },
+    "toy-day": {
+      "description": "10000 toy agents, 1440 game minutes headless",
+      "facts": {
+        "stateHash": "61a3fe0e",
+        "events": 1593826,
+        "messages": 309133,
+        "microSteps": 15000,
+        "instants": 1480261
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 10,
+          "min": 3571.15,
+          "median": 3601.51,
+          "p95": 3648.71,
+          "max": 3648.71,
+          "mean": 3602.67,
+          "cv": 0.007021,
+          "samples": [
+            3573.3615,
+            3601.764,
+            3584.96167,
+            3571.14713,
+            3601.26317,
+            3604.12283,
+            3591.33267,
+            3611.9835,
+            3648.71233,
+            3638.06058
+          ]
+        }
+      },
+      "derived": {
+        "gameMsPerWallMs": {
+          "value": 23989.9,
+          "unit": "game ms/wall ms",
+          "better": "higher"
+        }
+      },
+      "gc": {
+        "countMedian": 53,
+        "heapDeltaMedianBytes": 48718500
+      }
+    },
+    "g1s-day-100": {
+      "description": "the city with 100 people, 1 game day(s) headless",
+      "facts": {
+        "worldHash": "59587ac4",
+        "stateHash": "7af6af8c",
+        "events": 4189
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 10,
+          "min": 22.6563,
+          "median": 29.9078,
+          "p95": 33.449,
+          "max": 33.449,
+          "mean": 29.4826,
+          "cv": 0.1021,
+          "samples": [
+            28.70167,
+            31.55596,
+            28.56808,
+            22.65625,
+            30.71158,
+            30.41363,
+            33.44904,
+            29.40204,
+            32.03417,
+            27.3335
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 0,
+        "heapDeltaMedianBytes": 22919900
+      }
+    },
+    "g1s-week-100": {
+      "description": "the city with 100 people, 7 game day(s) headless",
+      "facts": {
+        "worldHash": "59587ac4",
+        "stateHash": "e1e4528b",
+        "events": 27423
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 10,
+          "min": 72.252,
+          "median": 88.4453,
+          "p95": 103.144,
+          "max": 103.144,
+          "mean": 87.8827,
+          "cv": 0.173,
+          "samples": [
+            102.43983,
+            75.48592,
+            101.95483,
+            72.384,
+            103.14375,
+            74.65433,
+            101.40471,
+            72.25204,
+            102.39513,
+            72.71283
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 1,
+        "heapDeltaMedianBytes": 9077870
+      }
+    },
+    "g1s-snapshot-100": {
+      "description": "save and load the city on Monday at 08:10:23.456, with people on the bus",
+      "facts": {
+        "worldHash": "59587ac4",
+        "stateHash": "2e59265f",
+        "events": 1097
+      },
+      "info": {
+        "bytes": 34528
+      },
+      "timings": {
+        "save": {
+          "n": 10,
+          "min": 0.73079,
+          "median": 0.78227,
+          "p95": 0.91112,
+          "max": 0.91112,
+          "mean": 0.793245,
+          "cv": 0.0638,
+          "samples": [
+            0.91112,
+            0.76908,
+            0.75208,
+            0.79046,
+            0.76513,
+            0.77408,
+            0.80208,
+            0.83342,
+            0.73079,
+            0.80421
+          ]
+        },
+        "load": {
+          "n": 10,
+          "min": 1.96967,
+          "median": 2.25779,
+          "p95": 2.59492,
+          "max": 2.59492,
+          "mean": 2.26464,
+          "cv": 0.09375,
+          "samples": [
+            2.05542,
+            2.59492,
+            2.40854,
+            2.34258,
+            2.54842,
+            2.16825,
+            2.25429,
+            1.96967,
+            2.26129,
+            2.04304
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 0,
+        "heapDeltaMedianBytes": 4390520
+      }
+    },
+    "g1s-decision": {
+      "description": "every wake-up of a citizen in a week: deciding, and setting off or starting at once (target for p95: 40 µs)",
+      "facts": {
+        "worldHash": "59587ac4",
+        "stateHash": "e1e4528b",
+        "events": 27423,
+        "wakeUps": 6342
+      },
+      "info": {},
+      "timings": {
+        "p50": {
+          "n": 10,
+          "min": 0.0035,
+          "median": 0.00394,
+          "p95": 0.00496,
+          "max": 0.00496,
+          "mean": 0.004183,
+          "cv": 0.1285,
+          "samples": [
+            0.00383,
+            0.00471,
+            0.00379,
+            0.00496,
+            0.00392,
+            0.00458,
+            0.00371,
+            0.00487,
+            0.00396,
+            0.0035
+          ]
+        },
+        "p95": {
+          "n": 10,
+          "min": 0.01183,
+          "median": 0.012875,
+          "p95": 0.01783,
+          "max": 0.01783,
+          "mean": 0.014536,
+          "cv": 0.1686,
+          "samples": [
+            0.01292,
+            0.01721,
+            0.01283,
+            0.01783,
+            0.01271,
+            0.01708,
+            0.01283,
+            0.01729,
+            0.01283,
+            0.01183
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 1,
+        "heapDeltaMedianBytes": 5820550
+      }
+    },
+    "a2-town-grid-city": {
+      "description": "a generated grid-city with 1,000 people, one game day headless",
+      "facts": {
+        "worldHash": "d1424a83",
+        "stateHash": "3b3bc04e",
+        "events": 19855
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 3,
+          "min": 120.534,
+          "median": 134.002,
+          "p95": 162.613,
+          "max": 162.613,
+          "mean": 139.05,
+          "cv": 0.1545,
+          "samples": [
+            162.61321,
+            134.00233,
+            120.53358
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 7,
+        "heapDeltaMedianBytes": 11876000
+      }
+    },
+    "a2-town-old-town": {
+      "description": "a generated old-town with 1,000 people, one game day headless",
+      "facts": {
+        "worldHash": "7a23b1a4",
+        "stateHash": "d278647c",
+        "events": 19798
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 3,
+          "min": 134.389,
+          "median": 138.56,
+          "p95": 167.208,
+          "max": 167.208,
+          "mean": 146.719,
+          "cv": 0.1218,
+          "samples": [
+            167.20775,
+            138.56,
+            134.3895
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 8,
+        "heapDeltaMedianBytes": 7996860
+      }
+    },
+    "a2-town-garden-suburb": {
+      "description": "a generated garden-suburb with 1,000 people, one game day headless",
+      "facts": {
+        "worldHash": "358309b5",
+        "stateHash": "68c7ac65",
+        "events": 22193
+      },
+      "info": {},
+      "timings": {
+        "advance": {
+          "n": 3,
+          "min": 140.852,
+          "median": 142.857,
+          "p95": 179.469,
+          "max": 179.469,
+          "mean": 154.393,
+          "cv": 0.1408,
+          "samples": [
+            179.469,
+            140.85183,
+            142.85667
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 9,
+        "heapDeltaMedianBytes": 18673400
+      }
+    },
+    "g2-city-grid-city": {
+      "description": "a generated grid-city with 10,000 people: creating the run (`world` is the part for streets and buildings), a game week with the average `day`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, how long it takes to ask for a drive and for the best way by bus and train, and the moment when the rain starts on the next morning",
+      "facts": {
+        "worldHash": "50e7df06",
+        "stateHash": "b7a542ef",
+        "events": 1485548,
+        "wakeUps": 592454,
+        "kbPerPerson": 0.223
+      },
+      "info": {
+        "bytes": 6713088
+      },
+      "timings": {
+        "create": {
+          "n": 1,
+          "min": 575.962,
+          "median": 575.962,
+          "p95": 575.962,
+          "max": 575.962,
+          "mean": 575.962,
+          "cv": 0,
+          "samples": [
+            575.96221
+          ]
+        },
+        "world": {
+          "n": 1,
+          "min": 80.6207,
+          "median": 80.6207,
+          "p95": 80.6207,
+          "max": 80.6207,
+          "mean": 80.6207,
+          "cv": 0,
+          "samples": [
+            80.62067
+          ]
+        },
+        "day": {
+          "n": 1,
+          "min": 1688.21,
+          "median": 1688.21,
+          "p95": 1688.21,
+          "max": 1688.21,
+          "mean": 1688.21,
+          "cv": 0,
+          "samples": [
+            1688.21398
+          ]
+        },
+        "planP50": {
+          "n": 1,
+          "min": 0.00225,
+          "median": 0.00225,
+          "p95": 0.00225,
+          "max": 0.00225,
+          "mean": 0.00225,
+          "cv": 0,
+          "samples": [
+            0.00225
+          ]
+        },
+        "planP95": {
+          "n": 1,
+          "min": 0.01454,
+          "median": 0.01454,
+          "p95": 0.01454,
+          "max": 0.01454,
+          "mean": 0.01454,
+          "cv": 0,
+          "samples": [
+            0.01454
+          ]
+        },
+        "wakeUpP50": {
+          "n": 1,
+          "min": 0.00358,
+          "median": 0.00358,
+          "p95": 0.00358,
+          "max": 0.00358,
+          "mean": 0.00358,
+          "cv": 0,
+          "samples": [
+            0.00358
+          ]
+        },
+        "wakeUpP95": {
+          "n": 1,
+          "min": 0.02625,
+          "median": 0.02625,
+          "p95": 0.02625,
+          "max": 0.02625,
+          "mean": 0.02625,
+          "cv": 0,
+          "samples": [
+            0.02625
+          ]
+        },
+        "save": {
+          "n": 1,
+          "min": 40.5419,
+          "median": 40.5419,
+          "p95": 40.5419,
+          "max": 40.5419,
+          "mean": 40.5419,
+          "cv": 0,
+          "samples": [
+            40.54187
+          ]
+        },
+        "load": {
+          "n": 1,
+          "min": 142.834,
+          "median": 142.834,
+          "p95": 142.834,
+          "max": 142.834,
+          "mean": 142.834,
+          "cv": 0,
+          "samples": [
+            142.83417
+          ]
+        },
+        "driveP50": {
+          "n": 1,
+          "min": 0.00121,
+          "median": 0.00121,
+          "p95": 0.00121,
+          "max": 0.00121,
+          "mean": 0.00121,
+          "cv": 0,
+          "samples": [
+            0.00121
+          ]
+        },
+        "driveP95": {
+          "n": 1,
+          "min": 0.044,
+          "median": 0.044,
+          "p95": 0.044,
+          "max": 0.044,
+          "mean": 0.044,
+          "cv": 0,
+          "samples": [
+            0.044
+          ]
+        },
+        "rideP50": {
+          "n": 1,
+          "min": 0.01338,
+          "median": 0.01338,
+          "p95": 0.01338,
+          "max": 0.01338,
+          "mean": 0.01338,
+          "cv": 0,
+          "samples": [
+            0.01338
+          ]
+        },
+        "rideP95": {
+          "n": 1,
+          "min": 0.18429,
+          "median": 0.18429,
+          "p95": 0.18429,
+          "max": 0.18429,
+          "mean": 0.18429,
+          "cv": 0,
+          "samples": [
+            0.18429
+          ]
+        },
+        "rainStarts": {
+          "n": 1,
+          "min": 16.2392,
+          "median": 16.2392,
+          "p95": 16.2392,
+          "max": 16.2392,
+          "mean": 16.2392,
+          "cv": 0,
+          "samples": [
+            16.23925
+          ]
+        }
+      },
+      "derived": {
+        "perPerson": {
+          "value": 0.223,
+          "unit": "KB",
+          "better": "lower"
+        },
+        "memory": {
+          "value": 84.5,
+          "unit": "MB",
+          "better": "lower"
+        }
+      },
+      "gc": {
+        "countMedian": 407,
+        "heapDeltaMedianBytes": 116237000
+      }
+    },
+    "g2-city-old-town": {
+      "description": "a generated old-town with 10,000 people: creating the run (`world` is the part for streets and buildings), a game week with the average `day`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, how long it takes to ask for a drive and for the best way by bus and train, and the moment when the rain starts on the next morning",
+      "facts": {
+        "worldHash": "881a873c",
+        "stateHash": "8be77e2a",
+        "events": 1441894,
+        "wakeUps": 592361,
+        "kbPerPerson": 0.223
+      },
+      "info": {
+        "bytes": 6811264
+      },
+      "timings": {
+        "create": {
+          "n": 1,
+          "min": 601.026,
+          "median": 601.026,
+          "p95": 601.026,
+          "max": 601.026,
+          "mean": 601.026,
+          "cv": 0,
+          "samples": [
+            601.02625
+          ]
+        },
+        "world": {
+          "n": 1,
+          "min": 106.034,
+          "median": 106.034,
+          "p95": 106.034,
+          "max": 106.034,
+          "mean": 106.034,
+          "cv": 0,
+          "samples": [
+            106.0345
+          ]
+        },
+        "day": {
+          "n": 1,
+          "min": 1813.64,
+          "median": 1813.64,
+          "p95": 1813.64,
+          "max": 1813.64,
+          "mean": 1813.64,
+          "cv": 0,
+          "samples": [
+            1813.63618
+          ]
+        },
+        "planP50": {
+          "n": 1,
+          "min": 0.00208,
+          "median": 0.00208,
+          "p95": 0.00208,
+          "max": 0.00208,
+          "mean": 0.00208,
+          "cv": 0,
+          "samples": [
+            0.00208
+          ]
+        },
+        "planP95": {
+          "n": 1,
+          "min": 0.01521,
+          "median": 0.01521,
+          "p95": 0.01521,
+          "max": 0.01521,
+          "mean": 0.01521,
+          "cv": 0,
+          "samples": [
+            0.01521
+          ]
+        },
+        "wakeUpP50": {
+          "n": 1,
+          "min": 0.00358,
+          "median": 0.00358,
+          "p95": 0.00358,
+          "max": 0.00358,
+          "mean": 0.00358,
+          "cv": 0,
+          "samples": [
+            0.00358
+          ]
+        },
+        "wakeUpP95": {
+          "n": 1,
+          "min": 0.03008,
+          "median": 0.03008,
+          "p95": 0.03008,
+          "max": 0.03008,
+          "mean": 0.03008,
+          "cv": 0,
+          "samples": [
+            0.03008
+          ]
+        },
+        "save": {
+          "n": 1,
+          "min": 42.6377,
+          "median": 42.6377,
+          "p95": 42.6377,
+          "max": 42.6377,
+          "mean": 42.6377,
+          "cv": 0,
+          "samples": [
+            42.63767
+          ]
+        },
+        "load": {
+          "n": 1,
+          "min": 173.855,
+          "median": 173.855,
+          "p95": 173.855,
+          "max": 173.855,
+          "mean": 173.855,
+          "cv": 0,
+          "samples": [
+            173.855
+          ]
+        },
+        "driveP50": {
+          "n": 1,
+          "min": 0.00142,
+          "median": 0.00142,
+          "p95": 0.00142,
+          "max": 0.00142,
+          "mean": 0.00142,
+          "cv": 0,
+          "samples": [
+            0.00142
+          ]
+        },
+        "driveP95": {
+          "n": 1,
+          "min": 0.07658,
+          "median": 0.07658,
+          "p95": 0.07658,
+          "max": 0.07658,
+          "mean": 0.07658,
+          "cv": 0,
+          "samples": [
+            0.07658
+          ]
+        },
+        "rideP50": {
+          "n": 1,
+          "min": 0.20862,
+          "median": 0.20862,
+          "p95": 0.20862,
+          "max": 0.20862,
+          "mean": 0.20862,
+          "cv": 0,
+          "samples": [
+            0.20862
+          ]
+        },
+        "rideP95": {
+          "n": 1,
+          "min": 0.28033,
+          "median": 0.28033,
+          "p95": 0.28033,
+          "max": 0.28033,
+          "mean": 0.28033,
+          "cv": 0,
+          "samples": [
+            0.28033
+          ]
+        },
+        "rainStarts": {
+          "n": 1,
+          "min": 22.366,
+          "median": 22.366,
+          "p95": 22.366,
+          "max": 22.366,
+          "mean": 22.366,
+          "cv": 0,
+          "samples": [
+            22.366
+          ]
+        }
+      },
+      "derived": {
+        "perPerson": {
+          "value": 0.223,
+          "unit": "KB",
+          "better": "lower"
+        },
+        "memory": {
+          "value": 122.4,
+          "unit": "MB",
+          "better": "lower"
+        }
+      },
+      "gc": {
+        "countMedian": 454,
+        "heapDeltaMedianBytes": 99706500
+      }
+    },
+    "g2-city-garden-suburb": {
+      "description": "a generated garden-suburb with 10,000 people: creating the run (`world` is the part for streets and buildings), a game week with the average `day`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, how long it takes to ask for a drive and for the best way by bus and train, and the moment when the rain starts on the next morning",
+      "facts": {
+        "worldHash": "e7fe43cc",
+        "stateHash": "0ba628f5",
+        "events": 1706161,
+        "wakeUps": 593811,
+        "kbPerPerson": 0.223
+      },
+      "info": {
+        "bytes": 6618529
+      },
+      "timings": {
+        "create": {
+          "n": 1,
+          "min": 616.366,
+          "median": 616.366,
+          "p95": 616.366,
+          "max": 616.366,
+          "mean": 616.366,
+          "cv": 0,
+          "samples": [
+            616.36646
+          ]
+        },
+        "world": {
+          "n": 1,
+          "min": 98.2807,
+          "median": 98.2807,
+          "p95": 98.2807,
+          "max": 98.2807,
+          "mean": 98.2807,
+          "cv": 0,
+          "samples": [
+            98.28071
+          ]
+        },
+        "day": {
+          "n": 1,
+          "min": 1874.47,
+          "median": 1874.47,
+          "p95": 1874.47,
+          "max": 1874.47,
+          "mean": 1874.47,
+          "cv": 0,
+          "samples": [
+            1874.47334
+          ]
+        },
+        "planP50": {
+          "n": 1,
+          "min": 0.0025,
+          "median": 0.0025,
+          "p95": 0.0025,
+          "max": 0.0025,
+          "mean": 0.0025,
+          "cv": 0,
+          "samples": [
+            0.0025
+          ]
+        },
+        "planP95": {
+          "n": 1,
+          "min": 0.01633,
+          "median": 0.01633,
+          "p95": 0.01633,
+          "max": 0.01633,
+          "mean": 0.01633,
+          "cv": 0,
+          "samples": [
+            0.01633
+          ]
+        },
+        "wakeUpP50": {
+          "n": 1,
+          "min": 0.00358,
+          "median": 0.00358,
+          "p95": 0.00358,
+          "max": 0.00358,
+          "mean": 0.00358,
+          "cv": 0,
+          "samples": [
+            0.00358
+          ]
+        },
+        "wakeUpP95": {
+          "n": 1,
+          "min": 0.02729,
+          "median": 0.02729,
+          "p95": 0.02729,
+          "max": 0.02729,
+          "mean": 0.02729,
+          "cv": 0,
+          "samples": [
+            0.02729
+          ]
+        },
+        "save": {
+          "n": 1,
+          "min": 40.9582,
+          "median": 40.9582,
+          "p95": 40.9582,
+          "max": 40.9582,
+          "mean": 40.9582,
+          "cv": 0,
+          "samples": [
+            40.95817
+          ]
+        },
+        "load": {
+          "n": 1,
+          "min": 167.375,
+          "median": 167.375,
+          "p95": 167.375,
+          "max": 167.375,
+          "mean": 167.375,
+          "cv": 0,
+          "samples": [
+            167.37533
+          ]
+        },
+        "driveP50": {
+          "n": 1,
+          "min": 0.00125,
+          "median": 0.00125,
+          "p95": 0.00125,
+          "max": 0.00125,
+          "mean": 0.00125,
+          "cv": 0,
+          "samples": [
+            0.00125
+          ]
+        },
+        "driveP95": {
+          "n": 1,
+          "min": 0.05217,
+          "median": 0.05217,
+          "p95": 0.05217,
+          "max": 0.05217,
+          "mean": 0.05217,
+          "cv": 0,
+          "samples": [
+            0.05217
+          ]
+        },
+        "rideP50": {
+          "n": 1,
+          "min": 0.13038,
+          "median": 0.13038,
+          "p95": 0.13038,
+          "max": 0.13038,
+          "mean": 0.13038,
+          "cv": 0,
+          "samples": [
+            0.13038
+          ]
+        },
+        "rideP95": {
+          "n": 1,
+          "min": 0.19025,
+          "median": 0.19025,
+          "p95": 0.19025,
+          "max": 0.19025,
+          "mean": 0.19025,
+          "cv": 0,
+          "samples": [
+            0.19025
+          ]
+        },
+        "rainStarts": {
+          "n": 1,
+          "min": 22.5427,
+          "median": 22.5427,
+          "p95": 22.5427,
+          "max": 22.5427,
+          "mean": 22.5427,
+          "cv": 0,
+          "samples": [
+            22.54267
+          ]
+        }
+      },
+      "derived": {
+        "perPerson": {
+          "value": 0.223,
+          "unit": "KB",
+          "better": "lower"
+        },
+        "memory": {
+          "value": 90.7,
+          "unit": "MB",
+          "better": "lower"
+        }
+      },
+      "gc": {
+        "countMedian": 458,
+        "heapDeltaMedianBytes": 97195600
+      }
+    },
+    "g2-day-50000": {
+      "description": "a generated old town with 50,000 people, which no data pack has: creating the run, and one game day",
+      "facts": {
+        "worldHash": "4fe5ecb0",
+        "stateHash": "3eb34ead",
+        "events": 1418712
+      },
+      "info": {},
+      "timings": {
+        "create": {
+          "n": 1,
+          "min": 11325.1,
+          "median": 11325.1,
+          "p95": 11325.1,
+          "max": 11325.1,
+          "mean": 11325.1,
+          "cv": 0,
+          "samples": [
+            11325.06804
+          ]
+        },
+        "advance": {
+          "n": 1,
+          "min": 625703,
+          "median": 625703,
+          "p95": 625703,
+          "max": 625703,
+          "mean": 625703,
+          "cv": 0,
+          "samples": [
+            625703.31017
+          ]
+        }
+      },
+      "derived": {},
+      "gc": {
+        "countMedian": 23511,
+        "heapDeltaMedianBytes": 202238000
+      }
+    }
+  },
+  "gates": [
+    {
+      "id": "G0-sched",
+      "bench": "sched-1e6",
+      "metric": "timings.total.median",
+      "limit": 1500,
+      "unit": "ms",
+      "value": 605.967,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G0-instant",
+      "bench": "advance-sparse",
+      "metric": "derived.perInstantUs",
+      "limit": 2,
+      "unit": "µs",
+      "value": 0.616552,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G0-save",
+      "bench": "snapshot-50k",
+      "metric": "timings.save.median",
+      "limit": 1500,
+      "unit": "ms",
+      "value": 790.922,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G0-load",
+      "bench": "snapshot-50k",
+      "metric": "timings.load.median",
+      "limit": 3000,
+      "unit": "ms",
+      "value": 242.042,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G1s-day",
+      "bench": "g1s-day-100",
+      "metric": "timings.advance.median",
+      "limit": 500,
+      "unit": "ms",
+      "value": 29.9078,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G1s-week",
+      "bench": "g1s-week-100",
+      "metric": "timings.advance.median",
+      "limit": 3000,
+      "unit": "ms",
+      "value": 88.4453,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "A2-town-day",
+      "bench": "a2-town-grid-city",
+      "metric": "timings.advance.median",
+      "limit": 3000,
+      "unit": "ms",
+      "value": 134.002,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-create",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.create.median",
+      "limit": 10000,
+      "unit": "ms",
+      "value": 575.962,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-day",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.day.median",
+      "limit": 10000,
+      "unit": "ms",
+      "value": 1688.21,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-save",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.save.median",
+      "limit": 1000,
+      "unit": "ms",
+      "value": 40.5419,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-load",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.load.median",
+      "limit": 2000,
+      "unit": "ms",
+      "value": 142.834,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-memory",
+      "bench": "g2-city-grid-city",
+      "metric": "derived.memory",
+      "limit": 250,
+      "unit": "MB",
+      "value": 84.5,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-person",
+      "bench": "g2-city-grid-city",
+      "metric": "derived.perPerson",
+      "limit": 0.8,
+      "unit": "KB",
+      "value": 0.223,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-wakeUp",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.wakeUpP95.median",
+      "limit": 0.04,
+      "unit": "ms",
+      "value": 0.02625,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-plan",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.planP95.median",
+      "limit": 0.05,
+      "unit": "ms",
+      "value": 0.01454,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G3-drive",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.driveP95.median",
+      "limit": 2,
+      "unit": "ms",
+      "value": 0.044,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G4-ride",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.rideP95.median",
+      "limit": 5,
+      "unit": "ms",
+      "value": 0.18429,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "P6-rain",
+      "bench": "g2-city-grid-city",
+      "metric": "timings.rainStarts.median",
+      "limit": 50,
+      "unit": "ms",
+      "value": 16.2392,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "A2-town-day",
+      "bench": "a2-town-old-town",
+      "metric": "timings.advance.median",
+      "limit": 3000,
+      "unit": "ms",
+      "value": 138.56,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-create",
+      "bench": "g2-city-old-town",
+      "metric": "timings.create.median",
+      "limit": 10000,
+      "unit": "ms",
+      "value": 601.026,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-day",
+      "bench": "g2-city-old-town",
+      "metric": "timings.day.median",
+      "limit": 10000,
+      "unit": "ms",
+      "value": 1813.64,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-save",
+      "bench": "g2-city-old-town",
+      "metric": "timings.save.median",
+      "limit": 1000,
+      "unit": "ms",
+      "value": 42.6377,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-load",
+      "bench": "g2-city-old-town",
+      "metric": "timings.load.median",
+      "limit": 2000,
+      "unit": "ms",
+      "value": 173.855,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-memory",
+      "bench": "g2-city-old-town",
+      "metric": "derived.memory",
+      "limit": 250,
+      "unit": "MB",
+      "value": 122.4,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-person",
+      "bench": "g2-city-old-town",
+      "metric": "derived.perPerson",
+      "limit": 0.8,
+      "unit": "KB",
+      "value": 0.223,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-wakeUp",
+      "bench": "g2-city-old-town",
+      "metric": "timings.wakeUpP95.median",
+      "limit": 0.04,
+      "unit": "ms",
+      "value": 0.03008,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-plan",
+      "bench": "g2-city-old-town",
+      "metric": "timings.planP95.median",
+      "limit": 0.05,
+      "unit": "ms",
+      "value": 0.01521,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G3-drive",
+      "bench": "g2-city-old-town",
+      "metric": "timings.driveP95.median",
+      "limit": 2,
+      "unit": "ms",
+      "value": 0.07658,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G4-ride",
+      "bench": "g2-city-old-town",
+      "metric": "timings.rideP95.median",
+      "limit": 5,
+      "unit": "ms",
+      "value": 0.28033,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "P6-rain",
+      "bench": "g2-city-old-town",
+      "metric": "timings.rainStarts.median",
+      "limit": 50,
+      "unit": "ms",
+      "value": 22.366,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "A2-town-day",
+      "bench": "a2-town-garden-suburb",
+      "metric": "timings.advance.median",
+      "limit": 3000,
+      "unit": "ms",
+      "value": 142.857,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-create",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.create.median",
+      "limit": 10000,
+      "unit": "ms",
+      "value": 616.366,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-day",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.day.median",
+      "limit": 10000,
+      "unit": "ms",
+      "value": 1874.47,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-save",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.save.median",
+      "limit": 1000,
+      "unit": "ms",
+      "value": 40.9582,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-load",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.load.median",
+      "limit": 2000,
+      "unit": "ms",
+      "value": 167.375,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-memory",
+      "bench": "g2-city-garden-suburb",
+      "metric": "derived.memory",
+      "limit": 250,
+      "unit": "MB",
+      "value": 90.7,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-person",
+      "bench": "g2-city-garden-suburb",
+      "metric": "derived.perPerson",
+      "limit": 0.8,
+      "unit": "KB",
+      "value": 0.223,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-wakeUp",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.wakeUpP95.median",
+      "limit": 0.04,
+      "unit": "ms",
+      "value": 0.02729,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G2-plan",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.planP95.median",
+      "limit": 0.05,
+      "unit": "ms",
+      "value": 0.01633,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G3-drive",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.driveP95.median",
+      "limit": 2,
+      "unit": "ms",
+      "value": 0.05217,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "G4-ride",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.rideP95.median",
+      "limit": 5,
+      "unit": "ms",
+      "value": 0.19025,
+      "pass": true,
+      "decisive": true
+    },
+    {
+      "id": "P6-rain",
+      "bench": "g2-city-garden-suburb",
+      "metric": "timings.rainStarts.median",
+      "limit": 50,
+      "unit": "ms",
+      "value": 22.5427,
+      "pass": true,
+      "decisive": true
+    }
+  ]
+}

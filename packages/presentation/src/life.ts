@@ -10,7 +10,7 @@ import { LENGTH, MOST_STEER, type Mover } from './motion.js';
 import { KERB } from './pick.js';
 import { HAIRS, HOLDS, SKINS, TROUSERS } from './shaders.js';
 import { TRACK_HEIGHT } from './track.js';
-import type { Kind, Parking } from './types.js';
+import type { Kind, Parking, Place } from './types.js';
 
 const SHIRTS: readonly Colour[] = [[0.75, 0.18, 0.15], [0.16, 0.32, 0.62], [0.88, 0.87, 0.82], [0.2, 0.21, 0.24], [0.2, 0.48, 0.36], [0.9, 0.62, 0.16], [0.5, 0.25, 0.5], [0.35, 0.58, 0.72], [0.86, 0.5, 0.5], [0.45, 0.42, 0.36], [0.62, 0.66, 0.7], [0.28, 0.36, 0.2]];
 const CARS: readonly Colour[] = [[0.8, 0.12, 0.1], [0.15, 0.3, 0.7], [0.92, 0.92, 0.9], [0.12, 0.12, 0.13], [0.66, 0.68, 0.7], [0.18, 0.5, 0.3], [0.95, 0.5, 0.1], [0.2, 0.6, 0.65], [0.55, 0.15, 0.4], [0.85, 0.75, 0.55]];
@@ -26,8 +26,11 @@ const NEAR: Readonly<Record<'person' | 'car', number>> = { person: 45, car: 70 }
 /** Further away than this, somebody is smaller than a pixel. */
 const GONE: Readonly<Record<Kind, number>> = { person: 900, car: 3000, bus: Infinity, train: Infinity };
 
+/** So much higher than on the road is a car on a lot. */
+const ON_LOT = KERB + 0.05;
+
 /** What is needed to draw something: `Mover` has all of it. */
-export type Drawn = Pick<Mover, 'kind' | 'id' | 'x' | 'y' | 'angle' | 'way' | 'steer' | 'pace' | 'umbrella'>;
+export type Drawn = Pick<Mover, 'kind' | 'id' | 'x' | 'y' | 'angle' | 'way' | 'steer' | 'pace' | 'umbrella'> & { readonly up?: number };
 
 /** How large somebody is. */
 export const sizeOf = (id: number, isChild: boolean): number => (isChild ? CHILD : SMALLEST) + chance(id + 5) * (isChild ? 0.08 : MORE);
@@ -51,8 +54,9 @@ export class Life {
   readonly #shadows: Batches;
   readonly #parking: Parking;
   readonly #lines: number;
-  /** How many cars stand at each building. */
+  /** How many cars stand at each building, and the cars in the car parks by their drivers. */
   #parked: readonly number[] = [];
+  #inSpaces: ReadonlyMap<number, Place> = new Map();
   /** Small children. */
   readonly #children = new Set<number>();
   /** From 0 to 1: the later somebody opens their umbrella, the more it must rain. */
@@ -77,9 +81,9 @@ export class Life {
     add(this.#shadows, scenes.mirror, materials.moving);
   }
 
-  /** How many cars stand at each building now. */
-  park(cars: readonly number[]): void {
-    this.#parked = cars;
+  /** How many cars stand at each building now, and which ones in the spaces of the car parks. */
+  park(cars: readonly number[], inSpaces: ReadonlyMap<number, Place> = this.#inSpaces): void {
+    [this.#parked, this.#inSpaces] = [cars, inSpaces];
   }
 
   isChild(citizen: number): boolean {
@@ -105,12 +109,12 @@ export class Life {
       if (!isSeen(thing)) continue;
       const { kind, id, x, y } = thing;
       if (kind === 'person') this.#person(distance(x, y, 1) < NEAR.person * far ? people[chance(id + 31) < 0.45 ? 1 : 0]! : farPeople, umbrellas, thing);
-      else if (kind === 'car') car(distance(x, y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, thing, id, 0.01);
+      else if (kind === 'car') car(distance(x, y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, thing, id, 0.01 + (thing.up ?? 0) * ON_LOT);
       else if (kind === 'bus') this.#bus(buses, thing);
       else train(wagons, thing);
     }
     this.#eachParked((place, id) => {
-      if (isSeen({ kind: 'car', ...place })) car(distance(place.x, place.y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, { ...place, way: 0, steer: 0 }, id, KERB + 0.06);
+      if (isSeen({ kind: 'car', ...place })) car(distance(place.x, place.y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, { ...place, way: 0, steer: 0 }, id, 0.01 + ON_LOT);
     });
     for (const batch of listOf(this.#picture)) batch.finish();
   }
@@ -124,18 +128,20 @@ export class Life {
       for (const thing of movers) {
         if (!isNear(thing.x, thing.y)) continue;
         if (thing.kind === 'person') this.#person(farPeople, umbrellas, thing);
-        else if (thing.kind === 'car') car(farCars, thing, thing.id, 0.01);
+        else if (thing.kind === 'car') car(farCars, thing, thing.id, 0.01 + (thing.up ?? 0) * ON_LOT);
         else if (thing.kind === 'bus') this.#bus(buses, thing);
         else train(wagons, thing);
       }
-      this.#eachParked((place, id) => void (isNear(place.x, place.y) && car(farCars, { ...place, way: 0, steer: 0 }, id, KERB + 0.06)));
+      this.#eachParked((place, id) => void (isNear(place.x, place.y) && car(farCars, { ...place, way: 0, steer: 0 }, id, 0.01 + ON_LOT)));
     }
     for (const batch of listOf(this.#shadows)) batch.finish();
   }
 
-  #eachParked(see: (place: Parking[number][number], id: number) => void): void {
+  #eachParked(see: (place: Place, id: number) => void): void {
+    this.#inSpaces.forEach(see);
     this.#parked.forEach((cars, facility) => {
       const places = this.#parking[facility] ?? [];
+      if (places[0]?.lane !== undefined) return;
       for (let i = 0; i < cars && i < places.length; i++) see(places[i]!, facility * 17 + i);
     });
   }

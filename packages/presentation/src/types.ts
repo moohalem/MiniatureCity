@@ -37,6 +37,8 @@ export interface Block {
 /** The part of a lot that is clear of roads and pavements. */
 export interface Ground {
   readonly outline: readonly Point[];
+  /** The direction of the front of the lot. What is behind the front is on the left of it. */
+  readonly front: number;
   /** In the lot, behind its front. */
   readonly house?: House;
 }
@@ -118,8 +120,22 @@ export interface Thing extends Rectangle {
   readonly isLarge?: true;
 }
 
-/** For each building, where cars can stand beside it. */
-export type Parking = readonly (readonly (Point & { readonly angle: number })[])[];
+/** Where a car can stand. In a car park, `lane` is the middle of its lane at the pavement, with the direction into the car park. */
+export interface Place extends Point {
+  readonly angle: number;
+  readonly lane?: Point & { readonly angle: number };
+}
+
+/** For each building, where cars can stand beside it. In a car park, they are its spaces, in the order of their numbers. */
+export type Parking = readonly (readonly Place[])[];
+
+/** Whose car is in which space of a car park. `comes`: it is still on its way there. */
+export interface ParkedCar {
+  readonly facility: number;
+  readonly space: number;
+  readonly citizen: number;
+  readonly comes?: true;
+}
 
 export type Use = 'garden' | 'meadow' | 'courtyard' | 'square' | 'playground';
 

@@ -87,7 +87,7 @@ it('shows cars and everybody in them, and says where the car of a driver is', ()
     expect(facilities.map((f) => f.cars)).toEqual(facilities.map((_, f) => everybody.filter((c) => carStands(c)?.facility === f).length));
     // A car park says which car is in which space, and everything else has none.
     facilities.forEach(({ parked }, f) => {
-      expect(parked?.map(({ citizen, space }) => ({ citizen, space })).sort((a, b) => a.citizen - b.citizen)).toEqual(sim.world!.spaces(f) === 0 ? undefined : everybody.flatMap((c) => (carStands(c)?.facility === f ? [{ citizen: c, space: carStands(c)!.space }] : [])));
+      expect(parked?.filter(({ comes }) => comes !== true).map(({ citizen, space }) => ({ citizen, space })).sort((a, b) => a.citizen - b.citizen)).toEqual(sim.world!.spaces(f) === 0 ? undefined : everybody.flatMap((c) => (carStands(c)?.facility === f ? [{ citizen: c, space: carStands(c)!.space }] : [])));
     });
     expect(travellers.map((t) => t.citizen)).toEqual(everybody.filter((c) => placeOf(c) === undefined));
     for (const { citizen: c, x, y } of travellers) expect({ x, y }).toEqual(positionOf(c));

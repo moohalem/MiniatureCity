@@ -3,11 +3,12 @@
  * This puts people beside each other, cars into their lanes one behind the other, and makes the moves smooth. Nothing here depends on Three.js.
  */
 import { ASIDE_ROOM, Grid, isIn, keepApart, outOfWall, outOf, ROOM, seenFrom, type Vehicle, type Walker } from './apart.js';
+import { edgeOf, poseAt, WAITS_INSIDE, wayOf, type Pose, type Way } from './carpark.js';
 import { chance, type Point } from './geometry.js';
 import type { Door } from './pick.js';
-import { besideRoad, Roads, type Road } from './roads.js';
+import { besideRoad, Roads, seenFromRoad, type Road } from './roads.js';
 import { PAVEMENT_WIDTH } from './style.js';
-import type { CityPlan, Kind, Moves, State } from './types.js';
+import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, State } from './types.js';
 
 /** The picture is this much behind the last answer, on the clock on the wall in ms, so that it knows what comes next. */
 export const BEHIND = 200;
@@ -36,6 +37,12 @@ const SHIFT = 12;
 const CAR_SHIFT = 8;
 /** So many metres after it has come out of a building, a car is clear of the pavement, and so many before its place, it is still before it. */
 const [OUT, IN] = [10.5, 6.5];
+/** On so many metres of the street, a car turns into a car park or comes out of it. */
+const TURN = 8;
+/** A car that crosses the other half of the street looks so far ahead for others there, and leaves this much room, in metres. */
+const [LOOKS_AHEAD, BESIDE] = [40, 4];
+/** Nobody leaves their space while another car is in the lane, or comes in so many ms. */
+const COMES_SOON = 25_000;
 /** Up to so many ms in the city from one picture to the next, people and vehicles make room for each other: at 1× and 5×. */
 const CLOSE = 400;
 /** After so many ms, or when it is so many metres behind, a vehicle no longer waits for people, but goes on at this speed, in metres for each ms, and they make room. */
@@ -73,6 +80,8 @@ const [FIRST, ROWS, BEHIND_ROW] = [0.8, 6, 0.5];
 const COLUMNS = [0.26, 0.78, 1.3] as const;
 /** In ms: whoever stands on their line for longer than this is under a roof. It is at most so many metres away, and they go there at this speed, in metres for each ms. */
 const [LONG_WAIT, ROOF, HURRIES] = [150_000, 9, 0.0021];
+/** To each side of the middle of a way into a car park, nobody waits on so many metres. */
+const WAY = 3.5;
 /** Whoever waits stands in three rows, this far apart, with so many metres from one to the next in a row, and at most `QUEUE` people to each side. */
 const [ROW, NEXT, QUEUE] = [0.58, 0.62, 15];
 
@@ -103,8 +112,31 @@ export interface Mover {
   aside: Point;
   /** Is this car or bus behind its place because it has waited for people? */
   isHeldUp: boolean;
+  /** From 0 on the road to 1 on the lots, which are a kerb higher. */
+  up: number;
+  /** Is this car in a car park, on its way into its space or out of it? */
+  isInCarPark: boolean;
   /** What it does now. */
   state: State;
+}
+
+/** A space, with the car park and the lane where it is. */
+interface Space extends Place {
+  readonly facility: number;
+  readonly lane: Pose;
+}
+
+/** Between the street and a car park, a car drives in a curve. On it, the metres count as they are. */
+interface Turn {
+  readonly space: Space;
+  /** Is the car park on the right side of the street? */
+  readonly isRight: boolean;
+  /** From here to there along the way of the car. */
+  readonly from: number;
+  readonly to: number;
+  /** Points on the curve, and how far each one is from the first one. */
+  readonly poses: readonly Pose[];
+  readonly fars: readonly number[];
 }
 
 /** One piece of a way on a street. */
@@ -125,6 +157,9 @@ interface Drive {
   readonly over: (Point & { readonly angle: number }) | undefined;
   /** Its curve over that crossing. A bus that drives on from a stop next to the crossing can still have its end there. */
   readonly curve: { readonly begin: number; readonly from: Point & { readonly angle: number } } | undefined;
+  /** It comes out of a car park, and it drives into one. */
+  readonly out?: Turn;
+  readonly in?: Turn;
 }
 
 const MIDDLE: Point = { x: 0, y: 0 };
@@ -185,6 +220,9 @@ class Thing implements Mover {
   /** Where a car stands that is at a building. */
   parked: { readonly drive: Drive; readonly at: number } | undefined;
   isHeldUp = false;
+  up = 0;
+  /** Its way between the edge of a car park and its space, and how long it has been on it. `off`: so far beside that way it began. */
+  lot: { readonly space: Space; readonly way: Way; at: number; readonly off: Pose | undefined } | undefined;
   /** How long it has waited for people, in ms. It counts down while it drives. */
   waited = 0;
   patience = WAITS;
@@ -203,6 +241,10 @@ class Thing implements Mover {
   passes = false;
   /** Of a bus at a stop: how many others stand between it and the place of the first one. */
   bay = 0;
+
+  get isInCarPark(): boolean {
+    return this.lot !== undefined;
+  }
 
   constructor(kind: Kind, id: number) {
     [this.kind, this.id] = [kind, id];
@@ -227,14 +269,20 @@ const turned = (from: number, to: number, part: number): number => from + Math.a
 
 export class Motion {
   readonly #doors: readonly Door[];
+  readonly #parking: Parking;
+  /** By driver: the space where their car stands, and the one to which it drives. */
+  readonly #stands = new Map<number, Space>();
+  readonly #goals = new Map<number, Space>();
   readonly #roads: Roads;
   readonly #things: Readonly<Record<Kind, Map<number, Thing>>> = { person: new Map(), car: new Map(), bus: new Map(), train: new Map() };
   readonly #queues = new Map<string, Thing[]>();
   /** The rows that are taken at each zebra crossing. */
   readonly #rows = new Map<string, Set<number>>();
   #people = new Grid<Body>(4);
-  /** The direction of the street at each queue. */
-  readonly #directions = new Map<string, number>();
+  /** The direction of the street at each queue, and how far along it the ways into car parks are. */
+  readonly #directions = new Map<string, { readonly angle: number; readonly ways: readonly number[] }>();
+  /** Where the ways into the car parks begin. */
+  readonly #lanes: readonly Point[];
   /** What the camera sees. Nobody makes room outside of it. */
   #near: (Point & { readonly reach: number }) | undefined;
   /** The cars and buses on each road, and those that left it over the crossing and are not away from it yet, the first one first. */
@@ -245,8 +293,9 @@ export class Motion {
   #isNew = false;
 
   /** `doors` are the places in front of the houses where people stand under a roof. */
-  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = []) {
-    this.#doors = doors;
+  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = [], parking: Parking = []) {
+    [this.#doors, this.#parking] = [doors, parking];
+    this.#lanes = parking.flatMap(([place]) => place?.lane ?? []);
     this.#roads = new Roads(plan);
     this.#traffic = new Map(this.#roads.all.map((road) => [road, { cars: [], gone: [] }]));
   }
@@ -264,6 +313,30 @@ export class Motion {
   /** Is there something in the answers that the picture does not show yet? */
   get isBehind(): boolean {
     return this.#time < this.heard;
+  }
+
+  /**
+   * All cars that have a space in a car park. This answer comes from another question than `city.moves`, and it can be newer than the picture. So a car that
+   * the picture still has on the road stays there, and one that has got in stands in its old space until it drives off.
+   */
+  park(cars: readonly ParkedCar[]): void {
+    const listed = new Set<number>();
+    for (const { facility, space, citizen, comes } of cars) {
+      const place = this.#parking[facility]?.[space];
+      if (place?.lane === undefined) continue;
+      listed.add(citizen);
+      if (comes === true) this.#goals.set(citizen, { ...place, lane: place.lane, facility });
+      else if (this.#things.car.get(citizen)?.state === undefined) {
+        this.#stands.set(citizen, { ...place, lane: place.lane, facility });
+        this.#goals.delete(citizen);
+      }
+    }
+    for (const places of [this.#stands, this.#goals]) for (const citizen of places.keys()) if (!listed.has(citizen)) places.delete(citizen);
+  }
+
+  /** The cars that stand in the car parks, by their drivers. */
+  get parked(): ReadonlyMap<number, Place> {
+    return this.#stands;
   }
 
   /** From now on, people and vehicles make room for each other only within `reach` metres of this point. */
@@ -321,8 +394,10 @@ export class Motion {
     for (const kind of ['train', 'bus', 'car', 'person'] as const) {
       for (const thing of this.#things[kind].values()) {
         while (thing.states.length > 1 && thing.states[1]!.from <= time) {
+          // A car that waited for people still drives into its space.
+          if (passed <= CLOSE && !isNew && thing.lot !== undefined && thing.lot.space === thing.drive?.in?.space && thing.lot.at < thing.lot.way.lasts) break;
           if (passed <= CLOSE && !isNew && isStillOnItsWay(thing)) {
-            if (thing.drive!.end - thing.front! + farAhead(thing, time) < FAR_BEHIND) break;
+            if (thing.drive!.end - (thing.front ?? thing.drive!.begin) + farAhead(thing, time) < FAR_BEHIND) break;
             // It is too late, so it goes out of the picture, and comes back where it belongs.
             hide(thing, 'behind a full street', thing);
           }
@@ -333,7 +408,11 @@ export class Motion {
         if (thing.state?.does === 'ends' && thing.states.length === 1) this.#things[kind].delete(thing.id);
       }
     }
-    for (const kind of ['bus', 'car'] as const) for (const thing of this.#things[kind].values()) if (thing.drive !== undefined && thing.state.does === 'moves') this.#traffic.get(thing.drive.road)!.cars.push(thing);
+    for (const kind of ['bus', 'car'] as const) for (const thing of this.#things[kind].values()) if (thing.drive !== undefined && thing.state.does === 'moves') {
+      // The answer with its space can come a little later than the one with its drive.
+      if (thing.kind === 'car' && thing.drive.in === undefined && this.#goals.has(thing.id) && time < thing.drive.leaves) this.#turnIn(thing);
+      this.#traffic.get(thing.drive.road)!.cars.push(thing);
+    }
     const crossings = new Map<string, Thing[]>();
     for (const [road, { cars }] of this.#traffic) {
       for (const car of cars) {
@@ -351,7 +430,7 @@ export class Motion {
         if (left?.drive.road !== road || (front !== undefined && front - drive!.begin > LENGTH[kind]) || gone.indexOf(gone[i]!) < i) gone.splice(i, 1);
       }
     }
-    for (const [road, { cars, gone }] of this.#traffic) if (cars.length > 0) placeCars(road, cars, gone, { time, passed, isNew, crossings, roads: this.#traffic, people: !isNew && passed <= CLOSE ? this.#people : undefined });
+    for (const [road, { cars, gone }] of this.#traffic) if (cars.length > 0) placeCars(road, cars, gone, { time, passed, isNew, crossings, roads: this.#traffic, all: this.#things.car, people: !isNew && passed <= CLOSE ? this.#people : undefined });
     this.#isNew = false;
     this.#placePeople(time, passed);
     this.#keepApart(passed, isNew || passed > CLOSE);
@@ -399,6 +478,11 @@ export class Motion {
       queue.splice(i, 0, thing);
       thing.queue = queue;
     }
+    const goal = this.#goals.get(thing.id);
+    if (thing.kind === 'car' && state.does === 'ends' && goal !== undefined) {
+      this.#stands.set(thing.id, goal);
+      this.#goals.delete(thing.id);
+    }
     if (state.does === 'moves' && (thing.kind === 'car' || thing.kind === 'bus')) this.#beginDrive(thing, state.line);
   }
 
@@ -439,6 +523,23 @@ export class Motion {
     thing.isIn = over !== undefined;
     [thing.passes, thing.waited, thing.bay] = [false, 0, last?.end === end ? thing.bay : 0];
     thing.drive = { road, begin, end, fars, times, leaves, arrives, speed: arrives > leaves ? (end - begin) / (arrives - leaves) : 0, stops: times.at(-1)! > arrives, over, curve: over !== undefined ? { begin, from: over } : last?.road === road ? last.curve : undefined };
+    if (thing.kind !== 'car') return;
+    const stood = this.#stands.get(thing.id);
+    this.#stands.delete(thing.id);
+    thing.lot = undefined;
+    if (over === undefined && stood !== undefined) turnOut(thing, stood);
+    this.#turnIn(thing);
+  }
+
+  /** The end of its drive is in its space. */
+  #turnIn(thing: Thing): void {
+    const [drive, space] = [thing.drive!, this.#goals.get(thing.id)];
+    if (space === undefined || !drive.stops) return;
+    const turn = turnOf(drive.road, space, true);
+    // Right after a crossing, there is no room for it.
+    if (turn === undefined || turn.from < Math.max(drive.road.mouth, drive.out?.to ?? drive.begin)) return;
+    if (drive.out === undefined) thing.lane = laneOf(drive.road, turn);
+    thing.drive = { ...drive, in: turn, end: turn.to, ...timesOf(drive.fars.map((far) => (far === drive.end ? turn.to : Math.min(far, turn.to))), drive) };
   }
 
   #placePeople(time: number, passed: number): void {
@@ -674,6 +775,13 @@ export class Motion {
     who.angle = turned(who.angle, angle, 1 - Math.exp((-2 * passed) / EASE));
   }
 
+  #streetAt(p: Point): { angle: number; ways: number[] } {
+    const angle = this.#roads.directionAt(p);
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const ways = this.#lanes.map(({ x, y }) => ({ along: (x - p.x) * c + (y - p.y) * s, beside: Math.abs((y - p.y) * c - (x - p.x) * s) })).filter(({ along, beside }) => beside < 6 && Math.abs(along) < QUEUE * NEXT + WAY);
+    return { angle, ways: ways.map(({ along }) => along) };
+  }
+
   #placeQueues(passed: number): void {
     for (const [key, queue] of this.#queues) {
       if (queue.length === 0) {
@@ -681,20 +789,19 @@ export class Motion {
         continue;
       }
       const { x, y, at } = queue[0]!.state as State & { does: 'waits' };
-      const angle = this.#directions.get(key) ?? this.#roads.directionAt({ x, y });
-      this.#directions.set(key, angle);
+      const { angle, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
+      this.#directions.set(key, { angle, ways });
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       let place = 0;
       for (const person of queue) {
         for (const who of [person, ...person.company]) {
+          // Nobody stands in the way into a car park.
+          while (Math.floor(place / 3) < 4 * QUEUE && ways.some((way) => Math.abs(alongOf(Math.floor(place / 3)) - way) < WAY)) place += 3 - (place % 3);
           const [row, column] = [place % 3, Math.floor(place / 3)];
+          const [gap, along] = [gapOf(column), alongOf(column)];
           place += 1;
-          const far = Math.ceil(column / 2);
-          // When there is no room left, they stand in the gaps between the others.
-          const gap = far <= QUEUE ? 0 : 0.5;
           // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
           const aside = (('facility' in at ? 2 - row : row) + gap) * ROW;
-          const along = (column % 2 === 1 ? 1 : -1) * ((far % (QUEUE + 1)) + gap) * NEXT;
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);
         }
       }
@@ -702,8 +809,54 @@ export class Motion {
   }
 }
 
+/** In the queue at a stop, the columns are on the two sides in turn. When there is no room left, they stand in the gaps between the others. */
+const gapOf = (column: number): number => (Math.ceil(column / 2) <= QUEUE ? 0 : 0.5);
+const alongOf = (column: number): number => (column % 2 === 1 ? 1 : -1) * ((Math.ceil(column / 2) % (QUEUE + 1)) + gapOf(column)) * NEXT;
+
+/** Cars turn to a car park on the right from the outer lane, and to one on the left from the inner lane. */
+const laneOf = (road: Road, { isRight }: Pick<Turn, 'isRight'>): number => (isRight ? road.lanes - 1 : 0);
+
+const timesOf = (fars: readonly number[], { leaves, arrives }: Drive): Pick<Drive, 'fars' | 'speed'> => ({ fars, speed: arrives > leaves ? (fars.at(-1)! - fars[0]!) / (arrives - leaves) : 0 });
+
+/** The curve between a street and a car park beside it. */
+function turnOf(road: Road, space: Space, goesIn: boolean): Turn | undefined {
+  const edge = edgeOf(space, goesIn);
+  const { far, aside } = seenFromRoad(road, edge);
+  if (Math.abs(aside) > road.half + PAVEMENT_WIDTH + 4) return undefined;
+  const isRight = aside > 0;
+  const onRoad = far + (goesIn ? -TURN : TURN);
+  const lane = besideRoad(road, onRoad, ASIDE + laneOf(road, { isRight }) * LANE);
+  const poses = Array.from({ length: 21 }, (_, i) => curveOf(goesIn ? lane : edge, goesIn ? edge : lane, i / 20));
+  if (!goesIn) poses.unshift({ x: edge.x - Math.cos(edge.angle) * WAITS_INSIDE, y: edge.y - Math.sin(edge.angle) * WAITS_INSIDE, angle: edge.angle });
+  const fars = [0];
+  for (let i = 1; i < poses.length; i++) fars.push(fars[i - 1]! + Math.hypot(poses[i]!.x - poses[i - 1]!.x, poses[i]!.y - poses[i - 1]!.y));
+  const long = fars.at(-1)!;
+  return { space, isRight, poses, fars, from: goesIn ? onRoad : onRoad - long, to: goesIn ? onRoad + long : onRoad };
+}
+
+/** The car stands in this space until it drives off. */
+function turnOut(thing: Thing, space: Space): void {
+  const drive = thing.drive!;
+  const turn = turnOf(drive.road, space, false);
+  if (turn === undefined || turn.to > drive.end) return;
+  thing.lane = laneOf(drive.road, turn);
+  thing.lot = { space, way: wayOf(space, false), at: 0, off: undefined };
+  thing.drive = { ...drive, out: turn, begin: turn.from, ...timesOf(drive.fars.map((far) => (far === drive.begin ? turn.from : Math.max(far, turn.from))), drive) };
+}
+
+/** The place on the curve to or from a car park, and straight on beyond its ends. */
+function poseOnTurn({ from, poses, fars }: Turn, far: number, squeeze: number): Pose {
+  let i = 1;
+  while (i < fars.length - 1 && fars[i]! < far - from) i++;
+  const [a, b, part] = [poses[i - 1]!, poses[i]!, (far - from - fars[i - 1]!) / (fars[i]! - fars[i - 1]!)];
+  const angle = turned(a.angle, b.angle, Math.max(0, Math.min(1, part)));
+  return { x: mix(a.x, b.x, part) - Math.sin(angle) * squeeze, y: mix(a.y, b.y, part) + Math.cos(angle) * squeeze, angle };
+}
+
 /** Has it waited for people, so that it must first come to the end of its road before it drives over the next one? */
-function isStillOnItsWay({ kind, drive, front, states }: Thing): boolean {
+function isStillOnItsWay({ kind, drive, front, states, lot }: Thing): boolean {
+  // It has not come out of the car park yet.
+  if (lot !== undefined && lot.space === drive?.out?.space) return states[1]!.does === 'moves';
   if ((kind !== 'car' && kind !== 'bus') || drive === undefined || front === undefined || states[1]!.does !== 'moves') return false;
   return drive.end - front > MOST_BEHIND;
 }
@@ -763,19 +916,21 @@ function moveUp(who: Thing, x: number, y: number, angle: number, passed: number)
 }
 
 /** How far to the right of the middle of the street something is, `far` metres along it. */
-function asideOf({ kind, lane = 0, squeeze }: Pick<Thing, 'kind' | 'lane' | 'squeeze'>, { road, begin, end, stops, over }: Drive, far: number): number {
+function asideOf({ kind, lane = 0, squeeze }: Pick<Thing, 'kind' | 'lane' | 'squeeze'>, { road, begin, end, stops, over, out, in: goesIn }: Drive, far: number): number {
   const own = ASIDE + lane * LANE - squeeze;
   const beside = kind === 'bus' ? road.half - BAY : road.half + PAVEMENT_WIDTH + 1;
   // A bus goes straight from the crossing into its bay.
   if (stops && kind === 'bus') return beside;
   const shift = kind === 'bus' ? SHIFT : Math.min(CAR_SHIFT, Math.max(4, end - begin - LENGTH.car));
-  const [start, stop] = [over === undefined ? smooth((far - begin) / shift) : 1, stops ? smooth((end - far) / shift) : 1];
+  const [start, stop] = [over === undefined && out === undefined ? smooth((far - begin) / shift) : 1, stops && goesIn === undefined ? smooth((end - far) / shift) : 1];
   return mix(beside, own, Math.min(start, stop));
 }
 
 /** The place of a point of a car, `far` metres along its road. Over a crossing, it goes in a curve from one lane into the other. */
-function poseOf(thing: Thing, drive: Drive, far: number): Point & { readonly angle: number } {
-  const { road, curve } = drive;
+function poseOf(thing: Thing, drive: Drive, far: number): Pose {
+  const { road, curve, out, in: goesIn } = drive;
+  if (goesIn !== undefined && far > goesIn.from) return poseOnTurn(goesIn, far, thing.squeeze * smooth((goesIn.to - far) / TURN));
+  if (out !== undefined && far < out.to) return poseOnTurn(out, far, thing.squeeze * smooth((far - out.from) / TURN));
   const into = Math.max(1, road.mouth);
   if (curve === undefined || far >= into) return besideRoad(road, far, asideOf(thing, drive, far));
   const { begin, from: over } = curve;
@@ -787,14 +942,18 @@ function poseOf(thing: Thing, drive: Drive, far: number): Point & { readonly ang
   }
   if (far <= begin) return { x: over.x + dx * (far - begin), y: over.y + dy * (far - begin), angle: over.angle };
   const to = besideRoad(road, into, asideOf(thing, drive, into));
-  const [ex, ey] = [Math.cos(to.angle), Math.sin(to.angle)];
-  const [t, pull] = [(far - begin) / (into - begin), 0.4 * Math.hypot(to.x - over.x, to.y - over.y)];
-  const u = 1 - t;
+  return curveOf(over, to, (far - begin) / (into - begin));
+}
+
+/** A curve from one place and direction to another one. `t` goes from 0 to 1. */
+function curveOf(from: Pose, to: Pose, t: number): Pose {
+  const [dx, dy, ex, ey] = [Math.cos(from.angle), Math.sin(from.angle), Math.cos(to.angle), Math.sin(to.angle)];
+  const [u, pull] = [1 - t, 0.4 * Math.hypot(to.x - from.x, to.y - from.y)];
   const [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
   return {
-    x: a * over.x + b * (over.x + dx * pull) + c * (to.x - ex * pull) + d * to.x,
-    y: a * over.y + b * (over.y + dy * pull) + c * (to.y - ey * pull) + d * to.y,
-    angle: turned(over.angle, to.angle, t),
+    x: a * from.x + b * (from.x + dx * pull) + c * (to.x - ex * pull) + d * to.x,
+    y: a * from.y + b * (from.y + dy * pull) + c * (to.y - ey * pull) + d * to.y,
+    angle: turned(from.angle, to.angle, t),
   };
 }
 
@@ -867,9 +1026,34 @@ function put(thing: Thing, drive: Drive, from: number | undefined, far: number, 
   [thing.x, thing.y, thing.angle, thing.isPlaced, thing.hidden] = [x, y, angle, true, undefined];
 }
 
+/** Moves a car on between the edge of a car park and its space. `at` is how long it has been on its way. */
+function putInLot(car: Thing, at: number, passed: number): void {
+  const { way, off } = car.lot!;
+  const { pose, steer } = poseAt(way, at);
+  // It comes from the curve a little beside its way, and is on it soon.
+  const rest = off === undefined ? 0 : 1 - smooth(at / 1500);
+  const [x, y, angle] = [pose.x + (off?.x ?? 0) * rest, pose.y + (off?.y ?? 0) * rest, pose.angle + (off?.angle ?? 0) * rest];
+  const [dx, dy] = car.isPlaced ? [x - car.x, y - car.y] : [0, 0];
+  car.lot!.at = at;
+  // Backwards, the wheels roll the other way.
+  car.way += Math.hypot(dx, dy) * (dx * Math.cos(angle) + dy * Math.sin(angle) < 0 ? -1 : 1);
+  car.moves = Math.hypot(dx, dy) > passed * 0.0003;
+  [car.x, car.y, car.angle, car.steer, car.up, car.isPlaced, car.hidden] = [x, y, angle, steer, 1, true, undefined];
+}
+
 function hide(thing: Thing, why: Hidden, { x, y }: Point): void {
   [thing.x, thing.y, thing.isPlaced, thing.hidden, thing.moves, thing.front] = [x, y, false, why, false, undefined];
 }
+
+/** So many metres after its beginning, a car is clear of the pavement, and if it crosses the other half of the street, also of that. */
+const clearOf = ({ out }: Drive): number => (out === undefined ? OUT : Math.max(OUT, out.to - out.from + 1));
+
+/** Where a car waits before it drives over the pavement at its building. If that is on the left, it waits in its own half of the street. */
+const gateOf = ({ in: goesIn, end }: Drive): number => (goesIn === undefined || goesIn.isRight ? end - IN : goesIn.from + 1);
+
+/** On its way into a car park, a car is clear of the road after so many ms. */
+const CLEAR = 1500;
+const isOnRoad = (lot: Thing['lot']): boolean => lot === undefined || lot.at < CLEAR;
 
 /** What `placeCars` needs to know besides the cars of the road. */
 interface Moment {
@@ -880,7 +1064,9 @@ interface Moment {
   readonly isNew: boolean;
   /** The cars and buses on and just behind each crossing, by the place of the crossing. */
   readonly crossings: ReadonlyMap<string, readonly Thing[]>;
-  readonly roads: ReadonlyMap<Road, { readonly gone: Thing[] }>;
+  readonly roads: ReadonlyMap<Road, { readonly cars: readonly Thing[]; readonly gone: Thing[] }>;
+  /** All cars, by their drivers. */
+  readonly all: ReadonlyMap<number, Thing>;
   /** Everybody on foot, for whom cars and buses wait. Missing when too much time has passed for that. */
   readonly people: Grid<Body> | undefined;
 }
@@ -889,7 +1075,7 @@ interface Moment {
  * Places all cars and buses of one road. Each one is where the simulation says, or behind the one before it in its lane. If the lane has no room for it,
  * it is held back.
  */
-function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, passed, isNew, crossings, roads, people }: Moment): void {
+function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, passed, isNew, crossings, roads, all, people }: Moment): void {
   const wanted = new Map<Thing, number>();
   for (const car of cars) wanted.set(car, farAt(car.drive!, time));
   /** When it passes the next crossing, if that is known. */
@@ -904,6 +1090,26 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
 
   /** Does a bus in its bay stand beside this piece of the road? Then a car cannot get from its lane to a building there. */
   const isBay = (from: number, to: number): boolean => cars.some(({ kind, drive, front }) => kind === 'bus' && drive!.stops && front !== undefined && front > from && front - LENGTH.bus < to);
+
+  /** Is another car in the lane of this car park, or does one come in soon? */
+  const isLaneTaken = (car: Thing, { facility }: Space, isLeaving: boolean): boolean => {
+    for (const other of all.values()) {
+      if (other === car) continue;
+      const { lot, drive } = other;
+      if (lot?.space.facility === facility && (lot.at < lot.way.lasts ? lot.at > 0 : drive?.out?.space === lot.space)) return true;
+      if (isLeaving && time > car.drive!.leaves + NO_GAP) continue;
+      if (lot === undefined && drive?.in?.space.facility === facility && other.state.does === 'moves' && ((isLeaving && drive.arrives - time < COMES_SOON) || (other.front ?? 0) > gateOf(drive) + 0.1)) return true;
+    }
+    return false;
+  };
+  /** Does somebody come on the other half of the street, which a car crosses here to or from a car park on its left? */
+  const isCrossed = ({ isRight, from, to }: Turn): boolean =>
+    !isRight &&
+    roads.get(road.back!)!.cars.some(({ kind, isIn, front, moves }) => {
+      if (!isIn || front === undefined) return false;
+      const ahead = road.length - front - (from + to) / 2;
+      return ahead > -LENGTH[kind] - BESIDE && ahead < (moves ? LOOKS_AHEAD : BESIDE);
+    });
 
   for (const car of inOrder) {
     const drive = car.drive!;
@@ -922,7 +1128,28 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     }
     // Whoever waited for people before the pavement still drives in.
     const isInside = people === undefined || car.front === undefined || car.front > end - 0.3;
-    if ((over === undefined && time < leaves) || (stops && time >= arrives && isInside)) {
+    if (drive.in !== undefined && time >= arrives && isInside) {
+      const isFirst = car.lot === undefined;
+      if (car.lot === undefined) {
+        const way = wayOf(drive.in.space, true);
+        const { pose } = poseAt(way, 0);
+        const isSeen = car.isPlaced && car.front !== undefined && people !== undefined && !isNew;
+        car.lot = { space: drive.in.space, way, at: isSeen ? 0 : way.lasts, off: isSeen ? { x: car.x - pose.x, y: car.y - pose.y, angle: turned(0, car.angle - pose.angle, 1) } : undefined };
+      }
+      car.front = end;
+      const { at, way } = car.lot;
+      if (at < way.lasts || isFirst || !car.isPlaced) putInLot(car, people === undefined || isNew ? way.lasts : Math.min(way.lasts, at + passed), passed);
+      else car.moves = false;
+      continue;
+    }
+    if (drive.out !== undefined && car.lot !== undefined) {
+      const { at, way, space } = car.lot;
+      if (people === undefined || isNew) putInLot(car, time < leaves ? 0 : way.lasts, passed);
+      // It is at the street when the simulation says so, if nobody is in its way.
+      else if (at < way.lasts && time >= leaves - way.lasts && roomBefore(people, car, 1) > 0.3 && (at > 0 || !isLaneTaken(car, space, true))) putInLot(car, Math.min(way.lasts, at + passed), passed);
+      else putInLot(car, at, passed);
+      if (car.lot.at < way.lasts || time < leaves) continue;
+    } else if ((over === undefined && time < leaves) || (stops && time >= arrives && isInside)) {
       // A parked car stays where it is.
       if (car.hidden === 'at a building' && car.parked?.drive === drive && car.parked.at === want) continue;
       car.parked = { drive, at: want };
@@ -935,37 +1162,38 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     let limit = free[lane]!;
     // Whoever is already beside or past it need not let it in.
     for (const other of entering) if (other.lane === lane && !(car.front !== undefined && car.front > other.limit + GAP - LEAST_GAP)) limit = Math.min(limit, other.limit);
-    if (stops && (car.passes || limit < want - LENGTH.car - GAP || (want > end - SHIFT && isBay(end - SHIFT - LENGTH.car, end)))) {
+    if (stops && car.lot === undefined && (car.passes || limit < want - LENGTH.car - GAP || (want > end - SHIFT && isBay(end - SHIFT - LENGTH.car, end)))) {
       car.passes = true;
       hide(car, 'past a line', besideRoad(road, want, road.half));
       continue;
     }
     const target = Math.min(want, limit);
     free[lane] = target - length - GAP;
-    if (isNew) [car.isIn, car.front] = [true, target];
+    if (isNew) [car.isIn, car.front, car.lot] = [true, target, undefined];
     if (!car.isIn) {
       // It waits beside the road until there is room for it, also in the lanes that it has to cross.
       // A car needs so much more room that it does not stand on the pavement.
-      const more = isBus || people === undefined ? 0 : OUT;
-      const isInTheWay = (other: Thing): boolean => other !== car && other.isIn && (other.lane! >= lane || other.drive!.over === undefined) && other.front !== undefined && other.front > begin - length - LEAST_GAP && other.front - LENGTH[other.kind] < begin + LEAST_GAP + more;
+      const more = isBus || people === undefined ? 0 : clearOf(drive);
+      const isInTheWay = (other: Thing): boolean => other !== car && other.isIn && isOnRoad(other.lot) && (other.lane! >= lane || other.drive!.over === undefined) && other.front !== undefined && other.front > begin - length - LEAST_GAP && other.front - LENGTH[other.kind] < begin + LEAST_GAP + more;
       const isFull = limit < begin - 0.01;
       const isStillThere = ({ front, drive, left, kind }: Thing): boolean => {
         const ahead = front === undefined ? Infinity : left!.drive.end + front - drive!.begin - LENGTH[kind] / 2 - begin + length / 2;
         const touches = (length + LENGTH[kind]) / 2 + LEAST_GAP;
         return ahead > -touches && ahead < touches + more;
       };
-      const hasNoRoom = !isBus && limit < Math.min(end, begin + OUT) - 0.01;
-      const isBlocked = people !== undefined && !isBus && !isClear(people, car, begin, Math.min(end, begin + OUT));
-      const comes = !isFull && isBlocked;
+      const hasNoRoom = !isBus && limit < Math.min(end, begin + clearOf(drive)) - 0.01;
+      const isBlocked = people !== undefined && !isBus && !isClear(people, car, begin, Math.min(end, begin + clearOf(drive)));
+      const isBlockedToo = drive.out !== undefined && isCrossed(drive.out);
+      const comes = !isFull && (isBlocked || isBlockedToo);
       car.waited = comes ? car.waited + passed : isFull ? car.waited : Math.min(car.waited, WAITS);
-      if (isFull || hasNoRoom || (isBlocked && car.waited < NO_GAP) || cars.some(isInTheWay) || gone.some(isStillThere) || (!isBus && isBay(begin - length, begin + SHIFT))) {
+      if (isFull || hasNoRoom || (comes && car.waited < NO_GAP) || cars.some(isInTheWay) || gone.some(isStillThere) || (!isBus && isBay(begin - length, begin + SHIFT))) {
         if (!isFull) for (let other = lane; other < road.lanes; other++) entering.push({ lane: other, begin, limit: begin - length - GAP });
         if (isBus) put(car, drive, isNew ? undefined : car.front, (car.front ??= begin), passed);
-        else hide(car, isFull ? 'behind a full street' : 'at a building', besideRoad(road, begin, road.half + PAVEMENT_WIDTH));
+        else if (car.lot === undefined) hide(car, isFull ? 'behind a full street' : 'at a building', besideRoad(road, begin, road.half + PAVEMENT_WIDTH));
         continue;
       }
       [car.waited, car.isHeldUp] = [0, car.waited > 0];
-      [car.isIn, car.front] = [true, isBus ? (car.front ?? begin) : begin];
+      [car.isIn, car.front, car.lot] = [true, isBus ? (car.front ?? begin) : begin, undefined];
     }
     if (limit < road.mouth + length && want > road.mouth) {
       hide(car, 'behind a full street', besideRoad(road, 0, ASIDE));
@@ -977,6 +1205,8 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
 
   /** In each lane, where the last car in the picture ends. */
   const rear = free.map((_, lane) => rearOf(gone, road, lane));
+  // One that drives into a car park still has its end on the road.
+  for (const { lot, drive, lane } of cars) if (drive!.in !== undefined && isOnRoad(lot) && lot !== undefined) rear[lane!] = Math.min(rear[lane!]!, drive!.end - LENGTH.car);
   const bays = cars.flatMap(({ kind, drive, isIn, front }) => (kind === 'bus' && front !== undefined && (drive!.stops || !isIn) ? [front] : []));
   // Whoever comes into the picture now looks for room behind the others.
   seen.sort((a, b) => Number(a.car.front === undefined) - Number(b.car.front === undefined) || (b.car.front ?? b.goal) - (a.car.front ?? a.goal));
@@ -1013,28 +1243,32 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       const isInTheWay = (other: Thing): boolean => other !== car && other.front! > other.drive!.begin && other.front! < other.drive!.road.mouth + LENGTH[other.kind] && !(other.drive!.stops && time >= other.drive!.arrives) && !(other.left?.drive.road === left.drive.road && other.left.lane === left.lane) && doCross(car, other);
       if (car.front > begin && crossings.get(crossingOf(drive))?.some(isInTheWay)) car.front = begin;
     }
+    const gateIn = gateOf(drive);
     let [isHeld, slowly] = [false, SLOWLY];
     if (people !== undefined && before !== undefined && car.isPlaced) {
       // On a pavement or a zebra crossing, it does not stay for long.
-      const isOver = (stops && before > end - IN + 0.1) || (over === undefined && before < begin + OUT) || (before < begin && comesOut(car)) || (begin < road.mouth && before > begin + 0.1 && before < road.mouth + length);
+      const isOver = (stops && before > gateIn + 0.1) || (over === undefined && before < begin + clearOf(drive)) || (before < begin && comesOut(car)) || (begin < road.mouth && before > begin + 0.1 && before < road.mouth + length);
       const isAtGate = begin < road.mouth && Math.abs(before - begin) < 1.5;
-      car.patience = isOver ? ON_THE_WAY : isAtGate ? RED : stops && Math.abs(before - end + IN) < 1.5 ? NO_GAP : WAITS;
+      car.patience = isOver ? ON_THE_WAY : isAtGate ? RED : stops && Math.abs(before - gateIn) < 1.5 ? NO_GAP : WAITS;
       const isTired = car.waited > car.patience || (!isOver && !isAtGate && wanted.get(car)! + (passesAt(car) <= time ? farAhead(car, time) : 0) - before > FAR_BEHIND);
       if (isOver && car.kind === 'car') slowly = 2 * SLOWLY;
       const most = before + Math.max(isTired ? slowly : 0, roomBefore(people, car, isOver ? 0.8 : BRAKES) / 300) * passed;
       isHeld = car.front > most;
       if (isHeld) car.front = Math.max(before, most);
       // It waits before a crossing until it can come over all of it, because people have green on all sides at once, and also before the pavement at its building.
-      const gates = [...(begin < road.mouth ? [[begin, road.mouth + length]] : []), ...(stops && car.kind === 'car' ? [[end - IN, end]] : [])] as [number, number][];
+      const gates = [...(begin < road.mouth ? [[begin, road.mouth + length]] : []), ...(stops && car.kind === 'car' ? [[gateIn, end]] : [])] as [number, number][];
       for (const [gate, to] of gates) {
         if (before > gate + 0.01 || car.front <= gate) continue;
-        if (isTired || isClear(people, car, before, to)) {
+        const isTaken = to === end && drive.in !== undefined && (isLaneTaken(car, drive.in.space, false) || isCrossed(drive.in));
+        if (isTired || (!isTaken && isClear(people, car, before, to))) {
           car.waited = 0;
           continue;
         }
         [car.front, isHeld] = [Math.max(before, gate), true];
       }
     }
+    // The pavement and the lots are a kerb higher than the road.
+    car.up = Math.max(drive.in === undefined ? 0 : smooth((car.front - drive.in.to + 5) / 2), drive.out === undefined ? 0 : smooth((drive.out.from + WAITS_INSIDE + 6 - car.front) / 2));
     const { x, y, angle, way, steer } = car;
     put(car, drive, before, car.front, passed);
     // In the curve, it also waits for a car that it would touch.
@@ -1073,7 +1307,7 @@ function boxesOf(car: Thing, from: number, to: number): Vehicle[] {
 const LOOKS = 600;
 
 /** Is it still on the pavement in front of a building, although the simulation has it on the next road already? */
-const comesOut = ({ left, front, drive }: Thing): boolean => left !== undefined && left.drive.over === undefined && left.drive.end + front! - drive!.begin < left.drive.begin + OUT;
+const comesOut = ({ left, front, drive }: Thing): boolean => left !== undefined && left.drive.over === undefined && left.drive.end + front! - drive!.begin < left.drive.begin + clearOf(left.drive);
 
 /** Will nobody be in the way of a car on these metres of its road, if they walk on? */
 const isClear = (people: Grid<Body>, car: Thing, from: number, to: number): boolean => {

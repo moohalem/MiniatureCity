@@ -147,7 +147,17 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 - **The spaces keep clear of the street.** A lot reaches to the middle of the street, so the first count of spaces was too high. Two rows with a lane between them need 15.6 m.
 - **A car that finds no space stays at its building** until its next drive, also when a space becomes free later, because the space is chosen when the driver leaves (point 3). At the worst full hour, that is 66 of 71 such cars (garden suburb, seed 5).
 - **The number of homes is the same as before:** 14,000 beds in each large city. Apartments beside a platform changed places with a few family houses.
+- **Wake-up on the owner's M1 Pro** (95%, limit 0.04 ms, `bench-results/reference-m1pro/2026-12-28-14fea5b.json`): 0.026 ms in the grid city, 0.030 in the old town, 0.027 in the garden suburb, as in Phase 6. All 42 limits of the run hold. A day with 50,000 people, which has no limit yet, took 626 s instead of 543 s.
 - **In the picture of step 2,** a car park is a paved lot with its lines and its cars. The ways in and out and the right car in each space are step 3.
+
+**Built in step 3 (2026-12-28).**
+
+- **The way in** is asphalt across the pavement, and lamps, hedges and pillars of the track keep clear of it. Cars drive forwards into their space, and leave it backwards. The two rows moved closer to the street, so that the last cars have room to turn.
+- **The same car, in the same colour,** stands where its owner left it. `city.now` also lists the cars that are on their way to a space (`comes`).
+- **Family houses** have a paved drive from the street to the first three places. Where the only room is behind the house, just the places are paved.
+- **Hedges** of lots without a house were on the street side, and now they are on the other sides.
+- **Contacts, measured again** in the six windows of step 1: 157 pairs of people and vehicles in ten minutes, instead of 2,379 before this phase (step 1: 177, step 2: 112). There are more than in step 2, because cars now cross the pavement where they could not be seen before.
+- **People do not walk through the car park.** They get in and out at its entrance on the pavement, where the simulation has them.
 
 ### 5.3 Stations (steps 2 and 4)
 

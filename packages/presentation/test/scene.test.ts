@@ -94,7 +94,7 @@ describe('the track of a train', () => {
   // There and back above the main street, with a stop in the middle of it.
   const path = [{ x: -200, y: 0 }, e, { x: 300, y: 0 }, e, { x: -200, y: 0 }];
   const withTrain = { ...plan, lines: [{ kind: 'train', path, stops: [e, { x: 300, y: 0 }, e] }] };
-  const things = buildTrack(withTrain, [{ a: { x: -200, y: 0 }, b: { x: 300, y: 0 }, reach: 3.5 }], []);
+  const things = buildTrack(withTrain, [{ a: { x: -200, y: 0 }, b: { x: 300, y: 0 }, reach: 3.5 }], [], []);
 
   it('is there once, on pillars in the middle of the street, with two stations', () => {
     // One slab for each of the two pieces, and one behind each end.

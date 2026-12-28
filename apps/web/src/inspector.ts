@@ -26,7 +26,8 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   if (selection.kind === 'building') {
     const { open, inside, waiting, cars, parked } = now.facilities[selection.facility]!;
     const { type, spaces } = map.facilities[selection.facility]!;
-    if (spaces !== undefined) return [`Building ${selection.facility}: ${type}`, `Cars: ${cars} in ${spaces} spaces`, ...(parked!.length === 0 ? [] : [`Of: ${parked!.map(({ citizen }) => `person ${citizen}`).join(', ')}`])].join('\n');
+    const owners = (parked ?? []).filter(({ comes }) => comes !== true).map(({ citizen }) => `person ${citizen}`);
+    if (spaces !== undefined) return [`Building ${selection.facility}: ${type}`, `Cars: ${cars} in ${spaces} spaces`, ...(owners.length === 0 ? [] : [`Of: ${owners.join(', ')}`])].join('\n');
     return [`Building ${selection.facility}: ${type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`, ...(waiting > 0 ? [`Waiting outside: ${waiting}`] : [])].join('\n');
   }
   /** `14:30` */

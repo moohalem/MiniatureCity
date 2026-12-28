@@ -29,6 +29,7 @@ view.quality('ultra'); // low, medium, high or ultra
 | `src/motion.ts` | Where everybody and everything is in the picture, from the states of `city.moves`. Pure |
 | `src/apart.ts` | How people keep out of each other's way and out of vehicles. Pure |
 | `src/roads.ts` | A point on a street, from how far along it and how far beside its middle it is. Pure |
+| `src/carpark.ts` | The way of a car between the street and its space |
 | `src/life.ts` | Draws people, cars, buses and trains, and the parked cars |
 | `src/models.ts`, `src/shape.ts` | The shapes of people, cars, buses and trains, after those of Version 1 |
 | `src/track.ts` | The track of the train on its pillars, and its stations. Pure |
@@ -78,6 +79,13 @@ From the second picture on, each car follows its place smoothly, and never goes 
 - *Nobody waits forever.* A vehicle goes slowly, and people make room, after 20 seconds at a building, 5 seconds on a street, and 2 seconds where it stands in the way of others. At a crossing it waits up to 45 seconds, while people have green. The same when it is more than 120 m behind.
 - *A car that is late does not jump.* It drives to the end of its street before it follows the simulation over the crossing. Only one that is still 120 m behind then leaves the picture and comes back at its place: 5 to 24 in ten minutes of the evening, in a whole city.
 - *Only what can be seen:* people make room for each other within 200 m around the camera, and only while the city goes slower than about 25×. From 30× on, only the sides and the rows stay.
+
+**Cars in car parks** (PHASE_7_PLAN.md §5.2). `city.now` says whose car is in which space, and who is on the way to one. `carpark.ts` leads a car from the edge of the car park forwards into its space, and backwards out of it and then forwards to the street. It uses the minute that the simulation gives for parking and for getting in.
+
+- *One after the other:* while a car drives in the lane, the next one waits on the street, for at most 20 seconds, or in its space. Whoever comes in goes first.
+- *Over the other half of the street* to a car park on the left, a car waits until nobody comes.
+- *People leave the way in free:* a queue at a stop has a gap there.
+- *Not shown:* people do not walk through the car park. They get in and out where the simulation has its entrance, at the pavement. A car park right after a crossing has no room for the turn from that side (3 to 7% of all ways in), so these cars leave the picture at the pavement and stand in their spaces at once. The same happens from 30× on, and at buildings without spaces, as before.
 
 **How cars and buses turn.** The front wheels follow the way, and the rear wheels only roll after them, as in Version 1 (`put` in `motion.ts`). In a normal turn, no wheel slides,
 a long bus has its rear wheels further inside, and its rear end swings out. The rear wheels of a bus steer, too, against the front wheels and half as far, so it cuts corners less.
