@@ -98,7 +98,7 @@ Its look is the only difference between a fire engine and a police car. Nobody o
 - **Fire alarm:** no fire that spreads, no injuries, no lasting damage, and no detailed work of the fire brigade. Homes and schools have none: homes never close, and small
   children wait in the school for a parent.
 - **Car bump:** it is always an event with its own dice or command. It never follows from two vehicles that overlap in the picture. Keeping people and vehicles
-  apart is a separate piece of work, in the first half of Phase 7, and must prevent every contact that no event has asked for.
+  apart is a separate piece of work, in the first half of Phase 7. It prevents nearly every contact that no event has asked for, at 1× and 5× (ADR-045).
 - **How often:** about one to three events a day in the whole city. The plan sets the numbers.
 
 ---

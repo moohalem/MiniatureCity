@@ -1,5 +1,6 @@
 /** `motion` in a small world with fixed answers (PHASE_6_PLAN.md §9): one long street with a crossing in its middle, and a bus among cars. */
 import { describe, expect, it } from 'vitest';
+import { BODY } from '../src/apart.js';
 import { LENGTH, Motion, touch, type Mover } from '../src/motion.js';
 import { Roads } from '../src/roads.js';
 import type { CityPlan, State } from '../src/types.js';
@@ -159,7 +160,8 @@ describe('a bus', () => {
     expect(motion.get('bus', bus.id)).toBeUndefined();
     const walker = motion.get('person', 1)!;
     expect(walker.inside).toBeUndefined();
-    expect(Math.hypot(walker.x - STOP - 1.4, walker.y + 5)).toBeLessThan(0.31);
+    expect(Math.hypot(walker.x - STOP - 1.4, walker.y + 5)).toBeLessThan(1.5);
+    expect(touch(walker, { kind: 'bus', x: STOP, y: -3.1, angle: 0 })).toBe(false);
   });
 
   it('leaves those at the stop who came too late for the last one, and they walk home', () => {
@@ -173,8 +175,12 @@ describe('a bus', () => {
     run(motion, 40_000);
     for (const mover of people) {
       expect([mover.inside, mover.moves, mover.pace > 0.99]).toEqual([undefined, true, true]);
-      expect(Math.hypot(mover.x - 91, mover.y + 5)).toBeLessThan(0.31);
+      expect(Math.hypot(mover.x - 91, mover.y + 5)).toBeLessThan(5);
     }
+    // They have walked back to their line, and not jumped, and nobody is in somebody else.
+    run(motion, 55_000);
+    for (const { x, y } of people) expect(Math.hypot(x - 76, y + 5)).toBeLessThan(1.7);
+    for (const a of people) for (const b of people) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(BODY);
   });
 
   it('stands behind another one that is in the bay already', () => {
@@ -234,5 +240,99 @@ describe('people', () => {
     expect([motion.time, motion.heard]).toEqual([500, 1000]);
     motion.at(400);
     expect([motion.time, motion.isBehind]).toEqual([1000, false]);
+  });
+});
+
+/** The situations of PHASE_7_PLAN.md §9. The street is 7 m wide, and people walk in the middle of its pavements, 5 m from its middle. */
+describe('people and vehicles', () => {
+  const FAR = 10 * 60_000;
+  /** From the pavement on the left over the zebra crossing in the west, which begins at 194 m. They wait from `time` until `green`. */
+  const crosses = (id: number, time: number, green: number): State => moves(person(id), 180, 5, time, 194, 5, time + 10_000, 194, 5, green, 194, -5, green + 7400, 150, -5, green + 40_000);
+  const inside = (motion: Motion): number => {
+    const all = [...motion.all()].filter(({ hidden, inside }) => hidden === undefined && inside === undefined);
+    const people = all.filter(({ kind }) => kind === 'person');
+    return all.filter(({ kind }) => kind !== 'person').reduce((sum, vehicle) => sum + people.filter((one) => touch(vehicle, one)).length, 0);
+  };
+
+  it('a crowd at a zebra crossing stands in rows on the pavement, and nobody is on the road before green', () => {
+    const motion = start(...Array.from({ length: 24 }, (_, i) => crosses(i, 200 * i, 30_000)));
+    run(motion, 29_000);
+    const people = Array.from({ length: 24 }, (_, i) => motion.get('person', i)!);
+    for (const a of people) {
+      expect(a.y).toBeGreaterThan(3.5);
+      expect(Math.abs(a.x - 194)).toBeLessThan(1.6);
+      // In full rows, some stand between two places. Then their shoulders touch, and no more.
+      for (const b of people) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(BODY - 0.1);
+    }
+    // They cross together, and nobody is more than 3 m from their place.
+    run(motion, 33_000);
+    for (const { x, y } of people) expect(Math.hypot(x - 194, y - (5 - (3 * 10) / 7.4))).toBeLessThan(3);
+  });
+
+  it('a car waits before an occupied zebra crossing, and drives on when it is free', () => {
+    const people = Array.from({ length: 6 }, (_, i) => crosses(i, 0, 21_000));
+    // The simulation sends the car over it at the same moment.
+    const motion = start(...people, drives(car(1), 0, LINE, 0), moves(car(1), 200, 0, 21_500, 390, 0, 40_500));
+    let last = 0;
+    run(motion, 45_000, (time) => {
+      expect(inside(motion), `at ${time}`).toBe(0);
+      last = motion.get('car', 1)!.x;
+    });
+    expect(last).toBeGreaterThan(300);
+  });
+
+  it('several cars that wait for people stay behind each other', () => {
+    const people = Array.from({ length: 6 }, (_, i) => crosses(i, 0, 21_000));
+    const motion = start(...people, ...line(4), ...[0, 1, 2, 3].map((id) => moves(car(id), 200, 0, 21_500 + 2000 * id, 390, 0, 40_500 + 2000 * id)));
+    // `run` looks that no two cars touch.
+    run(motion, 60_000, (time) => expect(inside(motion), `at ${time}`).toBe(0));
+    for (const id of [0, 1, 2, 3]) expect(motion.get('car', id)!.x).toBeGreaterThan(340);
+  });
+
+  it('a car comes out of a building, and another one goes in, without touching those who walk past', () => {
+    // On the pavement on the right, somebody comes every 6 s from both sides.
+    const people = Array.from({ length: 16 }, (_, i) => (i % 2 === 0 ? moves(person(i), 0, -5, 3000 * i, 180, -5, 3000 * i + 133_000) : moves(person(i), 180, -5, 3000 * i, 0, -5, 3000 * i + 133_000)));
+    const motion = start(...people, moves(car(1), 90, 0, 0, 90, 0, 62_000, LINE, 0, 72_000), moves(car(2), 0, 0, 60_000, 95, 0, 69_500, 95, 0, 130_000));
+    const seen = new Set<string>();
+    run(motion, 129_000, (time) => {
+      expect(inside(motion), `at ${time}`).toBe(0);
+      for (const id of [1, 2]) seen.add(`${id} ${motion.get('car', id)?.hidden}`);
+    });
+    expect([...seen].sort()).toEqual(['1 at a building', '1 undefined', '2 at a building', '2 undefined']);
+  });
+
+  it('a car that can never find a gap comes out all the same', () => {
+    // So many people stand and walk before the door that there is no gap for minutes.
+    const people = Array.from({ length: 200 }, (_, i) => moves(person(i), 0, -5, 700 * i, 180, -5, 700 * i + 133_000));
+    const motion = start(...people, moves(car(1), 90, 0, 0, 90, 0, 80_000, LINE, 0, 90_000));
+    run(motion, 125_000);
+    expect(motion.get('car', 1)!.x + LENGTH.car / 2).toBeCloseTo(LINE, 0);
+  });
+
+  it('a car that is in the way when people get green lets them wait, at most 3 m behind their place', () => {
+    const motion = start(crosses(1, 0, 20_000), drives(car(1), 0, LINE, 0), moves(car(1), 200, 0, 19_000, 390, 0, 38_000));
+    run(motion, 45_000, (time) => {
+      expect(inside(motion)).toBe(0);
+      const { y } = motion.get('person', 1)!;
+      if (time > 20_000 && time < 27_000) expect(Math.abs(y - (5 - ((time - 20_000) * 10) / 7400))).toBeLessThan(3);
+    });
+  });
+
+  it('at 30× nobody makes room, but everybody walks on the right', () => {
+    const motion = start(moves(person(1), 0, 5, 0, 100, 5, FAR), moves(person(2), 100, 5, 0, 0, 5, FAR));
+    for (let time = 0; time <= 60_000; time += 500) motion.moveTo(time);
+    expect(motion.get('person', 1)!.y).toBeLessThan(4.7);
+    expect(motion.get('person', 2)!.y).toBeGreaterThan(5.3);
+  });
+
+  it('nobody makes room outside of what the camera sees', () => {
+    const motion = start(moves(person(1), 0, 5, 0, 100, 5, 74_000), moves(person(2), 0, 5, 0, 100, 5, 74_000));
+    motion.look({ x: 1000, y: 1000, reach: 200 });
+    run(motion, 5000);
+    const [a, b] = [motion.get('person', 1)!, motion.get('person', 2)!];
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.3);
+    motion.look({ x: 0, y: 0, reach: 200 });
+    run(motion, 8000);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(BODY);
   });
 });

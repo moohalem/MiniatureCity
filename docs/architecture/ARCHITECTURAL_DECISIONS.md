@@ -48,9 +48,10 @@ a new ADR that references it.
 | 039 | Simple shared plans, buildings as data, and friendships that do not change yet | Accepted (2026-12-25) |
 | 040 | Traffic by events only: simple crossings, and one car with one driver for a household | Accepted (2026-12-25) |
 | 041 | Public transport: a train is one more line, people know the timetable, and at most one change is planned | Accepted (2026-12-25). No taxis in 3.0 (ADR-043) |
-| 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26). It changes ADR-040: lights, lanes, pavements |
+| 042 | The city in 3D: the look of Version 1, smooth before sharp, and gardens on empty lots | Accepted (2026-12-26). It changes ADR-040: lights, lanes, pavements. ADR-045 changes its points 3 and 5 |
 | 043 | City events in 3.0: one small framework, four effects, and three or four events | Accepted (2026-12-26). It makes ADR-018 smaller |
 | 044 | Nobody dies in 3.0, and injuries can only come later | Accepted (2026-12-26) |
+| 045 | Order in the streets: the picture keeps people and vehicles apart, car parks are real, and people wait on the platform | Accepted (2026-12-27). It changes ADR-042 |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -573,9 +574,10 @@ rendering of Version 1. On the M1 Pro, a test page with that look showed about 6
    (shaders, textures, models) come into this repository as normal code. The file of Version 1 does not.
 2. **Smooth before sharp** (point 7). 95% of the pictures come at most 20 ms after the one before, at a sharpness of at least 1.25 pixels for each point.
    The time counts, and not the number of draw calls, and it is measured in the real city. This replaces the limit of 400 draw calls and the test scene of RA-2.
-3. **Empty lots become gardens, courtyards and car parks** (point 8). They are decoration, and nobody goes there.
+3. **Empty lots become gardens, courtyards and car parks** (point 8). They are decoration, and nobody goes there. (ADR-045: from step 2 of Phase 7 on, car parks are real.)
 4. **A second builder** builds steps 1 to 3 beside Phase 5 (point 10), and the first one builds step 4 while steps 2 and 3 are finished (point 11).
 5. **No second, finer simulation near the camera** (point 2). What is visible close up is exactly what happens, everywhere and at every speed.
+   (ADR-045: who goes where and when stays exactly that. The place in the picture may differ by a few metres, so that nobody walks through anybody.)
    This replaces ADR-006 and ADR-013 for traffic and people.
 6. **Streets with rules** (point 3, §5.1 and §5.2): traffic lights at every crossing, two lanes on main streets, and people on pavements and
    zebra crossings. This replaces S2 of ADR-040.
@@ -647,3 +649,38 @@ The documents had no rule for it, and some of them described injured people.
 
 **Consequences.** 3.0 gets no health state, no field and no package in advance. Deaths, which the roadmap named for the time after 3.0, are no longer planned there. They would need a new decision
 of the owner.
+
+## ADR-045 Order in the streets: the picture keeps people and vehicles apart, car parks are real, and people wait on the platform
+
+**Status.** Accepted by the owner on 2026-12-27, with the plan of Phase 7 (#98, §10). Point 1 is built in step 1, and points 3 to 5 follow in steps 2 to 4 of Phase 7.
+Points 6 and 7 belong to its second half. Changes to these points come back to the owner.
+
+**Context.** In the simulation, people and vehicles are points on lines. In the picture they have a size, so people walked through each other, and cars drove through people at doors.
+In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met inside each other in a large city.
+
+**Decision.** The details are in [PHASE_7_PLAN.md](../implementation/phase-7/PHASE_7_PLAN.md) §5 and §10.
+1. **The picture keeps people and vehicles apart, and not the simulation.** People step aside, and cars wait for them, only in the picture. Nobody comes later because of it.
+   Whoever walks is at most 1.5 m to the side of their place in the simulation, and up to 3 m behind it in the rows at a zebra crossing or while they let a car pass. Up to 5% more of the
+   cars and buses may be further than a car length from their place because they wait for people or catch up after it, never more than 120 m, and never the train.
+   From 30× on, people and vehicles still go through each other, because everything jumps from picture to picture.
+2. **Cars that touch each other stay as rare as in Phase 6:** at most 0.5% of all cars and buses looked at.
+3. **Car parks become real, in all three cities:** about one in five empty lots. Family houses keep their own drive.
+4. **People wait for the train on the platform.** On the stairs and on the platform, they can be up to about 40 m from their place in the simulation, which stays below at the crossing.
+5. **Houses beside a station have at most two floors.**
+6. **After a fire alarm, workers go back in on the same day.**
+7. **About two events a day** in the whole city. The numbers are data.
+
+**What it changes.**
+
+| Older rule | Now |
+| --- | --- |
+| ADR-042, point 5: what is visible close up is exactly what happens | Who goes where and when stays exactly that. Only the place in the picture may differ, by the limits of Phase 6 and the distances of points 1 and 4, and by no others |
+| ADR-042, point 3: car parks are decoration, and nobody goes there | Car parks are part of the city. Gardens and courtyards stay decoration |
+| Criterion 6 of Phase 6: who walks is at most 1 m from their place, and at most 5% of the cars further than their length | The distances of points 1 and 4 |
+| `EVENT_SYSTEM.md` §5: every contact that no event has asked for is prevented | Nearly every contact, at 1× and 5× |
+| Saves from before | Saves from before step 2 of Phase 7 no longer load, because the generated cities change. The program refuses them with a message |
+
+**Alternatives.** People and cars that really wait in the simulation, which is several times the work and changes all numbers of earlier phases; real lanes in the simulation, which is a phase of its own;
+car parks only in the grid city; people who wait below the platform, with empty stairs; narrower platforms, which are not the designs that the owner chose; an office that stays closed until the next working day.
+
+**Consequences.** `packages/presentation` gets the file `apart`, and no package gets a new dependency. The simulation is the same with and without the picture.
