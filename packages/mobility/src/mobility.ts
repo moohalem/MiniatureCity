@@ -16,6 +16,7 @@ import { atTime, createPavement, doorsOf, inFrontOfDoors, stopBeside, type Place
 import { createRain, hasUmbrella, HURRIES, LOOKS_FOR_ROOF, metresAt, WALKS } from './rain.js';
 import { createDiary, timed, type Diary, type MovingState, type MovingThing } from './moves.js';
 import type { Light, MobilityMessages, MobilityPorts } from './ports.js';
+import { createParking, type Parking } from './parking.js';
 import { createRoutes, pointAlong, walkingTime, type Route, type Routes } from './route.js';
 import { createTraffic, placesOf, type Moving, type Traffic } from './traffic.js';
 import { createVehicles, VEHICLE, type VehicleEvent, type Vehicles } from './vehicles.js';
@@ -49,8 +50,12 @@ const JOURNEY = defineSchema({
 } as const);
 
 const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
-/** One row per traveller, at its index: NO_CAR, ON_ROAD while they drive, or AT + the facility where it stands. */
-const CAR = defineSchema({ name: 'car', version: 1, columns: { place: 'u32' } } as const);
+/**
+ * One row per traveller, at its index. `place`: NO_CAR, ON_ROAD while they drive, or AT + the facility for which it is parked. `park` is 0 or the facility + 1 of the car
+ * park where its space is, and `space` the number of the space there. Without a space, it stands at `place` itself. From the start of a journey by car,
+ * `nextPark` and `nextSpace` are kept for it at the goal, and when it drives off, they become `park` and `space`.
+ */
+const CAR = defineSchema({ name: 'car', version: 2, columns: { place: 'u32', park: 'u32', space: 'u32', nextPark: 'u32', nextSpace: 'u32' } } as const);
 /** One row for each line of cars, which is each street at each crossing: from when on the next car can pass. */
 const CROSSING = defineSchema({ name: 'crossing', version: 2, columns: { free: 'f64' } } as const);
 
@@ -85,6 +90,7 @@ export function createMobility(): DomainModule {
   /** How many times longer than on empty streets without lights people expect a drive to take. */
   let expectedDrive = 1;
   let cars!: Table<typeof CAR, string>;
+  let parking!: Parking;
   let crossings!: Table<typeof CROSSING, string>;
   let vehicleTable!: Table<typeof VEHICLE, string>;
   /** How long people expect to walk, with the waits at the lights if there are any. */
@@ -94,6 +100,8 @@ export function createMobility(): DomainModule {
   let weather!: Table<typeof WEATHER, string>;
   /** In a world with streets: where people go in at each facility, and then where they wait at each stop. */
   let places: readonly Place[] = [];
+  /** For each of them, how long its stairs take, in ms. Only the platforms of trains have some. */
+  let stairs: readonly number[] = [];
   /** The points of the last walk of each traveller, for `positionOf`. Not saved: after loading, they are calculated again. */
   const walks: (number[] | undefined)[] = [];
   /** The nodes with traffic lights, and who has green at one of them now. */
@@ -136,6 +144,10 @@ export function createMobility(): DomainModule {
   /** The number of a stop as a place. */
   const stopPlace = (line: number, stop: number): number => lines.slice(0, line).reduce((sum, { stops }) => sum + stops.length, world.facilityCount) + stop;
   const isRaining = (): boolean => weather.view().col('raining').get(0) === 1;
+  /** How long the stairs of a stop take. Whoever is on them walks no metre in the meantime. */
+  const stairsOf = (place: number): number => stairs[place] ?? 0;
+  /** From when on the traveller can walk: whoever waits on a platform comes down first. */
+  const isDownAt = (traveller: number): number => now() + (legOf(traveller) === WAIT ? stairsOf(stopPlace(get(traveller, 'line'), get(traveller, 'board'))) : 0);
   /** When a walk ends that goes on now. */
   const endOf = (line: readonly number[]): SimTime => simTime(Math.max(now() + 1, Math.ceil(line.at(-1)!)));
   const walk = (traveller: number, starts: readonly number[], ends: readonly number[], origin: number, goal: number): void => {
@@ -179,19 +191,35 @@ export function createMobility(): DomainModule {
     const place = traveller < cars.count ? cars.view().col('place').get(traveller) : NO_CAR;
     return place >= AT ? place - AT : undefined;
   };
+  const carCell = (traveller: number, column: keyof (typeof CAR)['columns']): number => cars.view().col(column).get(traveller);
+  /** Where the car itself stands, or will stand after the drive: in a car park, or at the building. */
+  const standsIn = (traveller: number): number => (carCell(traveller, 'park') > 0 ? carCell(traveller, 'park') - 1 : (carPlace(traveller) ?? get(traveller, 'facility')));
   /** Cars use the first entrance of a building. */
   const gate = (facility: number): number => world.entrance(facility, 0);
   /** From getting in until the car is parked, as people expect it. */
   const driveTime = (from: number, to: number): Duration => (traffic.getIn * MINUTE + Math.ceil(drives.time(gate(from), gate(to)) * expectedDrive) + traffic.park * MINUTE) as Duration;
+  /** The walk between a car and the building for which it is parked. */
+  const walkBetween = (a: number, b: number): number => (a === b ? 0 : expectedWalk(routes.length(entrances(a), entrances(b))));
+  /** Walks to the car, from where the traveller is, and drives to the free space nearest to `to`. */
+  const wayByCar = (traveller: number, starts: readonly number[], car: number, to: number): Duration => {
+    const [from, goal] = [standsIn(traveller), parking.nearest(to)?.park ?? to];
+    return ((from === car && car === whereIs(traveller) ? 0 : expectedWalk(routes.length(starts, entrances(from)))) + driveTime(from, goal) + walkBetween(goal, to)) as Duration;
+  };
   /** Where the car stands that the traveller can take to the facility. */
   const carTo = (traveller: number, to: number): number | undefined => {
     const place = carPlace(traveller);
     return place === to ? undefined : place;
   };
+  /** All spaces that somebody has, or has kept. */
+  const takenSpaces = (): (readonly [park: number, space: number])[] => {
+    const out: (readonly [number, number])[] = [];
+    for (let t = 0; t < cars.count; t++) for (const [park, space] of [['park', 'space'], ['nextPark', 'nextSpace']] as const) if (carCell(t, park) > 0) out.push([carCell(t, park) - 1, carCell(t, space)]);
+    return out;
+  };
   const whereIs = (traveller: number): number | undefined => facilities.read.placeOf(traveller) ?? standsAt(traveller);
   /** The next piece of the drive: the car leaves `from` at `start`. */
   const drive = (traveller: number, from: number, start: number): void => {
-    const to = gate(get(traveller, 'facility'));
+    const to = gate(standsIn(traveller));
     const { node, time } = drives.next(from, to);
     const end = simTime(start + time + (node === to ? traffic.park * MINUTE : 0));
     journeys.col('leg')[traveller] = DRIVE;
@@ -203,8 +231,11 @@ export function createMobility(): DomainModule {
     if (diary.isOpen()) diary.write(carStates(traveller));
   };
   const getIn = (traveller: number): void => {
-    const from = gate(carPlace(traveller)!);
+    const from = gate(standsIn(traveller));
+    if (carCell(traveller, 'park') > 0) parking.free(carCell(traveller, 'park') - 1, carCell(traveller, 'space'));
     cars.col('place')[traveller] = ON_ROAD;
+    [cars.col('park')[traveller], cars.col('space')[traveller]] = [carCell(traveller, 'nextPark'), carCell(traveller, 'nextSpace')];
+    [cars.col('nextPark')[traveller], cars.col('nextSpace')[traveller]] = [0, 0];
     journeys.col('cameFrom')[traveller] = from;
     drive(traveller, from, now() + traffic.getIn * MINUTE);
     tell(traveller);
@@ -214,13 +245,15 @@ export function createMobility(): DomainModule {
     const node = get(traveller, 'toNode');
     if (drives.crossingAt(node) === undefined) {
       const facility = get(traveller, 'facility');
+      const stands = standsIn(traveller);
       cars.col('place')[traveller] = AT + facility;
-      if (diary.isOpen()) diary.write([{ kind: 'car', id: traveller, from: now(), does: 'ends', facility }]);
-      arrive(traveller);
+      if (diary.isOpen()) diary.write([{ kind: 'car', id: traveller, from: now(), does: 'ends', facility: stands }]);
+      if (stands === facility) arrive(traveller);
+      else walkFor(traveller, entrances(stands), stands, facility, undefined);
       return;
     }
     const from = get(traveller, 'fromNode');
-    const { node: next } = drives.next(node, gate(get(traveller, 'facility')));
+    const { node: next } = drives.next(node, gate(standsIn(traveller)));
     journeys.col('cameFrom')[traveller] = from;
     drive(traveller, node, streets!.pass(from, node, next, now()));
   };
@@ -259,6 +292,8 @@ export function createMobility(): DomainModule {
     if (pavement === undefined) return;
     for (let t = 0; t < journeys.count; t++) {
       if (![WALK, TO_CAR].includes(get(t, 'leg')) || hasUmbrella(t) || get(t, 'end') <= now()) continue;
+      // On the stairs of a station, nobody gets wet.
+      if ((get(t, 'done') === 0 && now() < get(t, 'start') + stairsOf(get(t, 'origin'))) || now() >= get(t, 'end') - stairsOf(goalOf(t))) continue;
       const done = get(t, 'done') + metresAt(lineOf(t), now());
       journeys.col('start')[t] = now();
       journeys.col('done')[t] = done;
@@ -289,7 +324,7 @@ export function createMobility(): DomainModule {
   /** Where the last walk goes, as a place. */
   const goalOf = (traveller: number): number => {
     const leg = legOf(traveller);
-    if (leg === TO_CAR) return carPlace(traveller)!;
+    if (leg === TO_CAR) return standsIn(traveller);
     return leg !== ARRIVED && get(traveller, 'alight') > 0 ? stopPlace(get(traveller, 'line'), get(traveller, 'board')) : get(traveller, 'facility');
   };
   const vehicleThing = (vehicle: number): MovingThing => {
@@ -374,7 +409,7 @@ export function createMobility(): DomainModule {
     for (const t of leaving) {
       // They look again: this vehicle can be late, or there is another line to take.
       const doors = entrances(get(t, 'facility'));
-      const way = bestWay(here, doors, now());
+      const way = bestWay(here, doors, now() + stairsOf(stopPlace(line, stop)));
       walkFor(t, here, stopPlace(line, stop), get(t, 'facility'), way !== undefined && way.time < expectedWalk(routes.length(here, doors)) ? way : undefined);
     }
     queue.sort((a, b) => get(a, 'end') - get(b, 'end') || a - b);
@@ -415,16 +450,17 @@ export function createMobility(): DomainModule {
     },
     options: (traveller, to) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
-      const walk = expectedWalk(routes.length(starts, ends));
+      const down = isDownAt(traveller) - now();
+      const walk = (down + expectedWalk(routes.length(starts, ends))) as Duration;
       // A shorter walk cannot save enough.
       const mustSave = Math.max(1, transport.mustSave * MINUTE);
-      const ride = walk > mustSave ? bestWay(starts, ends, now()) : undefined;
+      const ride = walk > mustSave ? bestWay(starts, ends, now() + down) : undefined;
       const car = carTo(traveller, to);
-      const toCar = car === undefined || car === whereIs(traveller) ? 0 : expectedWalk(routes.length(starts, entrances(car)));
-      return { walk, ...(ride && walk - ride.time >= mustSave ? { ride: ride.time } : {}), ...(car === undefined ? {} : { drive: (toCar + driveTime(car, to)) as Duration }) };
+      return { walk, ...(ride && walk - down - ride.time >= mustSave ? { ride: (down + ride.time) as Duration } : {}), ...(car === undefined ? {} : { drive: wayByCar(traveller, starts, car, to) }) };
     },
-    driveTime: (from, to) => (from === to ? (0 as Duration) : driveTime(from, to)),
+    driveTime: (from, to) => (from === to ? (0 as Duration) : ((parking.usualWalk(from) + driveTime(from, to) + parking.usualWalk(to)) as Duration)),
     carOf: (traveller) => (traveller < cars.count && cars.view().col('place').get(traveller) === ON_ROAD ? 'road' : carPlace(traveller)),
+    carStands: (traveller) => (carPlace(traveller) === undefined ? undefined : carCell(traveller, 'park') > 0 ? { facility: carCell(traveller, 'park') - 1, space: carCell(traveller, 'space') } : { facility: carPlace(traveller)! }),
     cars: () => onRoad().cars,
     moves: (since) => {
       const states = diary.since(since);
@@ -456,7 +492,7 @@ export function createMobility(): DomainModule {
   const request: MobilityPorts['request'] = {
     start: (traveller, to, by, companions = []) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
-      const ride = by === 'ride' ? bestWay(starts, ends, now()) : undefined;
+      const ride = by === 'ride' ? bestWay(starts, ends, isDownAt(traveller)) : undefined;
       if (by === 'ride' && ride === undefined) throw new KernelError('state', `traveller ${traveller} cannot take a line to facility ${to}: none comes any more today`);
       const car = by === 'drive' ? carTo(traveller, to) : undefined;
       if (by === 'drive' && car === undefined) throw new KernelError('state', `traveller ${traveller} has no car that could take them to facility ${to}`);
@@ -483,11 +519,20 @@ export function createMobility(): DomainModule {
       }
       journeys.col('facility')[traveller] = to;
       if (car === undefined) walkFor(traveller, starts, origin, to, ride);
-      else if (car === place) {
-        journeys.col('alight')[traveller] = 0;
-        getIn(traveller);
-      } else {
-        walkFor(traveller, starts, origin, car, undefined);
+      else {
+        // The space at the goal is theirs from now on, and nobody has to search.
+        const found = parking.nearest(to);
+        if (found !== undefined) {
+          parking.take(found.park, found.space);
+          [cars.col('nextPark')[traveller], cars.col('nextSpace')[traveller]] = [found.park + 1, found.space];
+        }
+        const stands = standsIn(traveller);
+        if (stands === place) {
+          journeys.col('alight')[traveller] = 0;
+          getIn(traveller);
+          return;
+        }
+        walkFor(traveller, starts, origin, stands, undefined);
         journeys.col('leg')[traveller] = TO_CAR;
       }
     },
@@ -497,6 +542,10 @@ export function createMobility(): DomainModule {
       while (cars.count <= traveller) cars.alloc();
       if (cars.view().col('place').get(traveller) !== NO_CAR) throw new KernelError('state', `traveller ${traveller} has a car already`);
       cars.col('place')[traveller] = AT + facility;
+      const found = parking.nearest(facility);
+      if (found === undefined) return;
+      parking.take(found.park, found.space);
+      [cars.col('park')[traveller], cars.col('space')[traveller]] = [found.park + 1, found.space];
     },
     enter: (traveller, activity, companions = []) => {
       const people = [traveller, ...companions];
@@ -529,7 +578,9 @@ export function createMobility(): DomainModule {
       expectedWalk = (metres) => walkingTime(metres * (rules?.expected.walk ?? 1));
       expectedDrive = rules?.expected.drive ?? 1;
       lines = createLines(world, transport, (day) => ctx.clock.dayKindOf(day), rules?.expected.bus);
-      bestWay = createWays(lines, routes, expectedWalk, (rules?.expected.early ?? 0) * 1000);
+      const stairsOn = lines.map(({ kind }) => (rules !== undefined && kind === 'train' ? (transport.stairs ?? 0) * 1000 : 0));
+      stairs = [...Array.from({ length: world.facilityCount }, () => 0), ...lines.flatMap(({ stops }, line) => stops.map(() => stairsOn[line]!))];
+      bestWay = createWays(lines, routes, expectedWalk, (rules?.expected.early ?? 0) * 1000, stairsOn);
       traffic = trafficSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['traffic']);
       drives = createDrives(world, traffic.speed);
       journeys = ctx.createTable(JOURNEY);
@@ -544,10 +595,18 @@ export function createMobility(): DomainModule {
         lit = { nodes: junctions.flatMap(({ hasLights }, node) => (hasLights ? [node] : [])), junctions, at: (node) => lights.at(node, now()) };
         places = [...doorsOf(world), ...lines.flatMap(({ stops }, line) => stops.map((node, stop) => stopBeside(world, junctions[node]!, line, stop)))];
         const rain = createRain(places, inFrontOfDoors(world, places.slice(0, world.facilityCount), junctions), lights);
-        pavement = (nodes, origin, goal, start, done = 0, pace = WALKS) => {
+        const onGround = (nodes: readonly number[], origin: number, goal: number, start: number, done: number, pace: number): number[] => {
           if (done === 0 && pace === WALKS) return way(nodes, places[origin]!, places[goal]!, start);
           const zebras: Zebra[] = [];
           return rain.onward(way(nodes, places[origin]!, places[goal]!, start, zebras), zebras, start, done, pace);
+        };
+        // For the time on the stairs, they stand at the stop below. The picture leads them over the stairs.
+        pavement = (nodes, origin, goal, start, done = 0, pace = WALKS) => {
+          const [down, up] = [done === 0 ? stairsOf(origin) : 0, stairsOf(goal)];
+          const line = onGround(nodes, origin, goal, start + down, done, pace);
+          if (down > 0) line.unshift(line[0]!, line[1]!, start);
+          if (up > 0) line.push(line.at(-3)!, line.at(-2)!, line.at(-1)! + up);
+          return line;
         };
         const free = { get: (line: number) => crossings.view().col('free').get(line), set: (line: number, time: number) => void (crossings.col('free')[line] = time) };
         streets = createTraffic(world, drives, junctions, lights, rules, free);
@@ -561,6 +620,7 @@ export function createMobility(): DomainModule {
         if (typeof raining === 'boolean') setRain(raining);
       });
       facilities = ctx.portsOf<FacilitiesPorts>('facilities');
+      parking = createParking(world, (facility) => facilities.read.carsAt(facility) === undefined, expectedWalk, traffic.walk, takenSpaces);
       messages = ctx.messages(MESSAGES);
       ctx.events(EVENTS, ({ kind, target, arg }) => {
         const event = VEHICLE_EVENTS.find((name) => kind === EVENTS.ids[name]);
@@ -592,9 +652,19 @@ export function createMobility(): DomainModule {
         if (leg === WAIT && !stillComes(line, get(t, 'board'))) problems.push(`traveller ${t} waits at stop ${get(t, 'board')} of line ${line}, but nothing comes any more today`);
         if (leg === RIDE && !(all.includes(vehicle) && vehicles.lineOf(vehicle) === line && vehicles.nextStop(vehicle) <= get(t, 'alight'))) problems.push(`traveller ${t} rides past stop ${get(t, 'alight')} of line ${line}`);
       }
+      const inSpaces = takenSpaces().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      inSpaces.forEach(([park, space], i) => {
+        if (inSpaces[i - 1]?.[0] === park && inSpaces[i - 1]![1] === space) problems.push(`two cars have space ${space} of facility ${park}`);
+      });
       for (let t = 0; t < cars.count; t++) {
         const place = cars.view().col('place').get(t);
         if ((place === ON_ROAD) !== (legOf(t) === DRIVE)) problems.push(`the car of traveller ${t} is ${place === ON_ROAD ? 'on the road without them' : 'not on the road, but they drive'}`);
+        for (const [park, space] of [['park', 'space'], ['nextPark', 'nextSpace']] as const) {
+          if (carCell(t, park) === 0) continue;
+          const [facility, number] = [carCell(t, park) - 1, carCell(t, space)];
+          if (number >= world.spaces(facility)) problems.push(`the car of traveller ${t} has space ${number} of facility ${facility}, which has ${world.spaces(facility)}`);
+        }
+        if (legOf(t) !== TO_CAR && carCell(t, 'nextPark') > 0) problems.push(`traveller ${t} keeps a space, but is not on the way to their car`);
         if (legOf(t) === TO_CAR && place < AT) problems.push(`traveller ${t} walks to a car that stands nowhere`);
       }
       const riders = withLeg(RIDE).flatMap((t) => [t, ...companionsOf(t)].map(() => get(t, 'vehicle')));

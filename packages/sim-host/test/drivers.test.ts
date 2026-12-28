@@ -9,7 +9,7 @@ import { msOfDay } from './people-support.js';
 import { CITIES_TEXT, citizensOf, load, SLOW, start } from './town-support.js';
 
 const { facilityTypes, dayTemplates } = loadCore().sections;
-const CHARACTERS = [['grid-city', 50], ['old-town', 40], ['garden-suburb', 70]] as const;
+const CHARACTERS = [['grid-city', 65], ['old-town', 40], ['garden-suburb', 80]] as const;
 const peopleOf = (sim: Simulation) => upTo(citizensOf(sim).count()).map((c) => ({ c, ...citizensOf(sim).describe(c) }));
 /** The hours of somebody's job. */
 const shiftOf = (sim: Simulation, c: number) => {

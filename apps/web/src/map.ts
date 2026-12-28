@@ -85,6 +85,8 @@ const COLOURS: Readonly<Record<string, string>> = {
   cafe: '#eda57c',
   park: '#a9d18e',
   'swimming-pool': '#6db9e8',
+  'rescue-station': '#e08a86',
+  'car-park': '#8d95a3',
 };
 /** One for each bus line. The first one drives along the main street. */
 const BUS_LINES = ['#f3c4b8', '#a9d3f0', '#f0d98a'];
@@ -183,7 +185,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   }
 
   map.facilities.forEach(({ type, footprint }, f) => {
-    const { open, inside } = now.facilities[f]!;
+    const { open, inside, cars } = now.facilities[f]!;
     trace(footprint);
     ctx.closePath();
     ctx.globalAlpha = open ? 1 : 0.35;
@@ -197,7 +199,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     }
     const corners = footprint.map((p) => toCanvas(view, p));
     const middle = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
-    text(inside, { x: middle(corners.map((p) => p.x)), y: middle(corners.map((p) => p.y)) }, TEXT);
+    text(map.facilities[f]!.spaces === undefined ? inside : cars, { x: middle(corners.map((p) => p.x)), y: middle(corners.map((p) => p.y)) }, TEXT);
   });
 
   // Beside each zebra crossing, the light for the cars that come there.

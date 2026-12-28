@@ -652,7 +652,7 @@ of the owner.
 
 ## ADR-045 Order in the streets: the picture keeps people and vehicles apart, car parks are real, and people wait on the platform
 
-**Status.** Accepted by the owner on 2026-12-27, with the plan of Phase 7 (#98, §10). Point 1 is built in step 1, and points 3 to 5 follow in steps 2 to 4 of Phase 7.
+**Status.** Accepted by the owner on 2026-12-27, with the plan of Phase 7 (#98, §10). Point 1 is built in step 1, and point 3 and the minute for the stairs in step 2. The rest of points 3 to 5 follows in steps 3 and 4 of Phase 7.
 Points 6 and 7 belong to its second half. Changes to these points come back to the owner.
 
 **Context.** In the simulation, people and vehicles are points on lines. In the picture they have a size, so people walked through each other, and cars drove through people at doors.
@@ -665,9 +665,11 @@ In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met insi
    cars and buses may be further than a car length from their place because they wait for people or catch up after it, never more than 120 m, and never the train.
    From 30× on, people and vehicles still go through each other, because everything jumps from picture to picture.
    *Measured in step 1:* 7 in 100 of the contacts between people and vehicles are left, and not the 1 in 100 of the plan. On the zebra crossings themselves there are few, but more than before:
-   23 pairs instead of 14 in an hour of three other cities, because vehicles now stop there and start again. The owner accepted 8 in 100 on 2026-12-28 for step 1. It is measured again after the car parks of step 2, and the owner decides about the rest in the review after step 5.
+   23 pairs instead of 14 in an hour of three other cities, because vehicles now stop there and start again. The owner accepted 8 in 100 on 2026-12-28 for step 1. Measured again after step 2: 112 pairs in the same six windows, after 177 in step 1 and 2,379 before Phase 7. The owner decides about the rest in the review after step 5.
 2. **Cars that touch each other stay as rare as in Phase 6:** at most 0.5% of all cars and buses looked at.
 3. **Car parks become real, in all three cities:** about one in five empty lots. Family houses keep their own drive.
+   *Built in step 2:* 18% of the empty lots in the grid city, 12% in the old town and 26% in the garden suburb. People walk to their car park, so some leave the car at home, and the jam at 17:00 became too small.
+   So the owner decided on 2026-12-28 that more households have a car: 65 of 100 in the grid city (ADR-040: 50) and 80 in the garden suburb (70). The old town keeps its 40.
 4. **People wait for the train on the platform.** On the stairs and on the platform, they can be up to about 40 m from their place in the simulation, which stays below at the crossing.
 5. **Houses beside a station have at most two floors.**
 6. **After a fire alarm, workers go back in on the same day.**

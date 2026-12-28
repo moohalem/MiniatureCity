@@ -16,6 +16,7 @@ export type CityMeasurements = {
   readonly lots: number;
   /** The average area of a block, in square metres. */
   readonly blockArea: number;
+  /** Without the car parks. */
   readonly buildings: number;
   readonly beds: number;
   readonly apartmentBeds: number;
@@ -62,8 +63,9 @@ export function measureCity(world: WorldView, types: readonly { readonly id: str
 function measureBuildings(world: WorldView, types: readonly { readonly id: string }[]) {
   const onMain = Array.from({ length: world.nodeCount }, () => false);
   for (let s = 0; s < world.streetCount; s++) if (world.isMainStreet(s)) for (let i = 0; i < world.streetNodeCount(s); i++) onMain[world.streetNode(s, i)] = true;
-  let [beds, apartmentBeds, businesses, mainStreetBusinesses] = [0, 0, 0, 0];
+  let [buildings, beds, apartmentBeds, businesses, mainStreetBusinesses] = [0, 0, 0, 0, 0];
   for (let f = 0; f < world.facilityCount; f++) {
+    if (world.spaces(f) === 0) buildings += 1;
     const resident = world.capacity(f, 'resident');
     beds += resident;
     if (types[world.facilityType(f)]!.id === APARTMENTS) apartmentBeds += resident;
@@ -72,7 +74,7 @@ function measureBuildings(world: WorldView, types: readonly { readonly id: strin
     businesses += 1;
     if (onMain[world.entrance(f, 0)]) mainStreetBusinesses += 1;
   }
-  return { buildings: world.facilityCount, beds, apartmentBeds, businesses, mainStreetBusinesses };
+  return { buildings, beds, apartmentBeds, businesses, mainStreetBusinesses };
 }
 
 /** In square metres. The area of a block is the sum of its lots. */

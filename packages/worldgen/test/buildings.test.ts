@@ -12,7 +12,7 @@ const sizes = sizesSchema.parse(cities['sizes']);
 const buildings = buildingsSchema.parse(cities['buildings']);
 const types = sectionsOf('core')['facilityTypes'] as (FacilityTypeCapacity & { readonly activities: Readonly<Record<string, CapacityRole>> })[];
 const { speed } = sectionsOf('core')['traffic'] as Pick<BuildingRules, 'speed'>;
-const RULES = { buildings, types, speed };
+const RULES = { buildings, types, speed, widths: cities['streets'] as BuildingRules['widths'] };
 const choices = characters.flatMap((character) => sizes.map((size) => ({ name: `${character.id} ${size.id}`, character, size })));
 
 /** The numbers of PR_5_PLAN §2 and of PHASE_3_PLAN §4.1 for 1,000 people: buildings, and the capacity of each for its main purpose. */
@@ -43,6 +43,8 @@ const ON_MAIN: Readonly<Record<string, readonly number[]>> = {
   'garden-suburb town': [3, 2, 3, 3, 1],
   'garden-suburb city': [30, 24, 30, 30, 6],
 };
+/** The empty lots, and how many of them become car parks. */
+const CAR_PARKS: Readonly<Record<string, number>> = { 'grid-city': 18, 'old-town': 12, 'garden-suburb': 26 };
 const BUSINESSES = ['office', 'grocery', 'general-store', 'cafe', 'swimming-pool'];
 const OTHERS = ['school', 'park'];
 
@@ -73,7 +75,14 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
     const withLots = size.people > 1000 ? 20 : 1;
     for (let seed = 0; seed < 100; seed++) {
       const world = unwrap(generateCity(character, size, RULES, seed));
-      const all = upTo(world.facilityCount);
+      const parks = upTo(world.facilityCount).filter((f) => world.spaces(f) > 0);
+      const all = upTo(world.facilityCount - parks.length);
+      expect(parks.map((f) => typeOf(world, f))).toEqual(parks.map(() => 'car-park'));
+      expect(parks[0]).toBe(all.length);
+      expect(parks).toHaveLength(Math.floor(((world.lotCount - all.length) * CAR_PARKS[character.id]!) / 100 + 0.5));
+      // Its entrance is between two crossings of a street, so everybody comes there on foot and by car.
+      const onStreets = new Set(upTo(world.streetCount).flatMap((s) => upTo(world.streetNodeCount(s)).slice(1, -1).map((i) => world.streetNode(s, i))));
+      expect(parks.filter((f) => !onStreets.has(world.entrance(f, 0)))).toEqual([]);
       const ids = all.map((f) => typeOf(world, f));
       const counts = [...BUSINESSES, ...OTHERS, 'apartments', 'house'].map((id) => ids.filter((other) => other === id).length);
       expect(counts).toEqual(wantedCounts);
@@ -86,7 +95,7 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
       const mains = onMain.reduce((a, b) => a + b);
       const offMain = BUSINESSES.flatMap((id, i) => Array.from({ length: PER_THOUSAND[id]![0] * thousands - onMain[i]! }, () => id));
       expect(isOnMain.slice(0, mains)).not.toContain(false);
-      expect(ids.slice(mains)).toEqual([...offMain, ...OTHERS.flatMap((id) => Array.from({ length: PER_THOUSAND[id]![0] * thousands }, () => id)), ...Array.from({ length: apartments }, () => 'apartments'), ...Array.from({ length: houses }, () => 'house')]);
+      expect(ids.slice(mains)).toEqual([...offMain, ...OTHERS.flatMap((id) => Array.from({ length: PER_THOUSAND[id]![0] * thousands }, () => id)), ...Array.from({ length: apartments }, () => 'apartments'), ...Array.from({ length: houses }, () => 'house'), 'rescue-station']);
 
       const m = measureCity(world, types);
       expect(m).toMatchObject({ buildings: all.length, beds: 16 * apartments + 5 * houses, apartmentBeds: 16 * apartments, businesses: 20 * thousands, mainStreetBusinesses: mains });
@@ -95,19 +104,19 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
 
       for (const f of all) {
         const type = types[world.facilityType(f)]!;
-        const [, role, capacity] = PER_THOUSAND[type.id] ?? [0, 'resident', type.capacity.resident];
+        const [, role, capacity] = PER_THOUSAND[type.id] ?? (type.id === 'rescue-station' ? [0, 'visitor', 10] : [0, 'resident', type.capacity.resident]);
         if (world.capacity(f, role) !== capacity || world.entranceCount(f) !== 1) throw new Error(`building ${f} (${type.id}) has ${world.capacity(f, role)} places and ${world.entranceCount(f)} entrances`);
         // WG-4: there is an activity, and room for it.
-        if (Object.values(type.activities).length === 0 || Object.values(type.activities).some((r) => world.capacity(f, r) === 0)) throw new Error(`building ${f} (${type.id}) has an activity without room`);
+        if ((Object.values(type.activities).length === 0 && type.id !== 'rescue-station') || Object.values(type.activities).some((r) => world.capacity(f, r) === 0)) throw new Error(`building ${f} (${type.id}) has an activity without room`);
       }
       if (seed % withLots > 0) continue;
       const lots = lotsOf(world);
       expect(lots).not.toContain(undefined);
-      expect(new Set(lots).size).toBe(all.length);
+      expect(new Set(lots).size).toBe(world.facilityCount);
     }
   }, 180_000);
 
-  it('have their entrance at the nearest point of the street, and fill 35% of the lot', () => {
+  it('have their entrance at the nearest point of the street, and fill 35% of the lot, and a car park has two rows of spaces beside a lane', () => {
     const world = unwrap(generateCity(character, size, RULES, 1));
     const lots = lotsOf(world);
     const degree = (node: number): number => {
@@ -126,6 +135,13 @@ describe.each(choices)('the buildings of a $name', ({ name, character, size }) =
       expect(far).toBeLessThan(Math.max(...character.block) * 0.27);
       const lotCorners = upTo(4).map((i) => [world.lotX(lot, i), world.lotY(lot, i)] as const);
       const part = area(upTo(4).map((i) => [world.footprintX(f, i), world.footprintY(f, i)] as const)) / area(lotCorners);
+      if (world.spaces(f) > 0) {
+        const side = (i: number): number => Math.hypot(world.footprintX(f, i + 1) - world.footprintX(f, i), world.footprintY(f, i + 1) - world.footprintY(f, i));
+        expect(side(0)).toBeCloseTo(15.6);
+        // A space is 2.5 m wide, and in front of the first ones there is room to turn.
+        expect(world.spaces(f)).toBe(2 * Math.floor((side(1) - 4) / 2.5));
+        continue;
+      }
       expect(part).toBeGreaterThan(0.3);
       expect(part).toBeLessThan(0.4);
     }
@@ -153,7 +169,7 @@ describe('what does not fit is refused', () => {
 
   it('too many buildings for the lots, on the main street and elsewhere', () => {
     expect(problems({}, 6000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 56 on the main street, but 72 buildings belong there' }] });
-    expect(problems({}, 4000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 392, which is not enough for 604 buildings' }] });
+    expect(problems({}, 4000)).toEqual({ ok: false, error: [{ path: 'lots', message: 'has 392, which is not enough for 605 buildings' }] });
   });
 
   it('a facility type that the core pack does not have', () => {
@@ -161,8 +177,8 @@ describe('what does not fit is refused', () => {
   });
 
   it('while the last lot can be used', () => {
-    // 392 lots: 25 for businesses, the school and parks, and homes on all others.
-    const beds = 367 * 5;
+    // 392 lots: 25 for businesses, the school and parks, one for the fire engine, and homes on all others.
+    const beds = 366 * 5;
     const only = { ...grid!, apartments: 0 };
     const make = (more: number) => generateCity(only, town!, { ...RULES, buildings: { ...buildings, beds: beds + more } }, 1);
     expect(unwrap(make(0)).facilityCount).toBe(392);

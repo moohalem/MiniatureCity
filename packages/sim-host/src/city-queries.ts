@@ -20,8 +20,8 @@ export type MapPoint = { readonly x: number; readonly y: number };
 export type CityMap = {
   /** The two ends of each. */
   readonly footways: readonly (readonly [MapPoint, MapPoint])[];
-  /** `type` is the id of the facility type in the `core` pack, and `people` is how many people it holds. */
-  readonly facilities: readonly { readonly type: string; readonly people: number; readonly footprint: readonly MapPoint[] }[];
+  /** `type` is the id of the facility type in the `core` pack, and `people` is how many people it holds. A car park has `spaces` for cars instead. */
+  readonly facilities: readonly { readonly type: string; readonly people: number; readonly spaces?: number; readonly footprint: readonly MapPoint[] }[];
   /** The streets for cars, from crossing to crossing. Only a generated city has them. */
   readonly streets: readonly { readonly path: readonly MapPoint[]; readonly main: boolean }[];
   /** How wide a road is, and the pavement on each side of it, in metres. Only of a generated city. */
@@ -36,6 +36,8 @@ export type CityMap = {
   readonly measurements?: CityMeasurements;
 };
 
+export type ParkedCar = { readonly space: number; readonly citizen: number };
+
 /** The answer to `city.now`. */
 export type CityNow = {
   /** Game time in ms. */
@@ -43,8 +45,8 @@ export type CityNow = {
   /** Is today a holiday? */
   readonly holiday: boolean;
   readonly raining: boolean;
-  /** `inside` is the number of people, `awake` how many of them do not sleep, `waiting` how many stand in the queue in front of it, and `cars` how many cars stand there. */
-  readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly awake: number; readonly waiting: number; readonly cars: number }[];
+  /** `inside` is the number of people, `awake` how many of them do not sleep, `waiting` how many stand in the queue in front of it, and `cars` how many cars stand there. A car park says which citizen's car is in which space. */
+  readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly awake: number; readonly waiting: number; readonly cars: number; readonly parked?: readonly ParkedCar[] }[];
   /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only, and `umbrella` for those under one in the rain. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true; readonly umbrella?: true }[];
   /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
@@ -99,6 +101,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       facilities: upTo(world.facilityCount).map((f) => ({
         type: pack.sections.facilityTypes[world.facilityType(f)]!.id,
         people: CAPACITY_ROLES.reduce((sum, role) => sum + world.capacity(f, role), 0),
+        ...(world.spaces(f) > 0 ? { spaces: world.spaces(f) } : {}),
         footprint: upTo(world.footprintPointCount(f)).map((i) => ({ x: world.footprintX(f, i), y: world.footprintY(f, i) })),
       })),
       streets: upTo(world.streetCount).map((street) => ({
@@ -128,11 +131,14 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     for (const { x, y, people } of cars) for (const c of people) inside[c] = { x, y };
     for (const { x, y, riders } of vehicles) for (const c of riders) inside[c] = { x, y };
     const places = upTo(sim.world?.facilityCount ?? 0);
-    const [awake, parked] = [places.map(() => 0), places.map(() => 0)];
+    const [awake, standing] = [places.map(() => 0), places.map(() => 0)];
+    const parked = places.map((f): ParkedCar[] | undefined => (sim.world!.spaces(f) > 0 ? [] : undefined));
     for (let c = count() - 1; c >= 0; c--) {
-      const [place, car] = [facilities.placeOf(c), mobility.carOf(c)];
+      const [place, car] = [facilities.placeOf(c), mobility.carStands(c)];
       if (place !== undefined && isAwake(c)) awake[place]!++;
-      if (typeof car === 'number') parked[car]!++;
+      if (car === undefined) continue;
+      standing[car.facility]!++;
+      if (car.space !== undefined) parked[car.facility]!.push({ space: car.space, citizen: c });
     }
     return {
       now: sim.now,
@@ -143,7 +149,8 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         inside: CAPACITY_ROLES.reduce((sum, role) => sum + facilities.occupancy(f, role), 0),
         awake: awake[f]!,
         waiting: facilities.waiting(f),
-        cars: parked[f]!,
+        cars: standing[f]!,
+        ...(parked[f] === undefined ? {} : { parked: parked[f] }),
       })),
       travellers: upTo(count()).flatMap((citizen) => {
         const position = inside[citizen] ?? mobility.positionOf(citizen);
@@ -161,10 +168,10 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
     const { household, ...state } = citizens.describe(c);
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
-    const { leaderOf, carOf, lineOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+    const { leaderOf, carOf, carStands, lineOf } = sim.readPorts<MobilityPorts['read']>('mobility');
     const leader = leaderOf(c) ?? c;
     const company = state.family.filter((m) => m === leader || leaderOf(m) === leader);
-    const [place, waitsAt, car, line] = [facilities.placeOf(c), facilities.waitsAt(c), carOf(c), lineOf(c)];
+    const [place, waitsAt, car, line] = [facilities.placeOf(c), facilities.waitsAt(c), carStands(c)?.facility ?? carOf(c), lineOf(c)];
     return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), ...(line === undefined ? {} : { line }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
   };
 

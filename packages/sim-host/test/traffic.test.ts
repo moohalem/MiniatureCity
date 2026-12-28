@@ -5,12 +5,16 @@ import type { WorldView } from '@cityscape/world';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createCrossingCheck, crossingsOf } from './cars-support.js';
-import { clock, createCity, createTown, errorCode, loadCore, restoreTown, type City } from './city-support.js';
+import { clock, createCity, createTown as town, errorCode, loadCore, restoreTown, type City } from './city-support.js';
+import { withoutCarParks } from './town-support.js';
 
 const SLOW = 120_000;
 const SECOND = 1000;
 /** Everybody can be in an apartment house, at any time. */
 const START = clock(0, 3);
+/** Every car stands at its building here. The car parks are in `parking.test.ts`. */
+const WITHOUT_CAR_PARKS = withoutCarParks();
+const createTown = (play: Parameters<typeof town>[0]): City => town(play, {}, WITHOUT_CAR_PARKS);
 const TYPES = loadCore().sections.facilityTypes.map(({ id }) => id);
 const { world } = createTown(() => []).sim as { world: WorldView };
 const HOMES = Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => TYPES[world.facilityType(f)]!.includes('apartment'));
@@ -318,7 +322,7 @@ it('a run that was saved with people on the way to their cars and in a jam goes 
   do city.sim.advanceTo(simTime((t += SECOND)));
   while (city.mobility.read.cars().filter((c) => c.waits).length < 20 && t < START + 5 * MINUTE);
   expect([city.mobility.read.carOf(30), city.mobility.read.positionOf(30) === undefined]).toEqual([home, false]);
-  const rest = await restoreTown(await city.sim.save(), play);
+  const rest = await restoreTown(await city.sim.save(), play, WITHOUT_CAR_PARKS);
   expect(rest.mobility.read.cars()).toEqual(city.mobility.read.cars());
   for (const { sim } of [city, rest]) sim.advanceTo(simTime(START + 40 * MINUTE));
   expect(rest.sim.stateHash()).toEqual(city.sim.stateHash());

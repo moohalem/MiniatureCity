@@ -32,6 +32,8 @@ export interface WorldParts {
     readonly entrances: readonly number[];
     /** People the facility holds, per role. */
     readonly capacity: Readonly<Record<CapacityRole, number>>;
+    /** A car park has room for this many cars instead of people. */
+    readonly spaces?: number;
   }[];
   /** The lines of public transport (PHASE_5_PLAN.md §4.1). */
   readonly lines?: readonly {
@@ -120,6 +122,7 @@ class WorldView {
   readonly #type: Uint32Array;
   /** `CAPACITY_ROLES.length` values per facility. */
   readonly #capacity: Uint32Array;
+  readonly #spaces: Uint32Array;
   readonly #entranceStart: Uint32Array;
   readonly #entrance: Uint32Array;
   readonly #footprintStart: Uint32Array;
@@ -164,6 +167,7 @@ class WorldView {
     const footprints = facilities.map((f) => f.footprint);
     this.#type = Uint32Array.from(facilities, (f) => f.type);
     this.#capacity = Uint32Array.from(facilities.flatMap((f) => CAPACITY_ROLES.map((role) => f.capacity[role])));
+    this.#spaces = Uint32Array.from(facilities, (f) => f.spaces ?? 0);
     this.#entranceStart = starts(entrances);
     this.#entrance = Uint32Array.from(entrances.flat());
     this.#footprintStart = starts(footprints);
@@ -227,6 +231,10 @@ class WorldView {
     const r = CAPACITY_ROLES.indexOf(role);
     requireRange(r >= 0, `no role ${role}`);
     return this.#capacity[facility * CAPACITY_ROLES.length + r] as number;
+  }
+  /** How many cars it has room for; 0 unless it is a car park. */
+  spaces(facility: number): number {
+    return at(this.#spaces, facility, 'facility');
   }
   entranceCount(facility: number): number {
     return this.#rowLength(this.#entranceStart, facility);
@@ -332,6 +340,7 @@ class WorldView {
       this.#lineX, this.#lineY, this.#lineDistance, this.#stopAt, this.#stopNode,
       // Left out of a world without them, so that the district keeps the hash that it had before there were any. It has one line, a bus without nodes.
       ...(this.#hasPlainBus() ? [] : [this.#lineKind, this.#lineStart, this.#lineNode, this.#stopStart]),
+      ...(this.#spaces.every((n) => n === 0) ? [] : [this.#spaces]),
       ...(this.lotCount === 0 ? [] : [this.#lotBlock, this.#lotStart, this.#lotX, this.#lotY]),
       ...(this.streetCount === 0 ? [] : [this.#streetMain, this.#streetStart, this.#streetNode]),
     ];
@@ -416,7 +425,12 @@ function validate({ nodes, edges, facilities, lines = [], lots = [], streets = [
       if (checkNode(node, `${path}.entrances[${k}]`)) check(f.entrances.indexOf(node) === k, `${path}.entrances[${k}]`, 'repeats an earlier entrance');
     });
     const rolesOk = CAPACITY_ROLES.map((role) => check(isCount(f.capacity[role]), `${path}.capacity.${role}`, 'must be a whole number from 0')).every(Boolean);
-    if (rolesOk) check(CAPACITY_ROLES.some((role) => f.capacity[role] > 0), `${path}.capacity`, 'needs room for at least 1 person');
+    const { spaces = 0 } = f;
+    check(isCount(spaces), `${path}.spaces`, 'must be a whole number from 0');
+    if (!rolesOk) return;
+    const holdsPeople = CAPACITY_ROLES.some((role) => f.capacity[role] > 0);
+    check(holdsPeople || spaces > 0, `${path}.capacity`, 'needs room for at least 1 person');
+    check(!holdsPeople || spaces === 0, `${path}.spaces`, 'has room for people, so it cannot be a car park');
   });
 
   lines.forEach((line, i) => checkLine(line, `lines[${i}]`));

@@ -5,6 +5,7 @@ import type { WorldView } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { timeTo } from './cars-support.js';
 import { clock, CORE_TEXT, createTown, grid, restoreTown, type City } from './city-support.js';
+import { withoutCarParks } from './town-support.js';
 
 const SLOW = 120_000;
 const SECOND = 1000;
@@ -103,8 +104,8 @@ describe('the bus of a town', () => {
   const setup = grid('town');
   const { world } = createTown(() => [], {}, setup).sim as { world: WorldView };
   const [FIRST, SECOND_STOP, TURN] = [0, 1, 2].map((s) => world.stopNode(0, s)) as [number, number, number];
-  /** With room for one person in a bus. */
-  const FOR_ONE = grid('town', CORE_TEXT.replace(/("bus": \{[^}]*"capacity": )\d+/, '$11'));
+  /** With room for one person in a bus, and a hundred cars that leave from one door. */
+  const FOR_ONE = withoutCarParks(CORE_TEXT.replace(/("bus": \{[^}]*"capacity": )\d+/, '$11'));
   const x = (node: number): number => world.nodeX(node);
   const facilities = Array.from({ length: world.facilityCount }, (_, f) => f);
   /** Somebody at a home whose door is near the second stop. */

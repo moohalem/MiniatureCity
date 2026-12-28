@@ -38,13 +38,13 @@ export interface Style {
   readonly other: HouseStyle;
 }
 
-const OPEN: Style['houses'] = { park: { floors: [0, 0], size: [40, 40] }, 'swimming-pool': { floors: [0, 0], size: [30, 25] } };
+const OPEN: Style['houses'] = { park: { floors: [0, 0], size: [40, 40] }, 'swimming-pool': { floors: [0, 0], size: [30, 25] }, 'car-park': { floors: [0, 0], size: [0, 0] } };
 
 const STYLES: Readonly<Record<string, Style>> = {
   'grid-city': {
     ground: 'paving',
     green: 0.35,
-    free: { courtyard: 0.3, 'car park': 0.22, meadow: 0.3, playground: 0.18 },
+    free: { courtyard: 0.38, meadow: 0.38, playground: 0.24 },
     houses: {
       ...OPEN,
       apartments: { floors: [4, 8], size: [30, 18] },

@@ -18,6 +18,8 @@ const character = z.strictObject({
   mainStreet: percent,
   /** The share of the households that have a car, in percent. */
   cars: percent,
+  /** The share of the lots without a building that become car parks, in percent. */
+  carParks: percent,
 });
 export const charactersSchema = z.array(character).refine(unique, 'repeats an id');
 export type Character = z.output<typeof character>;
@@ -43,5 +45,7 @@ export const buildingsSchema = z.strictObject({
   businesses: z.array(row),
   schools: z.array(row),
   parks: z.array(row),
+  /** The type of the building for the fire engine and the police car. Each city has one. */
+  station: z.string(),
 });
 export type Buildings = z.output<typeof buildingsSchema>;

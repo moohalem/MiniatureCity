@@ -100,7 +100,7 @@ describe('cityscape run', () => {
 
   it('runs the city (--city), where a fault changes the result', async () => {
     const day = json((await cli('run', '--city', '--seed', '1', '--hours', '24')).text);
-    expect(day).toMatchObject({ city: true, seed: 1, stateHash: 'c0303929', telemetry: { microSteps: 0, minutes: 1440 } });
+    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '7af6af8c', telemetry: { microSteps: 0, minutes: 1440 } });
     expect(day).not.toHaveProperty('agents');
     // Rain from noon on. The district has no pavements, so only the weather is different.
     writeFileSync(join(dir, 'rain.ndjson'), '{"applyAt":43200000,"cmd":{"k":"setRain","raining":true},"cseq":0}\n');

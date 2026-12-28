@@ -9,7 +9,7 @@ const sectionsOf = (pack: string): Record<string, unknown> => (JSON.parse(readFi
 const [cities, core] = [sectionsOf('cities'), sectionsOf('core')];
 const characters = charactersSchema.parse(cities['characters']);
 const [town, city] = sizesSchema.parse(cities['sizes']);
-const RULES: BuildingRules = { buildings: buildingsSchema.parse(cities['buildings']), types: core['facilityTypes'] as FacilityTypeCapacity[], speed: (core['traffic'] as Pick<BuildingRules, 'speed'>).speed };
+const RULES: BuildingRules = { buildings: buildingsSchema.parse(cities['buildings']), types: core['facilityTypes'] as FacilityTypeCapacity[], speed: (core['traffic'] as Pick<BuildingRules, 'speed'>).speed, widths: cities['streets'] as BuildingRules['widths'] };
 
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 const wayOf = (world: WorldView, line: number): number[] => upTo(world.linePointCount(line)).map((i) => world.lineNode(line, i)!);

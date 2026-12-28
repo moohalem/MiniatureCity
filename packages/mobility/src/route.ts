@@ -98,9 +98,9 @@ export function createRoutes(world: Graph, limit = Math.max(1, Math.floor(MEMORY
 
 /**
  * In metres. A node is looked at again whenever a shorter way to it is found, until there is none. The
- * order does not matter for the result: it is the least sum of lengths, added from the start on.
+ * order does not matter for the result: it is the least sum of lengths, added from the start on. Nodes further away than `longest` are at infinity.
  */
-function distancesFrom(world: Graph, start: number): Float64Array {
+export function distancesFrom(world: Graph, start: number, longest = Infinity): Float64Array {
   const distance = new Float64Array(world.nodeCount).fill(Infinity);
   const waiting = new Uint8Array(world.nodeCount);
   const queue = new IntQueue(world.nodeCount);
@@ -111,7 +111,7 @@ function distancesFrom(world: Graph, start: number): Float64Array {
     waiting[node] = 0;
     world.forEachNeighbour(node, (next, metres) => {
       const d = distance[node]! + metres;
-      if (d >= distance[next]!) return;
+      if (d >= distance[next]! || d > longest) return;
       distance[next] = d;
       if (waiting[next] === 0) queue.push(next);
       waiting[next] = 1;

@@ -128,7 +128,7 @@ readonly streets?: readonly {
 | Section | Change |
 | --- | --- |
 | `traffic` (new, in `packs/core`, beside `bus`) | Speed on the main street and on others (50 and 30 km/h), seconds between two cars at a crossing (3), minutes for getting in and for parking (1 each), and how many minutes a drive must save (5) |
-| `characters` in `packs/cities` | `cars`: of 100 households, how many have one. 50 in a `grid-city`, 40 in an `old-town`, 70 in a `garden-suburb` |
+| `characters` in `packs/cities` | `cars`: of 100 households, how many have one. 50 in a `grid-city`, 40 in an `old-town`, 70 in a `garden-suburb` (since step 2 of Phase 7: 65, 40 and 80) |
 
 `loadCity` writes `cars` into the settings of `citizens`, as it does with `householdLists`. Without the setting, nobody has a car.
 

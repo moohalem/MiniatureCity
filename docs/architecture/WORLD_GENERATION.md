@@ -71,8 +71,9 @@ streets there are, on the same network (ADR-040). Separate networks for roads an
 ### 1.2 What Phase 2 built
 
 - **Code:** `worldgen` has the board and its three patterns, the lots, the buildings, the lines of public transport, the checks and the measurements.
-  `packs/cities` has the characters and sizes. The generator version is 6: since Phase 3, there are parks and swimming pools,
-  since Phase 4, the world has its streets for cars, from crossing to crossing, and since Phase 5 several lines (W11).
+  `packs/cities` has the characters and sizes. The generator version is 7: since Phase 3, there are parks and swimming pools,
+  since Phase 4, the world has its streets for cars, from crossing to crossing, since Phase 5 several lines (W11),
+  and since Phase 7 car parks on some of the empty lots, one building for the fire engine and the police car, and no apartments beside a platform of the train.
 - **Characters:** `grid-city`, `old-town`, `garden-suburb`. **Sizes:** `town` (700 m, 1,000 people) and `city` (2 km, 10,000).
 - **Parameters of a character:** the pattern, the block size, how often a street ends at another one, and which share of the beds is in
   apartments and which share of the businesses is on the main street.

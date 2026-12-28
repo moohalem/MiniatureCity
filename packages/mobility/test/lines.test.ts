@@ -132,7 +132,7 @@ describe('the best ride', () => {
 });
 
 it('the numbers of a size are there once, and a train needs its own', () => {
-  const row = { size: 'city', mustSave: 5, bus, train: bus };
+  const row = { size: 'city', mustSave: 5, stairs: 60, bus, train: bus };
   expect(transportSchema.safeParse([row, { ...row, size: 'town' }]).success).toBe(true);
   expect(transportSchema.safeParse([row, row]).success).toBe(false);
   expect(transportSchema.safeParse([{ ...row, mustSave: -1 }]).success).toBe(false);

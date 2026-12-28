@@ -4,7 +4,7 @@
  */
 import { along, areaOf, besides, bestRectangle, chance, contains, cornersOf, distanceTo, lengthOf, middleOf, nearby, type Point, type Rectangle, type Strip } from './geometry.js';
 import { PAVEMENT_WIDTH, type Style } from './style.js';
-import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type Lamp, type Layout, type Marking, type Patch, type Surface, type Thing, type Tree, type Use } from './types.js';
+import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type House, type Lamp, type Layout, type Marking, type Patch, type Surface, type Thing, type Tree, type Use } from './types.js';
 
 interface Site extends Pick<Layout, 'houses' | 'paths'> {
   readonly streets: CityPlan['streets'];
@@ -27,6 +27,8 @@ const CORNER = 8;
 export const TREE_ROOM = 2;
 /** The room for a parked car, and how many are shown at a building. In a full car park of an office, the others are inside. */
 const [CAR_PLACE, MOST_PARKED] = [[5, 2.3], 6] as const;
+/** A space in a car park, and the lane between its two rows (the same as in `worldgen`). */
+const SPACE = { width: 2.5, depth: 4.8, lane: 6 };
 /** A row of trees this wide grows around the city. */
 const FOREST = 160;
 
@@ -201,6 +203,10 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
         ground('paving');
         place({ ...house, width: house.width * 0.75, depth: house.depth * 0.6 }, 'water');
         grow(120);
+      } else if (house.spaces !== undefined) {
+        ground('asphalt');
+        carPark(house, house.spaces);
+        hedge();
       } else if (next() < style.green) {
         ground('grass');
         const [c, s] = [Math.cos(front), Math.sin(front)];
@@ -253,21 +259,6 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       fountain(well);
       for (const side of [-1, 1]) bench(well, side * 3.6, 0);
       grow(150);
-    } else if (use === 'car park') {
-      ground('asphalt');
-      const field = inner(0.92);
-      const rows = field.depth > 16 ? [-1, 1] : [1];
-      const count = Math.floor(field.width / 2.6);
-      const [c, s] = [Math.cos(front), Math.sin(front)];
-      for (const row of rows) {
-        const back = row * (field.depth / 2 - 2.5);
-        for (let k = 0; k <= count; k++) {
-          const right = (k - count / 2) * 2.6;
-          const line = { x: field.x + right * c - back * s, y: field.y + right * s + back * c, angle: front + Math.PI / 2, width: 5, depth: 0.12 };
-          if (cornersOf(line).every((p) => contains(outline, p))) bays.push({ ...line, pattern: 'line', raised: true });
-        }
-      }
-      hedge();
     } else {
       ground('grass');
       const sand = { ...room, width: Math.min(16, room.width * 0.7), depth: Math.min(12, room.depth * 0.6) };
@@ -305,6 +296,21 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
         if (!isFree) continue;
         parking[home.facility]!.push(place);
         taken.push(place);
+      }
+    }
+
+    /** Two rows of spaces, one on each side of a lane that begins at the street. The spaces count from there, and go from side to side. */
+    function carPark(on: House, spaces: number): void {
+      const [c, s] = [Math.cos(on.angle), Math.sin(on.angle)];
+      const at = (right: number, back: number): Point => ({ x: on.x + right * c - back * s, y: on.y + right * s + back * c });
+      const first = on.depth / 2 - (spaces / 2) * SPACE.width;
+      for (const side of [-1, 1]) {
+        const right = (side * (SPACE.lane + SPACE.depth)) / 2;
+        for (let k = 0; k <= spaces / 2; k++) bays.push({ ...at(right, first + k * SPACE.width), angle: on.angle, width: SPACE.depth, depth: 0.12, pattern: 'line', raised: true });
+      }
+      for (let k = 0; k < spaces; k++) {
+        const side = k % 2 === 0 ? -1 : 1;
+        parking[on.facility]!.push({ ...at((side * (SPACE.lane + SPACE.depth)) / 2, first + (Math.floor(k / 2) + 0.5) * SPACE.width), angle: on.angle + (side < 0 ? Math.PI : 0), width: SPACE.depth, depth: SPACE.width });
       }
     }
 

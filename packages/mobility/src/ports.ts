@@ -20,10 +20,12 @@ export type MobilityPorts = {
      * the lights, and parking; it is missing without a car, and if it stands at `to`. Throws where `start` would.
      */
     options(traveller: number, to: number): { readonly walk: Duration; readonly ride?: Duration; readonly drive?: Duration };
-    /** How long a drive between two facilities takes for a car that stands at the first one, in ms, with getting in, an average wait at the lights, and parking. 0 from a place to itself. */
+    /** How long a drive between two facilities takes for a car that stands at the first one, in ms, with getting in, an average wait at the lights, and parking, and at both ends with the walk to the nearest car park. 0 from a place to itself. */
     driveTime(from: number, to: number): Duration;
-    /** The facility where their car stands, or `'road'` from getting in until it is parked; `undefined` if they have none. */
+    /** The facility for which their car is parked, whether it stands there or in a car park near it, or `'road'` from getting in until it is parked; `undefined` if they have none. */
     carOf(traveller: number): number | 'road' | undefined;
+    /** Where the car itself stands: in a space of a car park, or at the building for which it is parked. `undefined` if they have none, or it is on the road. */
+    carStands(traveller: number): { readonly facility: number; readonly space?: number } | undefined;
     /** Every car on the road, in metres, and the people in it, the driver first. `waits`: it stands at a crossing. */
     cars(): readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
     /** The question `city.moves` of the view: what everybody and everything outside of the buildings has begun since the `now` of the last answer. With 0, it is everybody and everything. */

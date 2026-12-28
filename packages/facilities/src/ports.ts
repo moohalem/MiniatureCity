@@ -21,6 +21,8 @@ export type FacilitiesPorts = {
     waiting(facility: number): number;
     /** The first one in the queue, if they can go in now. */
     nextVisitor(facility: number): number | undefined;
+    /** Is it a car park, or do its cars stand beside it? `undefined`: its cars look for a car park. */
+    carsAt(facility: number): 'park' | 'own' | undefined;
     /** Facilities that offer `activity` to visitors, in index order, open or not. */
     placesFor(activity: string): readonly number[];
   };

@@ -131,6 +131,21 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 4. **Without a free space, everything is as today:** the car stands at the building.
 5. **The way:** walk to the car, get in, drive, park, walk to the goal. The first half exists already. The list of the nearest car parks of each building is made once, when the city is created.
 
+**Built in step 2 (2026-12-28).** Seeds 1 to 6 of each large city:
+
+| | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- |
+| Share of the empty lots that are car parks | 18% | 12% | 26% |
+| Households with a car, of 100 (before) | 65 (50) | 40 (40) | 80 (70) |
+| Cars with a space, at the worst full hour of a week | at least 95% | at least 95% | at least 95% |
+| Buses more than 3 minutes late, Tuesday 17:00 to 18:00, mean of the six (Phase 6) | 6.2% (7.7%) | not asked | 6.3% (11.4%) |
+
+- **More households have a car.** With real car parks, some people leave the car at home, because the walk makes a drive longer. With 50 and 70 of 100 households, only 2.2% and 2.6% of the buses were late, and at least 5% are asked. The owner decided on 2026-12-28 to raise
+  the number of cars and to keep the limit. At 17:00, about as many cars are on the road as in Phase 6.
+- **The spaces keep clear of the street.** A lot reaches to the middle of the street, so the first count of spaces was too high. Two rows with a lane between them need 15.6 m.
+- **The number of homes is the same as before:** 14,000 beds in each large city. Apartments beside a platform changed places with a few family houses.
+- **In the picture of step 2,** a car park is a paved lot with its lines and its cars. The ways in and out and the right car in each space are step 3.
+
 ### 5.3 Stations (steps 2 and 4)
 
 - **The look:** the three designs that the owner chose, after the pictures of 2026-12-26.
@@ -179,7 +194,7 @@ Together about two a day.
 | --- | --- | --- |
 | Time from one picture to the next, in Safari, level High | 95% at most 20 ms in 26 of the 27 scenes. **The garden suburb's quiet street on a rainy night: at most 25 ms,** as the owner accepted it for Phase 6. Phase 7 need not repair it, and must not make it worse | 26 scenes keep the 20 ms. The late one had 25 ms in four runs |
 | Work of the page for one picture | 95% at most 8 ms | 4 to 7 ms today, so 1 to 4 ms are left. `apart` took 1.6 to 1.9 ms on average in the slower container, with everybody in the city. Only those near the camera need it. **That is no proof for the Mac: step 1 measures it there, in Safari,** also in the late scene |
-| Wake-up of a person | 95% at most 0.04 ms | 0.026 to 0.030 ms today. Step 2 measures it first |
+| Wake-up of a person | 95% at most 0.04 ms | 0.026 to 0.030 ms today. Step 2 measures it first: in the slower container, 2 to 3% more than before it |
 | Triangles of the three stations | Reported | 35,000 to 80,000 in a city, of 1.1 to 2.4 million in a picture. Solid shapes are cheap. The glass is measured in Safari |
 | Events | At most 0.2 ms for each second in the city, with 20 active events (EV-7) | not known |
 
@@ -205,7 +220,7 @@ No full run of the 27 scenes counts for 2fa28aa: in the only one, 17 kept the li
 | Risk | What we do |
 | --- | --- |
 | **Little time is left for the picture,** most of all in the garden suburb at night in the rain | Steps 1, 3 and 4 each measure the slowest scenes in Safari on the M1 Pro before they merge, always with the late one of Phase 6. Steps 7 and 8 do it with their crowds. If one is too slow, the step gets cheaper, and the limit stays |
-| **Car parks change the traffic.** Drives take a little longer, so fewer people drive, and the lines and late buses of Phases 4 and 5 can change. Buses of the grid city between 17:00 and 18:00, more than 3 minutes late, mean of six seeds: 8.2% today, and **5.5%** when each drive takes one minute longer at both ends (a trial of the Reviewer). At least 5% is asked, so there is little room. In the garden suburb, it stays at 10% | Step 2 first runs a week with six seeds of each character. A criterion that fails goes to the owner, and its number does not change silently |
+| **Car parks change the traffic.** Drives take a little longer, so fewer people drive, and the lines and late buses of Phases 4 and 5 can change. Buses of the grid city between 17:00 and 18:00, more than 3 minutes late, mean of six seeds: 8.2% today, and **5.5%** when each drive takes one minute longer at both ends (a trial of the Reviewer). At least 5% is asked, so there is little room. In the garden suburb, it stays at 10% | Step 2 first runs a week with six seeds of each character. A criterion that fails goes to the owner, and its number does not change silently. *It failed, and the owner decided (§5.2)* |
 | **People tremble** when many push each other | People move at walking speed at most, and slowly back. The test of criterion 2 measures it, and the owner looks at 08:15 and 17:15 |
 | A car that waits for people holds up the cars behind it | Only in the picture, and for at most 20 seconds. Criterion 3a limits how many and how far, and criteria 6 and 7 of Phase 6 are measured again |
 | 76 people of an office stand in front of one door | The rows in front of a door become longer for them, along the building. Step 7 looks at it |
@@ -220,7 +235,7 @@ No full run of the 27 scenes counts for 2fa28aa: in the only one, 17 kept the li
 | --- | --- |
 | 1 | **People and people.** From 17:00 to 17:10 and from 08:00 to 08:10 in each large city, at 1× and 5×: on average, at most 1% of the people outside are inside another person (middles less than 0.4 m apart). *Trial: about 0.4% in the grid city, and less than 0.1% in the others* |
 | 2 | **Nobody jumps or trembles.** Nobody moves to the side faster than 1 m a second, except to a roof in the rain, and nobody changes direction more than twice a second |
-| 3 | **People and vehicles.** In the same times, at most 1 in 100 of the pairs of today is left. On zebra crossings: none. Nobody steps into a house, a stairway or onto the road. At 1× and 5×. *Not tried yet. If step 1 cannot reach it, the owner gets the number.* **Step 1 reached 7 in 100, and on zebra crossings there are more than before (23 pairs instead of 14 in an hour of three cities). The owner accepted 8 in 100 for step 1 on 2026-12-28.** It is measured again after step 2, and the owner decides about the rest in the review after step 5 |
+| 3 | **People and vehicles.** In the same times, at most 1 in 100 of the pairs of today is left. On zebra crossings: none. Nobody steps into a house, a stairway or onto the road. At 1× and 5×. *Not tried yet. If step 1 cannot reach it, the owner gets the number.* **Step 1 reached 7 in 100, and on zebra crossings there are more than before (23 pairs instead of 14 in an hour of three cities). The owner accepted 8 in 100 for step 1 on 2026-12-28.** **After step 2,** 112 pairs are left in the same six windows (seed 1), after 177 in step 1 and 2,379 before Phase 7. The owner decides about the rest in the review after step 5 |
 | 3a | **Where they are in the picture,** at 1× and 5×. People: at most 1.5 m to the side, and at most 3 m behind in the rows at a zebra crossing or while they let a car pass, without a jump. Whoever leaves the rows at a stop begins where they stood, up to 10 m from their place, and walks back to it. Cars and buses: the limit of Phase 6 stays for all that did not wait for people (at most 5% are further than one car length from their place). **In addition, at most 5% are further because they wait for people or catch up after it,** and none of these more than 120 m. The test counts the two groups apart. The train is always at its place. *The second 5% is an estimate: in the trial, 2 to 4 cars in a city would wait at a door at one moment. If step 1 cannot keep it, the owner gets the number* |
 | 4 | **The simulation does not notice.** Step 1 leaves the state hash of a day unchanged. For all steps, the hash is the same with and without the picture |
 | 5 | **Car parks.** Every car park can be reached from the street, by car and on foot, for 100 seeds of each character. Never more cars than spaces, and never two in one space. In each large city, at least 95% of the cars that need a space have one, at every full hour of a week, with six seeds. No car stands on grass while a space is free within 250 m |

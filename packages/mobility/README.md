@@ -18,6 +18,7 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | `ports.ts` | The ports and the messages `journeyArrived` and `boardingDenied`: all that other domains may import, from `@cityscape/mobility/ports` |
 | `route.ts` | `createRoutes(world)`: the shortest route on the pedestrian graph, with remembered distances, and the point at some distance along it |
 | `drive.ts` | The `traffic` data of the `core` pack. `createDrives(world, speed)`: how long cars take on empty streets, and which crossing comes next |
+| `parking.ts` | `createParking(…)`: the car parks near each building, and which of their spaces are free. It is counted from the table `car`, and not saved |
 | `lines.ts` | The data of the lines, from the section `transport` of the `cities` pack or `bus` of the `core` pack, and the timetable |
 | `ways.ts` | `createWays(lines, routes)`: the best way by public transport, with one change at most |
 | `vehicles.ts` | `createVehicles(…)`: buses and trains on their way from stop to stop, with the table `vehicle` |
@@ -57,8 +58,11 @@ Things to know:
 - **`vehicles`** has every bus and train on the way, with its position, its riders and how late it is.
 - **`options` is exact** for a ride unless something is full or late. It never counts on the next day.
 
-- **A drive:** the driver walks to the building where their car stands, gets in, drives from crossing to crossing, and parks.
+- **A drive:** the driver walks to where their car stands, gets in, drives from crossing to crossing, parks, and walks from the car park to the goal.
   The rules are in `PHASE_4_PLAN.md` §5.1. Nobody has a car until `giveCar`.
+- **A space in a car park** is theirs from the start of the journey: the nearest free one within `walk` metres of the goal. The one that they leave is free when they drive off.
+  Without a free one, and at buildings with `"cars": "own"`, the car stands at the building. `carOf` is the building for which it is parked, and `carStands` where it is.
+- **The stairs of a station** take `stairs` seconds. In this time, people stand at the stop below, and the 3D view leads them up or down.
 - **A crossing** lets one car through every three seconds, first come, first served. So a drive has one event for each
   crossing, and `options` is only exact on empty streets.
 - **The way of a car is not stored.** Each crossing gives the next one, always on the fastest way for empty streets.

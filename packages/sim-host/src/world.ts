@@ -76,14 +76,14 @@ function city({ seed, sizePreset }: SimConfig, { character: name, generator }: N
   if (pack === undefined) throw new KernelError('state', `a generated city needs the '${CITIES_PACK_ID}' data pack`);
   const cities = citiesPackSchema.document.safeParse({ manifest: pack.manifest, sections: pack.sections });
   if (!cities.success) throw new KernelError('range', `the '${CITIES_PACK_ID}' pack was not loaded with citiesPackSchema: ${cities.error.message}`);
-  const { characters, sizes, buildings } = cities.data.sections;
+  const { characters, sizes, buildings, streets } = cities.data.sections;
   const character = characters.find(({ id }) => id === name);
   if (character === undefined) throw new KernelError('range', `no character '${name}' in the '${CITIES_PACK_ID}' pack`);
   const size = sizes.find(({ id }) => id === sizePreset);
   if (size === undefined) throw new KernelError('range', `no size '${sizePreset}' in the '${CITIES_PACK_ID}' pack`);
   const core = coreSections(packs);
   if (core === undefined) throw new KernelError('state', `a generated city needs the '${CORE_PACK_ID}' data pack`);
-  const world = generateCity(character, size, { buildings, types: core.facilityTypes, speed: core.traffic.speed }, seed);
+  const world = generateCity(character, size, { buildings, types: core.facilityTypes, speed: core.traffic.speed, widths: streets }, seed);
   if (!world.ok) throw new KernelError('range', `the generated city is not valid: ${world.error.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   return world.value;
 }
