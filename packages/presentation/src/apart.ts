@@ -64,25 +64,38 @@ export interface Vehicle extends Point {
 export class Grid<T> {
   readonly #cells = new Map<number, T[]>();
   readonly #size: number;
+  /** Where the squares are that have something in them. */
+  readonly #edges = { west: Infinity, east: -Infinity, south: Infinity, north: -Infinity };
 
   constructor(size: number) {
     this.#size = size;
   }
 
   add({ x, y }: Point, thing: T): void {
-    const key = keyOf(Math.floor(x / this.#size), Math.floor(y / this.#size));
+    const edges = this.#edges;
+    const i = Math.floor(x / this.#size);
+    const j = Math.floor(y / this.#size);
+    edges.west = Math.min(edges.west, i);
+    edges.east = Math.max(edges.east, i);
+    edges.south = Math.min(edges.south, j);
+    edges.north = Math.max(edges.north, j);
+    const key = keyOf(i, j);
     const cell = this.#cells.get(key);
     if (cell === undefined) this.#cells.set(key, [thing]);
     else cell.push(thing);
   }
 
+  get isEmpty(): boolean {
+    return this.#cells.size === 0;
+  }
+
   /** Everything in a square around `p`, and a little more. */
   near({ x, y }: Point, reach: number): readonly T[] {
     const found: T[] = [];
-    if (this.#cells.size === 0) return found;
-    const [size, cells] = [this.#size, this.#cells];
-    const [east, south, north] = [Math.floor((x + reach) / size), Math.floor((y - reach) / size), Math.floor((y + reach) / size)];
-    for (let i = Math.floor((x - reach) / size); i <= east; i++) {
+    const [size, cells, edges] = [this.#size, this.#cells, this.#edges];
+    const [west, east] = [Math.max(edges.west, Math.floor((x - reach) / size)), Math.min(edges.east, Math.floor((x + reach) / size))];
+    const [south, north] = [Math.max(edges.south, Math.floor((y - reach) / size)), Math.min(edges.north, Math.floor((y + reach) / size))];
+    for (let i = west; i <= east; i++) {
       for (let j = south; j <= north; j++) {
         const cell = cells.get(keyOf(i, j));
         if (cell !== undefined) for (const thing of cell) found.push(thing);
@@ -163,7 +176,7 @@ export function keepApart(walkers: readonly Walker[], vehicles: Grid<Vehicle>, p
         [x, y, isPushed] = [x + dx * push, y + dy * push, true];
       }
     }
-    for (const body of all[i]!) {
+    if (!vehicles.isEmpty) for (const body of all[i]!) {
       for (const vehicle of vehicles.near(body, 8)) {
         const isInside = isIn(vehicle, body, CLEAR);
         if (isInside || isIn(vehicle, body, CLEAR + 0.1)) {

@@ -127,7 +127,8 @@ interface Drive {
   readonly curve: { readonly begin: number; readonly from: Point & { readonly angle: number } } | undefined;
 }
 
-const ALONE: readonly Point[] = [{ x: 0, y: 0 }];
+const MIDDLE: Point = { x: 0, y: 0 };
+const ALONE: readonly Point[] = [MIDDLE];
 
 /** Somebody on foot, where the last picture had them, and how fast they go, in metres for each ms. */
 interface Body extends Point {
@@ -179,6 +180,10 @@ class Thing implements Mover {
   row: { readonly key: string; readonly number: number; readonly goal: Point } | undefined;
   /** The piece of their line for which `walker.wall` is known. */
   wallOf: number | undefined;
+  /** Was there a roof over them, or on their way back from it? */
+  wasUnder = false;
+  /** Where a car stands that is at a building. */
+  parked: { readonly drive: Drive; readonly at: number } | undefined;
   isHeldUp = false;
   /** How long it has waited for people, in ms. It counts down while it drives. */
   waited = 0;
@@ -228,6 +233,8 @@ export class Motion {
   /** The rows that are taken at each zebra crossing. */
   readonly #rows = new Map<string, Set<number>>();
   #people = new Grid<Body>(4);
+  /** The direction of the street at each queue. */
+  readonly #directions = new Map<string, number>();
   /** What the camera sees. Nobody makes room outside of it. */
   #near: (Point & { readonly reach: number }) | undefined;
   /** The cars and buses on each road, and those that left it over the crossing and are not away from it yet, the first one first. */
@@ -262,6 +269,11 @@ export class Motion {
   /** From now on, people and vehicles make room for each other only within `reach` metres of this point. */
   look(near: Point & { readonly reach: number }): void {
     this.#near = near;
+  }
+
+  #isNear({ x, y }: Point): boolean {
+    const near = this.#near;
+    return near === undefined || (near.reach > 0 && Math.hypot(x - near.x, y - near.y) < near.reach);
   }
 
   /** An answer came at `wall`. */
@@ -434,7 +446,8 @@ export class Motion {
     for (const person of people.values()) {
       person.company.length = 0;
       const { off } = person.walker;
-      [person.x, person.y] = [person.x - off.x, person.y - off.y];
+      person.x -= off.x;
+      person.y -= off.y;
     }
     for (const person of people.values()) {
       if (person.state?.does !== 'comes along') continue;
@@ -450,7 +463,8 @@ export class Motion {
       for (const thing of this.#things[kind].values()) {
         if (thing.state?.does !== 'moves') continue;
         // From their line, not from the roof.
-        [thing.x, thing.y] = [thing.x - thing.aside.x, thing.y - thing.aside.y];
+        thing.x -= thing.aside.x;
+        thing.y -= thing.aside.y;
         // Whoever waited for a car is a little later.
         const now = time - thing.walker.late;
         walk(thing, thing.state.line, now, passed);
@@ -459,6 +473,7 @@ export class Motion {
           this.#beginWalker(thing, thing.state.line, now);
         }
         // On both sides, and then behind. Under a roof the wall is there, so they stand in front.
+        if (thing.company.length === 0) continue;
         const behind = 1 - Math.min(2, Math.hypot(thing.aside.x, thing.aside.y));
         thing.company.forEach((other, i) => {
           const [aside, back] = [[SIDE, 0], [-SIDE, 0], [0, SIDE], [SIDE, SIDE / 2], [-SIDE, SIDE / 2]][i % 5] as [number, number];
@@ -483,6 +498,9 @@ export class Motion {
     const j = Math.max(0, i - 3);
     const [ax, ay, bx, by] = [line[j]!, line[j + 1]!, line[i]!, line[i + 1]!];
     const isUnder = who.roof !== undefined || who.aside.x !== 0 || who.aside.y !== 0;
+    // Far away, all that counts is on which side of their line they walk, and that stays the same up to the next corner.
+    if (who.wallOf === i && !isUnder && !who.wasUnder && who.row === undefined && !this.#isNear(who)) return;
+    who.wasUnder = isUnder;
     const stands = ax === bx && ay === by;
     // At a red light, they look at the other end of the crossing.
     const [cx, cy] = [line[i + 3] ?? bx, line[i + 4] ?? by];
@@ -549,20 +567,19 @@ export class Motion {
 
   /** People step aside for each other and for vehicles. `isFar`: too much time has passed for that, so everybody is where they like to be. */
   #keepApart(passed: number, isFar: boolean): void {
-    const near = this.#near;
-    const isNear = ({ x, y }: Point): boolean => near === undefined || Math.hypot(x - near.x, y - near.y) < near.reach;
     const [who, before]: [Thing[], Point[]] = [[], []];
     for (const person of this.#things.person.values()) {
       if (!isThere(person) || person.inside !== undefined || person.state.does === 'comes along' || !person.isPlaced) continue;
       const { walker, comesFrom, getsOff, company, state } = person;
       const add = (one: Thing): void => {
-        if (isFar || !isNear(person)) Object.assign(one.walker, { off: one.walker.goal, pushed: { x: 0, y: 0 }, late: 0 });
-        else {
-          who.push(one);
-          before.push(one.walker.off);
-        }
+        who.push(one);
+        before.push(one.walker.off);
       };
-      if (state.does === 'waits') {
+      if (isFar || !this.#isNear(person)) {
+        // Nobody sees them make room, so they are where they like to be.
+        if (state.does !== 'waits') rest(walker, walker.goal);
+        else for (const one of company.length === 0 ? [person] : [person, ...company]) rest(one.walker, MIDDLE);
+      } else if (state.does === 'waits') {
         // Before a door there is the wall, and at a stop, a bus can need the room. Whoever comes along stands in the rows, too.
         const room = 'facility' in state.at ? 0.35 : 0.6;
         for (const one of [person, ...company]) {
@@ -589,7 +606,7 @@ export class Motion {
     if (!isFar) {
       const vehicles = new Grid<Vehicle>(8);
       for (const kind of ['car', 'bus'] as const) for (const thing of this.#things[kind].values()) {
-        if (thing.isPlaced && thing.hidden === undefined && isThere(thing) && isNear(thing)) {
+        if (thing.isPlaced && thing.hidden === undefined && isThere(thing) && this.#isNear(thing)) {
           const [long, wide] = SIZE[kind];
           // They make room for one that no longer waits before it reaches them.
           const more = thing.waited > thing.patience ? 2 : 0;
@@ -616,7 +633,8 @@ export class Motion {
     for (const person of this.#things.person.values()) {
       if (person.inside === undefined && person.state?.does !== 'comes along') {
         const { off } = person.walker;
-        [person.x, person.y] = [person.x + off.x, person.y + off.y];
+        person.x += off.x;
+        person.y += off.y;
         for (const other of person.company) {
           if (person.state?.does === 'moves') [other.walker.off, other.moves] = [off, person.moves];
           [other.x, other.y] = [other.x + other.walker.off.x, other.y + other.walker.off.y];
@@ -663,7 +681,8 @@ export class Motion {
         continue;
       }
       const { x, y, at } = queue[0]!.state as State & { does: 'waits' };
-      const angle = this.#roads.directionAt({ x, y });
+      const angle = this.#directions.get(key) ?? this.#roads.directionAt({ x, y });
+      this.#directions.set(key, angle);
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       let place = 0;
       for (const person of queue) {
@@ -700,6 +719,11 @@ function farAhead({ states }: Thing, time: number): number {
   return far;
 }
 
+/** Stands where they like to be, without making room. */
+function rest(walker: Walker, goal: Point): void {
+  [walker.off, walker.goal, walker.pushed, walker.late] = [goal, goal, MIDDLE, 0];
+}
+
 /** Has it begun? */
 const isThere = ({ state }: Thing): boolean => state !== undefined && state.does !== 'ends';
 
@@ -720,7 +744,7 @@ function walk(thing: Thing, line: readonly number[], time: number, passed: numbe
   thing.moves = part < 1 && (ax !== bx || ay !== by);
   if (ax !== bx || ay !== by) {
     const angle = Math.atan2(by - ay, bx - ax);
-    thing.angle = isPerson && thing.isPlaced ? turned(thing.angle, angle, 1 - Math.exp((-2 * passed) / EASE)) : angle;
+    thing.angle = isPerson && thing.isPlaced && Math.abs(angle - thing.angle) > 0.001 ? turned(thing.angle, angle, 1 - Math.exp((-2 * passed) / EASE)) : angle;
   }
   if (thing.isPlaced) thing.way += Math.hypot(x - thing.x, y - thing.y);
   [thing.x, thing.y, thing.isPlaced] = [x, y, true];
@@ -870,9 +894,9 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
   for (const car of cars) wanted.set(car, farAt(car.drive!, time));
   /** When it passes the next crossing, if that is known. */
   const passesAt = ({ states }: Thing): number => states[1]?.from ?? Infinity;
-  const inOrder = [...cars].sort((a, b) => wanted.get(b)! - wanted.get(a)! || passesAt(a) - passesAt(b) || a.drive!.arrives - b.drive!.arrives || a.id - b.id);
+  const inOrder = cars.length === 1 ? cars : [...cars].sort((a, b) => wanted.get(b)! - wanted.get(a)! || passesAt(a) - passesAt(b) || a.drive!.arrives - b.drive!.arrives || a.id - b.id);
   /** In each lane, how far the next one may drive. */
-  const free: number[] = Array.from({ length: road.lanes }, () => Infinity);
+  const free: number[] = road.lanes === 1 ? [Infinity] : [Infinity, Infinity];
   /** Those that want to come into a lane from a building or a bay. */
   const entering: { readonly lane: number; readonly begin: number; readonly limit: number }[] = [];
   /** Those that are in the picture, and where they go. */
@@ -899,6 +923,9 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     // Whoever waited for people before the pavement still drives in.
     const isInside = people === undefined || car.front === undefined || car.front > end - 0.3;
     if ((over === undefined && time < leaves) || (stops && time >= arrives && isInside)) {
+      // A parked car stays where it is.
+      if (car.hidden === 'at a building' && car.parked?.drive === drive && car.parked.at === want) continue;
+      car.parked = { drive, at: want };
       hide(car, 'at a building', besideRoad(road, want, road.half + PAVEMENT_WIDTH));
       continue;
     }
@@ -992,7 +1019,7 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       const isOver = (stops && before > end - IN + 0.1) || (over === undefined && before < begin + OUT) || (before < begin && comesOut(car)) || (begin < road.mouth && before > begin + 0.1 && before < road.mouth + length);
       const isAtGate = begin < road.mouth && Math.abs(before - begin) < 1.5;
       car.patience = isOver ? ON_THE_WAY : isAtGate ? RED : stops && Math.abs(before - end + IN) < 1.5 ? NO_GAP : WAITS;
-      const isTired = car.waited > car.patience || (!isOver && !isAtGate && wanted.get(car)! + farAhead(car, time) - before > FAR_BEHIND);
+      const isTired = car.waited > car.patience || (!isOver && !isAtGate && wanted.get(car)! + (passesAt(car) <= time ? farAhead(car, time) : 0) - before > FAR_BEHIND);
       if (isOver && car.kind === 'car') slowly = 2 * SLOWLY;
       const most = before + Math.max(isTired ? slowly : 0, roomBefore(people, car, isOver ? 0.8 : BRAKES) / 300) * passed;
       isHeld = car.front > most;
@@ -1067,6 +1094,7 @@ const isClear = (people: Grid<Body>, car: Thing, from: number, to: number): bool
 
 /** How far a vehicle can drive until it is at somebody, in metres. */
 function roomBefore(people: Grid<Body>, car: Thing, brakes: number): number {
+  if (people.isEmpty) return Infinity;
   const [long, wide] = SIZE[car.kind];
   let room = Infinity;
   const front = { x: car.x + (Math.cos(car.angle) * long) / 2, y: car.y + (Math.sin(car.angle) * long) / 2, angle: car.angle + car.steer / 2, long, wide, moves: true };
@@ -1084,6 +1112,7 @@ function roomBefore(people: Grid<Body>, car: Thing, brakes: number): number {
 
 /** Has a vehicle come nearer to somebody who is at it? */
 function wouldHit(people: Grid<Body>, car: Thing, last: Point & { readonly angle: number }): boolean {
+  if (people.isEmpty) return false;
   const [long, wide] = SIZE[car.kind];
   const now = { x: car.x, y: car.y, angle: car.angle, long, wide, moves: true };
   for (const body of people.near(car, long / 2 + 2)) {
