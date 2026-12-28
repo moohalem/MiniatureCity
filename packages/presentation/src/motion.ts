@@ -217,6 +217,9 @@ class Thing implements Mover {
   row: { readonly key: string; readonly number: number; readonly goal: Point } | undefined;
   /** The piece of their line for which `walker.wall` is known. */
   wallOf: number | undefined;
+  /** Far from the camera: does it stay where it is in this picture? And when did it walk last? */
+  rests = false;
+  walkedAt = 0;
   /** Was there a roof over them, or on their way back from it? */
   wasUnder = false;
   /** Where a car stands that is at a building. */
@@ -282,7 +285,7 @@ export class Motion {
   readonly #queues = new Map<string, Thing[]>();
   /** The rows that are taken at each zebra crossing. */
   readonly #rows = new Map<string, Set<number>>();
-  #people = new Grid<Body>(4);
+  #people = new Grid<Body>(8);
   /** The direction of the street at each queue, and how far along it the ways into car parks are. */
   readonly #directions = new Map<string, { readonly angle: number; readonly ways: readonly number[] }>();
   /** Where the ways into the car parks begin. */
@@ -364,7 +367,7 @@ export class Motion {
       for (const things of Object.values(this.#things)) things.clear();
       this.#queues.clear();
       this.#rows.clear();
-      this.#people = new Grid(4);
+      this.#people = new Grid(8);
       for (const traffic of this.#traffic.values()) traffic.gone.length = 0;
     }
     this.#answers.push({ wall, now });
@@ -562,12 +565,7 @@ export class Motion {
 
   #placePeople(time: number, passed: number): void {
     const people = this.#things.person;
-    for (const person of people.values()) {
-      person.company.length = 0;
-      const { off } = person.walker;
-      person.x -= off.x;
-      person.y -= off.y;
-    }
+    for (const person of people.values()) person.company.length = 0;
     for (const person of people.values()) {
       if (person.state?.does !== 'comes along') continue;
       const { kind, id } = person.state.with;
@@ -578,17 +576,27 @@ export class Motion {
         [person.x, person.y, person.angle, person.moves, person.isPlaced] = [other.x, other.y, other.angle, false, false];
       }
     }
+    for (const person of people.values()) {
+      const { state, company, wallOf, walker } = person;
+      // Far away, half of those who walk alone are enough for each picture. But whoever has just begun has no place yet.
+      person.rests = passed <= CLOSE && (person.id + this.#pictures) % 2 === 0 && state?.does === 'moves' && wallOf !== undefined && company.length === 0 && !this.#isNear(person);
+      if (person.rests || person.inside !== undefined) continue;
+      person.x -= walker.off.x;
+      person.y -= walker.off.y;
+    }
     for (const kind of ['train', 'person'] as const) {
       for (const thing of this.#things[kind].values()) {
-        if (thing.state?.does !== 'moves') continue;
+        if (thing.state?.does !== 'moves' || thing.rests) continue;
         // From their line, not from the roof.
         thing.x -= thing.aside.x;
         thing.y -= thing.aside.y;
         // Whoever waited for a car is a little later.
         const now = time - thing.walker.late;
-        walk(thing, thing.state.line, now, passed);
+        const since = kind === 'person' ? Math.min(2 * passed, time - thing.walkedAt) : passed;
+        thing.walkedAt = time;
+        walk(thing, thing.state.line, now, since);
         if (kind === 'person') {
-          this.#goUnderRoof(thing, thing.state.line, now, passed);
+          this.#goUnderRoof(thing, thing.state.line, now, since);
           this.#beginWalker(thing, thing.state.line, now);
         }
         // On both sides, and then behind. Under a roof the wall is there, so they stand in front.
@@ -688,7 +696,7 @@ export class Motion {
   #keepApart(passed: number, isFar: boolean): void {
     const [who, before]: [Thing[], Point[]] = [[], []];
     for (const person of this.#things.person.values()) {
-      if (!isThere(person) || person.inside !== undefined || person.state.does === 'comes along' || !person.isPlaced) continue;
+      if (person.rests || !isThere(person) || person.inside !== undefined || person.state.does === 'comes along' || !person.isPlaced) continue;
       const { walker, comesFrom, getsOff, company, state } = person;
       const add = (one: Thing): void => {
         who.push(one);
@@ -721,9 +729,9 @@ export class Motion {
       }
       [person.comesFrom, person.getsOff, person.isFresh] = [undefined, undefined, false];
     }
-    const people = (this.#people = new Grid<Body>(4));
+    const people = (this.#people = new Grid<Body>(8));
     if (!isFar) {
-      const vehicles = new Grid<Vehicle>(8);
+      const vehicles = new Grid<Vehicle>(16);
       for (const kind of ['car', 'bus'] as const) for (const thing of this.#things[kind].values()) {
         if (thing.isPlaced && thing.hidden === undefined && isThere(thing) && this.#isNear(thing)) {
           const [long, wide] = SIZE[kind];
@@ -750,7 +758,7 @@ export class Motion {
     }
     const change = 1 - Math.exp(-passed / PACE);
     for (const person of this.#things.person.values()) {
-      if (person.inside === undefined && person.state?.does !== 'comes along') {
+      if (!person.rests && person.inside === undefined && person.state?.does !== 'comes along') {
         const { off } = person.walker;
         person.x += off.x;
         person.y += off.y;

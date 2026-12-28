@@ -25,8 +25,8 @@ const DOWN: Vector = { x: 0, y: 0, up: 1 };
 const EASE = 90;
 /** A pointer that moves by fewer pixels than this has clicked. */
 const CLICK = 5;
-/** So near to the camera, in metres, people and vehicles make room for each other. Further away, somebody is about three pixels wide. */
-const PEOPLE = 200;
+/** So near to the camera, in metres, people and vehicles make room for each other. Further away, somebody is about four pixels wide. */
+const PEOPLE = 150;
 
 /** So long the rain takes to begin and to end, and the ground to dry, in ms. */
 const [SHOWER, DRIES] = [2500, 12_000];
