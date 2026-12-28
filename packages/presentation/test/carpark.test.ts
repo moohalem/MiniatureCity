@@ -31,8 +31,8 @@ const comes = (id: number, from: number, time: number): State[] => {
 };
 const leaves = (id: number, to: number, time: number): State => ({ kind: 'car', id, from: time - MINUTE, does: 'moves', line: [GATE, 0, time - MINUTE, GATE, 0, time, to, 0, time + Math.abs(GATE - to) / SPEED] });
 
-function open(parked: readonly ParkedCar[], ...states: State[]): Motion {
-  const motion = new Motion(plan, [], parking);
+function open(parked: readonly ParkedCar[], states: readonly State[] = [], on = plan): Motion {
+  const motion = new Motion(on, [], parking);
   motion.hear({ now: 0, complete: true, states: [] }, 0);
   motion.park(parked);
   motion.hear({ now: 0, complete: false, states }, 0);
@@ -40,7 +40,7 @@ function open(parked: readonly ParkedCar[], ...states: State[]): Motion {
 }
 
 /** Looks each time that no car jumps or touches another one. */
-function run(motion: Motion, to: number, see: () => void = () => undefined): void {
+function run(motion: Motion, to: number, see: () => void = () => undefined, most = 0.8): void {
   const before = new Map<number, { x: number; y: number }>();
   for (let time = motion.time; time <= to; time += 50) {
     motion.moveTo(time);
@@ -50,7 +50,7 @@ function run(motion: Motion, to: number, see: () => void = () => undefined): voi
     for (const [i, a] of all.entries()) {
       for (const b of all.slice(i + 1)) if (touch(a, b)) throw new Error(`cars ${a.id} and ${b.id} touch at ${time}`);
       const last = before.get(a.id);
-      if (last !== undefined) expect(Math.hypot(a.x - last.x, a.y - last.y), `car ${a.id} at ${time}`).toBeLessThan(0.8);
+      if (last !== undefined) expect(Math.hypot(a.x - last.x, a.y - last.y), `car ${a.id} at ${time}`).toBeLessThan(most);
       before.set(a.id, { x: a.x, y: a.y });
     }
     see();
@@ -77,7 +77,7 @@ describe('the way between the street and a space', () => {
 describe('a car park', () => {
   it.each([[0, 0], [0, 200], [1, 0], [1, 200]])('%i: a car from %i drives into its space among parked cars and stays there', (facility, from) => {
     const others = Array.from({ length: 16 }, (_, space): ParkedCar => ({ facility, space, citizen: 100 + space })).filter(({ space }) => space !== 9);
-    const motion = open([...others, { facility, space: 9, citizen: 1, comes: true }], ...comes(1, from, 1000));
+    const motion = open([...others, { facility, space: 9, citizen: 1, comes: true }], comes(1, from, 1000));
     run(motion, 90_000);
     expect(motion.get('car', 1)).toBeUndefined();
     const { x, y } = places(facility)[9]!;
@@ -100,13 +100,41 @@ describe('a car park', () => {
   });
 
   it('lets one car after the other into its lane', () => {
-    const motion = open([0, 1, 2].map((i) => ({ facility: 0, space: 4 + i, citizen: i, comes: true })), ...[0, 1, 2].flatMap((i) => comes(i, 0, 1000 + 2500 * i)));
+    const motion = open([0, 1, 2].map((i) => ({ facility: 0, space: 4 + i, citizen: i, comes: true })), [0, 1, 2].flatMap((i) => comes(i, 0, 1000 + 2500 * i)));
     run(motion, 120_000);
     expect(motion.parked.size).toBe(3);
   });
 
+  it('leads a late car over the whole curve, also when it should be on the next street already', () => {
+    const near = 134;
+    const short: CityPlan = { ...plan, streets: [{ path: [{ x: 0, y: 0 }, { x: near, y: 0 }], main: false }, { path: [{ x: near, y: 0 }, { x: 400, y: 0 }], main: false }] };
+    const cars = [1, 2];
+    const motion = open(cars.map((citizen) => ({ facility: 0, space: 2 * citizen, citizen })), [], short);
+    run(motion, 1000);
+    motion.park(cars.map((citizen) => ({ facility: 1, space: citizen, citizen, comes: true })));
+    const states = cars.flatMap((id): State[] => {
+      const [out, corner] = [62_000 + 1000 * id, 62_000 + 1000 * id + (near - GATE) / SPEED];
+      return [leaves(id, near, out), { kind: 'car', id, from: corner, does: 'moves', line: [near, 0, corner, 400, 0, corner + (400 - near) / SPEED] }];
+    });
+    motion.hear({ now: 1000, complete: false, states }, 0);
+    // They are a little faster on the street, because they are late.
+    run(motion, 85_000, undefined, 1.5);
+    for (const id of cars) expect(motion.get('car', id)!.x).toBeGreaterThan(200);
+  });
+
+  it('lets several cars leave behind each other', () => {
+    const cars = [1, 2, 3, 4, 5];
+    const motion = open(cars.map((citizen) => ({ facility: 0, space: 2 * citizen, citizen })));
+    run(motion, 1000);
+    motion.park(cars.map((citizen) => ({ facility: 1, space: citizen, citizen, comes: true })));
+    motion.hear({ now: 1000, complete: false, states: cars.map((id) => leaves(id, 200, 61_000 + 5000 * id)) }, 0);
+    let most = 0;
+    run(motion, 95_000, () => (most = Math.max(most, [...motion.all()].filter((car) => car.isInCarPark && car.moves).length)), 1);
+    expect(most).toBeGreaterThan(1);
+  });
+
   it('puts cars at once where they belong when much time passes', () => {
-    const motion = open([{ facility: 0, space: 2, citizen: 1, comes: true }], ...comes(1, 0, 1000));
+    const motion = open([{ facility: 0, space: 2, citizen: 1, comes: true }], comes(1, 0, 1000));
     for (let time = 0; time < 40_000; time += 3000) motion.moveTo(time);
     const { x, y } = places(0)[2]!;
     // Also when the city goes slowly again.

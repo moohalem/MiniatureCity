@@ -156,7 +156,9 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 - **The same car, in the same colour,** stands where its owner left it. `city.now` also lists the cars that are on their way to a space (`comes`).
 - **Family houses** have a paved drive from the street to the first three places. Where the only room is behind the house, just the places are paved.
 - **Hedges** of lots without a house were on the street side, and now they are on the other sides.
-- **Contacts, measured again** in the six windows of step 1: 157 pairs of people and vehicles in ten minutes, instead of 2,379 before this phase (step 1: 177, step 2: 112). There are more than in step 2, because cars now cross the pavement where they could not be seen before.
+- **Contacts, measured again** in the six windows of step 1 (ten minutes each): with seed 1, 171 pairs of people and vehicles, instead of 2,379 before this phase (step 1: 177, step 2: 112). With seed 2, 224 instead of 3,169 (step 2: 155), and 73 of them are at the entrances of car parks. There are more than in step 2, because cars now cross the pavement where they could not be seen before.
+- **Jumps:** in the same windows with seed 2, 121 cars and buses jump by more than 4.5 m, after 64 in step 2. Most of these cars waited at the exit for people or other cars, and came to the street too late to catch up. About one in seven cars that leave at 17:00 vanishes from its space, because the lane was not free in time.
+- **Speed:** the cars of streets far from the camera are placed in every second picture. On the quiet street of the garden suburb, moving everybody then takes as long as in Phase 6 (3.1 and 3.2 ms in the container). The first run on the M1 Pro, before that, had 21 ms there by day, with 20 as the limit.
 - **People do not walk through the car park.** They get in and out at its entrance on the pavement, where the simulation has them.
 
 ### 5.3 Stations (steps 2 and 4)

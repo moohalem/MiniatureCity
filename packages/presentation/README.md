@@ -78,11 +78,13 @@ From the second picture on, each car follows its place smoothly, and never goes 
 - *People wait for vehicles, too:* for one that is still on the crossing, and for one that crosses the pavement. They stop up to about 3 m behind their place, look for a way past it, and catch up at most half as fast again.
 - *Nobody waits forever.* A vehicle goes slowly, and people make room, after 20 seconds at a building, 5 seconds on a street, and 2 seconds where it stands in the way of others. At a crossing it waits up to 45 seconds, while people have green. The same when it is more than 120 m behind.
 - *A car that is late does not jump.* It drives to the end of its street before it follows the simulation over the crossing. Only one that is still 120 m behind then leaves the picture and comes back at its place: 5 to 24 in ten minutes of the evening, in a whole city.
+- *Far away, half of the streets for each picture:* the cars of a street that is more than 200 m from the camera are placed in every second picture.
 - *Only what can be seen:* people make room for each other within 200 m around the camera, and only while the city goes slower than about 25×. From 30× on, only the sides and the rows stay.
 
 **Cars in car parks** (PHASE_7_PLAN.md §5.2). `city.now` says whose car is in which space, and who is on the way to one. `carpark.ts` leads a car from the edge of the car park forwards into its space, and backwards out of it and then forwards to the street. It uses the minute that the simulation gives for parking and for getting in.
 
-- *One after the other:* while a car drives in the lane, the next one waits on the street, for at most 20 seconds, or in its space. Whoever comes in goes first.
+- *One after the other:* cars leave behind each other, in the order of their times. Whoever comes in goes first, and waits on the street for at most 20 seconds while others drive in the lane.
+- *Too late:* a car that has not left its space 10 seconds after its time leaves out of sight, as at a building without spaces. At 17:00, that is about one in seven. In the lane and on the curve to the street, no car vanishes.
 - *Over the other half of the street* to a car park on the left, a car waits until nobody comes.
 - *People leave the way in free:* a queue at a stop has a gap there.
 - *Not shown:* people do not walk through the car park. They get in and out where the simulation has its entrance, at the pavement. A car park right after a crossing has no room for the turn from that side (3 to 7% of all ways in), so these cars leave the picture at the pavement and stand in their spaces at once. The same happens from 30× on, and at buildings without spaces, as before.

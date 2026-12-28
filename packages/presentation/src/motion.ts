@@ -51,6 +51,8 @@ const [WAITS, FAR_BEHIND, SLOWLY] = [5000, 120, 0.0012];
 const ON_THE_WAY = 2000;
 /** After so long without a gap, a car comes out of a building all the same. */
 const NO_GAP = 20_000;
+/** A car that has not left its space so long after its time leaves out of sight, as at a building without a car park. */
+const TOO_LATE = 10_000;
 /** At a crossing, it waits until people have red again. */
 const RED = 45_000;
 /** The front of a house belongs to a way that begins or ends at most so far from its door, which is so far before the wall. In metres. */
@@ -223,6 +225,8 @@ class Thing implements Mover {
   up = 0;
   /** Its way between the edge of a car park and its space, and how long it has been on it. `off`: so far beside that way it began. */
   lot: { readonly space: Space; readonly way: Way; at: number; readonly off: Pose | undefined } | undefined;
+  /** Its drive as it would be without the car park that it comes out of. */
+  plain: Drive | undefined;
   /** How long it has waited for people, in ms. It counts down while it drives. */
   waited = 0;
   patience = WAITS;
@@ -286,7 +290,9 @@ export class Motion {
   /** What the camera sees. Nobody makes room outside of it. */
   #near: (Point & { readonly reach: number }) | undefined;
   /** The cars and buses on each road, and those that left it over the crossing and are not away from it yet, the first one first. */
-  readonly #traffic: ReadonlyMap<Road, { readonly cars: Thing[]; readonly gone: Thing[] }>;
+  readonly #traffic: ReadonlyMap<Road, Traffic>;
+  /** Counts the pictures. */
+  #pictures = 0;
   /** When the last answers came, on the clock on the wall, and what the time in the city was. */
   #answers: { readonly wall: number; readonly now: number }[] = [];
   #time = 0;
@@ -297,7 +303,7 @@ export class Motion {
     [this.#doors, this.#parking] = [doors, parking];
     this.#lanes = parking.flatMap(([place]) => place?.lane ?? []);
     this.#roads = new Roads(plan);
-    this.#traffic = new Map(this.#roads.all.map((road) => [road, { cars: [], gone: [] }]));
+    this.#traffic = new Map(this.#roads.all.map((road) => [road, { cars: [], gone: [], placed: 0 }]));
   }
 
   /** The time in the city that the picture shows, in ms. */
@@ -397,7 +403,7 @@ export class Motion {
           // A car that waited for people still drives into its space.
           if (passed <= CLOSE && !isNew && thing.lot !== undefined && thing.lot.space === thing.drive?.in?.space && thing.lot.at < thing.lot.way.lasts) break;
           if (passed <= CLOSE && !isNew && isStillOnItsWay(thing)) {
-            if (thing.drive!.end - (thing.front ?? thing.drive!.begin) + farAhead(thing, time) < FAR_BEHIND) break;
+            if (comesOutOfPark(thing) || thing.drive!.end - (thing.front ?? thing.drive!.begin) + farAhead(thing, time) < FAR_BEHIND) break;
             // It is too late, so it goes out of the picture, and comes back where it belongs.
             hide(thing, 'behind a full street', thing);
           }
@@ -430,7 +436,17 @@ export class Motion {
         if (left?.drive.road !== road || (front !== undefined && front - drive!.begin > LENGTH[kind]) || gone.indexOf(gone[i]!) < i) gone.splice(i, 1);
       }
     }
-    for (const [road, { cars, gone }] of this.#traffic) if (cars.length > 0) placeCars(road, cars, gone, { time, passed, isNew, crossings, roads: this.#traffic, all: this.#things.car, people: !isNew && passed <= CLOSE ? this.#people : undefined });
+    this.#pictures += 1;
+    let number = this.#pictures;
+    for (const [road, traffic] of this.#traffic) {
+      number += 1;
+      // Far away, half of the streets are enough for each picture.
+      if (traffic.cars.length === 0 || (number % 2 === 0 && !isNew && passed <= CLOSE && !road.points.some((p) => this.#isNear(p)))) continue;
+      const { cars, gone, placed } = traffic;
+      // At most two pictures, because it can have been empty before.
+      placeCars(road, cars, gone, { time, passed: Math.min(2 * passed, time - placed), isNew, crossings, roads: this.#traffic, all: this.#things.car, people: !isNew && passed <= CLOSE ? this.#people : undefined });
+      traffic.placed = time;
+    }
     this.#isNew = false;
     this.#placePeople(time, passed);
     this.#keepApart(passed, isNew || passed > CLOSE);
@@ -840,7 +856,7 @@ function turnOut(thing: Thing, space: Space): void {
   const turn = turnOf(drive.road, space, false);
   if (turn === undefined || turn.to > drive.end) return;
   thing.lane = laneOf(drive.road, turn);
-  thing.lot = { space, way: wayOf(space, false), at: 0, off: undefined };
+  [thing.lot, thing.plain] = [{ space, way: wayOf(space, false), at: 0, off: undefined }, drive];
   thing.drive = { ...drive, out: turn, begin: turn.from, ...timesOf(drive.fars.map((far) => (far === drive.begin ? turn.from : Math.max(far, turn.from))), drive) };
 }
 
@@ -858,7 +874,13 @@ function isStillOnItsWay({ kind, drive, front, states, lot }: Thing): boolean {
   // It has not come out of the car park yet.
   if (lot !== undefined && lot.space === drive?.out?.space) return states[1]!.does === 'moves';
   if ((kind !== 'car' && kind !== 'bus') || drive === undefined || front === undefined || states[1]!.does !== 'moves') return false;
-  return drive.end - front > MOST_BEHIND;
+  return comesOutOfPark({ drive, front, lot }) || drive.end - front > MOST_BEHIND;
+}
+
+/** Is it in the lane of a car park, or on the curve from there to the street? */
+function comesOutOfPark({ drive, front, lot }: Pick<Thing, 'drive' | 'front' | 'lot'>): boolean {
+  if (drive?.out === undefined) return false;
+  return lot === undefined ? front !== undefined && front < drive.out.to : lot.space === drive.out.space && lot.at > 0;
 }
 
 /** How far the simulation has sent it on the roads after this one, in metres. */
@@ -1041,6 +1063,11 @@ function putInLot(car: Thing, at: number, passed: number): void {
   [car.x, car.y, car.angle, car.steer, car.up, car.isPlaced, car.hidden] = [x, y, angle, steer, 1, true, undefined];
 }
 
+/** How far a point is in a car park, seen from the street. */
+const farIn = ({ x, y }: Point, { lane }: Space): number => (x - lane.x) * Math.cos(lane.angle) + (y - lane.y) * Math.sin(lane.angle);
+/** How far in a car that leaves still comes. */
+const farthestIn = ({ way, at, space }: NonNullable<Thing['lot']>): number => way.steps.reduce((most, step) => (step.at < at - 100 ? most : Math.max(most, farIn(step.pose, space))), -Infinity) + LENGTH.car / 2;
+
 function hide(thing: Thing, why: Hidden, { x, y }: Point): void {
   [thing.x, thing.y, thing.isPlaced, thing.hidden, thing.moves, thing.front] = [x, y, false, why, false, undefined];
 }
@@ -1055,6 +1082,13 @@ const gateOf = ({ in: goesIn, end }: Drive): number => (goesIn === undefined || 
 const CLEAR = 1500;
 const isOnRoad = (lot: Thing['lot']): boolean => lot === undefined || lot.at < CLEAR;
 
+interface Traffic {
+  readonly cars: Thing[];
+  readonly gone: Thing[];
+  /** When they were placed last. */
+  placed: number;
+}
+
 /** What `placeCars` needs to know besides the cars of the road. */
 interface Moment {
   readonly time: number;
@@ -1064,7 +1098,7 @@ interface Moment {
   readonly isNew: boolean;
   /** The cars and buses on and just behind each crossing, by the place of the crossing. */
   readonly crossings: ReadonlyMap<string, readonly Thing[]>;
-  readonly roads: ReadonlyMap<Road, { readonly cars: readonly Thing[]; readonly gone: Thing[] }>;
+  readonly roads: ReadonlyMap<Road, Traffic>;
   /** All cars, by their drivers. */
   readonly all: ReadonlyMap<number, Thing>;
   /** Everybody on foot, for whom cars and buses wait. Missing when too much time has passed for that. */
@@ -1091,14 +1125,26 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
   /** Does a bus in its bay stand beside this piece of the road? Then a car cannot get from its lane to a building there. */
   const isBay = (from: number, to: number): boolean => cars.some(({ kind, drive, front }) => kind === 'bus' && drive!.stops && front !== undefined && front > from && front - LENGTH.bus < to);
 
-  /** Is another car in the lane of this car park, or does one come in soon? */
+  /** Is another car in the lane of this car park, or does one come in soon? Cars that leave drive behind each other, in the order of their times. */
   const isLaneTaken = (car: Thing, { facility }: Space, isLeaving: boolean): boolean => {
     for (const other of all.values()) {
       if (other === car) continue;
       const { lot, drive } = other;
+      if (isLeaving && lot !== undefined && lot.at === 0 && lot.space === drive?.out?.space && lot.space.facility === facility && other.state.does === 'moves' && drive.leaves - lot.way.lasts < car.drive!.leaves - car.lot!.way.lasts) return true;
+      if (isLeaving && lot !== undefined && lot.space === drive?.out?.space && farthestIn(lot) < farIn(car.lot!.space, car.lot!.space) - LENGTH.car) continue;
       if (lot?.space.facility === facility && (lot.at < lot.way.lasts ? lot.at > 0 : drive?.out?.space === lot.space)) return true;
       if (isLeaving && time > car.drive!.leaves + NO_GAP) continue;
       if (lot === undefined && drive?.in?.space.facility === facility && other.state.does === 'moves' && ((isLeaving && drive.arrives - time < COMES_SOON) || (other.front ?? 0) > gateOf(drive) + 0.1)) return true;
+    }
+    return false;
+  };
+  /** Would it come too near to the car before it on the way out? */
+  const isRightBehind = (car: Thing, lot: NonNullable<Thing['lot']>, at: number): boolean => {
+    const { pose } = poseAt(lot.way, at);
+    for (const other of all.values()) {
+      if (other === car || other.drive?.out?.space.facility !== lot.space.facility || !other.isPlaced || !comesOutOfPark(other)) continue;
+      const far = Math.hypot(pose.x - other.x, pose.y - other.y);
+      if (far < LENGTH.car + LEAST_GAP && far < Math.hypot(car.x - other.x, car.y - other.y) && farIn(other, lot.space) < farIn(car, lot.space)) return true;
     }
     return false;
   };
@@ -1145,8 +1191,13 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     if (drive.out !== undefined && car.lot !== undefined) {
       const { at, way, space } = car.lot;
       if (people === undefined || isNew) putInLot(car, time < leaves ? 0 : way.lasts, passed);
+      else if (at === 0 && time > leaves + TOO_LATE) {
+        [car.drive, car.lot, car.lane] = [car.plain, undefined, undefined];
+        hide(car, 'at a building', besideRoad(road, car.drive!.begin, road.half + PAVEMENT_WIDTH));
+        continue;
+      }
       // It is at the street when the simulation says so, if nobody is in its way.
-      else if (at < way.lasts && time >= leaves - way.lasts && roomBefore(people, car, 1) > 0.3 && (at > 0 || !isLaneTaken(car, space, true))) putInLot(car, Math.min(way.lasts, at + passed), passed);
+      else if (at < way.lasts && time >= leaves - way.lasts && roomBefore(people, car, 1) > 0.3 && (at > 0 ? !isRightBehind(car, car.lot, Math.min(way.lasts, at + passed)) : !isLaneTaken(car, space, true))) putInLot(car, Math.min(way.lasts, at + passed), passed);
       else putInLot(car, at, passed);
       if (car.lot.at < way.lasts || time < leaves) continue;
     } else if ((over === undefined && time < leaves) || (stops && time >= arrives && isInside)) {
