@@ -212,7 +212,7 @@ close-up cars the M1 Pro can calculate, before its plan.
 2. **Second half: the city surprises.** The event framework of [EVENT_SYSTEM.md](EVENT_SYSTEM.md) in the package `cityevents`, the bus breakdown (moved here from Phase 5, ADR-041), the park
    concert, the fire alarm, and as an option the small car bump. If the phase exceeds its budget, the car bump is removed first.
 
-The detailed plan comes when all steps of Phase 6 are built, and it is reviewed separately. Nothing is built before that.
+**The plan is [PHASE_7_PLAN.md](../implementation/phase-7/PHASE_7_PLAN.md).** It is a proposal, and nothing is built before the owner approves it. It answers the open questions of the three notes below.
 
 **Not in 3.0:** medical emergencies, burglaries, closed streets and stops, detours, extra buses, taxis, and a separate `emergency` domain. `EVENT_SYSTEM.md` §8 lists what can come later.
 Nobody is injured, and nobody dies (ADR-044).
