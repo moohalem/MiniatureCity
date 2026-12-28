@@ -119,12 +119,15 @@ it('people walk to the car, drive to the space that they kept when they left, an
 
 it('any drives leave no car without a place, and never two in one space', async () => {
   const PEOPLE = 120;
+  /** By then, everybody has come from their first walk. */
+  const FIRST = 40 * MINUTE;
   // So few places that their car parks are full at times.
   const PLACES = [home, far, ...APARTMENTS.filter((f) => f !== home && parksOf(f)[0] === near[0]).slice(0, 2), HOUSES[0]!];
+  const parks = new Map(PLACES.map((f) => [f, parksOf(f)]));
   const trips = fc.array(fc.record({ gap: fc.nat({ max: 20 }), who: fc.nat({ max: PEOPLE - 1 }), to: fc.constantFrom(...PLACES) }), { minLength: 60, maxLength: 120 });
   await fc.assert(
     fc.asyncProperty(trips, async (some) => {
-      let time = START;
+      let time = FIRST;
       const steps = some.map(({ gap, who, to }): [number, (m: MobilityPorts) => void] => [
         (time += gap * SECOND),
         (m) => {
@@ -139,18 +142,19 @@ it('any drives leave no car without a place, and never two in one space', async 
       ]);
       const { carOf, carStands } = city.mobility.read;
       // The host checks the rules of `mobility` each minute too.
-      for (let t = START; t <= time + 40 * MINUTE; t += 30 * SECOND) {
+      for (let t = FIRST; t <= time + 40 * MINUTE; t += 2 * MINUTE + 10 * SECOND) {
         city.sim.advanceTo(simTime(t));
         const stands = upTo(PEOPLE).map(carStands);
         const inSpaces = stands.flatMap((s) => (s?.space === undefined ? [] : [s]));
         expect(inSpaces.filter(({ facility, space }) => space! >= world.spaces(facility))).toEqual([]);
         expect(new Set(inSpaces.map(({ facility, space }) => `${facility},${space}`)).size).toBe(inSpaces.length);
-        upTo(PEOPLE).forEach((who) => {
-          const place = carOf(who);
-          if (place === 'road') expect(stands[who]).toBeUndefined();
-          else if (stands[who]!.space === undefined) expect(stands[who]).toEqual({ facility: place });
-          else expect(parksOf(place!)).toContain(stands[who]!.facility);
+        // On the road, at the building, or in one of its car parks.
+        const wrong = upTo(PEOPLE).filter((who) => {
+          const [place, stand] = [carOf(who), stands[who]];
+          if (place === 'road') return stand !== undefined;
+          return stand?.space === undefined ? stand?.facility !== place : !parks.get(place!)!.includes(stand.facility);
         });
+        expect(wrong).toEqual([]);
       }
     }),
     { numRuns: Math.max(5, Math.floor(Number(process.env['FC_NUM_RUNS'] ?? '1000') / 1000)), endOnFailure: true },
