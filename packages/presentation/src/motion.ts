@@ -440,8 +440,10 @@ export class Motion {
     let number = this.#pictures;
     for (const [road, traffic] of this.#traffic) {
       number += 1;
-      // Far away, half of the streets are enough for each picture.
-      if (traffic.cars.length === 0 || (number % 2 === 0 && !isNew && passed <= CLOSE && !road.points.some((p) => this.#isNear(p)))) continue;
+      if (traffic.cars.length === 0) continue;
+      // Far away, half of the streets are enough for each picture. But a car that has just begun its drive has no place yet.
+      const canWait = number % 2 === 0 && !isNew && passed <= CLOSE && traffic.cars.every((car) => car.isPlaced || car.hidden !== undefined);
+      if (canWait && !road.points.some((p) => this.#isNear(p))) continue;
       const { cars, gone, placed } = traffic;
       // At most two pictures, because it can have been empty before.
       placeCars(road, cars, gone, { time, passed: Math.min(2 * passed, time - placed), isNew, crossings, roads: this.#traffic, all: this.#things.car, people: !isNew && passed <= CLOSE ? this.#people : undefined });

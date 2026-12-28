@@ -99,6 +99,19 @@ describe('a car park', () => {
     expect(motion.parked.size).toBe(1);
   });
 
+  it.each([0, 200])('a car far from a camera that sees people up to %i m away has a place in every picture', (reach) => {
+    // One of them begins in a picture in which its street has to wait.
+    const cars = [1, 2];
+    const motion = open(cars.map((citizen) => ({ facility: 0, space: 6 * citizen, citizen })));
+    motion.look({ x: 5000, y: 5000, reach });
+    run(motion, 1000);
+    motion.park(cars.map((citizen) => ({ facility: 1, space: citizen, citizen, comes: true })));
+    motion.hear({ now: 1000, complete: false, states: cars.map((id) => leaves(id, 200, 62_000 + 50 * id)) }, 0);
+    // They move in every second picture.
+    run(motion, 80_000, undefined, 2);
+    for (const id of cars) expect(motion.get('car', id)!.x).toBeGreaterThan(150);
+  });
+
   it('lets one car after the other into its lane', () => {
     const motion = open([0, 1, 2].map((i) => ({ facility: 0, space: 4 + i, citizen: i, comes: true })), [0, 1, 2].flatMap((i) => comes(i, 0, 1000 + 2500 * i)));
     run(motion, 120_000);
