@@ -142,6 +142,8 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 
 - **More households have a car.** With real car parks, some people leave the car at home, because the walk makes a drive longer. With 50 and 70 of 100 households, only 2.2% and 2.6% of the buses were late, and at least 5% are asked. The owner decided on 2026-12-28 to raise
   the number of cars and to keep the limit. At 17:00, about as many cars are on the road as in Phase 6.
+- **One accepted exception:** in the garden suburb with seed 5, only 0.6% of the buses are late at 17:00. Phase 6 (§9) asks for at least 1% in every single city. The owner accepted this one city on 2026-12-28. The limit stays for all others.
+  With 84 of 100 households it would be 1.3%, but then only 95.3% of the cars have a space at the worst hour, with 95% as the limit.
 - **The spaces keep clear of the street.** A lot reaches to the middle of the street, so the first count of spaces was too high. Two rows with a lane between them need 15.6 m.
 - **A car that finds no space stays at its building** until its next drive, also when a space becomes free later, because the space is chosen when the driver leaves (point 3). At the worst full hour, that is 66 of 71 such cars (garden suburb, seed 5).
 - **The number of homes is the same as before:** 14,000 beds in each large city. Apartments beside a platform changed places with a few family houses.

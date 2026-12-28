@@ -254,7 +254,9 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   for (const share of tooLong) expect(share).toBeLessThanOrEqual(0.06);
   // Phase 5. Criterion 4: punctual on the whole, and late in the jam.
   expect(lines.lateShare('all')).toBeLessThanOrEqual(0.15);
-  if (character !== 'old-town') expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(seed === 1 ? 0.05 : 0.01);
+  // The owner accepted one city below the limit of a single city (PHASE_7_PLAN.md §5.2).
+  const isAccepted = character === 'garden-suburb' && seed === 5;
+  if (character !== 'old-town' && !isAccepted) expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(seed === 1 ? 0.05 : 0.01);
   expect(lines.lateShare('bus', 12)).toBe(0);
   expect(lines.stops.filter(({ line, late }) => late > 0 && world.lineKind(line) === 'train')).toEqual([]);
   // Criterion 6: people use them.
