@@ -280,7 +280,7 @@ it('with a car in every household of a grid city, the evening jam of Tuesday is 
   expect(all.wait).toBeGreaterThanOrEqual(1.5 * some.wait);
 }, SLOW);
 
-it.each([['afternoon', 14 * HOUR + 57 * MINUTE + 4_567], ['evening', 17 * HOUR + 12 * MINUTE + 567]] as const)('a grid city that was saved in the traffic of the %s goes on in the same way', async (when, time) => {
+it.each([['afternoon', 14 * HOUR + 57 * MINUTE + 4_567], ['evening', 17 * HOUR + 17 * MINUTE + 567]] as const)('a grid city that was saved in the traffic of the %s goes on in the same way', async (when, time) => {
   const { config, modules, simulation } = load(undefined, undefined, 'grid-city', 1, 'city');
   const options = { ...simulation, audit: 'off' } as const;
   const sim = createSimulation(config, modules(), options);
