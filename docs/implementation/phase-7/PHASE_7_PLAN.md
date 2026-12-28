@@ -183,11 +183,22 @@ Together about two a day.
 | Triangles of the three stations | Reported | 35,000 to 80,000 in a city, of 1.1 to 2.4 million in a picture. Solid shapes are cheap. The glass is measured in Safari |
 | Events | At most 0.2 ms for each second in the city, with 20 active events (EV-7) | not known |
 
-**Exception for step 1, accepted by the owner on 2026-12-28.** In step 1, two scenes of the garden suburb on a rainy night may be late: the quiet street (95% at 27 ms) and the middle of the city (23 ms). The limits of 20 and 25 ms stay for everything else and for all later steps, and steps 3 and 4 measure again.
+**The speed of step 1, accepted by the owner on 2026-12-28.** Step 1 was merged on a comparison with Phase 6. **There is no new exception:** the quiet street on a rainy night keeps its 25 ms, and the 20 ms, the 8 ms and the sharpness of 1.25 stay for everything else in the later steps. Phase 6 stays the baseline with which later steps are compared. This acceptance is for step 1 only.
 
-- The numbers come from a page that shows the garden suburb with the movements of Phase 6 and of step 1 in turns, in one run in Safari on the M1 Pro. Step 1 is 0 to 2 ms slower there, and no scene becomes late because of it: Phase 6 has 26 and 22 ms in the same two scenes. The page's work is at most 7 ms.
-- That page carries both versions, so it is a little slower than the real one. On the real page, the middle of the city on a rainy night had 19 ms in Phase 6 and also with step 1 before it was made faster (a71e5e6).
-- No full run of the 27 scenes counts for the final code of step 1 (2fa28aa): in the only one, 17 of 27 kept the limits, but another window lay over Safari. The last one that counts, on a71e5e6, had 23 of 27.
+*The comparison:* a page that shows the garden suburb with the movements of Phase 6 and of step 1 (2fa28aa) in turns, in one run in Safari on the M1 Pro. The time from one picture to the next, 95%, in ms:
+
+| Scene | Day: Phase 6 | Day: step 1 | Rainy night: Phase 6 | Rainy night: step 1 |
+| --- | --- | --- | --- | --- |
+| Quiet street | 19 | 20 | 26 | 27 |
+| Middle of the city | 19 | 19 | 22 | 23 |
+| Whole city | 19 | 19 | 19 | 19 |
+| 1,000 people | 19 | 19 | 18 | 20 |
+| Middle, 600× | 18 | 18 | | |
+
+Step 1 adds 0 to 2 ms, and no scene becomes late because of it. The page's work is at most 7 ms.
+
+*What these numbers are not:* measurements of the real page. The comparison page carries both versions, so it is a little slower, and its numbers only show the difference between the two. On the real page, the middle of the city on a rainy night had 19 ms in Phase 6, and also with step 1 before it was made faster (a71e5e6).
+No full run of the 27 scenes counts for 2fa28aa: in the only one, 17 kept the limits, but another window lay over Safari. The last one that counts, on a71e5e6, had 23.
 
 ## 8. Risks
 
