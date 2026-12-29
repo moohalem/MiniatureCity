@@ -1,7 +1,7 @@
 # Phase 8 plan: the economy, and who arrives late
 
 **State:** the economy (steps 1 and 2, points 1 to 7 of §10) was approved by the owner on 2026-12-29, after the review by ChatGPT.
-**New since then, and not approved yet:** step 3, planned and actual arrival, which the owner asked for on the same day (§5.7, and point 8 of §10). The revised plan goes back to the review.
+**New since then, and not approved yet:** step 3, planned and actual arrival, which the owner asked for on the same day (§5.7, and point 8 of §10). ChatGPT has reviewed this revision and agrees with its direction, and its two points are worked in.
 **Nothing is built.** Building needs three things: the owner approves this revision, Phase 7 is accepted, and the plan is checked once more against the finished Phase 7.
 
 **In short**
@@ -123,9 +123,9 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 | `mobility`, message `boarded` | `{traveller, line}`, once for each person and journey | 2 |
 | `city.citizen` | The last week of the household | 2 |
 | New question `city.money` | The last week of one business, or of the city | 2 |
-| `mobility`, table `journey` | Three more columns: when this journey began, when it should end, and when it did. They stay until the next journey of this person begins. The column `end` of today is not enough, because the fire alarm of Phase 7 (#109) also sets it when somebody only comes out of a building | 3 |
+| `mobility`, table `journey` | Three more columns: `began`, `plannedArrival` and `actualArrival`. They stay until the next journey of this person begins. The column `end` of today is not enough, because the fire alarm of Phase 7 (#109) also sets it when somebody only comes out of a building | 3 |
 | `mobility`, message `journeyArrived` | Also says when the journey began and when it should have ended. The time of the message is the actual arrival | 3 |
-| `mobility`, new port `timing(traveller)` | `{left, planned, arrived?}` of the journey they are on, or else of the last one | 3 |
+| `mobility`, new port `timing(traveller)` | `{began, plannedArrival, actualArrival?}` of the journey they are on, or else of the last one | 3 |
 | `city.citizen` | The same three times | 3 |
 
 **Same result in every run.** All amounts are whole cents. Percentages are rounded once, down. Payday goes through households, businesses and companies in the order of their numbers. No rule here uses chance.
@@ -245,13 +245,23 @@ The first week is different: it begins without customers of an earlier week, and
 
 **The rule is one sentence: when somebody sets off, the city writes down when they should arrive, and when they arrive, everybody who is interested hears both times.**
 
-1. **The planned arrival** is the time that people already use when they choose between walking, the bus and the car: by the timetable, with an average wait at the lights, and with parking. It is not calculated in a new way.
-2. **It is set once,** when they leave a place, and stays the same until they arrive. Whoever finds the bus full, changes lines, or has to get off a broken bus sets off again from a stop, and **keeps the first planned time.** Otherwise the delay would disappear just when it happens. The ticket of §5.2 needs the same rule.
-3. **The actual arrival** is the moment when they stand at the door. Whoever comes along with somebody, like a child with a parent, has the same times.
+1. **The planned arrival** (`plannedArrival`) is the time that people already use when they choose between walking, the bus and the car: by the timetable, with an average wait at the lights, and with parking. It is not calculated in a new way.
+2. **It is set once,** when they leave a place, and never changes on this journey, whatever happens on the way. Whoever finds the bus full, changes lines, or has to get off a broken bus sets off again from a stop, and **keeps the first planned time.** Otherwise the delay would disappear just when it happens. The ticket of §5.2 needs the same rule.
+3. **The actual arrival** (`actualArrival`) is the moment when they stand at the door. It is empty until then. Whoever comes along with somebody, like a child with a parent, has the same times.
 4. **Coming out of a building is no journey.** After a fire alarm people stand in front of the door, and that changes none of the three times. If they then go somewhere else, a new journey begins.
 5. **Whoever is still on the way can be late already:** the planned time has passed, and they have not arrived. So people who are stuck are seen as well.
 6. **The reason does not matter.** Only the journey is measured. A bus breakdown, a closed street or an accident needs no code here, and neither does an event that nobody has thought of yet.
 7. **Nothing reacts to it in this phase.** The same people go to the same places at the same times as before (criterion 15).
+
+8. **A journey that is given up has no actual arrival,** and nobody hears that it arrived. Today nobody gives one up: whoever has set off arrives at the door, even if the place is closed by then, and that counts as arrived. But from a stop, `mobility` would let somebody go to another place. Then the old journey is given up, and a new one begins with its own planned time. A later part that lets people turn back follows the same rule.
+
+**Planned is not expected.** `MOBILITY_SYSTEM.md` names two times, and they stay two:
+
+| | What it says | Changes on the way? | In this phase |
+| --- | --- | --- | --- |
+| `plannedArrival` | When they thought they would arrive, at the moment of setting off | Never | Yes |
+| `expectedArrival` | When they will probably arrive, as things are now | Yes, with every delay and every new way | **Not built,** because nobody uses it yet. It may never overwrite `plannedArrival` |
+| `actualArrival` | When they did arrive | Set once, at the door | Yes |
 
 **How others use it**
 
@@ -269,7 +279,7 @@ The first week is different: it begins without customers of an earlier week, and
 
 - **Not why somebody is late.** To see what an event did, the same city runs once with it and once without.
 - **Not whether somebody is late for work.** People leave with some time to spare, so 10 minutes on the way can still be in time. `citizens` knows the shift, and can compare the two when a consequence needs it.
-- **Not that an earlier delay is the cause.** Each journey gets a new planned time. Whoever sets off late, because the journey before took too long, counts as in time on the next one. In the Reviewer's runs, this was so for 0 to 22 of 260 to 350 later arrivals. A consequence has to know this.
+- **Not that an earlier delay is the cause.** A late journey and a late day are two different things, and this phase measures only the first. Each journey gets a new planned time. Whoever sets off late, because the journey before took too long, counts as in time on the next one. In the Reviewer's runs, this was so for 0 to 22 of 260 to 350 later arrivals. A consequence has to know this.
 
 **The trial.** Throwaway code on `9b905bc` (Phase 7 with step 6), three large cities with seed 1, two days each. Then the same cities with bus breakdowns at up to 15 stops at 07:42 on the second day.
 
@@ -351,7 +361,7 @@ The picture has no time to spare (report of the first half of Phase 7, #105). Ph
 | 13 | In each of the steps 1 to 3: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
 | 14 | One scene with everything at the same stop and crossing: buses, a bus that has broken down, people who cross and people who get on. Nobody touches a vehicle, no vehicle stands in another one, on a zebra crossing or in the place of the bus, and everybody gets on | new |
 | 15 | With step 3, everybody does the same as without it: same journeys, ways and times for a week, in all three cities | new, needs the owner's yes |
-| 16 | Every journey has a planned and an actual arrival, also with a change, a full bus, a broken bus, rain, a car and a companion. A fire alarm or the end of a concert changes none of these times for somebody who only comes out. After setting off again from a stop, the planned time is the first one. The times of the message, the port and the page are the same, also after saving and loading on the way | new, needs the owner's yes |
+| 16 | Every journey has a planned and an actual arrival, also with a change, a full bus, a broken bus, rain, a car and a companion. A fire alarm or the end of a concert changes none of these times for somebody who only comes out. After setting off again from a stop to the same place, the planned time is the first one. A journey that is given up has no actual arrival and sends no message. The times of the message, the port and the page are the same, also after saving and loading on the way | new, needs the owner's yes |
 | 17 | The same city with and without bus breakdowns, in all three cities with three seeds: at least 90% of the journeys that take over 10 minutes longer are seen as more than 10 minutes late. On normal days, at most 1% of all journeys are. *Trial: 95 to 99%, and at most 0.35%* | new, needs the owner's yes |
 | 18 | Somebody whose planned time has passed counts as late before they arrive | new, needs the owner's yes |
 
@@ -406,7 +416,7 @@ The roadmap also asks for an `ECONOMY_SYSTEM.md`. This plan, the ADR and the REA
 > 2. The city is an account of its own. It gets the tickets, and pays the school, pensions, child benefit and the lines.
 > 3. Shops of one type are one company with an account of its own. It helps its weak shops. The outside helps a company, never a single shop. Unpaid bills are forgiven and counted, and there is no debt. 4. Prices are fixed. 5. A ticket is for a whole journey and is paid when people board. Nobody is refused.
 > 6. Money never takes somebody's home, ride or school away. 7. Stock and deliveries come after 3.0.
-> 8. `mobility` keeps the planned and the actual arrival of each journey, and tells everybody. It does not know the reason, and nothing reacts to it yet. *(Only if point 8 is approved.)*
+> 8. `mobility` keeps the planned and the actual arrival of each journey, and tells everybody. The planned one never changes, and a journey that is given up has no actual one. It does not know the reason, and nothing reacts to it yet. *(Only if point 8 is approved.)*
 >
 > **Alternatives.** The economy of `ARCHITECTURE.md` §6.7 in full; bills on different days; every shop on its own; tickets that change who takes the bus.
 >
