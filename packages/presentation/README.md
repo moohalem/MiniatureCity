@@ -50,7 +50,7 @@ view.quality('ultra'); // low, medium, high or ultra
 In an old town, about one of 4,000 lots is too narrow for that. Its house takes a part of the pavement, and never a part of the road.
 
 **How a picture is made.** The shadows of the sun or the moon are drawn into a picture of 4096 × 4096 points, and the light of all lamps from above into one of 2048 × 2048. Both
-follow the camera in whole points and in few sizes. Shadows have a soft edge of about 30 cm, as in Version 1, however near the camera is. So shadows stay calm, and both are drawn again only when the camera has moved far enough or the light has changed. Then
+follow the camera in whole points and in few sizes. Shadows have a soft edge of about 30 cm, as in Version 1, however near the camera is. So shadows stay calm, and both are drawn again only when the camera has moved far enough or the light has changed. On a rainy night, the clouds hide the moon, so the shadows are not drawn at all. Then
 the sky and the city are drawn into a picture with four samples for each point, and the lens puts it onto the canvas.
 
 **Rain.** The answer to `city.moves` says whether it rains. The rain begins within 2.5 seconds, and the ground is dry again 12 seconds after it. The sky gets grey, the sun weak, and some lamps go on. Half of the people open an umbrella, not all at once.

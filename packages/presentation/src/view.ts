@@ -79,7 +79,7 @@ export class CityView {
   #light: Light = lightAt(12);
   #lightAt = -Infinity;
   /** What the pictures of the shadows and of the lamp light show, and for which camera the things in sight were chosen. */
-  #shadow: { readonly box: LightBox; readonly light: Light } | undefined;
+  #shadow: { readonly box: LightBox; readonly light: Light; readonly isSeen: boolean } | undefined;
   #lamps: LightBox | undefined;
   #chosen: { readonly at: CameraState; readonly aspect: number } | undefined;
   /** Something moves, so its shadows do too. */
@@ -435,13 +435,15 @@ export class CityView {
   #shade(): void {
     const [light, largest] = [this.#light, this.#size * 0.75 + 100];
     const same = (a: LightBox, b: LightBox | undefined): boolean => b !== undefined && a.half === b.half && a.middle.x === b.middle.x && a.middle.y === b.middle.y && a.middle.up === b.middle.up;
+    const seen = inRain(light, this.#rain);
+    const isSeen = seen.colour[2] > 0;
     const box = boxFor(this.#at, light.from, this.#quality.shadows, largest);
-    if ((this.#moving && box.half < STILL) || this.#shadow?.light !== light || !same(box, this.#shadow.box)) {
+    if ((this.#moving && box.half < STILL) || this.#shadow?.light !== light || this.#shadow.isSeen !== isSeen || !same(box, this.#shadow.box)) {
       const chosen = this.#shadow?.light === light && same(box, this.#shadow.box);
-      this.#shadow = { box, light };
+      this.#shadow = { box, light, isSeen };
       this.#look(box, light.from, 'shadow', chosen);
     }
-    if (inRain(light, this.#rain).lamps < 0.01) return;
+    if (seen.lamps < 0.01) return;
     const lamps = boxFor(this.#at, DOWN, LAMP_PIXELS, largest);
     if (same(lamps, this.#lamps)) return;
     this.#lamps = lamps;
@@ -461,6 +463,8 @@ export class CityView {
     if (kind === 'shadow') {
       if (!chosen) this.#city.shadowsFor(sightOf(camera), half);
       this.#city.life.shadowsOf(this.#drawn(), { middle, half }, half >= STILL);
+      // The mirror shows the same things, so they are chosen also when nothing has a shadow.
+      if (!this.#shadow!.isSeen) return;
     }
     this.#materials.lookThrough(kind, camera, (2 * half) / target.width);
     this.#renderer.setRenderTarget(target);

@@ -29,6 +29,16 @@ describe('lightAt', () => {
     }
   });
 
+  it('has no shadows on a rainy night, but nearly as much light', () => {
+    for (const hour of [0, 3, 21]) {
+      const [dry, half, wet] = [0, 0.5, 1].map((rain) => inRain(lightAt(hour), rain)) as [Light, Light, Light];
+      expect(wet.colour).toEqual([0, 0, 0]);
+      expect(half.colour[2]).toBeCloseTo(dry.colour[2] / 2);
+      expect(wet.above[2]).toBeGreaterThan(dry.above[2]);
+    }
+    expect(inRain(lightAt(12), 1).colour[0]).toBeGreaterThan(0.2);
+  });
+
   it('changes slowly, also at midnight', () => {
     const numbers = (hour: number): number[] => {
       const { from, colour, zenith, horizon, above, below, lamps } = lightAt(hour);
