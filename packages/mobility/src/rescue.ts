@@ -47,19 +47,21 @@ export function createRescue(
   const lineOf = (vehicle: number): number[] => timed(traffic.way(get(vehicle, 'cameFrom'), get(vehicle, 'fromNode'), get(vehicle, 'toNode')), get(vehicle, 'start'), get(vehicle, 'end'));
   /** From its last point to the next one on the way to `goal`. */
   const drive = (vehicle: number, goal: number, start: number): void => {
-    const { node, time } = drives.next(get(vehicle, 'fromNode'), goal);
-    set(vehicle, 'toNode', node);
+    const [from, node] = [get(vehicle, 'cameFrom'), get(vehicle, 'fromNode')];
+    // Such a long vehicle does not turn round on a street. It drives on, and round the block.
+    const { node: to, time } = from === node ? drives.next(node, goal) : drives.onward(from, node, goal);
+    set(vehicle, 'toNode', to);
     set(vehicle, 'start', start);
     set(vehicle, 'end', start + time);
     schedule(simTime(start + time), vehicle);
     tell([stateOf(vehicle)]);
   };
-  /** On the first piece of each way, it stands before it drives off. */
+  /** A piece of its way, and until when it stands at the end of it. */
   const stateOf = (vehicle: number): MovingState => {
-    const [node, start, line] = [get(vehicle, 'fromNode'), get(vehicle, 'start'), lineOf(vehicle)];
-    const from = get(vehicle, 'cameFrom') !== node ? start : start === get(vehicle, 'leaves') ? get(vehicle, 'comes') : start - getIn;
-    if (from < start) line.unshift(line[0]!, line[1]!, from);
-    return { ...thing(vehicle), from, does: 'moves', line };
+    const [start, to, leaves, line] = [get(vehicle, 'start'), get(vehicle, 'toNode'), get(vehicle, 'leaves'), lineOf(vehicle)];
+    const stands = start < leaves ? (to === gate(get(vehicle, 'building')) ? leaves : 0) : to === home ? line.at(-1)! + 1000 : 0;
+    if (stands > 0) line.push(...line.slice(-3, -1), stands);
+    return { ...thing(vehicle), from: start, does: 'moves', line };
   };
 
   return {
@@ -90,14 +92,19 @@ export function createRescue(
         table.free(ended!);
       } else {
         // It stands in front of the building until the event is over.
-        set(vehicle, 'cameFrom', node);
+        set(vehicle, 'cameFrom', from);
         set(vehicle, 'fromNode', node);
         drive(vehicle, home, get(vehicle, 'leaves'));
       }
     },
     states: () => {
       const out: MovingState[] = [];
-      table.view().forEachLive((vehicle) => out.push(stateOf(vehicle)));
+      table.view().forEachLive((vehicle) => {
+        const [state, line] = [stateOf(vehicle), lineOf(vehicle)];
+        // It stands in front of the building now, beside the street on which it goes on.
+        if (now() < state.from && now() >= get(vehicle, 'comes')) out.push({ ...thing(vehicle), from: now(), does: 'moves', line: [...line.slice(0, 2), now(), ...line] });
+        else out.push(state);
+      });
       return out;
     },
     all: () => {

@@ -51,7 +51,7 @@ export interface Moves {
   readonly states: readonly State[];
 }
 
-export type Kind = 'person' | 'car' | 'bus' | 'train';
+export type Kind = 'person' | 'car' | 'bus' | 'train' | 'rescue';
 
 export type State = { readonly kind: Kind; readonly id: number; readonly from: number; readonly umbrella?: true; readonly broken?: true } & (
   /** x, y, time, and again. */

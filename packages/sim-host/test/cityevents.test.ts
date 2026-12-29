@@ -113,7 +113,7 @@ describe('a bus that breaks down', () => {
   it('a bad command does nothing', () => {
     const { sim } = createTown(() => [], {}, setup);
     const stops = world.stopCount(0);
-    for (const bad of [breakdown(0), breakdown(stops - 1), breakdown(stops), breakdown(1, 7), { ...breakdown(1), type: 'rain of frogs' }, { ...breakdown(1), type: 'fire-alarm' }, { k: 'startEvent', type: 'fire-alarm', facility: homes[0] }, { k: 'startEvent', type: 'fire-alarm', facility: -1 }, { k: 'startEvent', type: 'bus-breakdown', facility: 1 }, { k: 'startEvent' }]) sim.submit(bad);
+    for (const bad of [breakdown(0), breakdown(stops - 1), breakdown(stops), breakdown(1, 7), { ...breakdown(1), type: 'rain of frogs' }, { ...breakdown(1), type: 'fire-alarm' }, { k: 'startEvent', type: 'fire-alarm', facility: homes[0]! }, { k: 'startEvent', type: 'fire-alarm', facility: -1 }, { k: 'startEvent', type: 'bus-breakdown', facility: 1 }, { k: 'startEvent' }]) sim.submit(bad);
     sim.advanceTo(simTime(MINUTE));
     expect(eventsOf(sim)).toEqual([]);
   });
