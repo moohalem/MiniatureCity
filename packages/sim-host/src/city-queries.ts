@@ -4,9 +4,10 @@
  * Coordinates are in metres. Facilities are world indexes, and citizens row indexes.
  */
 import type { CitizensPorts, CitizenState } from '@cityscape/citizens';
+import type { CityEventsPorts } from '@cityscape/cityevents';
 import type { EconomyPorts } from '@cityscape/economy';
 import type { FacilitiesPorts } from '@cityscape/facilities';
-import { KernelError } from '@cityscape/kernel';
+import { DAY, KernelError } from '@cityscape/kernel';
 import type { Light, MobilityPorts, Moves, StreetsData } from '@cityscape/mobility';
 import type { QueryArgs } from '@cityscape/protocol';
 import { CAPACITY_ROLES, type LineKind } from '@cityscape/world';
@@ -50,7 +51,9 @@ export type CityNow = {
   /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only, and `umbrella` for those under one in the rain. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true; readonly umbrella?: true }[];
   /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
-  readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
+  readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly broken?: true; readonly riders: readonly number[] }[];
+  /** What has happened in the city today, in the order in which it began: the id of the event type in the `core` pack, where, and from when until when, in game time in ms. */
+  readonly events: readonly { readonly type: string; readonly x: number; readonly y: number; readonly from: number; readonly until: number }[];
   /** How many people wait at each stop of each line, in the order of the map. */
   readonly waiting: readonly (readonly number[])[];
   /** Who has green at each crossing of the map: the cars of a direction, people on foot, or nobody. */
@@ -159,6 +162,12 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}), ...(mobility.isUnderUmbrella(citizen) ? { umbrella: true as const } : {}) }];
       }),
       vehicles,
+      events: sim.readPorts<CityEventsPorts['read']>('cityevents').list().flatMap(({ type, at: { line, stop }, comes, ends }) => {
+        // Nobody sees a breakdown before its bus is there.
+        if (comes === undefined || comes > sim.now || ends <= sim.clock.day * DAY) return [];
+        const node = sim.world!.stopNode(line, stop);
+        return [{ type, x: sim.world!.nodeX(node), y: sim.world!.nodeY(node), from: comes, until: ends }];
+      }),
       waiting: mobility.waiting(),
       lights: mobility.lights(),
       cars,

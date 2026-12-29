@@ -32,6 +32,12 @@
       "path": "packages/worldgen/test"
     },
     {
+      "path": "packages/cityevents"
+    },
+    {
+      "path": "packages/cityevents/test"
+    },
+    {
       "path": "packages/facilities"
     },
     {

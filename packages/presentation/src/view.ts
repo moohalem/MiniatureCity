@@ -224,6 +224,12 @@ export class CityView {
     this.#go({ ...wholeCity(this.#layout, this.#aspect), yaw: turns });
   }
 
+  /** The camera goes to a place, near enough to see what happens there. */
+  goTo({ x, y }: Point): void {
+    this.#follows = false;
+    this.#go({ ...this.#goal, x, y, distance: Math.min(this.#goal.distance, CLOSE), pitch: Math.min(this.#goal.pitch, 0.6) });
+  }
+
   /** In parts of a circle: to the side, and up. */
   turn(yaw: number, pitch = 0): void {
     this.#go(turn(this.#goal, yaw * 2 * Math.PI, pitch * 2 * Math.PI));

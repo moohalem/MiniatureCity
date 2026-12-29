@@ -4,6 +4,7 @@
  * restores alike; nothing else can supply one.
  */
 import { activitiesSchema, choiceSchema, dayTemplatesSchema, householdsSchema, leisureSchema, needsSchema, portionsSchema, rushHourSchema } from '@cityscape/citizens';
+import { eventTypesSchema } from '@cityscape/cityevents';
 import { CORE_PACK_ID, type SimConfig } from '@cityscape/contracts';
 import { definePackSchema, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { economySchema } from '@cityscape/economy';
@@ -21,6 +22,7 @@ const calendarSchema = z.strictObject({ holidays: z.array(z.int().min(0).max(YEA
 export const corePackSchema: PackSchema<{
   readonly calendar: typeof calendarSchema;
   readonly facilityTypes: typeof facilityTypesSchema;
+  readonly events: typeof eventTypesSchema;
   readonly economy: typeof economySchema;
   readonly households: typeof householdsSchema;
   readonly needs: typeof needsSchema;
@@ -35,6 +37,7 @@ export const corePackSchema: PackSchema<{
 }> = definePackSchema({
   calendar: calendarSchema,
   facilityTypes: facilityTypesSchema,
+  events: eventTypesSchema,
   economy: economySchema,
   households: householdsSchema,
   needs: needsSchema,

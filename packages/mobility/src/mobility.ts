@@ -6,6 +6,7 @@
  * `facilities` otherwise, so everybody is always in exactly one place.
  */
 import { commandKinds, CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type DomainScheduler, type MessageSender } from '@cityscape/contracts';
+import type { CityEventsPorts } from '@cityscape/cityevents/ports';
 import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, defineSchema, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
@@ -76,6 +77,7 @@ export function createMobility(): DomainModule {
   let routes!: Routes;
   let journeys!: Table<typeof JOURNEY, string>;
   let facilities!: FacilitiesPorts;
+  let events!: CityEventsPorts;
   let messages!: MessageSender<MobilityMessages>;
   let now!: () => SimTime;
   let scheduler!: DomainScheduler;
@@ -361,7 +363,7 @@ export function createMobility(): DomainModule {
   };
   const vehicleStates = (vehicle: number): MovingState[] => {
     const { from, line } = vehicles.move(vehicle);
-    return [{ ...vehicleThing(vehicle), from, does: 'moves', line }];
+    return [{ ...vehicleThing(vehicle), ...(vehicles.isBroken(vehicle) ? { broken: true as const } : {}), from, does: 'moves', line }];
   };
   /** Whoever waits at a crossing already stands there. */
   const standing = (thing: MovingThing, way: readonly { readonly x: number; readonly y: number }[]): MovingState => ({ ...thing, from: now(), does: 'moves', line: timed(way.slice(-2), now(), now()) });
@@ -393,7 +395,15 @@ export function createMobility(): DomainModule {
     return out;
   };
 
-  /** A vehicle opens its doors: people get off, others get on while there is room, and the rest hear that it is full. */
+  const breaksDown = (line: number, stop: number, opens: number): SimTime | undefined => {
+    const event = events.read.waitingAt('busOutOfService', line, stop, opens);
+    return event === undefined ? undefined : events.request.vehicleComes(event, opens);
+  };
+  /** The trip of a broken bus ends at `stop`: nobody gets on, and whoever waits on the rest of its way for the last one of the day hears that nothing comes. */
+  const tellThoseWhoWait = (line: number, stop: number): void => {
+    for (const t of withLeg(WAIT)) if (get(t, 'line') === line && get(t, 'board') >= stop) leaveIfNothingComes(t);
+  };
+  /** A vehicle opens its doors: people get off, others get on while there is room, and the rest hear that it is full. All get off a broken one, and look for another way. */
   const stopAt = (vehicle: number, line: number, stop: number): void => {
     const [aboard, queue, justCame]: [number[], number[], number[]] = [[], [], []];
     const rows = journeys.view();
@@ -404,7 +414,7 @@ export function createMobility(): DomainModule {
       // Who comes in the same moment takes the next one.
       else if (leg === WAIT && lineOf.get(t) === line && boards.get(t) === stop) (ends.get(t) < now() ? queue : justCame).push(t);
     }
-    const leaving = aboard.filter((t) => get(t, 'alight') === stop);
+    const leaving = aboard.filter((t) => vehicles.isBroken(vehicle) || get(t, 'alight') === stop);
     const here = [lines[line]!.stops[stop]!];
     for (const t of leaving) {
       // They look again: this vehicle can be late, or there is another line to take.
@@ -412,6 +422,7 @@ export function createMobility(): DomainModule {
       const way = bestWay(here, doors, now() + stairsOf(stopPlace(line, stop)));
       walkFor(t, here, stopPlace(line, stop), get(t, 'facility'), way !== undefined && way.time < expectedWalk(routes.length(here, doors)) ? way : undefined);
     }
+    if (vehicles.isBroken(vehicle)) return tellThoseWhoWait(line, stop);
     queue.sort((a, b) => get(a, 'end') - get(b, 'end') || a - b);
     const seats = (travellers: readonly number[]): number => travellers.reduce((sum, t) => sum + 1 + companionsOf(t).length, 0);
     let room = lines[line]!.capacity - (seats(aboard) - seats(leaving));
@@ -487,7 +498,7 @@ export function createMobility(): DomainModule {
       const riders: number[][] = [];
       for (const t of withLeg(RIDE)) (riders[get(t, 'vehicle')] ??= []).push(t, ...companionsOf(t));
       const rows = vehicleTable.view();
-      return onRoad().vehicles.map(({ vehicle, x, y }) => ({ line: vehicles.lineOf(vehicle), start: rows.col('start').get(vehicle), x, y, late: rows.col('late').get(vehicle), riders: riders[vehicle] ?? [] }));
+      return onRoad().vehicles.map(({ vehicle, x, y }) => ({ line: vehicles.lineOf(vehicle), start: rows.col('start').get(vehicle), x, y, late: rows.col('late').get(vehicle), ...(vehicles.isBroken(vehicle) ? { broken: true as const } : {}), riders: riders[vehicle] ?? [] }));
     },
   };
   const request: MobilityPorts['request'] = {
@@ -565,7 +576,7 @@ export function createMobility(): DomainModule {
   return {
     name: NAME,
     order: DOMAIN_ORDER.mobility,
-    requires: ['facilities'],
+    requires: ['cityevents', 'facilities'],
     register(ctx) {
       world = ctx.world;
       routes = createRoutes(world);
@@ -612,8 +623,9 @@ export function createMobility(): DomainModule {
         const free = { get: (line: number) => crossings.view().col('free').get(line), set: (line: number, time: number) => void (crossings.col('free')[line] = time) };
         streets = createTraffic(world, drives, junctions, lights, rules, free);
       }
+      events = ctx.portsOf<CityEventsPorts>('cityevents');
       const onStreets = streets && junctions && { traffic: streets, junctions, speed: traffic.speed };
-      vehicles = createVehicles(world, lines, drives, vehicleTable, now, (at, event, target, arg = 0) => void scheduler.schedule(at, EVENTS.ids[event], target, arg), onStreets, stopAt, (vehicle, ended) => {
+      vehicles = createVehicles(world, lines, drives, vehicleTable, now, (at, event, target, arg = 0) => void scheduler.schedule(at, EVENTS.ids[event], target, arg), onStreets, stopAt, breaksDown, (vehicle, ended) => {
         if (diary.isOpen()) diary.write(ended ? [{ ...vehicleThing(vehicle), from: now(), does: 'ends' }] : vehicleStates(vehicle));
       });
       ctx.commands<SetRain>(COMMANDS, ({ raining }) => {

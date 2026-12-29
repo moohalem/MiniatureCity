@@ -40,9 +40,9 @@ export type MobilityPorts = {
     leaderOf(traveller: number): number | undefined;
     /**
      * Every bus and train on the road, in metres, and the travellers aboard. `line` is that of the world, and `start` when the trip started: no two are the same in
-     * both. `late` is how late it opened its doors the last time, in ms.
+     * both. `late` is how late it opened its doors the last time, in ms. `broken`: its trip ends at the stop where it is, or to which it is on its way.
      */
-    vehicles(): readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly riders: readonly number[] }[];
+    vehicles(): readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly broken?: true; readonly riders: readonly number[] }[];
     /** The line that the traveller rides on, waits for or walks to; `undefined` for everybody else. */
     lineOf(traveller: number): number | undefined;
     /** How many people wait at each stop of each line. */
@@ -80,7 +80,7 @@ export type MobilityMessages = {
    */
   journeyArrived: { readonly traveller: number; readonly facility: number };
   /**
-   * The bus or train was full, or none comes any more today because the rain made them late. The traveller on the way to `facility` still waits at the stop. They keep their
+   * The bus or train was full, or none comes any more today because the rain made them late or the last one broke down. The traveller on the way to `facility` still waits at the stop. They keep their
    * place in the queue, or set off again with `start`. After the last one of the day, they must set off.
    */
   boardingDenied: { readonly traveller: number; readonly facility: number };

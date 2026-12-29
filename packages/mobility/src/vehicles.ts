@@ -16,8 +16,9 @@ import { lineLength, type Moving, type Traffic } from './traffic.js';
  * One row for each vehicle on the road; a row is used again when the trip is over. `start` is the start of its trip, and `point` the last point that it reached,
  * a crossing or a stop. It passes the crossing or leaves the stop at `leaves`, and reaches the next one at `arrives`. With a stop at this point, `opened` is 0 until the doors
  * open there, at `arrives`, and 1 from then on. While they are open, `arrives` is 0. `late` is how late they opened the last time, in ms.
+ * `broken` is 0, or until when a vehicle stands at the stop where its trip ends too early. This is known when it comes to that stop.
  */
-export const VEHICLE = defineSchema({ name: 'vehicle', version: 2, columns: { line: 'u32', start: 'f64', point: 'u32', leaves: 'f64', arrives: 'f64', late: 'f64', opened: 'u8' } } as const);
+export const VEHICLE = defineSchema({ name: 'vehicle', version: 3, columns: { line: 'u32', start: 'f64', point: 'u32', leaves: 'f64', arrives: 'f64', late: 'f64', opened: 'u8', broken: 'f64' } } as const);
 
 /** What a vehicle does next. `start`: the trip `arg` of the day starts on the line `target`. For all others, `target` is the vehicle. */
 export type VehicleEvent = 'start' | 'comes' | 'opens' | 'leaves';
@@ -38,9 +39,10 @@ export interface Vehicles {
   /** Schedules the first trip of each line. */
   init(): void;
   handle(event: VehicleEvent, target: number, arg: number): void;
-  /** The first stop at which the vehicle has not opened its doors yet. */
+  /** The first stop at which the vehicle has not opened its doors yet, or infinity if it stops nowhere any more. */
   nextStop(vehicle: number): number;
   lineOf(vehicle: number): number;
+  isBroken(vehicle: number): boolean;
   /** The vehicles on the road, by their row. */
   all(): number[];
   /** Where it is, for `placesOf` if it drives on streets. */
@@ -60,6 +62,8 @@ export function createVehicles(
   streets: { readonly traffic: Traffic; readonly junctions: readonly Junction[]; readonly speed: { readonly mainStreet: number; readonly otherStreets: number } } | undefined,
   /** The doors open: people get off and on. */
   onStop: (vehicle: number, line: number, stop: number) => void,
+  /** Until when does a vehicle that opens its doors at this stop at the time `opens` stand there, because it breaks down? `undefined`: it does not. */
+  breaksDown: (line: number, stop: number, opens: number) => SimTime | undefined,
   /** It does something else now, or its trip has ended. */
   onChange: (vehicle: number, ended: boolean) => void,
 ): Vehicles {
@@ -108,21 +112,23 @@ export function createVehicles(
     set(vehicle, 'opened', 1);
     set(vehicle, 'arrives', 0);
     onStop(vehicle, line, stop);
-    if (stop === lines[line]!.stops.length - 1) {
-      let ended: ReturnType<typeof table.alloc> | undefined;
-      table.forEachLive((row, handle) => {
-        if (row === vehicle) ended = handle;
-      });
-      onChange(vehicle, true);
-      table.free(ended!);
-      return;
-    }
-    const leaves = simTime(now() + lines[line]!.dwell);
+    if (stop === lines[line]!.stops.length - 1) return end(vehicle);
+    const leaves = simTime(Math.max(get(vehicle, 'broken'), now() + lines[line]!.dwell));
     set(vehicle, 'leaves', leaves);
     onChange(vehicle, false);
     schedule(leaves, 'leaves', vehicle);
   };
+  const end = (vehicle: number): void => {
+    let ended: ReturnType<typeof table.alloc> | undefined;
+    table.forEachLive((row, handle) => {
+      if (row === vehicle) ended = handle;
+    });
+    onChange(vehicle, true);
+    table.free(ended!);
+  };
+  const isBroken = (vehicle: number): boolean => get(vehicle, 'broken') > 0;
   const leave = (vehicle: number): void => {
+    if (isBroken(vehicle)) return end(vehicle);
     const { stop, time, bay } = stageOf(vehicle);
     const leaves = stop === undefined ? passes(vehicle) : now();
     const arrives = simTime(leaves + Math.max(1, time - (bay?.time ?? 0)));
@@ -146,6 +152,7 @@ export function createVehicles(
     const opens = Math.max(leaves + (bay?.time ?? 0), due(vehicle, stop));
     set(vehicle, 'leaves', leaves);
     set(vehicle, 'arrives', opens);
+    set(vehicle, 'broken', breaksDown(get(vehicle, 'line'), stop, opens) ?? 0);
     if (now() < opens) {
       onChange(vehicle, false);
       schedule(simTime(opens), 'opens', vehicle);
@@ -171,10 +178,12 @@ export function createVehicles(
       else leave(target);
     },
     nextStop: (vehicle) => {
+      if (isBroken(vehicle) && get(vehicle, 'opened') === 1) return Infinity;
       const later = stages[get(vehicle, 'line')]!.slice(get(vehicle, 'point')).filter(({ stop }) => stop !== undefined);
       return (get(vehicle, 'opened') === 0 ? later[0] : later[1])!.stop!;
     },
     lineOf: (vehicle) => get(vehicle, 'line'),
+    isBroken,
     all: () => {
       const rows: number[] = [];
       table.view().forEachLive((row) => rows.push(row));
@@ -209,14 +218,17 @@ export function createVehicles(
         return { x: 2 * here.x - after.x, y: 2 * here.y - after.y };
       };
       const stand = (from: number, to: number): number[] => [behind().x, behind().y, from, ...timed([here, here], from, to)];
-      if (arrives === 0) return { from: leaves - dwell, line: stand(leaves - dwell, leaves) };
+      if (arrives === 0) {
+        const since = due(vehicle, stop!) + get(vehicle, 'late');
+        return { from: since, line: stand(since, leaves) };
+      }
       const before = opened || crossing === undefined ? undefined : stageOf(vehicle, -1).node!;
       const waits = before !== undefined && now() < leaves ? { waitsAt: streets!.traffic.lineAt(before, node!).way } : {};
       if (stop === undefined || opened) return { from: leaves, line: timed(wayOn(vehicle), leaves, arrives), ...waits };
       // Then it stands there with open doors.
       const stands = leaves + (bay?.time ?? 0);
-      const opens = arrives + dwell;
-      return { from: leaves, line: bay === undefined ? stand(stands, opens) : [...timed([...streets!.traffic.way(before!, node!, node!), here], leaves, stands), here.x, here.y, opens], ...waits };
+      const closes = Math.max(get(vehicle, 'broken'), arrives + dwell);
+      return { from: leaves, line: bay === undefined ? stand(stands, closes) : [...timed([...streets!.traffic.way(before!, node!, node!), here], leaves, stands), here.x, here.y, closes], ...waits };
     },
   };
 }

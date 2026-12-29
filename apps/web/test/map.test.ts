@@ -24,6 +24,7 @@ const now: CityNow = {
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }, { citizen: 4, x: 20, y: 0 }, { citizen: 6, x: 20, y: 0 }, { citizen: 7, x: 80, y: 0 }],
   vehicles: [{ line: 0, start: 7 * HOUR, x: 60, y: 0, late: 0, riders: [2, 3] }, { line: 0, start: 8 * HOUR, x: 100, y: 0, late: 239_999, riders: [] }],
   waiting: [[0, 3]],
+  events: [],
   lights: [],
   cars: [{ x: 20, y: 0, waits: true, people: [4, 6] }, { x: 80, y: 0, waits: false, people: [7] }],
 };

@@ -17,6 +17,7 @@
   },
   "sideEffects": false,
   "dependencies": {
+    "@cityscape/cityevents": "workspace:*",
     "@cityscape/contracts": "workspace:*",
     "@cityscape/facilities": "workspace:*",
     "@cityscape/kernel": "workspace:*",

@@ -1,5 +1,6 @@
 /** The city: its domains, and all that a run with the `core` pack needs. */
 import { createCitizens } from '@cityscape/citizens';
+import { createCityEvents, RANDOM_EVENTS } from '@cityscape/cityevents';
 import type { DomainModule } from '@cityscape/contracts';
 import { loadPack, type LoadedPack, type PackSchema, type SectionSchemas } from '@cityscape/data';
 import { createEconomy } from '@cityscape/economy';
@@ -14,7 +15,7 @@ import { citiesPackSchema, corePackSchema } from './world.js';
 
 /** The domains of a city run, in construction order. Modules serve one simulation, so call it for each. */
 export function createCityModules(): DomainModule[] {
-  return [createFacilities(), createEconomy(), createMobility(), createCitizens()];
+  return [createCityEvents(), createFacilities(), createEconomy(), createMobility(), createCitizens()];
 }
 
 /** A generated city, from the text of the `cities` pack. */
@@ -34,8 +35,9 @@ const load = <S extends SectionSchemas>(name: string, text: string, schema: Pack
  * A run of the city from the text of the `core` pack, for `startWorker` or `createSimulation`. It starts on a
  * Monday at midnight. Without `choice`, it is the authored district. A generated city has the people of its size:
  * the household list of the `core` pack, used as often as that takes. Its character says how many of them have a car.
+ * With `randomEvents`, the dice decide every day what happens in the city. Without them, only a command starts an event.
  */
-export function loadCity(packText: string, seed: number, choice?: CityChoice) {
+export function loadCity(packText: string, seed: number, choice?: CityChoice, randomEvents = false) {
   const core = load('core', packText, corePackSchema);
   // Sorted by id, as the config wants them.
   const cities = choice && load('cities', choice.packText, citiesPackSchema);
@@ -46,7 +48,7 @@ export function loadCity(packText: string, seed: number, choice?: CityChoice) {
   const inList = core.sections.households.reduce((sum, { count, members }) => sum + count * members.length, 0);
   const generated = choice && { sizePreset: choice.size, city: { character: choice.character, generator: GENERATOR_VERSION }, domains: { citizens: { householdLists: people / inList, cars } } };
   return {
-    config: { ...defaultSimConfig(seed), ...generated, dataPacks: packs.map(({ manifest: { id, version }, hash }) => ({ id, version, hash })) },
+    config: { ...defaultSimConfig(seed), ...generated, features: randomEvents ? { [RANDOM_EVENTS]: true } : {}, dataPacks: packs.map(({ manifest: { id, version }, hash }) => ({ id, version, hash })) },
     modules: createCityModules,
     simulation: { packs },
     queries: cityQueries(core, cities?.sections.streets),

@@ -55,6 +55,7 @@ export default defineConfig({
         'packages/worldgen/src/**/*.ts': { lines: 90 },
         'packages/facilities/src/**/*.ts': { lines: 90 },
         'packages/economy/src/**/*.ts': { lines: 90 },
+        'packages/cityevents/src/**/*.ts': { lines: 90 },
         'packages/citizens/src/**/*.ts': { lines: 90 },
         'packages/mobility/src/**/*.ts': { lines: 90 },
         'packages/data/src/**/*.ts': { lines: 90 },
