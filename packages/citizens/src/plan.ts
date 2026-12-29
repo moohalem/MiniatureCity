@@ -6,10 +6,13 @@ import { DRAWS, planDay } from './day.js';
 import { isFree, outingStart } from './leisure.js';
 import type { People } from './people.js';
 
+/** Nobody goes to an event that takes longer to reach, and people come to it over so many ms before it begins. */
+const [FARTHEST, COMES] = [30 * MINUTE, 20 * MINUTE];
+
 /** Returns what plans the day of one citizen. */
 export function createPlan({ clock }: Pick<RegisterContext, 'clock'>, people: People): (citizen: number) => void {
   const {
-    names, leisure, weights, templates, rushHour, citizens, outings, economy, mobility, get, homeOf, randomOf, stageOf, isAdult, leaderOf, familyOf, schoolOf, dutyToday, today,
+    names, leisure, weights, templates, rushHour, citizens, outings, economy, mobility, facilities, cityevents, get, homeOf, randomOf, stageOf, isAdult, leaderOf, familyOf, schoolOf, dutyToday, today,
     travelTime, placesNear, outing, dropOuting, friendsOf,
   } = people;
 
@@ -21,19 +24,26 @@ export function createPlan({ clock }: Pick<RegisterContext, 'clock'>, people: Pe
     dropOuting(c);
     if (stageOf(c) === 'child') return;
     if (100 * randomOf(c, DRAWS.outing) >= leisure.chance[dayKind]) return;
-    const start = outingStart(leisure, day, dayKind, randomOf(c, DRAWS.outingStart));
-    const end = start + leisure.minutes * MINUTE;
+    const home = homeOf(c);
+    const [wish, when, where] = [randomOf(c, DRAWS.outingActivity), randomOf(c, DRAWS.outingStart), randomOf(c, DRAWS.outingPlace)];
+    // Some choose an event in the city, if it is not too far away.
+    const events = cityevents.read.invitations();
+    const chance = leisure.event[dayKind] / 100;
+    const event = wish < chance ? events.filter(({ facility }) => travelTime(c, home, facility) <= FARTHEST)[Math.floor((wish / chance) * events.length)] : undefined;
+    const start = event?.begins ?? outingStart(leisure, day, dayKind, when);
+    // They leave an event over a few minutes, and come over a longer time.
+    const end = event === undefined ? start + leisure.minutes * MINUTE : event.ends + Math.floor(where * event.leaves);
+    const early = event === undefined ? 0 : Math.floor(when * COMES);
     const hasTime = (p: number): boolean => {
       const duty = dutyToday(p);
       return duty === undefined || isFree(start, end, today(duty.hours[0]), today(duty.hours[1]));
     };
     const canCome = (p: number): boolean => !isPlanned(p) && hasTime(p);
     if (!canCome(c)) return;
-    const activity = leisure.activities[Math.floor(randomOf(c, DRAWS.outingActivity) * leisure.activities.length)]!;
+    const activity = leisure.activities.find((a) => event !== undefined && facilities.read.placesFor(a).includes(event.facility)) ?? leisure.activities[Math.floor(wish * leisure.activities.length)]!;
     const canPay = (p: number, people: number): boolean => economy.read.discretionaryBudget(get(p, 'household')) >= people * economy.read.price(activity);
     if (!canPay(c, 1)) return;
-    const home = homeOf(c);
-    const choice = choose(placesNear(home, activity).map((place) => ({ place, walk: 2 * mobility.read.walkTime(home, place), cost: 0 })), weights, randomOf(c, DRAWS.outingPlace));
+    const choice = event === undefined ? choose(placesNear(home, activity).map((place) => ({ place, walk: 2 * mobility.read.walkTime(home, place), cost: 0 })), weights, where) : { place: event.facility };
     if (choice === undefined) return;
 
     /** Is `p` back before the other parent leaves for work, however early that is? Nobody waits at home when it is time for work. */
@@ -57,7 +67,7 @@ export function createPlan({ clock }: Pick<RegisterContext, 'clock'>, people: Pe
       outings.col('start')[p] = start;
       outings.col('end')[p] = end;
       outings.col('host')[p] = c;
-      citizens.col('out')[p] = start - way;
+      citizens.col('out')[p] = start - way - early;
     };
     if (dayKind === 'weekend' && 100 * randomOf(c, DRAWS.company) < leisure.family && party.length > 1 && canPay(c, party.length)) {
       // The whole family goes as the one who takes the others along.

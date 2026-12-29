@@ -240,6 +240,9 @@ importers:
 
   packages/citizens:
     dependencies:
+      '@cityscape/cityevents':
+        specifier: workspace:*
+        version: link:../cityevents
       '@cityscape/contracts':
         specifier: workspace:*
         version: link:../contracts

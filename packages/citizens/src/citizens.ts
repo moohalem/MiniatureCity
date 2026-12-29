@@ -53,7 +53,7 @@ export function createCitizens(): DomainModule {
   return {
     name: NAME,
     order: DOMAIN_ORDER.citizens,
-    requires: ['facilities', 'economy', 'mobility'],
+    requires: ['cityevents', 'facilities', 'economy', 'mobility'],
     register(ctx) {
       scheduler = ctx.scheduler;
       people = createPeople(ctx);

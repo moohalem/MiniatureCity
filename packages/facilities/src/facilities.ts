@@ -75,7 +75,9 @@ export function createFacilities(): DomainModule {
   const waitsAt = (traveller: number): number => cell(traveller, 'waitsAt');
   /** The first or last one in the queue, or -1. */
   const endOf = (facility: number, end: 'first' | 'last'): number => states.view().col(end).get(facility) - 1;
-  const hasRoom = (facility: number, role: CapacityRole, people = 1): boolean => occupancy(facility, role) + people <= world.capacity(facility, role);
+  /** An event can make room for more visitors. */
+  const roomFor = (facility: number, role: CapacityRole, isLeaving = false): number => Math.max(world.capacity(facility, role), (role === 'visitor' ? events.read.roomIn(facility, isLeaving) : undefined) ?? 0);
+  const hasRoom = (facility: number, role: CapacityRole, people = 1): boolean => occupancy(facility, role) + people <= roomFor(facility, role);
   const createRow = (traveller: number): void => {
     while (occupants.count <= traveller) occupants.alloc();
   };
@@ -211,6 +213,9 @@ export function createFacilities(): DomainModule {
       ctx.subscribe<CityEventsMessages, 'buildingOpens'>('buildingOpens', ({ payload: { facility } }) => {
         if (states.view().col('open').get(facility) === CLOSED) openIfReady(facility);
       });
+      ctx.subscribe<CityEventsMessages, 'moreRoom'>('moreRoom', ({ payload: { facility } }) => {
+        if (nextVisitor(facility) !== undefined) messages.send('placeFree', { facility });
+      });
       now = () => ctx.clock.now;
       const dayKindOf = (day: number) => ctx.clock.dayKindOf(day);
       withinHours = (facility, time) => isOpenAt(typeOf(facility).hours, simTime(time), dayKindOf);
@@ -265,7 +270,7 @@ export function createFacilities(): DomainModule {
         CAPACITY_ROLES.forEach((role, r) => {
           const n = occupancy(f, role);
           if (n !== row[r]) problems.push(`facility ${f} counts ${n} as ${role}, but ${row[r]} are inside`);
-          if (n > world.capacity(f, role)) problems.push(`facility ${f} holds ${n} as ${role}, more than ${world.capacity(f, role)}`);
+          if (n > roomFor(f, role, true)) problems.push(`facility ${f} holds ${n} as ${role}, more than ${roomFor(f, role, true)}`);
         });
       });
       let waiting = 0;

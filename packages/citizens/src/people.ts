@@ -3,6 +3,7 @@
  * more than one of its parts asks. The parts are planning the day (`plan.ts`), moving in (`settle.ts`) and deciding what to do (`citizens.ts`).
  */
 import { CORE_PACK_ID, streamIds, type RegisterContext } from '@cityscape/contracts';
+import type { CityEventsPorts } from '@cityscape/cityevents/ports';
 import type { EconomyPorts } from '@cityscape/economy/ports';
 import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, dailyCounter, defineSchema, KernelError, MINUTE, rand, type DayKind } from '@cityscape/kernel';
@@ -90,6 +91,7 @@ export function createPeople(ctx: RegisterContext) {
   const facilities = ctx.portsOf<FacilitiesPorts>('facilities');
   const economy = ctx.portsOf<EconomyPorts>('economy');
   const mobility = ctx.portsOf<MobilityPorts>('mobility');
+  const cityevents = ctx.portsOf<CityEventsPorts>('cityevents');
   ctx.streams(STREAMS);
 
   /** The capacity for `role` of every facility. */
@@ -237,7 +239,7 @@ export function createPeople(ctx: RegisterContext) {
 
   return {
     world, kinds, householdLists, hasCar, worksAnywhere, jobOrder, room, shiftsAt, hungerAtStart, URGENT, activities, names, leisure, portions, weights, templates, rushHour,
-    households, citizens, outings, facilities, economy, mobility,
+    households, citizens, outings, facilities, economy, mobility, cityevents,
     get, activityOf, isComing, goalOf, homeOf, portionsOf, hungerNow, randomOf, stageOf, isAdult, leaderOf, familyOf,
     schoolOf, whereIs, isNeeded, dutyOf, dutyToday, today, dutyEnds, dutyNow,
     isWorthIt, travelTime, placesNear, outing, outingActivity, dropOuting, isOuting, partyOf, partyAt, nextLeaving, friendsOf,
