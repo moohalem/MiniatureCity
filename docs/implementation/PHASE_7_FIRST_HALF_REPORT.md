@@ -6,7 +6,7 @@
 
 - People and vehicles make room for each other. Of the contacts of Phase 6, 6 to 7 in 100 are left. The goal was 1 in 100.
 - Cars use real car parks, and each city has its own train stations with stairs that people climb.
-- In Safari, the grid city and the old town keep all limits. **In the garden suburb, four of nine scenes were late in the full run** (21 to 22 ms, limit 20). In a shorter run on the same day with the same code, they kept the limit (§3).
+- In Safari, the grid city and the old town keep all limits. **In the garden suburb, four of nine scenes were late in the full run** (21 to 22 ms, limit 20). In two shorter runs of this city alone, with the same code on the same day, all nine kept it (§3).
 - §6 lists what the owner decides.
 
 "Seed" is the number from which a city is made. Cities are the large ones, with 10,000 people. The six windows are 08:00 to 08:10 and 17:00 to 17:10 in each of the three cities.
@@ -36,31 +36,32 @@ Measured on the finished code (`331645b`) if nothing else is said. The simulatio
 | 5 | Car parks | Step 2, seeds 1 to 6: at the worst full hour of a week, at least 95% of the cars have a space. Never two in one. Every car park can be reached, for 100 seeds of each city | Met |
 | 6 | Everybody finds their car, and the criteria for late workers and small children hold | `pnpm test:week`: 6 of 6 now, seed 1. Seeds 1 to 6 in step 2 | Met, with the exception for one garden suburb (§4) |
 | 7 | Stations | 300 cities, 1,800 platforms: 97 in 100 have their own stairs, the others the bridge over the track. No part touches a building. The low houses take at most 1% of the beds of a city (seeds 1 to 10, limit 2%) | Met, with the flaws of §5 |
-| 8 | All limits of earlier phases | Simulation: all 42 limits hold on the M1 Pro. Picture: §3 | **Open: four scenes in Safari** |
+| 8 | All limits of earlier phases | Simulation: all 42 limits hold on the M1 Pro. Picture: §3 | **Met when the garden suburb is measured alone. Not met for four scenes in the full run.** The owner decides (§6, point 2) |
 | 9 | The owner likes it | The stations, 2026-12-29: "wow yeah i like it!" The rainy nights: "they look the same to me lol" | The whole first half is for the review |
 
 **Tests:** 1,211 unit and property tests, the week and 27 browser tests pass, and none is skipped. At night, the long tests passed on Linux after step 2. On macOS they did not start, because GitHub had no free machine.
 
 ## 3. The speed in Safari on the M1 Pro
 
-95% of the pictures come at most so many ms after the one before. The limit is 20, and 25 for the garden suburb's quiet street on a rainy night. Both runs show the code of step 4 (`0918ce6`), on 2026-12-29.
+95% of the pictures come at most so many ms after the one before. The limit is 20, and 25 for the garden suburb's quiet street on a rainy night. All runs show the code of step 4 (`0918ce6`), on 2026-12-29.
 
-| Scene | Grid city, full run | Old town, full run | Garden suburb, full run | Garden suburb, comparison | Phase 6 in the comparison |
-| --- | --- | --- | --- | --- | --- |
-| Quiet street, day | 19 | 20 | 20 | 20 | 19 |
-| Middle of the city, day | 18 | 20 | 19 | 18 | 18 |
-| Whole city, day | 18 | 20 | 18 | 18 | 18 |
-| 1,000 people, day | 18 | 20 | 18 | 18 | 18 |
-| Quiet street, rainy night | 18 | 20 | 21 (limit 25) | 19 | 26 |
-| Middle of the city, rainy night | 19 | 20 | **21** | 19 | 21 |
-| Whole city, rainy night | 18 | 20 | **21** | 19 | 19 |
-| 1,000 people, rainy night | 20 | 20 | **22** | 18 | 19 |
-| Middle, 600×, day | 19 | 20 | **21** | 18 | 18 |
+| Scene | Grid city, full run | Old town, full run | Garden suburb, full run | Garden suburb, alone | Garden suburb, comparison | Phase 6 in the comparison |
+| --- | --- | --- | --- | --- | --- | --- |
+| Quiet street, day | 19 | 20 | 20 | 19 | 20 | 19 |
+| Middle of the city, day | 18 | 20 | 19 | 19 | 18 | 18 |
+| Whole city, day | 18 | 20 | 18 | 19 | 18 | 18 |
+| 1,000 people, day | 18 | 20 | 18 | 18 | 18 | 18 |
+| Quiet street, rainy night | 18 | 20 | 21 (limit 25) | 19 | 19 | 26 |
+| Middle of the city, rainy night | 19 | 20 | **21** | 20 | 19 | 21 |
+| Whole city, rainy night | 18 | 20 | **21** | 19 | 19 | 19 |
+| 1,000 people, rainy night | 20 | 20 | **22** | 19 | 18 | 19 |
+| Middle, 600×, day | 19 | 20 | **21** | 20 | 18 | 18 |
 
 - **The full run** (07:45 UTC, about 20 minutes, the garden suburb last): 23 of 27 scenes keep their limits. The page itself counts 22, because it does not know the 25 ms.
 - **The comparison** (07:31 UTC, only the garden suburb) shows Phase 6 and step 4 in turns. All nine scenes of step 4 keep their limits, and none is more than 1 ms slower than Phase 6.
-- **What this shows:** the code can keep the limits, and Phase 7 made rainy nights faster. **What it does not show:** that a long run keeps them. The late scenes are the last ones of the run, so a warm Mac is possible, but nobody measured that. Against it speaks that Phase 6 kept these four limits in a full run.
-- **A third run,** of the garden suburb alone after a rest, is asked for. Its numbers come here.
+- **The garden suburb alone** (08:10 UTC, 7 minutes, about five minutes after the end of the full run, on the same page): all nine scenes keep their limits, two of them at exactly 20 ms.
+- **What this shows:** the code keeps the limits when the garden suburb is measured alone, and Phase 7 made rainy nights faster. In the full run, four of these scenes were 1 to 3 ms slower than alone, after about 13 minutes of load. So the length of the run seems to matter, as with a warm Mac.
+- **What it does not show:** the cause. Nobody measured the heat, and Phase 6 kept these four limits in a full run. Phase 7 may need a little more of the Mac over a long time. **Whoever watches the garden suburb for long on a rainy night may see 1 to 2 ms more than the limit.**
 - The page's own work takes 5 to 7 ms (limit 8), and the sharpness never goes below 1.25. Graphics memory: at most 471 MB at a sharpness of 1.75 (limit 500; Phase 6: 459).
 - All nine scenes of the old town are at exactly 20 ms. **The picture has no time left for the second half,** where a concert brings many people to one place.
 
@@ -89,6 +90,6 @@ Measured on the finished code (`331645b`) if nothing else is said. The simulatio
 ## 6. What the owner decides
 
 1. **The contacts that are left** (criterion 3): 6 to 7 in 100 instead of 1. More than half are vehicles that waited long for people and then drive on slowly, among them buses at crowded stops. In most of the others, somebody walks into a car or bus that stands. Accept them, or ask for more work before the events?
-2. **The speed of the garden suburb** (§3), after the third run.
+2. **The speed of the garden suburb** (§3). The four scenes are late only at the end of the full run. Accept that as it is, or ask for a search for more speed before the events? The Builder suggests to accept it, because the comparison with Phase 6 shows no scene that is more than 1 ms slower.
 3. **The flaws of §5.** Which of them would disturb you?
 4. **The second half.** Steps 6 to 8 are a bus that breaks down, a fire alarm and a concert. They need a go. Because the picture has no time left, the concert is the risk for the speed.
