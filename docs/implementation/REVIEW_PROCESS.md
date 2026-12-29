@@ -1,70 +1,49 @@
 # Review process for Phases 7, 7.5 and 8
 
-**State:** agreed with the owner on 2026-12-29 (§5). It applies from step 6 of Phase 7 on.
+**State:** as the owner decided on 2026-12-29.
 
-**In short:** every remaining implementation pull request of Phase 7, the plan of Phase 8, and all three implementation pull requests of Phase 7.5 get an independent review by ChatGPT before the merge, in addition to Claude's own.
-Only the owner accepts a plan or a phase.
+**In short:** Claude builds and checks the steps of a phase. ChatGPT reviews at the level of the phase: the plan before it begins, and the whole phase when it is built. The owner decides.
 
 ## 1. Who does what
 
 | Who | Task |
 | --- | --- |
-| Claude | Builds, reviews its own work internally, collects the evidence, and answers the findings of ChatGPT |
-| ChatGPT | Reviews independently: architecture, scope, dependencies between phases, correctness of the simulation, evidence for speed, tests, saves, and documents with their acceptance criteria |
-| The owner | Accepts plans and phases, decides about exceptions, and has the last word |
+| Claude | Builds the steps, reviews them internally, runs the tests, collects the evidence, and merges the steps |
+| ChatGPT, before a phase | Reviews the plan independently: scope, architecture, dependencies, risks, targets for speed, acceptance criteria, and the way it will be built |
+| ChatGPT, after a phase | Audits the whole phase independently against its approved plan and criteria, with the evidence that Claude collected |
+| The owner | Approves plans, decides about exceptions and changed criteria, and accepts a phase |
 
-**Claude's internal review never replaces the review by ChatGPT.** A missing review is reported as missing.
+**ChatGPT does not review single steps.** No step waits for ChatGPT before its merge, and there is no additional approval between steps. Stops that an approved plan already contains stay.
+Claude's internal review does not replace the review of the plan or the audit of the phase.
 
-## 2. How one review goes
+## 2. The phases now
 
-1. Claude opens the pull request. The internal reviewer, who did not write it, checks it. Its findings are corrected and the automatic checks are green.
-2. Claude writes one comment for ChatGPT: the commit to review, the evidence for the list in §3, and what is not tested or not met. ChatGPT judges this evidence and need not repeat the measurements.
-3. ChatGPT reviews that commit on the pull request and names what must change before the merge, and what can wait.
-4. Claude corrects each point, or says why not. ChatGPT looks again only at what changed after its review. If Claude and ChatGPT disagree, the owner decides.
-5. Claude merges when ChatGPT has no open point that must change. A plan, or the last pull request of a phase, also needs the owner's approval.
+| Phase | Plan | Audit of the completed phase | Building begins |
+| --- | --- | --- | --- |
+| 7 | Reviewed and approved | One audit of the whole phase, before the owner decides about accepting it | Already under way |
+| 7.5 | Review by ChatGPT, then the owner | One audit | After Phase 7 is accepted, and the owner has explicitly authorised Phase 7.5 |
+| 8 | Review by ChatGPT, then the owner | One audit | After Phase 7 is accepted, and the owner has approved the plan |
 
-## 3. What each review checks
+**Planning Phase 8 and preparing Phase 7.5 can go on side by side,** also while Phase 7 is being built. Phase 8 does not need Phase 7.5 to be built.
 
-The plans hold the technical details: [PHASE_7_PLAN.md](phase-7/PHASE_7_PLAN.md) and [PHASE_7_5_PLAN.md](phase-7-5/PHASE_7_5_PLAN.md). These lists only add what matters between the phases.
+## 3. What matters between the phases
 
-### Phase 7, all remaining implementation pull requests
+The plans hold the technical details: [PHASE_7_PLAN.md](phase-7/PHASE_7_PLAN.md) and [PHASE_7_5_PLAN.md](phase-7-5/PHASE_7_5_PLAN.md). These points come on top.
 
-- [ ] The bus breakdown solves the stopping space for the bus behind it, inside Phase 7.
-- [ ] The place of a bus stop is still calculated in one place of the code.
-- [ ] The search for a free place, made for the station stairs, can still be used for other things.
-- [ ] The numbers of the simulation and all limits for speed hold.
-- [ ] Nothing makes Phase 7.5 harder without need.
-- [ ] Nothing of Phase 7.5 is built already.
+**Phase 7.** Claude checks them in the internal review of the steps, and ChatGPT once in the audit:
 
-A point that a pull request does not touch is answered with "not touched". The report on the first half (step 5) builds nothing, so this list is for steps 6 to 10.
+- The bus breakdown solves the stopping space for the bus behind it, inside Phase 7.
+- The place of a bus stop is still calculated in one place of the code.
+- The search for a free place, made for the station stairs, can still be used for other things.
+- The numbers of the simulation and all limits for speed hold.
+- Nothing makes Phase 7.5 harder without need, and nothing of it is built already.
 
-### Phase 8, the plan
+**Phase 8.** ChatGPT checks them in the review of the plan:
 
-- [ ] Tickets use the moment of boarding that exists. There is no second way to board.
-- [ ] The economy does not depend on how bus stops or shelters look.
-- [ ] Building and maintaining bus stops costs nothing that another part needs. It is optional at most.
-- [ ] Bus stations stay out of 3.0.
-- [ ] Phase 8 can be built after Phase 7 without Phase 7.5.
+- Tickets use the moment of boarding that exists. There is no second way to board.
+- The economy does not depend on how bus stops or shelters look.
+- Building and maintaining bus stops is optional at most, and nothing else depends on it.
+- Bus stations stay out of 3.0.
+- Phase 8 can be built after Phase 7 without Phase 7.5.
 
-### Phase 7.5, all three implementation pull requests
-
-- [ ] The architecture and the scope are those of the plan and of ADR-046.
-- [ ] The acceptance criteria of the step are met, with evidence.
-- [ ] The rule for speed holds: all limits, at most 1 ms slower than the completed Phase 7, no new exception.
-- [ ] The regression tests pass, and older saves are refused with a clear reason.
-
-## 4. The order
-
-| | Needs first |
-| --- | --- |
-| Phase 7 is accepted | All its steps, their reviews, and the owner's yes to the phase |
-| Phase 7.5 is built | Phase 7 is accepted, and the owner has explicitly authorised Phase 7.5 on its final plan |
-| Phase 8 is built | Phase 7 is accepted, and the owner has approved the plan of Phase 8 |
-
-**Planning Phase 8 and preparing Phase 7.5 can go on side by side,** also while Phase 7 is being built. Neither waits for the other. Phase 8 does not need Phase 7.5 to be built.
-
-## 5. What the owner decided on 2026-12-29
-
-1. **Each remaining implementation pull request of Phase 7 waits for ChatGPT's review before it is merged,** so that a mistake does not spread into the next steps.
-2. **The process stays light.** No further approval layers, and no check is done twice without a reason.
-3. **Only the owner changes acceptance criteria or allows an exception.**
+**Phase 7.5.** ChatGPT audits it against its plan and ADR-046: scope, criteria, the rule for speed, the regression tests, and the clear message for older saves.
