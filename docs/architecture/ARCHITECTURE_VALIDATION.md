@@ -159,9 +159,9 @@ The speed limits hold at the end of the concert (gate G4).
 **Systems.** cityevents, facilities (closed), citizens (what to do next), mobility (the ways, the fire engine), presentation (smoke, alarm, fire engine).
 
 **Progression.**
-1. The office is closed. Everybody inside walks out over a short time, and decides what to do next.
+1. The office is closed. Everybody inside walks out over a short time. Workers wait in front of it, and visitors decide what to do next.
 2. The nearest fire engine drives there. It may pass waiting cars and red lights.
-3. It stays for a while, and drives back. The event is over, and the office may open again. It does so by itself when staff come: today, that is the next working day (`EVENT_SYSTEM.md` §4).
+3. It stays for a while, and drives back. The event is over, and the workers go back in, on the same day (`EVENT_SYSTEM.md` §4).
 
 **Assertions.** Everybody is out within the time that the plan sets, and nobody goes in before the end. Nobody is hurt, and nothing is damaged. If the fire engine does not come, the time limit ends
 the event. A second alarm in the same office at the same time keeps it closed until both are over.

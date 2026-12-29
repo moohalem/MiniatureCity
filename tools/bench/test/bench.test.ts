@@ -382,7 +382,7 @@ describe('fixtures and suites', () => {
     for (const b of cityBenches as unknown as Bench[]) results[b.name] = await runBench(b, { warmup: 0, iterations: 1 });
     const { 'g1s-day-100': day, 'g1s-week-100': week, 'g1s-snapshot-100': snap, 'g1s-decision': decision } = results;
     // The state that `living-day.test.ts` expects. The week is the same with and without the stopwatch.
-    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: '6dc45a87' });
+    expect(day!.facts).toMatchObject({ worldHash: '59587ac4', stateHash: '449c4a89' });
     expect(decision!.facts).toMatchObject(week!.facts);
     expect(decision!.facts['wakeUps']).toBeGreaterThan(7 * 100);
     expect(decision!.timings['p95']!.median).toBeGreaterThan(decision!.timings['p50']!.median);
@@ -393,13 +393,13 @@ describe('fixtures and suites', () => {
   it('the benches of the generated towns run the Monday that the other tests know', async () => {
     const hashes: unknown[] = [];
     for (const b of townBenches as unknown as Bench[]) hashes.push((await runBench(b, { warmup: 0, iterations: 1 })).facts['stateHash']);
-    expect(hashes).toEqual(['7f5dc4f1', '78217154', 'a770c7fa']);
+    expect(hashes).toEqual(['1f9a7604', 'bc7dca39', 'fb0de1c4']);
   }, 60_000);
 
   it('the bench of a city measures all that has a limit, here with a town for a day', async () => {
     const name = 'g2-city-old-town';
     const r = await runBench(generatedCityBench('old-town', 'town', 1), { warmup: 3, iterations: 10 });
-    expect(r.facts).toMatchObject({ stateHash: '78217154' });
+    expect(r.facts).toMatchObject({ stateHash: 'bc7dca39' });
     expect(r.facts['wakeUps']).toBeGreaterThan(3000);
     expect(r.timings['create']!.samples).toHaveLength(1);
     expect(r.timings['planP95']!.median).toBeGreaterThan(r.timings['planP50']!.median);
@@ -473,7 +473,7 @@ describe('cli', () => {
     expect(await main(['run', '--suite', 'smoke', '--only', 'hash-50k,a2-town-old-town', '--iterations', '1', '--warmup', '0', '--out', out], io())).toBe(0);
     const { benches } = parseBenchFile(readFileSync(out, 'utf8'));
     expect(Object.keys(benches)).toEqual(['hash-50k', 'a2-town-old-town']);
-    expect(benches['a2-town-old-town']!.facts['stateHash']).toBe('78217154');
+    expect(benches['a2-town-old-town']!.facts['stateHash']).toBe('bc7dca39');
   }, 120_000);
 
   it('stability: runs the suite in separate processes (needs pnpm build)', async () => {
