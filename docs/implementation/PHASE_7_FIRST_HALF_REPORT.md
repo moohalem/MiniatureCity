@@ -114,7 +114,7 @@ No criterion is changed here. Where the brief says "accept", the owner would acc
 
 ### B. Contacts on zebra crossings
 
-- **Asked (criterion 3):** none. **Measured:** 22 with seed 2 (14 before Phase 7), and 12 with seed 1 (counted in the same way, no number from before).
+- **Asked (criterion 3):** none. **Measured:** 22 with seed 2 (14 before Phase 7), and 12 with seed 1 (29 before, counted by the Reviewer). Together 34, after 43 before Phase 7.
 - **In practice:** 33 of these 34 are **buses,** and 32 of the 34 vehicles had waited longer than their patience. They last 0.2 to 2.8 seconds. In the same time, about 21,000 people walk over zebra crossings with each seed, so it happens to about 1 in 1,000.
 - **Recommendation: defer to step 6.** Buses stop just behind the crossing, and step 6 must give them room there anyway: the owner decided on 2026-12-29 that the space behind a broken bus is solved within Phase 7. Step 6 then repeats this count. If it does not fall, the owner decides again.
 - **Evidence missing:** whether that room really helps. It is likely, not tried.
