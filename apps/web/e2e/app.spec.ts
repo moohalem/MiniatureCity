@@ -444,6 +444,15 @@ test.describe('in 3D', () => {
     await expect(page.locator('#report')).toHaveValue(/first picture after \d+ ms[^]*(ok|LATE) +quiet street, day .* calls, .*triangles\n +alone: shadows [\d.]+, ground [\d.]+, houses [\d.]+, trees [\d.]+, life [\d.]+, picture at 1.75 [\d.]+, picture at 1.25 /, { timeout: 200_000 });
     expect(problems).toEqual([]);
   });
+
+  test('the speed check shows a fire alarm', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = await open(page, { path: 'measure.html', search: '?seconds=0.5', in3d: true });
+    await page.addStyleTag({ content: '#place canvas { width: 320px !important; height: 300px !important; }' });
+    await page.locator('#events').click();
+    await expect(page.locator('#report')).toHaveValue(/(ok|LATE) +emptied office, \d+ people .*triangles/, { timeout: 100_000 });
+    expect(problems).toEqual([]);
+  });
 });
 
 test('without WebGL, the page says so and shows the flat map', async ({ page }) => {

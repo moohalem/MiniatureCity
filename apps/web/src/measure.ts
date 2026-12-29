@@ -116,6 +116,12 @@ async function partsOf(view: CityView, night: boolean): Promise<string> {
 
 interface City {
   readonly view: CityView;
+  readonly map: CityMap;
+  now(): Promise<CityNow>;
+  /** Starts an event of the city. */
+  event(type: string, place: { readonly facility: number } | { readonly line: number; readonly stop: number }): Promise<unknown>;
+  /** Goes on quickly to this hour of the first day, or until it is so. */
+  until(hour: number, is?: (now: CityNow) => boolean): Promise<CityNow>;
   readonly scenes: readonly Scene[];
   speed(times: number): Promise<unknown>;
   /** Starts or stops the rain, and waits until it is there. */
@@ -123,7 +129,7 @@ interface City {
   close(): void;
 }
 
-/** Opens a city with its simulation, and waits for the rush hour. The page asks it for the same as the page of the city does. */
+/** Opens a city with its simulation at midnight. The page asks it for the same as the page of the city does. */
 async function open(character: string): Promise<City> {
   say(`Opening the ${character}…`);
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: `?character=${character}&size=city&seed=1` });
@@ -149,12 +155,20 @@ async function open(character: string): Promise<City> {
   const first = view.measure('picture', SHARPNESS[0]);
   write(`\n${character}, ${canvas.clientWidth} × ${canvas.clientHeight} points`);
   write(`  first picture after ${Math.round(performance.now() - start)} ms (layout ${Math.round(built - start)}, picture itself ${Math.round(first)}); graphics memory at sharpness ${SHARPNESS.map((s) => `${s}: ${Math.round(view.memory(s))} MB`).join(', ')}`);
-  await speed(600);
-  for (let now = 0; now < RUSH * HOUR; await new Promise((done) => setTimeout(done, 200))) {
-    now = (await ask<CityNow>('city.now')).now;
-    say(`Opening the ${character}: it is ${Math.floor(now / HOUR)} o'clock there. The scenes begin in the rush hour, at ${Math.floor(RUSH)} o'clock.`);
-  }
-  await speed(1);
+  const now = (): Promise<CityNow> => ask<CityNow>('city.now');
+  const until = async (hour: number, is = (_: CityNow): boolean => false): Promise<CityNow> => {
+    // The last minutes are slower, so that the scene begins in time.
+    for (const [times, end] of [[600, hour * HOUR - 180_000], [60, hour * HOUR]] as const) {
+      if ((await now()).now >= end) continue;
+      await speed(times);
+      for (let city = await now(); city.now < end && !is(city); city = await now()) {
+        say(`In the ${character}, it is ${Math.floor(city.now / HOUR)} o'clock. The next scene is at ${Math.floor(hour)} o'clock.`);
+        await new Promise((done) => setTimeout(done, 200));
+      }
+    }
+    await speed(1);
+    return now();
+  };
   /** Asks again and again, but never before the last answer has come. */
   const repeat = (often: number, what: () => Promise<void>): ReturnType<typeof setInterval> => {
     let asking = false;
@@ -168,6 +182,10 @@ async function open(character: string): Promise<City> {
   let isRaining = false;
   return {
     view,
+    map,
+    now,
+    until,
+    event: (type, place) => client.command({ k: 'startEvent', type, ...place }),
     speed,
     rain: async (raining) => {
       if (raining === isRaining) return;
@@ -193,9 +211,9 @@ function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }:
 }
 
 async function run(what: () => Promise<void>): Promise<void> {
-  for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = true;
+  for (const id of ['all', 'garden', 'events', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
-  write(`Speed check, Phase 7 step 4, ${new Date().toISOString().slice(0, 16)}Z`);
+  write(`Speed check, Phase 7 step 8, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
   if (!SAFARI) write('NOT SAFARI: these numbers do not count for the limits.');
   write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25. They are for the quality High.');
@@ -206,7 +224,7 @@ async function run(what: () => Promise<void>): Promise<void> {
     write(`STOPPED: ${e instanceof Error ? e.message : String(e)}`);
     say('It stopped. The report says why.');
   }
-  for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = false;
+  for (const id of ['all', 'garden', 'events', 'long']) byId<HTMLButtonElement>(id).disabled = false;
   byId('copy').hidden = false;
 }
 
@@ -217,6 +235,7 @@ const check = (characters: readonly string[]) => (): void => void run(async () =
   for (const character of characters) {
     const city = await open(character);
     const { view, scenes, close } = city;
+    await city.until(RUSH);
     for (const scene of scenes) {
       const name = `${scene.name}, ${scene.hour === NIGHT ? 'rainy night' : 'day'}`;
       say(`${character}: ${name} (${++all} of ${scenes.length * characters.length})`);
@@ -241,12 +260,62 @@ const check = (characters: readonly string[]) => (): void => void run(async () =
 byId('all').addEventListener('click', check(CITIES));
 byId('garden').addEventListener('click', check(['garden-suburb']));
 
+/** The most crowded moments of the city events (PHASE_7_PLAN.md §9, criterion 12), at their own hour of one day. */
+byId('events').addEventListener('click', () => void run(async () => {
+  let [good, all] = [0, 0];
+  for (const character of CITIES) {
+    const city = await open(character);
+    const { view, map, event, until } = city;
+    const middleOf = (facility: number) => {
+      const points = map.facilities[facility]!.footprint;
+      return { x: points.reduce((sum, { x }) => sum + x, 0) / points.length, y: points.reduce((sum, { y }) => sum + y, 0) / points.length };
+    };
+    const show = async (name: string, hour: number, { x, y }: { readonly x: number; readonly y: number }): Promise<void> => {
+      say(`${character}: ${name} (${++all} of ${5 * CITIES.length})`);
+      view.time(hour);
+      if (writeScene(name, await fly(city, { name, hour, camera: (part) => ({ x, y, distance: 55, yaw: part * 3, pitch: 0.45 }) }, SECONDS))) good++;
+    };
+    const buildings = map.facilities.map(({ type }, facility) => ({ type, facility }));
+    const centre = middleOf(buildings.length >> 1);
+    const far = (facility: number): number => Math.hypot(middleOf(facility).x - centre.x, middleOf(facility).y - centre.y);
+    const park = buildings.filter(({ type }) => type === 'park').map(({ facility }) => facility).reduce((a, b) => (far(a) < far(b) ? a : b));
+    // Before 03:00, so that people plan for this evening.
+    await event('park-concert', { facility: park });
+
+    const { facilities } = await until(SECONDS < 5 ? 0.1 : 10);
+    const office = buildings.filter(({ type }) => type === 'office').map(({ facility }) => facility).reduce((a, b) => (facilities[a]!.inside >= facilities[b]!.inside ? a : b));
+    await event('fire-alarm', { facility: office });
+    if (SECONDS >= 5) await until(10.03);
+    await show(`emptied office, ${facilities[office]!.inside} people`, 10, middleOf(office));
+    if (SECONDS >= 5) {
+      const { vehicles } = await until(17.12);
+      const full = vehicles.filter(({ line, broken }) => map.lines[line]!.kind === 'bus' && broken === undefined).reduce((a, b) => (a.riders.length >= b.riders.length ? a : b));
+      // It breaks down at one of the next stops where there is room behind it.
+      for (let stop = 1; stop < map.lines[full.line]!.stops.length - 1; stop++) await event('bus-breakdown', { line: full.line, stop });
+      const isIt = ({ line, start, broken }: CityNow['vehicles'][number]): boolean => line === full.line && start === full.start && broken === true;
+      const bus = (await until(17.5, (now) => now.vehicles.some(isIt))).vehicles.find(isIt);
+      if (bus === undefined) write(`       no bus broke down in time`);
+      else await show(`broken bus, ${full.riders.length} people`, 17.3, bus);
+
+      const evening = await until(19.5);
+      await show(`concert, ${evening.facilities[park]!.inside} people`, 19.5, middleOf(park));
+      await city.rain(true);
+      await show('concert in the rain', 19.5, middleOf(park));
+      await until(21.02);
+      await show('end of the concert, rain', 21, middleOf(park));
+    }
+    city.close();
+  }
+  write(`\n${good} of ${all} scenes keep the limits.`);
+}));
+
 /** The size of the memory of the page, where the browser tells it (not in Safari). */
 const heap = (): number | undefined => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
 
 byId('long').addEventListener('click', () => void run(async () => {
   const city = await open('grid-city');
   const { scenes, close } = city;
+  await city.until(RUSH);
   const scene = scenes[1]!;
   const before = heap();
   for (let minute = 1; minute <= 10; minute++) {
