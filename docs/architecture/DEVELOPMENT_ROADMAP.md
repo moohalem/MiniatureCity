@@ -384,6 +384,8 @@ closures, policies), bicycles/trams, long-term targets (50k).
 
 - **Terrain, river or coast, and bridges.** They are in the 3.0 scope (`PROJECT_OVERVIEW.md` §3.1), but
   ADR-030 gives them no phase and Phase 2 leaves them out. Cities are flat until they get one.
+- **Traffic mitigation:** other routes around a blocked street, and help for vehicles that are stuck. The owner
+  wants its scope assessed on its own (2026-12-29). It is not in Phase 7 or 8.
 - **Radial, cul-de-sac and hybrid street patterns.** Added when justified (`WORLD_GENERATION.md` §4, W4).
 
 ---

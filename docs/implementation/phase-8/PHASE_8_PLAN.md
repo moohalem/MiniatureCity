@@ -102,7 +102,7 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 
 **Out, by the owner's rules of 2026-12-29:**
 
-- **Traffic mitigation:** other routes around a blocked street, and help for vehicles that are stuck. It is a capability of its own, and its scope is looked at separately. Step 3 only measures, so it can show later how much such a thing helps.
+- **Traffic mitigation:** other routes around a blocked street, and help for vehicles that are stuck. It is a capability of its own, and its scope is looked at separately. The roadmap names it under "Not placed yet". Step 3 only measures, so it can show later how much such a thing helps.
 - Building and maintaining bus stops costs nothing here. No other part waits for it.
 - Bus stations are not in 3.0.
 - Nothing of Phase 7.5 is needed or built.
@@ -123,8 +123,7 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 | `mobility`, message `boarded` | `{traveller, line}`, once for each person and journey | 2 |
 | `city.citizen` | The last week of the household | 2 |
 | New question `city.money` | The last week of one business, or of the city | 2 |
-| `mobility`, table `journey` | Two more columns: when this journey began, and when it should end. The table already has the actual arrival. They stay until the next journey of this person begins | 3 |
-| `core` pack | From how many minutes on the page calls somebody late: 10 | 3 |
+| `mobility`, table `journey` | Three more columns: when this journey began, when it should end, and when it did. They stay until the next journey of this person begins. The column `end` of today is not enough, because the fire alarm of Phase 7 (#109) also sets it when somebody only comes out of a building | 3 |
 | `mobility`, message `journeyArrived` | Also says when the journey began and when it should have ended. The time of the message is the actual arrival | 3 |
 | `mobility`, new port `timing(traveller)` | `{left, planned, arrived?}` of the journey they are on, or else of the last one | 3 |
 | `city.citizen` | The same three times | 3 |
@@ -249,9 +248,10 @@ The first week is different: it begins without customers of an earlier week, and
 1. **The planned arrival** is the time that people already use when they choose between walking, the bus and the car: by the timetable, with an average wait at the lights, and with parking. It is not calculated in a new way.
 2. **It is set once,** when they leave a place, and stays the same until they arrive. Whoever finds the bus full, changes lines, or has to get off a broken bus sets off again from a stop, and **keeps the first planned time.** Otherwise the delay would disappear just when it happens. The ticket of §5.2 needs the same rule.
 3. **The actual arrival** is the moment when they stand at the door. Whoever comes along with somebody, like a child with a parent, has the same times.
-4. **Whoever is still on the way can be late already:** the planned time has passed, and they have not arrived. So people who are stuck are seen as well.
-5. **The reason does not matter.** Only the journey is measured. A bus breakdown, a closed street or an accident needs no code here, and neither does an event that nobody has thought of yet.
-6. **Nothing reacts to it in this phase.** The same people go to the same places at the same times as before (criterion 15).
+4. **Coming out of a building is no journey.** After a fire alarm people stand in front of the door, and that changes none of the three times. If they then go somewhere else, a new journey begins.
+5. **Whoever is still on the way can be late already:** the planned time has passed, and they have not arrived. So people who are stuck are seen as well.
+6. **The reason does not matter.** Only the journey is measured. A bus breakdown, a closed street or an accident needs no code here, and neither does an event that nobody has thought of yet.
+7. **Nothing reacts to it in this phase.** The same people go to the same places at the same times as before (criterion 15).
 
 **How others use it**
 
@@ -259,9 +259,9 @@ The first week is different: it begins without customers of an earlier week, and
 | --- | --- |
 | `citizens`, and everything above it | Hears the message or asks the port. It knows the family, the job and the appointment, so it can tell what the delay means |
 | `economy` | Through `citizens`, as for a ticket. For example, `citizens` could one day report that somebody missed an hour of work. `economy` still imports no other domain (ADR-029) |
-| Transport and its events | `mobility` has the times itself. `cityevents` stays without any import, and needs none, because of rule 5 |
-| The page | A person: *"Should arrive at 08:05, 12 minutes late"*. Below 10 minutes, it says nothing about being late |
-| The headless runner and the tests | Count the delays of a day, with and without an event |
+| Transport and its events | `mobility` has the times itself. `cityevents` stays without any import, and needs none, because of rule 6 |
+| The page | A person: *"Should arrive at 08:05, 12 minutes late"*. Below 10 minutes, it says nothing about being late. This limit is a number in the page, because no rule of the simulation uses it |
+| The tests | Count the delays of a day, with and without an event (criterion 17) |
 
 **Why no package for consequences?** Today there is one fact, the delay, and nobody who uses it. The message is already the general part: whoever wants a consequence listens to it. A package makes sense when several consequences exist that have something in common.
 
@@ -269,6 +269,7 @@ The first week is different: it begins without customers of an earlier week, and
 
 - **Not why somebody is late.** To see what an event did, the same city runs once with it and once without.
 - **Not whether somebody is late for work.** People leave with some time to spare, so 10 minutes on the way can still be in time. `citizens` knows the shift, and can compare the two when a consequence needs it.
+- **Not that an earlier delay is the cause.** Each journey gets a new planned time. Whoever sets off late, because the journey before took too long, counts as in time on the next one. In the Reviewer's runs, this was so for 0 to 22 of 260 to 350 later arrivals. A consequence has to know this.
 
 **The trial.** Throwaway code on `9b905bc` (Phase 7 with step 6), three large cities with seed 1, two days each. Then the same cities with bus breakdowns at up to 15 stops at 07:42 on the second day.
 
@@ -281,6 +282,7 @@ The first week is different: it begins without customers of an earlier week, and
 | **Of these, seen as more than 10 minutes late** | **350 (97%)** | **181 (99%)** | **268 (95%)** |
 
 - **Walks** end 1 to 2 minutes early on average, and never more than 2 minutes late in dry weather. **With a bus, a train or a car,** 95% arrive at most 4 to 8 minutes late. That is why "late" begins at 10 minutes: with 5 minutes, about 2% of all journeys in the grid city would be late on a normal day.
+- **Repeated by the Reviewer** with seeds 3 and 4 of all three cities: 97 to 100% are seen, and at most 0.18% of all journeys are late on normal days.
 - **The few that are not seen** had time to spare: they usually arrive earlier than planned.
 - **Cost:** under 0.001 ms for each journey in the container.
 - **Not tried:** saving and loading, the fire alarm and the concert of Phase 7, the closed street and the car accident (no such event exists), Safari. A run with rain had nobody on foot more than 5 minutes late.
@@ -326,7 +328,7 @@ The picture has no time to spare (report of the first half of Phase 7, #105). Ph
 | **The rules change the daily life a little,** and so the traffic. Some criteria have little room, above all the late buses at 17:00 | Step 1 first runs the week with six seeds of each large city. A criterion that fails goes to the owner, and its number does not change silently. **The city to watch is the garden suburb with seed 5.** The owner accepted it with 0.6% late buses, and in a trial with the new rules it had 0.3%. The test of the week leaves it out, so step 1 reports its number, and a lower one than 0.6% goes to the owner. In all other cities of that trial (garden suburb and grid city, seeds 1 to 6), the limit held. Rainy weeks were not tried, and garden suburb 2 already misses the limit there with 0.98% (#105) |
 | **Some families run out of money in a city that nobody tried** | Criterion 3 counts it in many towns, over 26 weeks. The numbers are data, and rent follows the income |
 | The program is wrong and money appears or disappears | The sum of all accounts is checked every hour in the tests, and each balance against the last payday and the payments since then |
-| **The planned time is too optimistic or too careful,** so that normal days look late, or real delays are not seen | Criteria 16 and 17 measure both. The 10 minutes are a number in the pack |
+| **The planned time is too optimistic or too careful,** so that normal days look late, or real delays are not seen | Criteria 16 and 17 measure both. The 10 minutes are one number |
 | **Lateness grows into a system of its own** before anybody uses it | Step 3 adds two columns, two values in a message and one port. A consequence needs a new decision |
 | **The scope grows towards a business game** | §3 says what stays out. Stock and lorries are already out |
 
@@ -349,7 +351,7 @@ The picture has no time to spare (report of the first half of Phase 7, #105). Ph
 | 13 | In each of the steps 1 to 3: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
 | 14 | One scene with everything at the same stop and crossing: buses, a bus that has broken down, people who cross and people who get on. Nobody touches a vehicle, no vehicle stands in another one, on a zebra crossing or in the place of the bus, and everybody gets on | new |
 | 15 | With step 3, everybody does the same as without it: same journeys, ways and times for a week, in all three cities | new, needs the owner's yes |
-| 16 | Every journey has a planned and an actual arrival, also with a change, a full bus, a broken bus, rain, a car and a companion. After setting off again from a stop, the planned time is the first one. The times of the message, the port and the page are the same, also after saving and loading on the way | new, needs the owner's yes |
+| 16 | Every journey has a planned and an actual arrival, also with a change, a full bus, a broken bus, rain, a car and a companion. A fire alarm or the end of a concert changes none of these times for somebody who only comes out. After setting off again from a stop, the planned time is the first one. The times of the message, the port and the page are the same, also after saving and loading on the way | new, needs the owner's yes |
 | 17 | The same city with and without bus breakdowns, in all three cities with three seeds: at least 90% of the journeys that take over 10 minutes longer are seen as more than 10 minutes late. On normal days, at most 1% of all journeys are. *Trial: 95 to 99%, and at most 0.35%* | new, needs the owner's yes |
 | 18 | Somebody whose planned time has passed counts as late before they arrive | new, needs the owner's yes |
 
@@ -382,8 +384,9 @@ Criteria 7 and 8 were about deliveries and are in §12 now. The other numbers st
 7. **Hills, a river or coast, and bridges.** They are in the scope of 3.0, but no phase has them. They do not belong to the economy, and this plan does not include them. *Recommended: after 3.0.* They change streets, buildings, stairs, car parks and the whole picture, which has no time to spare.
    *Alternative:* a phase of their own between Phases 8 and 9. This point can also wait. It holds up nothing in Phase 8.
 
-8. **Open: planned and actual arrival** (§5.7, step 3, criteria 15 to 18). The owner has given the direction: in addition to the economy, usable by all systems, without social consequences, without traffic mitigation, and without more work in Phase 7. To approve:
-   - **It is a part of `mobility`,** with a message and a port, and not a package for consequences. *Alternative:* a package of its own now. It would have one fact to pass on, and nobody who uses it.
+8. **Open: planned and actual arrival** (§5.7, step 3, criteria 15 to 18). The owner has given the direction: in addition to the economy, usable by all systems, without social consequences, without traffic mitigation, and without more work in Phase 7.
+   **You should know:** you asked for a general consequences system that starts with tracking. This plan builds only the tracking. The system itself comes with the first real consequence, because until then it would be empty. To approve:
+   - **It is a part of `mobility`,** with a message and a port, and not a package for consequences. *Alternative:* a package of its own now, with one fact to pass on.
    - **"Late" begins at 10 minutes** on the page and in the criteria. Other systems get the exact times and can choose their own limit.
    - **It does not say why somebody is late.** *Alternative:* each event marks the journeys that it touches. Then every new event needs code for it, and a delay that spreads through the traffic is still not found.
    - **A third version of the saves,** as for the steps 1 and 2.
