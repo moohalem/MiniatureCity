@@ -1,6 +1,6 @@
 /** The track of the train, on pillars above the houses, and its stations (PHASE_6_PLAN.md §5.3). Pure functions. */
 import { along, besides, cornersOf, distanceTo, lengthOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
-import { around, bridgeOf, findStairs, HALF_LONG, pillarsOf, type Around } from './station.js';
+import { around, baysNear, bridgeOf, findStairs, HALF_LONG, pillarsOf, type Around } from './station.js';
 import type { CityPlan, Design, House, Station, Thing } from './types.js';
 
 /** From the ground to the rails, in metres. */
@@ -95,7 +95,8 @@ export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, near: Arou
       add({ x: at.x + Math.cos(at.angle) * far, y: at.y + Math.sin(at.angle) * far, angle: at.angle, width: HALF_LONG, depth: 2 * HALF }, TRACK_HEIGHT - 0.9, 0.7);
     }
     for (const { pillars, ...place } of here) {
-      const beside = around(place, near);
+      const close = around(place, near);
+      const beside = { ...close, bays: baysNear(place, plan.lines, close.roads) };
       const stairs = findStairs({ ...place, design }, beside);
       const bridge = bridgeOf({ ...place, stairs }, beside);
       const station = { ...place, design, stairs, ...(bridge === undefined ? {} : { bridge }) };

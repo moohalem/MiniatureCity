@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { besides, distanceTo, type Point, type Strip } from '../src/geometry.js';
 import { Motion } from '../src/motion.js';
 import { stationShapes } from '../src/station-shape.js';
-import { footprintOf, onStair, RUN, solidsOf, solidsOfPlatforms, solidsOfStair, TOP, touches } from '../src/station.js';
+import { baysNear, footprintOf, onStair, RUN, solidsOf, solidsOfPlatforms, solidsOfStair, TOP, touches } from '../src/station.js';
 import { PAVEMENT_WIDTH, ROAD_WIDTH } from '../src/style.js';
 import { buildTrack } from '../src/track.js';
-import type { CityPlan, Design, House, State } from '../src/types.js';
+import type { CityPlan, Design, House, State, Station } from '../src/types.js';
 
 const [west, east, south, north, middle] = [{ x: -150, y: 0 }, { x: 150, y: 0 }, { x: 0, y: -150 }, { x: 0, y: 150 }, { x: 0, y: 0 }];
 const [far, wide, narrow] = [9, ROAD_WIDTH.main / 2 + 1.5, ROAD_WIDTH.other / 2 + 1.5];
@@ -22,7 +22,7 @@ const plan: CityPlan = {
 const roads: Strip[] = plan.streets.flatMap(({ path: [a, b], main }) => [{ a: a!, b: b!, reach: ROAD_WIDTH[main ? 'main' : 'other'] / 2 }]);
 const zebras = plan.crossings[0]!.streets.flatMap((street) => street.zebra);
 const house = (x: number, y: number): House => ({ x, y, angle: 0, width: 14, depth: 12, facility: 0, type: 'house', floors: 4, pitched: true });
-const stationOf = (design: Design, houses: readonly House[] = []) => buildTrack(plan, { roads, houses, parking: [], zebras }, design).stations;
+const stationOf = (design: Design, houses: readonly House[] = [], lines = plan.lines) => buildTrack({ ...plan, lines }, { roads, houses, parking: [], zebras }, design).stations;
 /** Buildings in the two corners in the north. */
 const corners = [house(-22, 26), house(22, 26)];
 
@@ -41,6 +41,25 @@ describe('a station', () => {
     const parts = [...solidsOfPlatforms(station!), ...station!.stairs.flatMap((stair) => solidsOfStair(station!, stair))];
     expect(corners.flatMap(solidsOf).some((solid) => parts.some((part) => touches(part, solid)))).toBe(false);
     expect(station!.pillars.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('has no stairs where a bus stands at its stop, on any side of the crossing', () => {
+    const bus = (from: Point, to: Point): CityPlan['lines'][number] => ({ kind: 'bus', path: [from, middle, to, middle, from], stops: [middle, middle] });
+    let moved = 0;
+    for (const line of [bus(west, east), bus(south, north), bus(west, north), bus(south, east)]) {
+      const bays = baysNear(middle, [line], roads);
+      // 27 m on each of the two sides, over the kerb but not further than the middle of the pavement.
+      expect(bays).toHaveLength(54);
+      const gaps = bays.flatMap(({ corners }) => corners).map((p) => Math.min(...roads.map((road) => distanceTo(road, p) - road.reach)));
+      expect(Math.max(...gaps)).toBeCloseTo(0.9);
+      const touchBays = (station: Station): boolean => station.stairs.some((stair) => solidsOfStair(station, stair).some((part) => bays.some((bay) => touches(part, bay))));
+      moved += Number(touchBays(stationOf('glass', corners)[0]!));
+      const [station] = stationOf('glass', corners, [...plan.lines, line]);
+      expect(station!.stairs.length).toBeGreaterThan(0);
+      expect(touchBays(station!)).toBe(false);
+    }
+    // Without the bus, stairs would be there.
+    expect(moved).toBeGreaterThan(0);
   });
 
   it.each(['glass', 'brick', 'garden'] as const)('is drawn in %s, on the ground and around its platforms, also with a bridge over the track', (design) => {

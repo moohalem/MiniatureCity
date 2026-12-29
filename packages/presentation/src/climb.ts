@@ -22,6 +22,8 @@ export interface Platform {
   readonly way: readonly Step[];
 }
 
+/** Cutting a corner counts as so many metres. */
+const CUTS = 30;
 /** One metre of the stairs is as much work as so many on the street. */
 const WORK = 1.3;
 /** A station is at most so far from the place below. */
@@ -61,13 +63,14 @@ export function platformFrom(from: Point, stations: readonly Station[], roads: r
     const seen = seenFrom(stair, from);
     const beside = isAlong(seen, 0) ? [onStair(stair, seen.along, lane)] : [];
     const nodes: readonly Point[] = [from, ...beside, ...crossings.flat(), onStair(stair, -2.6, lane), onStair(stair, RUN + 1.4, lane)];
-    const isClear = (a: Point, b: Point): boolean => {
+    /** `more`: so far over the edge of the pavement. */
+    const isClear = (a: Point, b: Point, more: number): boolean => {
       const pieces = Math.ceil(distance(a, b) * 2);
       return Array.from({ length: pieces + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / pieces, y: a.y + ((b.y - a.y) * i) / pieces })).every((p) => {
         const gap = near.reduce((least, road) => Math.min(least, distanceTo(road, p) - road.reach), Infinity);
         const { along, inside } = seenFrom(stair, p);
         const isIn = along > -1.8 && along < RUN + 0.3 && Math.abs(inside) < WIDE / 2 + 0.2;
-        return gap > -0.1 && gap < PAVEMENT_WIDTH + 0.5 && (!isIn || distance(p, from) < 2);
+        return gap > -0.1 && (distance(p, from) < 2 || (gap < PAVEMENT_WIDTH + more && !isIn));
       });
     };
     const isZebra = (a: Point, b: Point): boolean => crossings.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
@@ -78,8 +81,12 @@ export function platformFrom(from: Point, stations: readonly Station[], roads: r
       if (i < 0 || i === nodes.length - 1) break;
       done.add(i);
       nodes.forEach((p, j) => {
-        const far = fars[i]! + distance(nodes[i]!, p) + 0.01;
-        if (!done.has(j) && far < fars[j]! && (isZebra(nodes[i]!, p) || isClear(nodes[i]!, p))) [fars[j], before[j]] = [far, i];
+        const a = nodes[i]!;
+        const far = fars[i]! + distance(a, p) + 0.01;
+        if (done.has(j) || far >= fars[j]!) return;
+        // Houses can be right beside the pavement, so people cut a corner only if every other way is much longer.
+        const cuts = isZebra(a, p) || isClear(a, p, -0.3) ? 0 : isClear(a, p, 0.5) ? CUTS : Infinity;
+        if (far + cuts < fars[j]!) [fars[j], before[j]] = [far + cuts, i];
       });
     }
     const way: Point[] = [];

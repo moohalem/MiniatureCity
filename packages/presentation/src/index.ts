@@ -10,4 +10,4 @@ export { crowdAt, summary } from './speed.js';
 export { CityView, PARTS, type Part, type Picked, type Picture, type Target } from './view.js';
 export { QUALITY, type Level } from './quality.js';
 export type { Drawn } from './life.js';
-export { LENGTH, Motion, touch, type Mover } from './motion.js';
+export { LENGTH, Motion, STAIRS, touch, type Mover } from './motion.js';

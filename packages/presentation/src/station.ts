@@ -2,10 +2,10 @@
  * Where the stairs and pillars of the stations stand (PHASE_7_PLAN.md §5.3). Pure functions; `u` is a place along the track, seen from the middle of the
  * station, and `v` one to its left. `station-shape.ts` draws them.
  */
-import { besides, cornersOf, distanceTo, type Point, type Rectangle, type Strip } from './geometry.js';
+import { along, besides, cornersOf, distanceTo, type Point, type Rectangle, type Strip } from './geometry.js';
 import { roofOf, wallsOf } from './pick.js';
-import { PAVEMENT_WIDTH } from './style.js';
-import type { House, Place, Stair, Station } from './types.js';
+import { BAY, PAVEMENT_WIDTH } from './style.js';
+import type { CityPlan, House, Place, Stair, Station } from './types.js';
 
 /** From the ground to the platform. From the middle of the track to both edges of a platform, and from the middle of a station to its end. In metres. */
 export const [TOP, INNER, EDGE, HALF_LONG] = [10, 1.65, 5.25, 31];
@@ -115,6 +115,24 @@ export interface Around {
   /** Where cars stand: nothing may be in their way to the street. */
   readonly parking: readonly (readonly Place[])[];
   readonly zebras: readonly Point[];
+  /** Where buses stand at their stops and leave them. */
+  readonly bays?: readonly Solid[];
+}
+
+/** At a stop, a bus stands behind the crossing and reaches over the kerb, from so far to so far along its way, and it is so high and wide. */
+const BUS = { from: 5, to: 32, up: 3.4, wide: 2.6 } as const;
+export function baysNear(stop: Point, lines: CityPlan['lines'], roads: readonly Strip[]): Solid[] {
+  return lines.filter(({ kind }) => kind === 'bus').flatMap(({ path, stops }) =>
+    path.flatMap((p, i) => {
+      if (i === path.length - 1 || Math.hypot(p.x - stop.x, p.y - stop.y) > 100 || !stops.some(({ x, y }) => x === p.x && y === p.y)) return [];
+      return Array.from({ length: BUS.to - BUS.from }, (_, far): Solid => {
+        const { x, y, angle } = along(path.slice(i), BUS.from + far + 0.5);
+        const road = roads.reduce((best, other) => (distanceTo(other, { x, y }) < distanceTo(best, { x, y }) ? other : best));
+        const right = road.reach - BAY;
+        return { what: 'bus', corners: cornersOf({ x: x + Math.sin(angle) * right, y: y - Math.cos(angle) * right, angle, width: 1.2, depth: BUS.wide }), from: 0, to: BUS.up };
+      });
+    }),
+  );
 }
 
 /** What is so near to a station that it counts. */
@@ -130,12 +148,12 @@ export function findStairs(station: Pick<Station, 'x' | 'y' | 'angle' | 'design'
   return stairs.length > 0 ? stairs : stairsWithin(station, near, LONGEST_BRIDGE);
 }
 
-function stairsWithin(station: Pick<Station, 'x' | 'y' | 'angle' | 'design'>, { roads, houses, parking, zebras }: Around, longest: number): Stair[] {
+function stairsWithin(station: Pick<Station, 'x' | 'y' | 'angle' | 'design'>, { roads, houses, parking, zebras, bays = [] }: Around, longest: number): Stair[] {
   const [c, s] = [Math.cos(station.angle), Math.sin(station.angle)];
   const local = (p: Point): { u: number; v: number } => ({ u: (p.x - station.x) * c + (p.y - station.y) * s, v: (p.y - station.y) * c - (p.x - station.x) * s });
   const gapTo = (p: Point): number => roads.reduce((least, road) => Math.min(least, distanceTo(road, p) - road.reach), Infinity);
   const built = houses.filter(({ floors }) => floors > 0);
-  const solids = built.flatMap(solidsOf);
+  const solids = [...built.flatMap(solidsOf), ...bays];
   const doors = built.map(({ x, y, angle, depth }) => ({ x: x + Math.sin(angle) * (depth / 2), y: y - Math.cos(angle) * (depth / 2) }));
   const lanes = parking.flatMap(([place]) => place?.lane ?? []);
   const drives = parking.flatMap((places) => places.filter(({ lane }) => lane === undefined));

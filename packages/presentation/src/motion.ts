@@ -9,7 +9,7 @@ import { chance, type Point, type Strip } from './geometry.js';
 import { ON_LOT, type Door } from './pick.js';
 import { besideRoad, Roads, seenFromRoad, type Road } from './roads.js';
 import { onStair, RUN, TOP } from './station.js';
-import { PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
+import { BAY, PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
 import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, Stair, State, Station } from './types.js';
 
 /** The picture is this much behind the last answer, on the clock on the wall in ms, so that it knows what comes next. */
@@ -31,8 +31,6 @@ const GAP = 3.1;
 const LEAST_GAP = 1;
 /** The middle of the first lane, and from one lane to the next, in metres from the middle of the street. */
 const [ASIDE, LANE] = [2, 3];
-/** From the edge of the road to the middle of a bus that stands in its bay. */
-const BAY = 0.4;
 /** On these last metres, a car leaves its lane for a place at a building, or a bus its bay. */
 const SHIFT = 12;
 /** A car does it on fewer metres, so that it is on the pavement for a shorter time. */
@@ -84,8 +82,10 @@ const [FIRST, ROWS, BEHIND_ROW] = [0.8, 6, 0.5];
 const COLUMNS = [0.26, 0.78, 1.3] as const;
 /** In ms: whoever stands on their line for longer than this is under a roof. It is at most so many metres away, and they go there at this speed, in metres for each ms. */
 const [LONG_WAIT, ROOF, HURRIES] = [150_000, 9, 0.0021];
-/** So long the stairs of a station take, in ms, as in the data pack of the cities. How fast people climb them, in metres for each ms, and how long somebody stays on the platform after the ride. */
-const [STAIRS, CLIMBS, STAYS] = [60_000, 0.00125, 12_000];
+/** So long the stairs of a station take, in ms, as in the data pack of the cities. */
+export const STAIRS = 60_000;
+/** How fast people climb them, in metres for each ms, and how long somebody stays on the platform after the ride. */
+const [CLIMBS, STAYS] = [0.00125, 12_000];
 /** On stairs, companions go one behind the other. */
 const IN_LINE = 0.65;
 /** Higher than this, nobody meets somebody on the street. */
@@ -729,7 +729,8 @@ export class Motion {
     this.#leaveRow(who);
     const isAbove = at.up > 0;
     const right = isAbove ? 0.3 : RIGHT;
-    Object.assign(who.walker, { heading: at.angle, walks: who.moves, starts: Infinity, wall: undefined, queue: undefined, goal: who.moves ? { x: Math.sin(at.angle) * right, y: -Math.cos(at.angle) * right } : MIDDLE, aside: isAbove ? 0.4 : 0.9, before: 0.4, behind: 0.4 });
+    Object.assign(who.walker, { heading: at.angle, walks: who.moves, starts: Infinity, wall: undefined, queue: undefined, goal: who.moves ? { x: Math.sin(at.angle) * right, y: -Math.cos(at.angle) * right } : MIDDLE, // Houses can be right beside the pavement.
+      aside: 0.4, before: 0.4, behind: 0.4 });
     who.company.forEach((other, i) => {
       const place = stepAt(way, Math.max(0, far - (i + 1) * IN_LINE * (at.up > 0 && at.up < TOP ? 1.3 : 1)));
       const back = far === 0 ? (i + 1) * IN_LINE : 0;

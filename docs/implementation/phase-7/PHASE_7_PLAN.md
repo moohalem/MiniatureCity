@@ -181,7 +181,9 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 - **Beside the stairs,** 1.2 to 1.5 m of the pavement stay free, instead of the 1.3 m of the plan.
 - **Known flaw:** where there was no better place, stairs stand in front of the drive of a family house, and its car goes through them. In 25 cities each, these were 6, 15 and 54 of 150 platforms (grid city, old town, garden suburb).
 - **Homes:** the simulation has as many as before. In the picture, the apartments that are low because of the track or a station have 0.1% of the beds in the grid city, 0.6% in the old town and 0.2% in the garden suburb, and at most 1% in one city (seeds 1 to 10, limit 2%).
-- **Contacts, measured again** in the six windows of step 1 (seed 1): 160 pairs of people and vehicles (step 3: 171).
+- **Buses:** stairs also stay clear of the places where buses stand at their stops, because a bus reaches 0.85 m over the kerb there. In the 30 cities counted (seeds 2 to 11), no bus stands in any stairs. In three of them, a bus that turns still passes for a second or two below the top of the stairs.
+- **Known flaw:** some people who do not take the train cut through the edge of the stairs, mostly in the first and last metres (about 110 seconds in ten minutes at 08:00 in one grid city).
+- **Contacts, measured again** in the six windows of step 1: 160 pairs of people and vehicles with seed 1 (step 3: 171), and 176 with seed 2 (step 3: 224). Vehicles jump 116 times with seed 2 (step 3: 121).
 
 ### 5.4 Events (steps 6 to 9)
 
