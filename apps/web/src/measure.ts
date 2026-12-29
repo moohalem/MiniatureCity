@@ -211,7 +211,7 @@ function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }:
 }
 
 async function run(what: () => Promise<void>): Promise<void> {
-  for (const id of ['all', 'garden', 'events', 'long']) byId<HTMLButtonElement>(id).disabled = true;
+  for (const id of ['all', 'garden', 'events', 'garden-events', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
   write(`Speed check, Phase 7 step 8, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
@@ -224,7 +224,7 @@ async function run(what: () => Promise<void>): Promise<void> {
     write(`STOPPED: ${e instanceof Error ? e.message : String(e)}`);
     say('It stopped. The report says why.');
   }
-  for (const id of ['all', 'garden', 'events', 'long']) byId<HTMLButtonElement>(id).disabled = false;
+  for (const id of ['all', 'garden', 'events', 'garden-events', 'long']) byId<HTMLButtonElement>(id).disabled = false;
   byId('copy').hidden = false;
 }
 
@@ -261,9 +261,9 @@ byId('all').addEventListener('click', check(CITIES));
 byId('garden').addEventListener('click', check(['garden-suburb']));
 
 /** The most crowded moments of the city events (PHASE_7_PLAN.md §9, criterion 12), at their own hour of one day. */
-byId('events').addEventListener('click', () => void run(async () => {
+const events = (characters: readonly string[]) => (): void => void run(async () => {
   let [good, all] = [0, 0];
-  for (const character of CITIES) {
+  for (const character of characters) {
     const city = await open(character);
     const { view, map, event, until } = city;
     const middleOf = (facility: number) => {
@@ -271,7 +271,7 @@ byId('events').addEventListener('click', () => void run(async () => {
       return { x: points.reduce((sum, { x }) => sum + x, 0) / points.length, y: points.reduce((sum, { y }) => sum + y, 0) / points.length };
     };
     const show = async (name: string, hour: number, { x, y }: { readonly x: number; readonly y: number }): Promise<void> => {
-      say(`${character}: ${name} (${++all} of ${5 * CITIES.length})`);
+      say(`${character}: ${name} (${++all} of ${5 * characters.length})`);
       view.time(hour);
       if (writeScene(name, await fly(city, { name, hour, camera: (part) => ({ x, y, distance: 55, yaw: part * 3, pitch: 0.45 }) }, SECONDS))) good++;
     };
@@ -307,7 +307,9 @@ byId('events').addEventListener('click', () => void run(async () => {
     city.close();
   }
   write(`\n${good} of ${all} scenes keep the limits.`);
-}));
+});
+byId('events').addEventListener('click', events(CITIES));
+byId('garden-events').addEventListener('click', events(['garden-suburb']));
 
 /** The size of the memory of the page, where the browser tells it (not in Safari). */
 const heap = (): number | undefined => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;

@@ -244,6 +244,8 @@ Together about two a day.
   - ***Not met at this time:* the limit for cars and buses of criterion 3a.** At 21:00, 18 to 21% of those that drive are further than one car length from their place (limit 5%), and one was 128 m behind (limit 120). The concert is not the cause: in the grid city
     it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The likely cause is that cars stand in lines in the picture, and the simulation has no lines.
     This goes into the report of the phase.
+  - *The speed in Safari on the M1 Pro* (2026-12-29, 95% of the pictures, limit 20 ms): an emptied office 17 to 19 ms, a concert 18 to 19, a concert in the rain 17 to 19, its end in the rain 18 to 19, a full bus that breaks down 20, 20 and **21 in the garden suburb.**
+    So 14 of 15 scenes keep the limits. The late one came in the last city of the run. It is measured once more alone, as in the first half.
   - *The speed of the simulation* does not change: the same day with and without a concert takes the same time.
 - **Step 9, the car bump, is left out.** On 2026-12-29 the owner said "Build it if it's easy". A trial of the slower street alone (gaps of cars three times as long for 30 minutes, on one main street from 17:00 on, seed 1) had up to 197 cars waiting
   on that street in the grid city instead of 17, and 75 half an hour after its beginning. One bus was 24 minutes late instead of 7. In the picture, such a line does not fit on the street, so criterion 3a would get worse. The two cars and the police car would also need new
