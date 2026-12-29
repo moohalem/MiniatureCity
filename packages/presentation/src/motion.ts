@@ -1468,6 +1468,8 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
 
   /** In each lane, where the last car in the picture ends. */
   const rear = free.map((_, lane) => rearOf(gone, road, lane));
+  /** Those that still wait at their line before the crossing are in the way only of those behind them in the same street. */
+  const waiting: { readonly from: Road | undefined; readonly lane: number; readonly end: number }[] = [];
   // One that drives into a car park still has its end on the road.
   for (const { lot, drive, lane } of cars) if (drive!.in !== undefined && isOnRoad(lot) && lot !== undefined) rear[lane!] = Math.min(rear[lane!]!, drive!.end - LENGTH.car);
   // Whoever comes into the picture now looks for room behind the others.
@@ -1490,7 +1492,7 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       car.front = Math.min(car.front, before + HURRY * passed * Math.min(1, (Math.max(1, road.mouth) - begin) / Math.hypot(to.x - over.x, to.y - over.y)));
     }
     if (!isInBay) {
-      car.front = Math.max(before ?? -Infinity, Math.min(car.front, Math.min(...rear.slice(lane, comes(before) ? road.lanes : lane + 1)) - LEAST_GAP));
+      car.front = Math.max(before ?? -Infinity, Math.min(car.front, Math.min(...rear.slice(lane, comes(before) ? road.lanes : lane + 1), ...waiting.filter((other) => other.from === car.left?.drive.road && other.lane === lane).map(({ end }) => end)) - LEAST_GAP));
       // Beside a bus in its bay, there is less room.
       let near = roomForBays(cars, road, lane, length, car.front);
       // It can still be on the road before the crossing.
@@ -1549,6 +1551,10 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     if (people !== undefined) car.waited = isHeld ? car.waited + passed : Math.max(0, car.waited - 4 * passed);
     if (isHeld || wanted.get(car)! - car.front < length) car.isHeldUp = isHeld;
     if (isInBay) continue;
+    if (over !== undefined && car.left !== undefined && car.front <= begin + 0.01) {
+      waiting.push({ from: car.left.drive.road, lane, end: car.front - length });
+      continue;
+    }
     for (let other = lane; other < (comes(car.front) ? road.lanes : lane + 1); other++) rear[other] = Math.min(rear[other]!, car.front - length);
   }
 }

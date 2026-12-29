@@ -122,6 +122,19 @@ describe('cars', () => {
   });
 });
 
+it('a car on the crossing does not wait for one that still stands at its line in another street', () => {
+  for (const later of [100, 200, 300, 400, 500]) {
+    // Both go to the east. The first one comes from the west, where the line is further away from the crossing, and is late.
+    const motion = start(drives(car(1), 0, 184, 0), moves(car(2), 200, 200, 0, 200, 8, 19_200));
+    run(motion, 20_000);
+    tell(motion, 20_000, moves(car(1), 184, 0, 17_000, 200, 0, 18_600, 392, 0, 37_800));
+    run(motion, 20_000 + later);
+    tell(motion, 20_000 + later, moves(car(2), 200, 8, 20_000 + later, 200, 0, 22_000 + later, 392, 0, 42_000 + later));
+    run(motion, 26_000);
+    expect(motion.get('car', 1)!.x, `${later} ms later`).toBeGreaterThan(206);
+  }
+});
+
 describe('a bus', () => {
   /** From the crossing in the west to its stop, where it stands from 10 s to 30 s. */
   const arrival = moves(bus, 0, 0, 0, STOP, 0, 10_000, STOP, 0, 30_000);
