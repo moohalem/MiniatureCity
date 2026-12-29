@@ -19,6 +19,9 @@ Things to know:
 - **Bus breakdown** (`busOutOfService`): the next bus that comes to the stop after the beginning ends its trip there and stands for `stays` minutes.
   If none comes in time, the event is over after `limit` minutes. It can happen between the first and the last stop of a line, where the street
   has 60 m or more to the next crossing, so that the next bus has room behind the broken one.
+- **Fire alarm** (`closed`): the building is closed from the beginning to the end, and `buildingCloses` calls the fire engine, which `mobility` sends from the
+  rescue station. The event ends `stays` minutes after it came, or after `limit` minutes if it cannot come in time. Two alarms in one building keep it closed until
+  both are over. The command is `{ k: 'startEvent', type, facility }`.
 - **An event is forgotten** a day after its end, so the table stays small and is also the list of today.
 
 The tests with the real host are in `packages/sim-host/test/cityevents.test.ts`, because a domain may not import `sim-host`.

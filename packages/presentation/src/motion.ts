@@ -15,10 +15,11 @@ import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, Stair, State, St
 /** The picture is this much behind the last answer, on the clock on the wall in ms, so that it knows what comes next. */
 export const BEHIND = 200;
 /** How long they are, in metres. */
-export const LENGTH: Readonly<Record<Kind, number>> = { person: 0.5, car: 4.4, bus: 12, train: 60 };
-const SIZE: Readonly<Record<Kind, readonly [number, number]>> = { person: [0.5, 0.5], car: [LENGTH.car, 1.8], bus: [LENGTH.bus, 2.5], train: [LENGTH.train, 2.8] };
+export const LENGTH: Readonly<Record<Kind, number>> = { person: 0.5, car: 4.4, bus: 12, train: 60, rescue: 8 };
+const SIZE: Readonly<Record<Kind, readonly [number, number]>> = { person: [0.5, 0.5], car: [LENGTH.car, 1.8], bus: [LENGTH.bus, 2.5], train: [LENGTH.train, 2.8], rescue: [LENGTH.rescue, 2.2] };
 /** Where the rear and the front wheels are, in metres from the middle of a car or a bus to the front. The models have theirs at most 0.1 m from here. */
-export const AXLES: Readonly<Record<'car' | 'bus', readonly [rear: number, front: number]>> = { car: [-1.38, 1.38], bus: [-3.45, 3.6] };
+export const AXLES: Readonly<Record<'car' | 'bus' | 'rescue', readonly [rear: number, front: number]>> = { car: [-1.38, 1.38], bus: [-3.45, 3.6], rescue: [-2.1, 2.5] };
+const axlesOf = (kind: Kind): readonly [rear: number, front: number] => AXLES[kind === 'bus' || kind === 'rescue' ? kind : 'car'];
 /** So far front wheels turn, as an angle: the body has no room for more. */
 export const MOST_STEER = 0.7;
 /** The rear wheels of a bus turn against its front wheels, half as far. So it cuts a corner less, and its rear end stays in its own lane. */
@@ -241,6 +242,8 @@ class Thing implements Mover {
   isAtTrain = false;
   /** Their ways to a platform and back, each on one piece of their line. */
   climbs: readonly { readonly piece: number; readonly way: Climb; readonly isUp: boolean }[] = [];
+  /** Their place among those who wait in front of a building. */
+  place: number | undefined;
   /** Which places they have on which platform, also for their company. */
   spots: { readonly platform: Platform; readonly numbers: readonly number[]; readonly places: readonly Step[] } | undefined;
   /** Its way between the edge of a car park and its space, and how long it has been on it. `off`: so far beside that way it began. */
@@ -263,6 +266,8 @@ class Thing implements Mover {
   /** How far it makes room for a bus in its bay. */
   squeeze = 0;
   passes = false;
+  /** Of a fire engine: has it been at its building? Then the next place where it stops is its station. */
+  wasThere = false;
   /** Of a bus at a stop: how many others stand between it and the place of the first one. */
   bay = 0;
 
@@ -298,13 +303,13 @@ export class Motion {
   readonly #stands = new Map<number, Space>();
   readonly #goals = new Map<number, Space>();
   readonly #roads: Roads;
-  readonly #things: Readonly<Record<Kind, Map<number, Thing>>> = { person: new Map(), car: new Map(), bus: new Map(), train: new Map() };
+  readonly #things: Readonly<Record<Kind, Map<number, Thing>>> = { person: new Map(), car: new Map(), bus: new Map(), train: new Map(), rescue: new Map() };
   readonly #queues = new Map<string, Thing[]>();
   /** The rows that are taken at each zebra crossing. */
   readonly #rows = new Map<string, Set<number>>();
   #people = new Grid<Body>(8);
   /** The direction of the street at each queue, and how far along it the ways into car parks are. */
-  readonly #directions = new Map<string, { readonly angle: number; readonly ways: readonly number[] }>();
+  readonly #directions = new Map<string, { readonly angle: number; readonly kerb: number; readonly ways: readonly number[] }>();
   /** Where the ways into the car parks begin. */
   readonly #lanes: readonly Point[];
   readonly #stations: readonly Station[];
@@ -426,7 +431,7 @@ export class Motion {
     // At a high speed, a car would be too late everywhere if it followed.
     const isNew = this.#isNew || passed > LEAP;
     for (const { cars } of this.#traffic.values()) cars.length = 0;
-    for (const kind of ['train', 'bus', 'car', 'person'] as const) {
+    for (const kind of ['train', 'rescue', 'bus', 'car', 'person'] as const) {
       for (const thing of this.#things[kind].values()) {
         while (thing.states.length > 1 && thing.states[1]!.from <= time) {
           // A car that waited for people still drives into its space.
@@ -449,8 +454,9 @@ export class Motion {
       this.#traffic.get(thing.drive.road)!.cars.push(thing);
     }
     const crossings = new Map<string, Thing[]>();
+    const engines = [...this.#things.rescue.values()].filter(({ drive, state }) => drive !== undefined && state.does === 'moves');
     for (const [road, { cars }] of this.#traffic) {
-      for (const car of cars) {
+      for (const car of [...cars, ...engines.filter(({ drive }) => drive!.road === road)]) {
         if (car.front === undefined || car.drive!.over === undefined || car.front > road.mouth + 2 * LENGTH[car.kind]) continue;
         const key = crossingOf(car.drive!);
         const mates = crossings.get(key);
@@ -475,8 +481,12 @@ export class Motion {
       if (canWait && !road.points.some((p) => this.#isNear(p))) continue;
       const { cars, gone, placed } = traffic;
       // At most two pictures, because it can have been empty before.
-      placeCars(road, cars, gone, { time, passed: Math.min(2 * passed, time - placed), isNew, crossings, roads: this.#traffic, all: this.#things.car, people: !isNew && passed <= CLOSE ? this.#people : undefined });
+      placeCars(road, cars, gone, { time, passed: Math.min(2 * passed, time - placed), isNew, crossings, roads: this.#traffic, all: this.#things.car, engines, people: !isNew && passed <= CLOSE ? this.#people : undefined });
       traffic.placed = time;
+    }
+    for (const engine of engines) {
+      if (engines.some((other) => takesPlaceOf(other, engine))) hide(engine, 'at a building', engine);
+      else placeRescue(engine, { time, passed, isNew, people: !isNew && passed <= CLOSE ? this.#people : undefined, others: [this.#things.car, this.#things.bus, this.#things.rescue] });
     }
     this.#isNew = false;
     this.#placePeople(time, passed);
@@ -515,6 +525,7 @@ export class Motion {
     if (state.does !== 'moves') thing.aside = { x: 0, y: 0 };
     thing.piece = 3;
     thing.inside = undefined;
+    thing.place = undefined;
     if (thing.queue !== undefined) {
       thing.queue.splice(thing.queue.indexOf(thing), 1);
       thing.queue = undefined;
@@ -535,7 +546,7 @@ export class Motion {
       this.#stands.set(thing.id, goal);
       this.#goals.delete(thing.id);
     }
-    if (state.does === 'moves' && (thing.kind === 'car' || thing.kind === 'bus')) this.#beginDrive(thing, state.line);
+    if (state.does === 'moves' && (thing.kind === 'car' || thing.kind === 'bus' || thing.kind === 'rescue')) this.#beginDrive(thing, state.line);
   }
 
   #isForTrain({ at }: State & { does: 'waits' }): boolean {
@@ -577,7 +588,7 @@ export class Motion {
       over = last === undefined || last.stops ? { x: a.x + Math.sin(angle) * ASIDE, y: a.y - Math.cos(angle) * ASIDE, angle } : poseOf(thing, last, last.end);
     }
     if (last !== undefined && over !== undefined) {
-      this.#traffic.get(last.road)!.gone.push(thing);
+      if (thing.kind !== 'rescue') this.#traffic.get(last.road)!.gone.push(thing);
       thing.left = { drive: last, lane: thing.lane ?? 0, squeeze: thing.squeeze };
       if (thing.front !== undefined) thing.front = begin - Math.min(MOST_BEHIND, last.end - thing.front);
       thing.lane = undefined;
@@ -588,6 +599,7 @@ export class Motion {
     thing.isIn = over !== undefined;
     [thing.passes, thing.waited, thing.bay] = [false, 0, last?.end === end ? thing.bay : 0];
     thing.drive = { road, begin, end, fars, times, leaves, arrives, speed: arrives > leaves ? (end - begin) / (arrives - leaves) : 0, stops: times.at(-1)! > arrives, over, curve: over !== undefined ? { begin, from: over } : last?.road === road ? last.curve : undefined };
+    if (thing.kind === 'rescue') thing.wasThere ||= over === undefined && last?.stops === true;
     if (thing.kind !== 'car') return;
     const stood = this.#stands.get(thing.id);
     this.#stands.delete(thing.id);
@@ -892,7 +904,7 @@ export class Motion {
     const people = (this.#people = new Grid<Body>(8));
     if (!isFar) {
       const vehicles = new Grid<Vehicle>(16);
-      for (const kind of ['car', 'bus'] as const) for (const thing of this.#things[kind].values()) {
+      for (const kind of ['car', 'bus', 'rescue'] as const) for (const thing of this.#things[kind].values()) {
         if (thing.isPlaced && thing.hidden === undefined && isThere(thing) && this.#isNear(thing)) {
           const [long, wide] = SIZE[kind];
           // They make room for one that no longer waits before it reaches them.
@@ -964,11 +976,11 @@ export class Motion {
     who.angle = turned(who.angle, angle, 1 - Math.exp((-2 * passed) / EASE));
   }
 
-  #streetAt(p: Point): { angle: number; ways: number[] } {
-    const angle = this.#roads.directionAt(p);
+  #streetAt(p: Point): { angle: number; kerb: number; ways: number[] } {
+    const { angle, kerb } = this.#roads.streetAt(p);
     const [c, s] = [Math.cos(angle), Math.sin(angle)];
     const ways = this.#lanes.map(({ x, y }) => ({ along: (x - p.x) * c + (y - p.y) * s, beside: Math.abs((y - p.y) * c - (x - p.x) * s) })).filter(({ along, beside }) => beside < 6 && Math.abs(along) < QUEUE * NEXT + WAY);
-    return { angle, ways: ways.map(({ along }) => along) };
+    return { angle, kerb, ways: ways.map(({ along }) => along) };
   }
 
   #placeQueues(passed: number): void {
@@ -991,19 +1003,26 @@ export class Motion {
         }
         continue;
       }
-      const { angle, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
-      this.#directions.set(key, { angle, ways });
+      const { angle, kerb, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
+      this.#directions.set(key, { angle, kerb, ways });
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      let place = 0;
+      // In front of a building beside the pavement, they stand along its wall, so that others can pass.
+      const toWall = 'facility' in at && kerb < PAVEMENT_WIDTH + 1.5 ? PAVEMENT_WIDTH - 0.4 - 2 * ROW - kerb : 0;
+      // At a stop, they move up when somebody leaves. In front of a building, everybody keeps their place, or they would walk through each other.
+      const taken = new Set('facility' in at ? queue.flatMap((person) => [person, ...person.company].map((who) => who.place)) : []);
+      let next = 0;
       for (const person of queue) {
         for (const who of [person, ...person.company]) {
-          // Nobody stands in the way into a car park.
-          while (Math.floor(place / 3) < 4 * QUEUE && ways.some((way) => Math.abs(alongOf(Math.floor(place / 3)) - way) < WAY)) place += 3 - (place % 3);
+          let place = 'facility' in at ? who.place : undefined;
+          if (place === undefined) {
+            // Nobody stands in the way into a car park.
+            while (taken.has(next) || (Math.floor(next / 3) < 4 * QUEUE && ways.some((way) => Math.abs(alongOf(Math.floor(next / 3)) - way) < WAY))) next += 1;
+            place = who.place = next++;
+          }
           const [row, column] = [place % 3, Math.floor(place / 3)];
           const [gap, along] = [gapOf(column), alongOf(column)];
-          place += 1;
           // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
-          const aside = (('facility' in at ? 2 - row : row) + gap) * ROW;
+          const aside = (('facility' in at ? 2 - row : row) + gap) * ROW + toWall;
           who.up = 0;
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);
         }
@@ -1060,7 +1079,7 @@ function poseOnTurn({ from, poses, fars }: Turn, far: number, squeeze: number): 
 function isStillOnItsWay({ kind, drive, front, states, lot }: Thing): boolean {
   // It has not come out of the car park yet.
   if (lot !== undefined && lot.space === drive?.out?.space) return states[1]!.does === 'moves';
-  if ((kind !== 'car' && kind !== 'bus') || drive === undefined || front === undefined || states[1]!.does !== 'moves') return false;
+  if ((kind !== 'car' && kind !== 'bus' && kind !== 'rescue') || drive === undefined || front === undefined || states[1]!.does !== 'moves') return false;
   return comesOutOfPark({ drive, front, lot }) || drive.end - front > MOST_BEHIND;
 }
 
@@ -1131,13 +1150,16 @@ function moveUp(who: Thing, x: number, y: number, angle: number, passed: number)
 }
 
 /** How far to the right of the middle of the street something is, `far` metres along it. */
-function asideOf({ kind, lane = 0, squeeze }: Pick<Thing, 'kind' | 'lane' | 'squeeze'>, { road, begin, end, stops, over, out, in: goesIn }: Drive, far: number): number {
-  const own = ASIDE + lane * LANE - squeeze;
-  const beside = kind === 'bus' ? road.half - BAY : road.half + PAVEMENT_WIDTH + 1;
+function asideOf({ kind, lane = 0, squeeze, wasThere }: Pick<Thing, 'kind' | 'lane' | 'squeeze' | 'wasThere'>, { road, begin, end, stops, over, out, in: goesIn }: Drive, far: number): number {
+  // The fire engine drives in the middle, between the cars that go to the side.
+  const own = kind === 'rescue' ? -squeeze : ASIDE + lane * LANE - squeeze;
+  // It comes out of its station and drives in like a car, and stands beside the road at any other building.
+  const isAtHome = kind === 'rescue' && wasThere === stops;
+  const beside = kind === 'bus' ? road.half - BAY : kind === 'rescue' && !isAtHome ? road.half - 0.6 : road.half + PAVEMENT_WIDTH + 1;
   // A bus goes straight from the crossing into its bay.
   if (stops && kind === 'bus') return beside;
-  const shift = kind === 'bus' ? SHIFT : Math.min(CAR_SHIFT, Math.max(4, end - begin - LENGTH.car));
-  const [start, stop] = [over === undefined && out === undefined ? smooth((far - begin) / shift) : 1, stops && goesIn === undefined ? smooth((end - far) / shift) : 1];
+  const shift = kind === 'rescue' ? 2 * SHIFT : kind === 'bus' ? SHIFT : Math.min(CAR_SHIFT, Math.max(4, end - begin - LENGTH.car));
+  const [start, stop] = [over === undefined && out === undefined ? smooth((far - begin) / shift) : 1, stops && goesIn === undefined ? smooth((end - (kind === 'rescue' ? LENGTH.rescue : 0) - far) / shift) : 1];
   return mix(beside, own, Math.min(start, stop));
 }
 
@@ -1153,7 +1175,7 @@ function poseOf(thing: Thing, drive: Drive, far: number): Pose {
   if (far <= begin && thing.left !== undefined) {
     const { drive: last, lane, squeeze } = thing.left;
     const at = last.end + far - begin;
-    return besideRoad(last.road, at, asideOf({ kind: thing.kind, lane, squeeze: mix(squeeze, thing.squeeze, smooth((begin - far) / 10)) }, last, at));
+    return besideRoad(last.road, at, asideOf({ kind: thing.kind, wasThere: thing.wasThere, lane, squeeze: mix(squeeze, thing.squeeze, smooth((begin - far) / 10)) }, last, at));
   }
   if (far <= begin) return { x: over.x + dx * (far - begin), y: over.y + dy * (far - begin), angle: over.angle };
   const to = besideRoad(road, into, asideOf(thing, drive, into));
@@ -1195,8 +1217,8 @@ function wheelsAt(thing: Thing, { road, curve }: Drive, ahead: number): (far: nu
  * Version 1. So a long bus turns with its rear wheels further inside, and its rear end swings out. Those of a bus steer, too. `from` is where its front was, on the same road.
  */
 function put(thing: Thing, drive: Drive, from: number | undefined, far: number, passed: number): void {
-  const kind = thing.kind === 'bus' ? 'bus' : 'car';
-  const [back, ahead] = AXLES[kind];
+  const { kind } = thing;
+  const [back, ahead] = axlesOf(kind);
   const base = ahead - back;
   const [at, wasPlaced] = [wheelsAt(thing, drive, ahead), thing.isPlaced];
   let { angle } = thing;
@@ -1215,9 +1237,9 @@ function put(thing: Thing, drive: Drive, from: number | undefined, far: number, 
       const wheels = at(now);
       const next = poseOf(thing, drive, wheels);
       const [dx, dy] = [next.x - front.x, next.y - front.y];
-      if (kind === 'bus' && drive.stops && piece > 0 && wheels > drive.road.mouth) {
+      if ((kind === 'bus' || kind === 'rescue') && drive.stops && piece > 0 && wheels > drive.road.mouth) {
         // It stands straight in its bay, also soon after a turn. So its rear wheels come over to the way, a little on each metre up to the stop.
-        const left = drive.end + LENGTH.bus / 2 - thing.bay * (LENGTH.bus + LEAST_GAP) - now;
+        const left = drive.end + (kind === 'bus' ? LENGTH.bus / 2 - thing.bay * (LENGTH.bus + LEAST_GAP) : 0) - now;
         const [way, part] = [poseOf(thing, drive, wheels - base), piece / (Math.max(0, left) + piece)];
         [x, y] = [mix(x, way.x, part), mix(y, way.y, part)];
       }
@@ -1294,6 +1316,7 @@ interface Moment {
   readonly roads: ReadonlyMap<Road, Traffic>;
   /** All cars, by their drivers. */
   readonly all: ReadonlyMap<number, Thing>;
+  readonly engines: readonly Thing[];
   /** Everybody on foot, for whom cars and buses wait. Missing when too much time has passed for that. */
   readonly people: Grid<Body> | undefined;
 }
@@ -1301,9 +1324,9 @@ interface Moment {
 /** How far something in this lane makes room for the buses that stand beside the road, with its front `front` metres along it. */
 function roomForBays(cars: readonly Thing[], { lanes }: Road, lane: number, length: number, front: number): number {
   return cars.reduce((most, { kind, drive, isIn, front: bay, state }) => {
-    if (kind !== 'bus' || bay === undefined || (!drive!.stops && isIn)) return most;
-    // Whoever drives out behind one that has broken down begins earlier with it.
-    const [before, room] = state.broken ? [18, 1.75] : [10, 1.5];
+    if ((kind !== 'bus' && kind !== 'rescue') || bay === undefined || (!drive!.stops && isIn)) return most;
+    // Whoever drives out behind one that has broken down, or behind a fire engine, begins earlier with it.
+    const [before, room] = state.broken || kind === 'rescue' ? [18, 1.75] : [10, 1.5];
     return Math.max(most, (lane === lanes - 1 ? room : 0.8) * Math.min(smooth((front - bay + LENGTH.bus + before) / 8), smooth((bay + length + 10 - front) / 8)));
   }, 0);
 }
@@ -1312,7 +1335,7 @@ function roomForBays(cars: readonly Thing[], { lanes }: Road, lane: number, leng
  * Places all cars and buses of one road. Each one is where the simulation says, or behind the one before it in its lane. If the lane has no room for it,
  * it is held back.
  */
-function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, passed, isNew, crossings, roads, all, people }: Moment): void {
+function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, passed, isNew, crossings, roads, all, engines, people }: Moment): void {
   const wanted = new Map<Thing, number>();
   for (const car of cars) wanted.set(car, farAt(car.drive!, time));
   /** When it passes the next crossing, if that is known. */
@@ -1325,8 +1348,9 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
   /** Those that are in the picture, and where they go. */
   const seen: { readonly car: Thing; readonly goal: number }[] = [];
 
+  const atKerb = engines.length === 0 ? cars : [...cars, ...engines.filter(({ drive }) => drive!.road === road)];
   /** Does a bus in its bay stand beside this piece of the road? Then a car cannot get from its lane to a building there. */
-  const isBay = (from: number, to: number): boolean => cars.some(({ kind, drive, front }) => kind === 'bus' && drive!.stops && front !== undefined && front > from && front - LENGTH.bus < to);
+  const isBay = (from: number, to: number): boolean => atKerb.some(({ kind, drive, front, isIn }) => (kind === 'bus' ? drive!.stops : kind === 'rescue' && (drive!.stops || !isIn)) && front !== undefined && front > from && front - LENGTH.bus < to);
 
   /** Is another car in the lane of this car park, or does one come in soon? Cars that leave drive behind each other, in the order of their times. */
   const isLaneTaken = (car: Thing, { facility }: Space, isLeaving: boolean): boolean => {
@@ -1492,9 +1516,11 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     if (!isInBay) {
       car.front = Math.max(before ?? -Infinity, Math.min(car.front, Math.min(...rear.slice(lane, comes(before) ? road.lanes : lane + 1)) - LEAST_GAP));
       // Beside a bus in its bay, there is less room.
-      let near = roomForBays(cars, road, lane, length, car.front);
+      let near = roomForBays(atKerb, road, lane, length, car.front);
       // It can still be on the road before the crossing.
       if (car.left !== undefined && car.front < begin) near = Math.max(near, roomForBays(roads.get(car.left.drive.road)!.cars, car.left.drive.road, car.left.lane, length, car.left.drive.end + car.front - begin));
+      // For a fire engine, it goes to the other side.
+      if (engines.length > 0) near -= roomForRescue(engines, car);
       const change = (near - car.squeeze) * (1 - Math.exp(-passed / EASE));
       // It comes back to the middle of its lane only while it drives.
       car.squeeze += Math.max(change, ((before ?? car.front) - car.front) / 3);
@@ -1553,11 +1579,74 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
   }
 }
 
+/** Up to so many metres before and behind a fire engine, cars and buses go so far to the side. */
+const [HEARS, TO_THE_SIDE] = [30, 0.6];
+/** How far a car makes room for the fire engines on its road, in both directions. */
+const roomForRescue = (engines: readonly Thing[], { x, y, isPlaced }: Thing): number =>
+  engines.reduce((most, engine) => (isPlaced && engine.isPlaced && engine.moves ? Math.max(most, TO_THE_SIDE * smooth((HEARS + 10 - Math.hypot(engine.x - x, engine.y - y)) / 10)) : most), 0);
+
+/** How far to the left of the middle a fire engine drives because of those that stand on its right, or to the right (less than 0) because of those on its left. */
+function sideOf({ drive, front = 0 }: Thing, others: readonly ReadonlyMap<number, Thing>[]): number {
+  const { x, y, angle } = besideRoad(drive!.road, front, 0);
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  let [left, right] = [0, 0];
+  for (const things of others) for (const { kind, isPlaced, hidden, x: ox, y: oy, angle: turn } of things.values()) {
+    if (kind === 'rescue' || !isPlaced || hidden !== undefined) continue;
+    const [along, aside] = [(ox - x) * c + (oy - y) * s, (oy - y) * c - (ox - x) * s];
+    // Only those along the street. Whoever crosses it is soon gone.
+    if (along < -LENGTH.rescue - LENGTH[kind] / 2 || along > 15 + LENGTH[kind] / 2 || Math.abs(aside) > 6 || Math.abs(Math.sin(turn - angle)) > 0.3) continue;
+    const needs = (SIZE.rescue[1] + SIZE[kind][1]) / 2 + 0.25 - Math.abs(aside);
+    if (aside < 0) left = Math.max(left, needs);
+    else right = Math.max(right, needs);
+  }
+  return Math.max(-1.5, Math.min(1.5, left > 0 && right > 0 ? (left - right) / 2 : left - right));
+}
+
+/** After two alarms in one building, only the first of its fire engines is shown there, until it has driven off. */
+function takesPlaceOf(first: Thing, second: Thing): boolean {
+  const [a, b] = [first.drive!, second.drive!];
+  if (first === second || first.hidden !== undefined || !b.stops || a.road !== b.road) return false;
+  if (a.stops) return a.end === b.end && (a.arrives < b.arrives || (a.arrives === b.arrives && first.id < second.id));
+  return second.hidden !== undefined && first.front !== undefined && first.front - LENGTH.rescue < b.end;
+}
+
+/** Places a fire engine: where the simulation says, or a little behind it, because it waits for people and for whoever is right in its way. */
+function placeRescue(engine: Thing, { time, passed, isNew, people, others }: { readonly time: number; readonly passed: number; readonly isNew: boolean; readonly people: Grid<Body> | undefined; readonly others: readonly ReadonlyMap<number, Thing>[] }): void {
+  const drive = engine.drive!;
+  const [want, before] = [farAt(drive, time), isNew ? undefined : engine.front];
+  engine.lane = 0;
+  // While it stands in front of a building, cars pass it like a bus in its bay.
+  engine.isIn = drive.over !== undefined || want - drive.begin > SHIFT;
+  engine.front = before === undefined ? want : chase(before, want, 1.5 * Math.max(HURRY, drive.speed), passed);
+  if (before === undefined || people === undefined) return put(engine, drive, undefined, engine.front, passed);
+  const isOver = drive.begin < drive.road.mouth && before > drive.begin + 0.1 && before < drive.road.mouth + LENGTH.rescue;
+  engine.patience = isOver ? ON_THE_WAY : WAITS;
+  const isTired = engine.waited > engine.patience;
+  const most = before + Math.max(isTired ? SLOWLY : 0, roomBefore(people, engine, isOver ? 0.8 : BRAKES) / 300) * passed;
+  let isHeld = engine.front > most;
+  if (isHeld) engine.front = Math.max(before, most);
+  engine.squeeze += Math.max(-1, Math.min(1, sideOf(engine, others) - engine.squeeze)) * Math.min(1 - Math.exp(-passed / EASE), (engine.front - before) / 3);
+  const { x, y, angle, way, steer, front } = engine;
+  put(engine, drive, before, front, passed);
+  /** Somebody who was not there before is in its way now. After some time, it goes on in any case. */
+  const isInTheWay = (other: Thing): boolean => other !== engine && other.isPlaced && other.hidden === undefined && Math.hypot(other.x - engine.x, other.y - engine.y) < LENGTH.bus + 2 && touch(engine, other) && !touch({ kind: 'rescue', x, y, angle }, other);
+  // Behind a bus in its bay, it waits until the bus drives on.
+  const isBlocked = others.some((things) => [...things.values()].some((other) => (!isTired || (drive.stops && other.kind === 'bus')) && isInTheWay(other)));
+  if (front > before && (isBlocked || wouldHit(people, engine, { x, y, angle }))) {
+    const far = Math.min(front, before + (isTired && !isBlocked ? SLOWLY * passed : 0));
+    Object.assign(engine, { x, y, angle, way, steer, front: far, moves: false });
+    if (far > before) put(engine, drive, before, far, passed);
+    isHeld = true;
+  }
+  engine.isOver = isHeld && isOver;
+  engine.waited = isHeld ? engine.waited + passed : Math.max(0, engine.waited - 4 * passed);
+}
+
 /** The boxes that a car takes one after the other on these metres of its road. */
 function boxesOf(car: Thing, from: number, to: number): Vehicle[] {
   const [long, wide] = SIZE[car.kind];
   const count = Math.max(1, Math.ceil((to - from) / 2));
-  const [back, ahead] = AXLES[car.kind === 'bus' ? 'bus' : 'car'];
+  const [back, ahead] = axlesOf(car.kind);
   const at = wheelsAt(car, car.drive!, ahead);
   return Array.from({ length: count + 1 }, (_, i) => {
     const wheels = at(mix(from, to, i / count));

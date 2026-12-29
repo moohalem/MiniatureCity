@@ -1,5 +1,6 @@
 /** City events in the real host (Phase 7 step 6): the dice, the switch, and a bus that breaks down (EVENT_SYSTEM.md §7, scenario 6). */
 import type { CityEventsPorts } from '@cityscape/cityevents';
+import type { FacilitiesPorts } from '@cityscape/facilities';
 import { DAY, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, loadCity, restoreSimulation, type CityNow, type Simulation } from '../src/index.js';
@@ -112,14 +113,14 @@ describe('a bus that breaks down', () => {
   it('a bad command does nothing', () => {
     const { sim } = createTown(() => [], {}, setup);
     const stops = world.stopCount(0);
-    for (const bad of [breakdown(0), breakdown(stops - 1), breakdown(stops), breakdown(1, 7), { ...breakdown(1), type: 'rain of frogs' }, { k: 'startEvent' }]) sim.submit(bad);
+    for (const bad of [breakdown(0), breakdown(stops - 1), breakdown(stops), breakdown(1, 7), { ...breakdown(1), type: 'rain of frogs' }, { ...breakdown(1), type: 'fire-alarm' }, { k: 'startEvent', type: 'fire-alarm', facility: homes[0]! }, { k: 'startEvent', type: 'fire-alarm', facility: -1 }, { k: 'startEvent', type: 'bus-breakdown', facility: 1 }, { k: 'startEvent' }]) sim.submit(bad);
     sim.advanceTo(simTime(MINUTE));
     expect(eventsOf(sim)).toEqual([]);
   });
 });
 
 /** The dice alone, for so many days: the city without its people. `more` are further types. */
-function days(count: number, { core = CORE_TEXT, character = 'garden-suburb', seed = 1, isOn = true } = {}): Map<string, { type: string; line: number; stop: number; comes?: number; ends: number }> {
+function days(count: number, { core = CORE_TEXT, character = 'garden-suburb', seed = 1, isOn = true } = {}): Map<string, { type: string; line?: number; stop?: number; facility?: number; comes?: number; ends: number }> {
   const { config, modules, simulation } = loadCity(core, seed, { packText: CITIES_TEXT, character, size: 'city' }, isOn);
   const sim = createSimulation(config, modules().filter(({ name }) => ['cityevents', 'facilities', 'mobility'].includes(name)), { ...simulation, audit: 'off' });
   const all: ReturnType<typeof days> = new Map();
@@ -133,10 +134,11 @@ function days(count: number, { core = CORE_TEXT, character = 'garden-suburb', se
 describe('the dice', () => {
   const core = JSON.parse(CORE_TEXT) as { sections: { events: { id: string; number: number; chance: number }[] } };
 
-  it.each(['grid-city', 'old-town', 'garden-suburb'])('in 30 days of a %s, as many buses break down as the data says, by day, and each event ends in time', (character) => {
-    const all = [...days(30, { character })];
+  it.each(['grid-city', 'old-town', 'garden-suburb'])('in 30 days of a %s, as many buses break down and buildings have an alarm as the data says, by day, and each event ends in time', (character) => {
+    const both = [...days(30, { character })];
+    const [all, alarms] = ['bus-breakdown', 'fire-alarm'].map((name) => both.filter(([, { type }]) => type === name)) as [typeof both, typeof both];
     // 60 of 100 days: with 30 days, three standard deviations are 8.
-    expect(Math.abs(all.length - 18)).toBeLessThanOrEqual(8);
+    for (const list of [all, alarms]) expect(Math.abs(list.length - 18)).toBeLessThanOrEqual(8);
     for (const [key, { comes, ends }] of all) {
       const begins = Number(key.split(' ')[1]);
       const time = begins % DAY;
@@ -144,12 +146,18 @@ describe('the dice', () => {
       expect(comes).toBeGreaterThanOrEqual(begins);
       expect(ends - begins).toBeLessThanOrEqual(60 * MINUTE);
     }
+    for (const [key, { facility, comes, ends }] of alarms) {
+      const begins = Number(key.split(' ')[1]);
+      expect(facility).toBeDefined();
+      // The fire engine is there after a few minutes, and stays for 15.
+      expect([comes! - begins < 10 * MINUTE, ends - comes!]).toEqual([true, 15 * MINUTE]);
+    }
     expect(new Set(all.map(([, { line, stop }]) => `${line} ${stop}`)).size).toBeGreaterThan(all.length / 2);
   }, SLOW);
 
   it('a new type is only data, and changes nothing about when the others happen', () => {
     const more = structuredClone(core);
-    more.sections.events.push({ ...more.sections.events[0]!, id: 'flat-tyre', number: 2, chance: 100 });
+    more.sections.events.push({ ...more.sections.events[0]!, id: 'flat-tyre', number: 9, chance: 100 });
     const [few, many] = [days(6), days(6, { core: JSON.stringify(more) })];
     const planned = (all: typeof few): string[] => [...all].filter(([key]) => key.startsWith('bus-breakdown')).map(([key, { line, stop }]) => `${key} ${line} ${stop}`);
     expect(planned(many)).toEqual(planned(few));
@@ -204,5 +212,68 @@ describe('10,000 people', () => {
     const legs = cells(off, 'journey', 'leg');
     const since = cells(off, 'citizen', 'since');
     for (const c of broken) expect(legs.get(c) === NONE || since.get(c) > clock(0, 17, 30)).toBe(true);
+  }, 2 * SLOW);
+});
+
+describe('a fire alarm in an office with many people', () => {
+  const core = JSON.parse(CORE_TEXT) as { sections: { facilityTypes: { id: string }[] } };
+  const load = () => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character: 'garden-suburb', size: 'city' });
+
+  it('empties it within two minutes, the fire engine comes and leaves, a second alarm keeps it closed, and the workers go back in', async () => {
+    const { config, modules, simulation } = load();
+    const sim = createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 1, onViolation: 'throw' } });
+    sim.advanceTo(simTime(clock(0, 14, 20)));
+    const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
+    const offices = upTo(sim.world!.facilityCount).filter((f) => core.sections.facilityTypes[sim.world!.facilityType(f)]!.id === 'office');
+    const office = offices.sort((a, b) => facilities.occupancy(b, 'staff') - facilities.occupancy(a, 'staff'))[0]!;
+    const inside = (): number[] => upTo(citizensOf(sim).count()).filter((c) => facilities.placeOf(c) === office);
+    const workers = inside();
+    expect(workers.length).toBeGreaterThan(50);
+
+    const alarm = { k: 'startEvent', type: 'fire-alarm', facility: office };
+    sim.submit(alarm);
+    const begins = sim.now + 1;
+    sim.advanceTo(simTime(begins + MINUTE));
+    // They come out one after the other.
+    expect(facilities.isOpen(office)).toBe(false);
+    expect(inside().length).toBeGreaterThan(5);
+    expect(inside().length).toBeLessThan(workers.length - 5);
+    sim.advanceTo(simTime(begins + 2 * MINUTE));
+    expect(inside()).toEqual([]);
+    expect(workers.filter((c) => mobilityOf(sim).standsAt(c) === office).length).toBeGreaterThan(workers.length / 2);
+    // A command of a visitor does not open it.
+    sim.submit({ k: 'setFacilityOpen', facility: office, open: true });
+
+    const [first] = eventsOf(sim);
+    expect(mobilityOf(sim).rescue()).toMatchObject([{ building: office, isThere: false }]);
+    sim.advanceTo(simTime(first!.comes!));
+    expect(mobilityOf(sim).rescue()).toMatchObject([{ building: office, isThere: true }]);
+    expect(mobilityOf(sim).moves(0).states.filter(({ kind }) => kind === 'rescue').length).toBe(1);
+    const door = sim.world!.entrance(office, 0);
+    const [engine] = mobilityOf(sim).rescue();
+    expect(Math.hypot(engine!.x - sim.world!.nodeX(door), engine!.y - sim.world!.nodeY(door))).toBeLessThan(1);
+
+    // A second alarm in the same office: it opens after the last one.
+    sim.advanceTo(simTime(first!.ends - 5 * MINUTE));
+    sim.submit(alarm);
+    sim.advanceTo(simTime(sim.now + 1));
+    const saved = await sim.save();
+    const second = eventsOf(sim).at(-1)!;
+    sim.advanceTo(simTime(second.ends - 1));
+    expect([facilities.isOpen(office), inside()]).toEqual([false, []]);
+    expect(sim.now).toBeGreaterThan(first!.ends);
+    sim.advanceTo(simTime(second.ends + 15 * MINUTE));
+    expect(facilities.isOpen(office)).toBe(true);
+    // Parents who fetch a child from school do not come back.
+    const isOff = (c: number): boolean => citizensOf(sim).describe(c).goal === undefined && citizensOf(sim).describe(c).activity === 'walk' && mobilityOf(sim).standsAt(c) !== office;
+    const back = inside();
+    expect(workers.filter((c) => back.includes(c)).length).toBeGreaterThanOrEqual(0.9 * workers.filter((c) => !isOff(c)).length);
+    sim.advanceTo(simTime(clock(0, 16)));
+    expect(mobilityOf(sim).rescue()).toEqual([]);
+
+    const again = load();
+    const rest = unwrap(await restoreSimulation(saved, again.config, again.modules(), { ...again.simulation, audit: 'off' }));
+    rest.advanceTo(sim.now);
+    expect(rest.stateHash()).toEqual(sim.stateHash());
   }, 2 * SLOW);
 });

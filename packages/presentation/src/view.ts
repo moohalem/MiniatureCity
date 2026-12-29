@@ -150,8 +150,8 @@ export class CityView {
     if (isNew || isChanged) this.#redraw();
   }
 
-  /** For each building, the part of its windows that shine, and how many cars stand there. Whose car is in which space of the car parks, and who is a small child. */
-  city({ windows, cars, parked, children }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly parked: readonly ParkedCar[]; readonly children: Iterable<number> }): void {
+  /** For each building, the part of its windows that shine, and how many cars stand there. Whose car is in which space of the car parks, who is a small child, and from which buildings smoke rises. */
+  city({ windows, cars, parked, children, smoke = [] }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly parked: readonly ParkedCar[]; readonly children: Iterable<number>; readonly smoke?: readonly number[] }): void {
     const texture = this.#materials.windows;
     const shine = texture.image.data as Float32Array;
     if (windows.some((part, i) => shine[i] !== Math.fround(part))) {
@@ -161,6 +161,7 @@ export class CityView {
     this.#motion.park(parked);
     this.#city.life.park(cars, this.#motion.parked);
     this.#city.life.addChildren(children);
+    this.#city.life.smoke = this.#layout.houses.filter(({ facility }) => smoke.includes(facility)).flatMap((house) => doorsOf([house]));
     this.#redraw();
   }
 
@@ -364,6 +365,7 @@ export class CityView {
     this.#wet = towards(this.#wet, this.#raining ? SHOWER : DRIES);
     if (this.#moving) this.#rained += passed;
     this.#city.life.rain = this.#rain;
+    this.#city.life.time = this.#motion.time;
     return this.#rain === goal && this.#wet === goal;
   }
 

@@ -22,6 +22,7 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 | `lines.ts` | The data of the lines, from the section `transport` of the `cities` pack or `bus` of the `core` pack, and the timetable |
 | `ways.ts` | `createWays(lines, routes)`: the best way by public transport, with one change at most |
 | `vehicles.ts` | `createVehicles(…)`: buses and trains on their way from stop to stop, with the table `vehicle` |
+| `rescue.ts` | `createRescue(…)`: the fire engines on their way to a building that an event closed, and back, with the table `rescue` |
 | `moves.ts` | `createMoves(…)`: what everybody and everything outside of the buildings does, and what they did in the last moments, for the 3D view. It is not part of the state |
 | `rain.ts` | `createRain(…)`: how somebody on foot without an umbrella goes on in the rain: hurry to a roof, wait there, hurry on |
 | `mobility.ts` | The domain: the tables `journey`, `car`, `crossing` and `weather`, the command `setRain`, setting off, waiting, riding, driving, arriving and entering |
@@ -65,6 +66,8 @@ Things to know:
 - **The stairs of a station** take `stairs` seconds. In this time, people stand at the stop below, and the 3D view leads them up or down.
 - **A crossing** lets one car through every three seconds, first come, first served. So a drive has one event for each
   crossing, and `options` is only exact on empty streets.
+- **A fire engine** uses the streets and the speed of the cars and waits at no crossing. So it is known from the beginning when it is where. It does not turn round on a
+  street, but drives round the block.
 - **The way of a car is not stored.** Each crossing gives the next one, always on the fastest way for empty streets.
 - **`cars`** has every car on the road. Cars that wait stand in a line. This is only a picture: a line can be longer
   than its street, and then the last cars are on top of each other.

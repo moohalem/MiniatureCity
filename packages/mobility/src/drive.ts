@@ -36,6 +36,8 @@ export interface Drives {
   time(from: number, to: number): Duration;
   /** The next point on this way, a crossing or `to` itself, and the time until there. Of equally fast ways, it takes the crossing with the lowest number. */
   next(from: number, to: number): { readonly node: number; readonly time: Duration };
+  /** The same, but it does not turn round: whoever came to `at` from `from` does not go back along the same street, if there is another one. */
+  onward(from: number, at: number, to: number): { readonly node: number; readonly time: Duration };
   /** How long the way along the street takes from one of its nodes to another. */
   direct(from: number, to: number): Duration;
   /** The nodes from `from` to `to`, which are on the same street. */
@@ -98,6 +100,23 @@ export function createDrives(world: WorldView, speed: TrafficData['speed']): Dri
     const best = ways.reduce((a, b) => (b.left < a.left ? b : a));
     return { node: crossings[best.crossing]!, time: best.time as Duration, left: best.left };
   };
+  const onward = (from: number, node: number, to: number): { node: number; time: Duration } => {
+    const street = common(from, node)!;
+    const best = next(node, to);
+    if (number[node] === undefined) {
+      // Inside a street, it goes on to the end that lies ahead.
+      const { nodes } = street;
+      const [a, b, goal] = [nodes.indexOf(from), nodes.indexOf(node), nodes.indexOf(to)];
+      if (goal >= 0 && goal > b === b > a) return { node: to, time: timeOn(street, node, to) as Duration };
+      const end = endsOf(street)[b > a ? 1 : 0];
+      return { node: end, time: timeOn(street, node, end) as Duration };
+    }
+    if (!street.nodes.includes(best.node)) return best;
+    const others = at[node]!.filter((other) => other !== street).map((other) => ({ end: endsOf(other).find((end) => end !== node)!, time: timeOn(other, ...endsOf(other)) }));
+    if (others.length === 0) return best;
+    const { end, time } = others.map((other) => ({ ...other, left: other.time + fromCrossing(number[other.end]!, to) })).reduce((a, b) => (b.left < a.left ? b : a));
+    return { node: end, time: time as Duration };
+  };
   const along = (from: number, to: number): readonly number[] => {
     const { nodes } = common(from, to)!;
     const [a, b] = [nodes.indexOf(from), nodes.indexOf(to)];
@@ -108,6 +127,7 @@ export function createDrives(world: WorldView, speed: TrafficData['speed']): Dri
     crossingAt: (node) => number[node],
     time: (from, to) => next(from, to).left as Duration,
     next: (from, to) => next(from, to),
+    onward,
     direct: (from, to) => timeOn(common(from, to)!, from, to) as Duration,
     along,
     streetTo: (from, crossing) => along(endsOf(common(from, crossing)!).find((end) => end !== crossing)!, crossing),

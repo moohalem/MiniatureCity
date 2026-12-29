@@ -11,6 +11,7 @@
  * people inside and in the queue calls `leave` and `leaveQueue` for them in the same instant.
  */
 import { commandKinds, CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type MessageSender } from '@cityscape/contracts';
+import type { CityEventsMessages, CityEventsPorts } from '@cityscape/cityevents/ports';
 import { defineSchema, KernelError, MAX_INDEX, MINUTE, requireRange, simTime, type Table } from '@cityscape/kernel';
 import { CAPACITY_ROLES, type CapacityRole, type WorldView } from '@cityscape/world';
 import { facilityTypesSchema, type FacilityType } from './facility-types.js';
@@ -41,7 +42,7 @@ const STAFF_EARLY = 30 * MINUTE;
 
 /** `hoursChange`: the facility's hours begin or end. Each one has a single such event pending. */
 const EVENTS = eventKinds(NAME, { hoursChange: 3001 });
-const MESSAGES = messageKinds<FacilitiesMessages>()(NAME, ['facilityClosed', 'placeFree']);
+const MESSAGES = messageKinds<FacilitiesMessages>()(NAME, ['facilityClosed', 'facilityAlarm', 'placeFree']);
 /** Lasts until the facility's next `hoursChange`. */
 export type SetFacilityOpen = { readonly k: 'setFacilityOpen'; readonly facility: number; readonly open: boolean };
 const COMMANDS = commandKinds(NAME, ['setFacilityOpen']);
@@ -55,6 +56,7 @@ export function createFacilities(): DomainModule {
   let now!: () => number;
   let withinHours!: (facility: number, time: number) => boolean;
   let start!: () => void;
+  let events!: CityEventsPorts;
 
   const isFacility = (f: unknown): f is number => Number.isInteger(f) && (f as number) >= 0 && (f as number) < world.facilityCount;
   const typeOf = (facility: number): FacilityType => {
@@ -103,10 +105,10 @@ export function createFacilities(): DomainModule {
   };
   /** Opens it during its hours, if it needs no staff or has some. */
   const openIfReady = (facility: number): void => {
-    if (withinHours(facility, now()) && (world.capacity(facility, 'staff') === 0 || occupancy(facility, 'staff') > 0)) setState(facility, OPEN);
+    if (withinHours(facility, now()) && events.read.closedSince(facility) === undefined && (world.capacity(facility, 'staff') === 0 || occupancy(facility, 'staff') > 0)) setState(facility, OPEN);
   };
   const staffMayEnter = (facility: number): boolean =>
-    states.view().col('open').get(facility) !== SHUT && (withinHours(facility, now()) || withinHours(facility, now() + STAFF_EARLY));
+    states.view().col('open').get(facility) !== SHUT && events.read.closedSince(facility) === undefined && (withinHours(facility, now()) || withinHours(facility, now() + STAFF_EARLY));
 
   /** For each activity that somebody asked about. The type of a facility never changes. Not saved. */
   const places = Object.create(null) as Record<string, readonly number[]>;
@@ -136,6 +138,10 @@ export function createFacilities(): DomainModule {
       return nextVisitor(facility);
     },
     carsAt: (facility) => typeOf(facility).cars,
+    alarmSince: (facility) => {
+      typeOf(facility);
+      return events.read.closedSince(facility);
+    },
     placesFor: (activity) => (places[activity] ??= Object.freeze(Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => roleIn(typeOf(f), activity) === 'visitor'))),
   };
   const request: FacilitiesPorts['request'] = {
@@ -190,12 +196,21 @@ export function createFacilities(): DomainModule {
   return {
     name: NAME,
     order: DOMAIN_ORDER.facilities,
+    requires: ['cityevents'],
     register(ctx) {
       world = ctx.world;
       types = facilityTypesSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['facilityTypes']);
       states = ctx.createTable(FACILITY_STATE, { initialCapacity: world.facilityCount });
       occupants = ctx.createTable(OCCUPANT);
       messages = ctx.messages(MESSAGES);
+      events = ctx.portsOf<CityEventsPorts>('cityevents');
+      ctx.subscribe<CityEventsMessages, 'buildingCloses'>('buildingCloses', ({ payload: { facility } }) => {
+        if (isOpen(facility)) states.col('open')[facility] = CLOSED;
+        messages.send('facilityAlarm', { facility });
+      });
+      ctx.subscribe<CityEventsMessages, 'buildingOpens'>('buildingOpens', ({ payload: { facility } }) => {
+        if (states.view().col('open').get(facility) === CLOSED) openIfReady(facility);
+      });
       now = () => ctx.clock.now;
       const dayKindOf = (day: number) => ctx.clock.dayKindOf(day);
       withinHours = (facility, time) => isOpenAt(typeOf(facility).hours, simTime(time), dayKindOf);
@@ -213,6 +228,7 @@ export function createFacilities(): DomainModule {
         // Commands come from a client, so a bad one is ignored. So is closing a place that is always
         // open: nothing would open it again, and residents would have nowhere to go.
         if (!isFacility(facility) || typeof open !== 'boolean' || typeOf(facility).hours === 'always') return;
+        if (open && events.read.closedSince(facility) !== undefined) return;
         setState(facility, open ? OPEN : SHUT);
       });
       ctx.exposePorts<FacilitiesPorts['read'], FacilitiesPorts['request']>({ read, request });

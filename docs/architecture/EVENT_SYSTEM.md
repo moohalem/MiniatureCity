@@ -75,9 +75,8 @@ In the other documents, such an effect is called an *imposition*.
 **Effects are read, not applied and undone.** A building is closed if its hours say so, or if an active event says so. When the event is over, nothing has to be
 repaired, so nothing can be forgotten. If two events close the same building, it opens after the last of them.
 
-**A building opens again when staff come.** The end of an event allows it, and nobody has to give a command. But today, when a building closes, work is over for the day for everybody who
-works there. So a shop or a café opens with its next shift, and an office, which has one shift, on the next working day. Whether workers go back in on the same day would be
-new behaviour. The plan of the second half of Phase 7 asks the owner.
+**A building opens again when staff come.** The end of an event allows it, and nobody has to give a command. The workers wait in front of the building and go back in after the end
+(decided with the Phase 7 plan, §10, point 6, and built in step 7). Visitors go on with their day. Whoever is at the end of their shift goes home.
 
 **The service vehicle** drives from its station to a place, stays there, and drives back. It uses the streets and drive times of the cars, and it may pass waiting cars and red lights.
 Its look is the only difference between a fire engine and a police car. Nobody of the city is its crew.
