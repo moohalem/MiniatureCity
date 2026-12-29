@@ -6,7 +6,7 @@
  * `facilities` otherwise, so everybody is always in exactly one place.
  */
 import { commandKinds, CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type DomainScheduler, type MessageSender } from '@cityscape/contracts';
-import type { CityEventsPorts } from '@cityscape/cityevents/ports';
+import type { CityEventsMessages, CityEventsPorts } from '@cityscape/cityevents/ports';
 import type { FacilitiesPorts } from '@cityscape/facilities/ports';
 import { DAY, defineSchema, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
@@ -18,6 +18,7 @@ import { createRain, hasUmbrella, HURRIES, LOOKS_FOR_ROOF, metresAt, WALKS } fro
 import { createDiary, timed, type Diary, type MovingState, type MovingThing } from './moves.js';
 import type { Light, MobilityMessages, MobilityPorts } from './ports.js';
 import { createParking, type Parking } from './parking.js';
+import { createRescue, RESCUE, type Rescue } from './rescue.js';
 import { createRoutes, pointAlong, walkingTime, type Route, type Routes } from './route.js';
 import { createTraffic, placesOf, type Moving, type Traffic } from './traffic.js';
 import { createVehicles, VEHICLE, type VehicleEvent, type Vehicles } from './vehicles.js';
@@ -67,8 +68,8 @@ const WEATHER = defineSchema({ name: 'weather', version: 1, columns: { raining: 
 export type SetRain = { readonly k: 'setRain'; readonly raining: boolean };
 const COMMANDS = commandKinds(NAME, ['setRain']);
 
-/** `carComes`: the traveller `target` reaches the next point of their drive. The last four are those of `VehicleEvent`. */
-const EVENTS = eventKinds(NAME, { walkEnds: 6001, carComes: 6003, start: 6002, comes: 6004, opens: 6005, leaves: 6006 });
+/** `carComes`: the traveller `target` reaches the next point of their drive. Then come those of `VehicleEvent`. `rescueComes`: the fire engine `target` reaches the next point of its way. */
+const EVENTS = eventKinds(NAME, { walkEnds: 6001, carComes: 6003, start: 6002, comes: 6004, opens: 6005, leaves: 6006, rescueComes: 6007 });
 const VEHICLE_EVENTS: readonly VehicleEvent[] = ['start', 'comes', 'opens', 'leaves'];
 const MESSAGES = messageKinds<MobilityMessages>()(NAME, ['journeyArrived', 'boardingDenied']);
 
@@ -84,6 +85,8 @@ export function createMobility(): DomainModule {
   let transport!: TransportData;
   let lines!: Line[];
   let vehicles!: Vehicles;
+  /** Only in a world with streets and a rescue station. */
+  let rescue: () => Rescue | undefined = () => undefined;
   let bestWay!: ReturnType<typeof createWays>;
   let traffic!: TrafficData;
   let drives!: Drives;
@@ -384,6 +387,7 @@ export function createMobility(): DomainModule {
       if (waitsAt !== undefined) states.push(standing(vehicleThing(vehicle), waitsAt));
       states.push(...vehicleStates(vehicle));
     }
+    states.push(...(rescue()?.states() ?? []));
     return states;
   };
 
@@ -489,6 +493,7 @@ export function createMobility(): DomainModule {
       for (const t of withLeg(WAIT)) stops[get(t, 'line')]![get(t, 'board')]! += 1 + companionsOf(t).length;
       return stops;
     },
+    rescue: () => rescue()?.all() ?? [],
     crossings: () => (lit?.nodes ?? []).map((node) => ({ streets: lit!.junctions[node]!.arms.map(({ left, right, phase }) => ({ zebra: [left, right] as const, direction: phase })) })),
     lights: () => (lit?.nodes ?? []).map((node) => lit!.at(node)),
     leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),
@@ -502,6 +507,15 @@ export function createMobility(): DomainModule {
     },
   };
   const request: MobilityPorts['request'] = {
+    goOutside: (traveller) => {
+      const facility = facilities.read.placeOf(traveller);
+      if (facility === undefined) throw new KernelError('state', `traveller ${traveller} is inside no facility`);
+      facilities.request.leave(traveller);
+      while (journeys.count <= traveller) journeys.alloc();
+      const node = entrances(facility)[0]!;
+      for (const [column, value] of [['leg', ARRIVED], ['facility', facility], ['fromNode', node], ['toNode', node], ['start', now()], ['end', now()], ['alight', 0], ['next', 0]] as const) journeys.col(column)[traveller] = value;
+      if (diary.isOpen()) diary.write(statesOf(traveller));
+    },
     start: (traveller, to, by, companions = []) => {
       const [starts, ends] = [startsOf(traveller, to), entrances(to)];
       const ride = by === 'ride' ? bestWay(starts, ends, isDownAt(traveller)) : undefined;
@@ -600,6 +614,7 @@ export function createMobility(): DomainModule {
       crossings = ctx.createTable(CROSSING);
       vehicleTable = ctx.createTable(VEHICLE);
       weather = ctx.createTable(WEATHER);
+      const rescueTable = ctx.createTable(RESCUE);
       const junctions = rules && createJunctions(world, rules);
       if (rules !== undefined && junctions !== undefined) {
         const lights = createLights(rules);
@@ -635,10 +650,21 @@ export function createMobility(): DomainModule {
       facilities = ctx.portsOf<FacilitiesPorts>('facilities');
       parking = createParking(world, (facility) => facilities.read.carsAt(facility) === undefined, expectedWalk, traffic.walk, takenSpaces);
       messages = ctx.messages(MESSAGES);
+      let known: Rescue | undefined;
+      // The station is looked up when it is needed first, because nobody answers questions before the run starts.
+      rescue = () => {
+        const station = known === undefined && streets !== undefined ? Array.from({ length: world.facilityCount }, (_, f) => f).find((f) => facilities.read.carsAt(f) === 'rescue') : undefined;
+        if (station !== undefined) known = createRescue(station, gate, rescueTable, drives, streets!, (traffic.getIn * MINUTE) as Duration, now, (at, vehicle) => void scheduler.schedule(at, EVENTS.ids.rescueComes, vehicle), events.request, (states) => {
+          if (diary.isOpen()) diary.write(states);
+        });
+        return known;
+      };
+      ctx.subscribe<CityEventsMessages, 'buildingCloses'>('buildingCloses', ({ payload: { event, facility, latest } }) => rescue()?.send(event, facility, latest));
       ctx.events(EVENTS, ({ kind, target, arg }) => {
         const event = VEHICLE_EVENTS.find((name) => kind === EVENTS.ids[name]);
         if (event !== undefined) vehicles.handle(event, target, arg);
         else if (kind === EVENTS.ids.carComes) carComes(target);
+        else if (kind === EVENTS.ids.rescueComes) rescue()!.comes(target);
         else if ([WALK, TO_CAR].includes(legOf(target)) && get(target, 'end') === now()) walkEnds(target);
       });
       ctx.exposePorts<MobilityPorts['read'], MobilityPorts['request']>({ read, request });

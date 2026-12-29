@@ -208,7 +208,7 @@ Together about two a day.
   - *In the picture,* the broken bus stands 26 m further on than the others at its stop. The next one stops at the stop, behind it, and can drive out past it. One more waits before the crossing. If possible, the broken bus does not stand in front of stairs or of the way into a car park.
   - *Known flaw:* the people who get off a broken bus come out at the stop, as in the simulation, so in the picture they are 20 to 27 m behind the bus, and a third of them come out while it still drives its last metres. To bring them out beside it, they would have to be more than the 10 m from their place that criterion 3a allows.
   - *The rule of Phase 6 for stops right behind a crossing is stricter now:* all of a bus stands behind the zebra crossing.
-  - *Contacts on zebra crossings,* counted like in the [report](../PHASE_7_FIRST_HALF_REPORT.md) (§6, B). **The goal is none, and it is not reached.** Seeds 1 and 2 together, two hours of the three large cities, buses and cars apart:
+  - *Contacts on zebra crossings,* counted like in the [report](../PHASE_7_FIRST_HALF_REPORT.md) (§6, B). **The goal is none, and it is not reached.** **The owner accepted the contacts that are left on 2026-12-29, for Phase 7 only.** Seeds 1 and 2 together, two hours of the three large cities, buses and cars apart:
 
     | | At 1×, before | At 1×, step 6 | At 5×, before | At 5×, step 6 |
     | --- | --- | --- | --- | --- |
@@ -219,7 +219,37 @@ Together about two a day.
   - *A full bus that breaks down* (criterion 12: 51 to 60 people, 17:00 to 17:20, one city of each kind): in the whole picture, at most 0.6% of the people are inside each other at 1× and 5× (limit 1%), and the numbers for vehicles are those of the same time without the event. Around the broken buses alone, it is up to 1.3% in the grid city at 1×.
   - *Without random events,* everybody does exactly the same as before step 6. Compared for two days in three large cities, each hour.
   - *Of EV-3 and EV-6,* step 6 shows two breakdowns at one stop, and a further type as data only. The building that two events close comes with the fire alarm in step 7.
+- **Built in step 7 (2026-12-29), the fire alarm:**
+  - *The building* is empty within two minutes. Workers wait at the door, look again every five minutes, and go back in. Visitors go on with their day. Two alarms in one building keep it closed until both are over. Then the picture shows only the first of the two fire engines, until it has driven off.
+  - *The fire engine* starts at the rescue station and is there after 3 to 5 minutes. It drives between the lanes, cars go 0.6 m to the side, and it does not turn round on a street. At the building it stands beside the kerb, and behind a bus that is in its bay.
+  - *In the picture,* smoke rises above the door, and the workers stand in three rows along the wall, so that others can pass. The flat map shows the fire engine as a red square, and the list shows the alarm.
+  - *Criterion 10:* 10 runs in large cities (seeds 1 to 3 of each character), each with alarms in 12 buildings at one moment between 09:30 and 14:00, which closed them for 16 to 60 minutes. Of the 200 to 310 workers of a run who still had an hour of work or more, 91% to 100% were back 15 minutes after the end (goal 90%). The others were eating. A check every five minutes found no small child alone.
+    **Around lunch time the goal is not reached:** after alarms at 12:30 and 13:00, 53% to 87% were back. The Reviewer found this with further seeds and hours. Nearly all who are missing eat somewhere else or are on the way back, as on any other day.
+    A rule that nobody goes to eat while they wait at the door was tried and is not enough (76% to 90%). **The owner accepted this on 2026-12-29:** whoever is at lunch or on the way back from it counts as present.
+  - *An office with 76 people that is emptied* (criterion 12, one in each large city, seed 1, from 10:00 until all are back): at 1× and 5×, less than 0.01% of the people are inside each other (limit 1%), nobody stands on the road, and no vehicle touches anybody. At 1×, the moments of going out and of going back in were counted.
+  - *The fire engine that passes cars* (criterion 12, four engines in each large city): at 5× in the evening (seed 1, 16:54 to 17:06), together 6 people and 6 cars touched, for at most 2 seconds each, and no bus. The people walk past the engine at the kerb, about 5 cm too close. At 1× in the morning (seed 2, 07:54 to 08:00) nobody on foot, 4 cars for less than half a second, and 2 buses. One of these stood 10 cm too close behind the engine for 11 seconds. No engine jumps. In 1 of 114 buildings, the engine stands 0.75 m inside the stairs of a station. **So contacts are few, but not none.**
+  - *Not measured yet:* the speed in Safari. It is measured together with the crowd of step 8.
+  - *Without random events,* everybody does exactly the same as in step 6. Compared for one day in two large cities.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
+- **Built in step 8 (2026-12-29), the concert:**
+  - *Who comes:* of 100 people who plan an outing, 12 choose the concert on a working day and 6 on a day off, if it is at most 30 minutes away. With an equal choice among all places, up to 1,370 would have planned
+    to come to a park with room for 400. In six runs in large cities (a Tuesday and a Saturday of each character), 278 to 372 people planned to come, and all but one of them came. Nobody had to wait, the park was empty at 21:06, and all
+    were at home at 22:30 (criterion 11). A check every five minutes found no small child alone.
+  - *A command* is for the next evening that people have not planned yet. After 03:00, that is tomorrow.
+  - *In the picture,* the stage stands at the back of the park all day, where no tree grows, and it lights its audience. The audience looks at it, and four people play. In 0 to 8 of the 40 parks of a large city
+    there is room in front of the stage for fewer than 400 people, in the smallest for 134. The others are inside the park as before, but are not drawn.
+  - *The end of a concert* (criterion 12, 21:00 to 21:10, seed 1 in the grid city and the garden suburb, seed 2 in the grid city): at 1×, 0.57 to 0.73% of the people in the whole picture are inside each other (limit 1%), and at 5× 0.53 to 0.66% in the three cities.
+    The first minutes are denser: 1.4% in the grid city from 21:00 to 21:03, also without a concert, because the workers of a shop come out of one door together. Within 60 m of the park it is up to 2.4%.
+    At 1×, 9 to 14 people touch a vehicle in these ten minutes, in the whole city. On zebra crossings, two cars do in one of the three runs, for 153 and 17 ms.
+  - ***Not met at this time:* the limit for cars and buses of criterion 3a.** At 21:00, 18 to 21% of those that drive are further than one car length from their place (limit 5%), and one was 128 m behind (limit 120). The concert is not the cause: in the grid city
+    it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The likely cause is that cars stand in lines in the picture, and the simulation has no lines.
+    This goes into the report of the phase.
+  - *The speed in Safari on the M1 Pro* (2026-12-29, 95% of the pictures, limit 20 ms): an emptied office 17 to 19 ms, a concert 18 to 19, a concert in the rain 17 to 19, its end in the rain 18 to 19, a full bus that breaks down 20, 20 and **21 in the garden suburb.**
+    So 14 of 15 scenes keep the limits. The late one came in the last city of the run. It is measured once more alone, as in the first half.
+  - *The speed of the simulation* does not change: the same day with and without a concert takes the same time.
+- **Step 9, the car bump, is left out.** On 2026-12-29 the owner said "Build it if it's easy". A trial of the slower street alone (gaps of cars three times as long for 30 minutes, on one main street from 17:00 on, seed 1) had up to 197 cars waiting
+  on that street in the grid city instead of 17, and 75 half an hour after its beginning. One bus was 24 minutes late instead of 7. In the picture, such a line does not fit on the street, so criterion 3a would get worse. The two cars and the police car would also need new
+  rules for how others drive past them. A later phase can add it as a further type of event.
 - **The page** shows today's events as a list. A click moves the camera there. Sounds are not part of this phase.
 
 ## 6. Dependencies

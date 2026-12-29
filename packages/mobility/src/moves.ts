@@ -4,8 +4,8 @@
  */
 import { MINUTE } from '@cityscape/kernel';
 
-/** `id` is the citizen, or the driver of the car. For a bus or a train it is `start * lines + line`, with the start of its trip and the number of all lines, so every trip has a new one. */
-export type MovingThing = { readonly kind: 'person' | 'car' | 'bus' | 'train'; readonly id: number };
+/** `id` is the citizen, or the driver of the car. `rescue` is a fire engine, with a new one for each way. For a bus or a train it is `start * lines + line`, with the start of its trip and the number of all lines, so every trip has a new one. */
+export type MovingThing = { readonly kind: 'person' | 'car' | 'bus' | 'train' | 'rescue'; readonly id: number };
 
 /** It holds from `from` until the next state of the same thing. One with the same `from` replaces the earlier one. */
 export type MovingState = MovingThing & {

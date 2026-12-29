@@ -90,7 +90,7 @@ const COLOURS: Readonly<Record<string, string>> = {
 };
 /** One for each bus line. The first one drives along the main street. */
 const BUS_LINES = ['#f3c4b8', '#a9d3f0', '#f0d98a'];
-const [LOT, LOT_EDGE, FOOTWAY, TRAIN, PERSON, BUS, CAR, WAITING_CAR, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#7a4fb5', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#1d2430', '#d6006c'];
+const [LOT, LOT_EDGE, FOOTWAY, TRAIN, PERSON, BUS, CAR, WAITING_CAR, FIRE_ENGINE, TEXT, MARK] = ['#eff4e9', '#d3dec6', '#cdd3db', '#7a4fb5', '#1f4e9e', '#b83a1b', '#4a5160', '#e02424', '#c01010', '#1d2430', '#d6006c'];
 
 /** The city in the rain, and umbrellas. */
 const [RAIN, UMBRELLA] = ['rgb(52 84 122 / 0.25)', '#f08a24'];
@@ -220,6 +220,11 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
   for (const car of now.cars) if (!isMarked(car)) square(car, 6, car.waits ? WAITING_CAR : CAR);
   // On top, because the end of a long line shares one point.
   for (const car of now.cars) if (isMarked(car)) square(car, 11, MARK);
+
+  for (const engine of now.rescue) {
+    square(engine, 18, '#fff');
+    square(engine, 13, FIRE_ENGINE);
+  }
 
   // The way there and the way back have a stop at the same place, and so do several lines.
   const atStops = new Map<string, { stop: MapPoint; people: number }>();

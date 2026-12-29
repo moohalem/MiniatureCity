@@ -4,7 +4,8 @@
  */
 import type { BufferGeometry } from 'three';
 import type { Colour } from './batch.js';
-import { AXLES } from './motion.js';
+import { STAGE } from './concert.js';
+import { AXLES, LENGTH } from './motion.js';
 import { JOINT, PAINT, Shape, type At } from './shape.js';
 
 const UNIT = 3;
@@ -166,6 +167,52 @@ function bus(): BufferGeometry {
   return shape.geometry(UNIT);
 }
 
+/** A fire engine, 8 m long: the cabin in front, a white stripe, shutters, a ladder on the roof and blue lamps. */
+function engine(): BufferGeometry {
+  const shape = new Shape();
+  const [long, wide] = [LENGTH.rescue / UNIT / 2, 0.36];
+  const axles = AXLES.rescue.map((x) => x / UNIT);
+  shape.paint(PAINT.body).loft(hull(long, wide, 0.12, 0.92));
+  shape.paint(PAINT.own, BLACK).box(0, 0.09, 0, long * 1.9, 0.08, wide * 1.8);
+  for (const side of SIDES) {
+    shape.paint(PAINT.own, WHITE).box(0, 0.36, side * wide, long * 1.9, 0.07, 0.01);
+    for (const x of [-0.98, -0.6, -0.22]) shape.paint(PAINT.own, PLATE).box(x, 0.6, side * wide, 0.33, 0.34, 0.012);
+    for (const x of [0.42, 0.95]) shape.paint(PAINT.glass).box(x, 0.65, side * wide, 0.36, 0.26, 0.014);
+    shape.paint(PAINT.own, PLATE).box(-0.35, 0.985, side * 0.13, 1.7, 0.035, 0.025);
+    shape.paint(PAINT.headlight, [0.92, 0.93, 0.9]).box(long, 0.24, side * 0.25, 0.02, 0.07, 0.12);
+    shape.paint(PAINT.tailLight, [0.6, 0.05, 0.04]).box(-long, 0.3, side * 0.28, 0.02, 0.13, 0.06);
+    shape.paint(PAINT.headlight, [0.1, 0.35, 1]).box(long - 0.25, 0.96, side * 0.2, 0.14, 0.09, 0.14);
+  }
+  for (let k = 0; k < 8; k++) shape.paint(PAINT.own, PLATE).box(-1.1 + k * 0.215, 0.985, 0, 0.025, 0.025, 0.26);
+  shape.paint(PAINT.glass).box(long + 0.002, 0.63, 0, 0.02, 0.32, 0.6);
+  wheels(shape, axles, 0.31, BUS_WHEEL);
+  return shape.geometry(UNIT);
+}
+
+/** One cloud of smoke. */
+function puff(): BufferGeometry {
+  const ring = (up: number, wide: number): At[] => Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * wide, up, Math.sin((i * Math.PI) / 4) * wide]);
+  return new Shape().paint(PAINT.body).loft([ring(-1, 0.3), ring(-0.6, 0.8), ring(0, 1), ring(0.6, 0.8), ring(1, 0.3)]).geometry(1);
+}
+
+/** A stage in metres. It looks along its x. */
+function stage(): BufferGeometry {
+  const shape = new Shape();
+  const { width, depth, floor } = STAGE;
+  const [top, wide] = [floor + 3.6, width / 2];
+  shape.paint(PAINT.own, [0.2, 0.17, 0.15]).box(0, floor / 2, 0, depth, floor, width);
+  shape.paint(PAINT.body).box(-depth / 2 + 0.1, (floor + top) / 2, 0, 0.1, top - floor, width).box(0, top + 0.1, 0, depth + 0.4, 0.2, width + 0.4);
+  shape.paint(PAINT.own, RIM);
+  for (const side of SIDES) for (const x of [-1, 1]) shape.box(x * (depth / 2 - 0.1), (floor + top) / 2, side * (wide - 0.1), 0.14, top - floor, 0.14);
+  shape.paint(PAINT.own, BLACK);
+  for (const side of SIDES) shape.box(depth / 2 - 0.6, floor + 0.9, side * (wide - 0.8), 0.7, 1.8, 0.8);
+  // The drums.
+  shape.paint(PAINT.own, WHITE).box(-0.7, floor + 0.35, 0.3, 0.5, 0.6, 0.6).box(-0.7, floor + 0.45, -0.4, 0.4, 0.25, 0.4).box(-0.7, floor + 0.45, 1, 0.4, 0.25, 0.4);
+  const lights: Colour[] = [[1, 0.75, 0.4], [1, 0.3, 0.35], [0.4, 0.55, 1], [0.4, 0.55, 1], [1, 0.3, 0.35], [1, 0.75, 0.4]];
+  lights.forEach((light, i) => shape.paint(PAINT.headlight, light).box(depth / 2 + 0.1, top - 0.15, (i - 2.5) * 1.3, 0.25, 0.25, 0.35));
+  return shape.geometry(1);
+}
+
 /** One wagon. Every one has lights at both ends, so a train looks the same in both directions. */
 function wagon(): BufferGeometry {
   const shape = new Shape();
@@ -260,5 +307,5 @@ function umbrella(): BufferGeometry {
 export const WHEELS = { cars: CARS.map(({ wheel }) => WHEEL * wheel * UNIT), bus: WHEEL * BUS_WHEEL * UNIT } as const;
 
 /** Every shape once. The near ones are for the picture from close by. */
-export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella() }) as const;
+export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella(), engine: engine(), puff: puff(), stage: stage() }) as const;
 export type Models<T> = { readonly [K in keyof ReturnType<typeof makeModels>]: ReturnType<typeof makeModels>[K] extends readonly unknown[] ? readonly T[] : T };

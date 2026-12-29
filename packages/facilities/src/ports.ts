@@ -21,8 +21,10 @@ export type FacilitiesPorts = {
     waiting(facility: number): number;
     /** The first one in the queue, if they can go in now. */
     nextVisitor(facility: number): number | undefined;
-    /** Is it a car park, or do its cars stand beside it? `undefined`: its cars look for a car park. */
-    carsAt(facility: number): 'park' | 'own' | undefined;
+    /** Is it a car park, do its cars stand beside it, or is it the rescue station? `undefined`: its cars look for a car park. */
+    carsAt(facility: number): 'park' | 'own' | 'rescue' | undefined;
+    /** Since when an event closes it, if one does now. Nobody can go in, and whoever is still inside is on the way out. */
+    alarmSince(facility: number): number | undefined;
     /** Facilities that offer `activity` to visitors, in index order, open or not. */
     placesFor(activity: string): readonly number[];
   };
@@ -44,6 +46,11 @@ export type FacilitiesPorts = {
 export type FacilitiesMessages = {
   /** An open place closed, by its hours or by command. Whoever is inside must leave at once, except a small child who waits for a parent, and whoever waits must leave the queue. */
   facilityClosed: { readonly facility: number };
+  /**
+   * An event closes the place, open or not. Whoever waits must leave the queue at once, and whoever is inside goes out soon: `alarmSince` says since when. It is no
+   * `facilityClosed`, because work goes on after it.
+   */
+  facilityAlarm: { readonly facility: number };
   /**
    * There is room for people in the queue. In the same instant, each `nextVisitor` enters or leaves the queue, until there is none.
    * Nobody else can go in before that. It is one message for all of them, because many places can become free at once.

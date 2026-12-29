@@ -20,8 +20,8 @@ const facilityType = z
     activities: z.record(name, z.enum(CAPACITY_ROLES)),
     /** People one facility of this type holds, per role. */
     capacity: z.strictObject({ staff: people, visitor: people, resident: people, student: people }),
-    /** `park`: it is a car park, with room for cars instead of people. `own`: the cars of this building stand beside it, and never in a car park. */
-    cars: z.enum(['park', 'own']).optional(),
+    /** `park`: it is a car park, with room for cars instead of people. `own`: the cars of this building stand beside it, and never in a car park. `rescue`: the fire engine starts here. */
+    cars: z.enum(['park', 'own', 'rescue']).optional(),
   })
   .superRefine(({ activities, capacity, cars }, ctx) => {
     const holdsPeople = CAPACITY_ROLES.some((role) => capacity[role] > 0);

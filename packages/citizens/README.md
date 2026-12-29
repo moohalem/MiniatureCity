@@ -55,6 +55,10 @@ Things to know:
   elsewhere. So every car is at home at night. The plans of 03:00 count with the time by car on empty streets, and a jam can make people late.
 - **A jam never leaves a small child alone:** at the time for work, a parent whose children have nobody else at home stays, and looks again five
   minutes later (`waitForParent`). `leave` has to move. Otherwise two parents who both have to go would wait for each other.
+- **After a fire alarm,** all leave within two minutes, each family together. Workers wait at the door, look again every five minutes and go back in. Visitors go on
+  with their day.
+- **A concert in a park** is one more place for an outing. Of those who plan an outing, `leisure.event` of 100 choose it, if it is at most 30 minutes away: alone, with family or
+  with friends, by the same rules as any other outing. They come over the 20 minutes before it begins, and a group leaves together.
 - **Everybody else takes a bus or a train** if `options` offers a ride. If it is full, they compare again from the stop.
   The activity is `walk` during the whole journey, also while they wait, ride and drive.
 - **The base** is work or school during its hours, the walk there included, and home otherwise. People eat their own

@@ -29,6 +29,8 @@ Things to know:
   `leave` for each of them, and `leaveQueue` for whoever waits there. Only small children stay in a school until a parent comes. Facilities never move anybody.
 - **A queue** is for visitors, and whoever came first goes in first. When there is room, `placeFree` says so,
   and each `nextVisitor` enters in the same instant or leaves the queue. Until then, other visitors get `full`. How long people wait is up to them.
+- **A concert** (`cityevents`) makes room for more visitors in a park. At its end, the park is again as large as before for whoever comes, but nobody is sent away.
+- **During a fire alarm** (`cityevents`), a building is closed whatever its hours say, and `facilityAlarm` calls everybody out. Nobody goes in, and staff cannot open it.
 - **`setFacilityOpen`** lasts until the place's hours next begin or end. Until then, staff cannot open a place that it closed. Places that are always open cannot be
   closed.
 - **The schema converts nothing,** because the host checks a loaded pack against it a second time.

@@ -85,14 +85,14 @@ export class Roads {
     return found && { road: found.road, far: found.far + length * back };
   }
 
-  /** The direction of the street next to a point, seen so that the point is on its right side. */
-  directionAt(p: Point): number {
+  /** The direction of the street next to a point, seen so that the point is on its right side, and how many metres the point is away from its kerb. On the road, that is less than 0. */
+  streetAt(p: Point): { readonly angle: number; readonly kerb: number } {
     const all = this.#near(p, 1);
     const nearest = all.reduce<(typeof all)[number] | undefined>((best, piece) => (best === undefined || piece.beside < best.beside - 1e-6 ? piece : best), undefined);
-    if (nearest === undefined) return 0;
+    if (nearest === undefined) return { angle: 0, kerb: Infinity };
     const { road, far, angle } = nearest;
     const on = pointOn(road, far);
-    return (p.x - on.x) * Math.sin(angle) - (p.y - on.y) * Math.cos(angle) >= 0 ? angle : angle + Math.PI;
+    return { angle: (p.x - on.x) * Math.sin(angle) - (p.y - on.y) * Math.cos(angle) >= 0 ? angle : angle + Math.PI, kerb: nearest.beside - road.half };
   }
 }
 
