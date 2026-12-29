@@ -127,7 +127,7 @@ describe('CityScene', () => {
   scene.pictureFor(everything, { x: 50, y: 40, up: 100 });
   scene.shadowsFor(everything, 100);
   /** The first meshes are those of people and cars. */
-  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(10) : shadows.children.slice(5)) as Mesh[];
+  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(12) : shadows.children.slice(7)) as Mesh[];
   const [ground] = meshesOf(scene) as [Mesh];
   /** The ground seen from above: how high, and what it looks like. */
   const groundAt = (x: number, y: number): { up: number; look: number } => {
@@ -273,6 +273,28 @@ describe('CityScene', () => {
     scene.life.shadowsOf(movers, { middle: { x: 0, y: 0, up: 0 }, half: 700 }, true);
     expect(counts('shadows')).toEqual([0, 0, 0, 0, 0]);
     expect(scene.bytes).toBeGreaterThan(1e6);
+  });
+
+  it('draws a fire engine, and clouds of smoke that rise above a door, without shadows', () => {
+    const [engines, puffs] = [10, 11].map((i) => (): ReturnType<typeof inside> => inside(scene.picture.children[i] as Mesh)) as [() => ReturnType<typeof inside>, () => ReturnType<typeof inside>];
+    const engine: Drawn = { kind: 'rescue', id: 1, x: 10, y: 5, angle: 0, way: 0, steer: 0, pace: 0, umbrella: false };
+    const look = (time: number): void => {
+      scene.life.time = time;
+      scene.life.pictureOf([engine], above(0, 0, 400), { x: 0, y: 0, up: 10 });
+    };
+    scene.life.smoke = [{ x: 20, y: 8 }];
+    look(0);
+    expect(engines().map(({ place }) => place)).toEqual([near([10, 0.01, -5])]);
+    const before = puffs().map(({ place }) => place[1]!);
+    look(300);
+    const after = puffs().map(({ place }) => place[1]!);
+    expect(before.length).toBeGreaterThan(5);
+    expect(after.filter((up, i) => up > before[i]!).length).toBeGreaterThanOrEqual(before.length - 1);
+    scene.life.shadowsOf([engine], { middle: { x: 0, y: 0, up: 0 }, half: 100 }, false);
+    expect([5, 6].map((i) => inside(scene.shadows.children[i] as Mesh).length)).toEqual([1, 0]);
+    scene.life.smoke = [];
+    look(600);
+    expect(puffs()).toEqual([]);
   });
 
   it('has small children, and marks a point above somebody', () => {

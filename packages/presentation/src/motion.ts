@@ -242,6 +242,8 @@ class Thing implements Mover {
   isAtTrain = false;
   /** Their ways to a platform and back, each on one piece of their line. */
   climbs: readonly { readonly piece: number; readonly way: Climb; readonly isUp: boolean }[] = [];
+  /** Their place among those who wait in front of a building. */
+  place: number | undefined;
   /** Which places they have on which platform, also for their company. */
   spots: { readonly platform: Platform; readonly numbers: readonly number[]; readonly places: readonly Step[] } | undefined;
   /** Its way between the edge of a car park and its space, and how long it has been on it. `off`: so far beside that way it began. */
@@ -307,7 +309,7 @@ export class Motion {
   readonly #rows = new Map<string, Set<number>>();
   #people = new Grid<Body>(8);
   /** The direction of the street at each queue, and how far along it the ways into car parks are. */
-  readonly #directions = new Map<string, { readonly angle: number; readonly ways: readonly number[] }>();
+  readonly #directions = new Map<string, { readonly angle: number; readonly kerb: number; readonly ways: readonly number[] }>();
   /** Where the ways into the car parks begin. */
   readonly #lanes: readonly Point[];
   readonly #stations: readonly Station[];
@@ -520,6 +522,7 @@ export class Motion {
     if (state.does !== 'moves') thing.aside = { x: 0, y: 0 };
     thing.piece = 3;
     thing.inside = undefined;
+    thing.place = undefined;
     if (thing.queue !== undefined) {
       thing.queue.splice(thing.queue.indexOf(thing), 1);
       thing.queue = undefined;
@@ -970,11 +973,11 @@ export class Motion {
     who.angle = turned(who.angle, angle, 1 - Math.exp((-2 * passed) / EASE));
   }
 
-  #streetAt(p: Point): { angle: number; ways: number[] } {
-    const angle = this.#roads.directionAt(p);
+  #streetAt(p: Point): { angle: number; kerb: number; ways: number[] } {
+    const { angle, kerb } = this.#roads.streetAt(p);
     const [c, s] = [Math.cos(angle), Math.sin(angle)];
     const ways = this.#lanes.map(({ x, y }) => ({ along: (x - p.x) * c + (y - p.y) * s, beside: Math.abs((y - p.y) * c - (x - p.x) * s) })).filter(({ along, beside }) => beside < 6 && Math.abs(along) < QUEUE * NEXT + WAY);
-    return { angle, ways: ways.map(({ along }) => along) };
+    return { angle, kerb, ways: ways.map(({ along }) => along) };
   }
 
   #placeQueues(passed: number): void {
@@ -997,22 +1000,26 @@ export class Motion {
         }
         continue;
       }
-      const { angle, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
-      this.#directions.set(key, { angle, ways });
+      const { angle, kerb, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
+      this.#directions.set(key, { angle, kerb, ways });
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      // Next to a fire engine, they stand at the wall, so that others can pass.
-      const beside = 'facility' in at ? [...this.#things.rescue.values()].find((engine) => Math.hypot(engine.x - x, engine.y - y) < 40)?.drive?.road : undefined;
-      const besideEngine = beside === undefined ? 0 : beside.half + PAVEMENT_WIDTH - 0.4 - 2 * ROW - Math.abs(seenFromRoad(beside, { x, y }).aside);
-      let place = 0;
+      // In front of a building beside the pavement, they stand along its wall, so that others can pass.
+      const toWall = 'facility' in at && kerb < PAVEMENT_WIDTH + 1.5 ? PAVEMENT_WIDTH - 0.4 - 2 * ROW - kerb : 0;
+      // At a stop, they move up when somebody leaves. In front of a building, everybody keeps their place, or they would walk through each other.
+      const taken = new Set('facility' in at ? queue.flatMap((person) => [person, ...person.company].map((who) => who.place)) : []);
+      let next = 0;
       for (const person of queue) {
         for (const who of [person, ...person.company]) {
-          // Nobody stands in the way into a car park.
-          while (Math.floor(place / 3) < 4 * QUEUE && ways.some((way) => Math.abs(alongOf(Math.floor(place / 3)) - way) < WAY)) place += 3 - (place % 3);
+          let place = 'facility' in at ? who.place : undefined;
+          if (place === undefined) {
+            // Nobody stands in the way into a car park.
+            while (taken.has(next) || (Math.floor(next / 3) < 4 * QUEUE && ways.some((way) => Math.abs(alongOf(Math.floor(next / 3)) - way) < WAY))) next += 1;
+            place = who.place = next++;
+          }
           const [row, column] = [place % 3, Math.floor(place / 3)];
           const [gap, along] = [gapOf(column), alongOf(column)];
-          place += 1;
           // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
-          const aside = (('facility' in at ? 2 - row : row) + gap) * ROW + besideEngine;
+          const aside = (('facility' in at ? 2 - row : row) + gap) * ROW + toWall;
           who.up = 0;
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);
         }

@@ -280,6 +280,80 @@ describe('a bus', () => {
   });
 });
 
+describe('a fire engine', () => {
+  const engine: Id = { kind: 'rescue', id: 3 };
+  /** It comes over the crossing in the west and stands at a building beside the street from 15 s to 40 s. */
+  const arrival = moves(engine, 0, 0, 5000, 100, 0, 15_000, 100, 0, 40_000);
+
+  it('drives between the cars that wait on both sides, touches none of them, and stands beside the road', () => {
+    const waiting = Array.from({ length: 6 }, (_, i) => drives(car(20 + i), 400, 208, 1500 * i));
+    const motion = start(...line(6), ...waiting, moves(engine, 0, 0, 20_000, 200, 0, 40_000));
+    tell(motion, 0, moves(engine, 200, 0, 40_000, 350, 0, 55_000, 350, 0, 90_000));
+    let nearest = Infinity;
+    run(motion, 60_000, (time) => {
+      const it = motion.get('rescue', 3)!;
+      if (time < 21_000 || it.hidden !== undefined) return;
+      for (const other of motion.all()) {
+        if (other === it || other.hidden !== undefined) continue;
+        expect(touch(it, other), `${other.id} at ${time}`).toBe(false);
+        nearest = Math.min(nearest, Math.hypot(other.x - it.x, other.y - it.y));
+      }
+    });
+    // It did not stay behind them.
+    expect(motion.get('rescue', 3)!.x).toBeGreaterThan(300);
+    expect(nearest).toBeLessThan(4);
+  });
+
+  it('stands beside the road at a building, and those who wait there have their back to the wall', () => {
+    const motion = start(arrival);
+    run(motion, 20_000);
+    const { x, y, moves: isMoving } = motion.get('rescue', 3)!;
+    expect([Math.round(x + LENGTH.rescue / 2), isMoving]).toEqual([100, false]);
+    expect(y).toBeCloseTo(-(3.5 - 0.6), 1);
+  });
+
+  it('waits behind a bus that stands in its bay', () => {
+    const motion = start(moves(bus, 0, 0, 0, 98, 0, 9800, 98, 0, 30_000), arrival);
+    run(motion, 29_000, () => {
+      if (motion.time > 5200) expect(touch(motion.get('rescue', 3)!, motion.get('bus', 7)!)).toBe(false);
+    });
+  });
+
+  it('does not drive through somebody who stands on the road', () => {
+    const motion = start(arrival, moves(person(1), 60, 0, 0, 60, 0.1, 14_000));
+    run(motion, 13_000, () => {
+      if (motion.time > 5200) expect(touch(motion.get('rescue', 3)!, motion.get('person', 1)!)).toBe(false);
+    });
+    expect(motion.get('rescue', 3)!.x).toBeLessThan(60);
+  });
+});
+
+describe('a crowd in front of a building', () => {
+  const outside = (id: number, time: number, y: number): State => ({ ...person(id), from: time, does: 'waits', x: 100, y, at: { facility: 0 } }) as State;
+
+  it.each([-1, -5, -7])('stands along the wall, not on the road, also when the front of the plot is at %i m', (y) => {
+    const motion = start(...Array.from({ length: 40 }, (_, i) => outside(i, 100 * i, y)));
+    run(motion, 20_000);
+    const all = [...motion.all()];
+    // The road ends at -3.5, and the wall is at -6.5.
+    for (const one of all) expect(one.y < -4.5 && one.y > -6.3).toBe(true);
+    for (const a of all) for (const b of all) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.4);
+  });
+
+  it('keeps its places when some go in again, and whoever comes takes a free one', () => {
+    const motion = start(...Array.from({ length: 12 }, (_, i) => outside(i, 100 * i, -5)));
+    run(motion, 10_000);
+    const placeOf = (id: number) => ({ x: motion.get('person', id)!.x, y: motion.get('person', id)!.y });
+    const [before, free] = [placeOf(11), placeOf(2)];
+    tell(motion, 10_000, moves(person(2), 100, -5, 10_000, 100, -7, 12_000));
+    run(motion, 13_000);
+    expect(placeOf(11)).toEqual(before);
+    tell(motion, 13_000, outside(30, 13_000, -5));
+    run(motion, 20_000);
+    expect(placeOf(30)).toEqual(free);
+  });
+});
+
 describe('people', () => {
   it('walk with those who come along beside them', () => {
     const motion = start(moves(person(1), 0, 5, 0, 100, 5, 70_000), { ...person(2), from: 0, does: 'comes along', with: person(1) } as State, { ...person(3), from: 0, does: 'comes along', with: person(1) } as State);
