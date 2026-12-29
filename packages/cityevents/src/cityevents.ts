@@ -51,13 +51,15 @@ export function createCityEvents(): DomainModule {
       types = eventTypesSchema.parse(ctx.packs.get(CORE_PACK_ID)?.sections['events']);
       events = ctx.createTable(CITY_EVENT);
       ctx.streams(STREAMS);
-      const crossings = new Set(Array.from({ length: world.streetCount }, (_, s) => [world.streetNode(s, 0), world.streetNode(s, world.streetNodeCount(s) - 1)]).flat());
+      const isCrossing: boolean[] = [];
+      for (let s = 0; s < world.streetCount; s++) isCrossing[world.streetNode(s, 0)] = isCrossing[world.streetNode(s, world.streetNodeCount(s) - 1)] = true;
       /** Along its line, how far it is from a stop to the next crossing of streets, in metres. */
       const streetAfter = (line: number, stop: number): number => {
         let far = 0;
         for (let i = world.stopAt(line, stop); i + 1 < world.linePointCount(line); i++) {
-          far += Math.sqrt((world.lineX(line, i + 1) - world.lineX(line, i)) ** 2 + (world.lineY(line, i + 1) - world.lineY(line, i)) ** 2);
-          if (crossings.has(world.lineNode(line, i + 1) ?? -1)) return far;
+          const [x, y] = [world.lineX(line, i + 1) - world.lineX(line, i), world.lineY(line, i + 1) - world.lineY(line, i)];
+          far += Math.sqrt(x * x + y * y);
+          if (isCrossing[world.lineNode(line, i + 1) ?? -1]) return far;
         }
         return Infinity;
       };

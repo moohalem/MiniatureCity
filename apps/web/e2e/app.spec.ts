@@ -191,12 +191,14 @@ test('the form opens a generated city, and the address keeps the choice', async 
 
   await page.locator('#character').selectOption('old-town');
   await page.locator('#seed').fill('7');
+  await page.locator('#events').selectOption('off');
   await page.getByRole('button', { name: 'Open' }).click();
-  await expect(page).toHaveURL(`${ORIGIN}/?character=old-town&size=town&seed=7`);
+  await expect(page).toHaveURL(`${ORIGIN}/?character=old-town&size=town&seed=7&events=off`);
   await expect(page.locator('#city')).toHaveText(/^7\d\d × 7\d\d m · 1\d\.\d km of streets · \d\d blocks of 0\.\d hectares on average · 486 lots · 41% of the junctions are four-way · 190 buildings · 60% of the beds are in apartments · 35% of the businesses are on the main street$/);
   await expect(page.locator('#status')).toHaveAttribute('data-state', 'running');
   await expect(page.locator('#character')).toHaveValue('old-town');
   await expect(page.locator('#seed')).toHaveValue('7');
+  await expect(page.locator('#events')).toHaveValue('off');
   // The run starts at midnight.
   await page.locator('#person').fill('999');
   await expect(page.locator('#inspector')).toContainText(/^Person 999: \w+\nNow: sleeping at home/);
