@@ -14,6 +14,14 @@ export interface CityEvent {
   readonly ends: number;
 }
 
+/** Something later today to which everybody can go. Afterwards, people leave over `leaves` ms. */
+export interface Invitation {
+  readonly facility: number;
+  readonly begins: number;
+  readonly ends: number;
+  readonly leaves: number;
+}
+
 export type CityEventsPorts = {
   read: {
     /**
@@ -23,6 +31,10 @@ export type CityEventsPorts = {
     waitingAt(effect: Effect, line: number, stop: number, comes: number): number | undefined;
     /** Since when an event closes this building, if one does now. Of several, it is the first one that is not over. */
     closedSince(facility: number): number | undefined;
+    /** What is still to come today, for whoever plans their day. */
+    invitations(): readonly Invitation[];
+    /** For how many visitors an event makes room in this building now, if one does. `isLeaving`: also after its end, while people leave. */
+    roomIn(facility: number, isLeaving?: boolean): number | undefined;
     /** All events of today, and those of yesterday that are not forgotten yet, in the order in which they begin. */
     list(): readonly CityEvent[];
   };
@@ -37,4 +49,6 @@ export type CityEventsMessages = {
   buildingCloses: { readonly event: number; readonly facility: number; readonly latest: number };
   /** The last event that closed the building is over. */
   buildingOpens: { readonly facility: number };
+  /** From now on, an event makes room for more visitors: `roomIn`. */
+  moreRoom: { readonly facility: number };
 };

@@ -147,6 +147,8 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       standing[car.facility]!++;
       if (car.space !== undefined) parked[car.facility]!.push({ space: car.space, citizen: c });
     }
+    const events = sim.readPorts<CityEventsPorts['read']>('cityevents');
+    const invitations = events.invitations();
     return {
       now: sim.now,
       raining: mobility.isRaining(),
@@ -164,10 +166,11 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}), ...(mobility.isUnderUmbrella(citizen) ? { umbrella: true as const } : {}) }];
       }),
       vehicles,
-      events: sim.readPorts<CityEventsPorts['read']>('cityevents').list().flatMap(({ type, at, begins, comes, ends }) => {
-        // Nobody sees a breakdown before its bus is there.
+      events: events.list().flatMap(({ type, at, begins, comes, ends }) => {
+        // Nobody sees a breakdown before its bus is there, or an alarm before it begins. Everybody knows of a concert on its day.
         const from = 'facility' in at ? begins : (comes ?? Infinity);
-        if (from > sim.now || ends <= sim.clock.day * DAY) return [];
+        const known = invitations.some(({ facility, begins: later }) => 'facility' in at && at.facility === facility && later === begins);
+        if ((from > sim.now && !known) || ends <= sim.clock.day * DAY) return [];
         const node = 'facility' in at ? sim.world!.entrance(at.facility, 0) : sim.world!.stopNode(at.line, at.stop);
         return [{ type, ...('facility' in at ? { facility: at.facility } : {}), x: sim.world!.nodeX(node), y: sim.world!.nodeY(node), from, until: ends }];
       }),

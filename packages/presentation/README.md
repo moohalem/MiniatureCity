@@ -33,6 +33,7 @@ view.quality('ultra'); // low, medium, high or ultra
 | `src/life.ts` | Draws people, cars, buses and trains, and the parked cars |
 | `src/models.ts`, `src/shape.ts` | The shapes of people, cars, buses and trains, after those of Version 1 |
 | `src/track.ts` | The track of the train on its pillars, and where its stations are. Pure |
+| `src/concert.ts` | Where the stage of a concert stands in a park, its band, its audience and its lights. Pure |
 | `src/station.ts` | Where the stairs, the bridge and the pillars of a station fit, clear of everything around them. Pure |
 | `src/station-shape.ts` | The shapes of the three designs: glass, brick, and wood with a garden roof |
 | `src/climb.ts` | The way over the stairs of a station to a free spot on the platform, and back. Pure |
