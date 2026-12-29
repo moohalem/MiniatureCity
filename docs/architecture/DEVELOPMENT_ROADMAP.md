@@ -45,7 +45,7 @@ flowchart LR
 | 6 | The city in 3D: the look of Version 1 on V3 contracts (ADR-042, steps 1 to 3 approved), and traffic with lights and lanes (not approved yet) | 2, 4 | XL |
 | 7 | First half: people and vehicles keep their distance, car parks that work, new train stations. Second half: a small framework for city events, with three or four of them (ADR-043) | 5, 6 | L |
 | 7.5 | Bus stops: signs, shelters and benches at the stops that exist, and buses that stand clear of zebra crossings (ADR-046) | 7 | S |
-| 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5, 7 | M |
+| 8 | Economy: rent, pensions, companies, fares. Planned and actual arrival of journeys | 3, 5, 7 | S |
 | 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 7.5, 8 | L |
 | 10+ | Population dynamics, urban development, player intervention | 9 | — |
 
@@ -345,21 +345,25 @@ one list of stops with corrected places; signs, shelters and benches in 3D; info
 
 ### Phase 8 — Economy
 
-**Scope.** Extends the economy core of Phase 1 (ADR-037): ledger compaction, rent, price adjustments
-(U6), household budgets feeding utilities, businesses (revenue, costs, staffing, stock), production
-cycles, freight orders → freight journeys, transit fares, costs of cars and fuel, city account. `ECONOMY_SYSTEM.md` written
-at phase start, conforming to the contract in `ARCHITECTURE.md` §6.7.
+**Scope.** Extends the economy core of Phase 1 (ADR-037): one payday a week with rent, pensions, child benefit, the costs of businesses and a fixed cost for a car;
+shops of one type as one company; a city account; transit fares; a weekly summary of the ledger; and the money on the page. Prices stay fixed.
+A step of its own, which belongs to `mobility` and not to the economy, keeps the planned and the actual arrival of each journey, for all systems.
+
+**The plan is [PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md).** It holds the rules, the limits and all criteria. The plan and the README of the package take the place of an `ECONOMY_SYSTEM.md`.
+
+**Not in Phase 8, and not in 3.0** (owner, 2026-12-29): stock, production, freight, prices that change (U6), a labour market. They are in Phase 10+.
 
 **Limits towards Phase 7.5** (owner, 2026-12-29). Fares use the moment of boarding that exists. The economy does not depend on how bus stops look, and costs for building or maintaining them are optional at most.
 Bus stations stay out of 3.0. Phase 8 can be built after Phase 7 without Phase 7.5.
 
 **Acceptance.**
 - A8-1 Ledger conservation invariant (sum over all accounts + external sinks/sources constant).
-- A8-2 30 canonical days: ≥ 95% of businesses solvent in the default city; no household's balance
-  diverges unboundedly (distress rate within band).
-- A8-3 Freight: ≥ 98% of restock orders delivered within their window in undisrupted days.
+- A8-2 30 canonical days: ≥ 95% of businesses solvent. A business is one of the four companies, so all four are. In addition, at most 30% of the
+  single shops need help from their company. No household's balance diverges unboundedly (criterion 3 of the plan has the numbers).
+- A8-3 Moved to Phase 10+, with the freight.
 - A8-4 Behavioural coupling test: halving household incomes reduces restaurant visits by ≥ 30% and
   raises grocery share.
+- A8-5 Planned and actual arrival: criteria 15 to 18 of the plan.
 
 ### Phase 9 — Scale, stability and 3.0 release
 
@@ -380,10 +384,14 @@ Population dynamics (births, ageing, migration; deaths only after a new decision
 redevelopment via local regeneration W7–W10), player intervention (zoning, transit editing,
 closures, policies), bicycles/trams, long-term targets (50k).
 
+**More of the economy** (moved from Phase 8 by the owner on 2026-12-29): stock in shops, a warehouse, freight orders and lorries first (design in §12 of
+[PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md)), then production, prices that change (U6) and a labour market.
+Its criterion is the former A8-3: ≥ 98% of restock orders delivered within their window in undisrupted days.
+
 ### Not placed yet
 
-- **Terrain, river or coast, and bridges.** They are in the 3.0 scope (`PROJECT_OVERVIEW.md` §3.1), but
-  ADR-030 gives them no phase and Phase 2 leaves them out. Cities are flat until they get one.
+- **Terrain, river or coast, and bridges.** After 3.0 (owner, 2026-12-29, point 7 of the Phase 8 plan). ADR-030
+  gives them no phase and Phase 2 leaves them out. Cities are flat until they get one.
 - **Traffic mitigation:** other routes around a blocked street, and help for vehicles that are stuck. The owner
   wants its scope assessed on its own (2026-12-29). It is not in Phase 7 or 8.
 - **Radial, cul-de-sac and hybrid street patterns.** Added when justified (`WORLD_GENERATION.md` §4, W4).

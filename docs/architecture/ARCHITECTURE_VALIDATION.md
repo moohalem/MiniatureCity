@@ -190,7 +190,7 @@ continued interactively.
 
 ### Systems involved
 All. Key long-run mechanisms: calendar (weeks, holidays, seasons), environment (seasonal weather),
-economy (payroll cycles, rent, prices, business stock and solvency, freight), citizens (needs,
+economy (payroll cycles, rent, prices, business solvency), citizens (needs,
 habits, social tie maintenance, budgets), facilities (hours, staffing, damage repair), mobility
 (skims learned from observations), cityevents (the events of 3.0, by chance), sim-host (autosaves, log
 compaction, invariants).
@@ -201,7 +201,7 @@ compaction, invariants).
 | --- | --- | --- |
 | Daily | Agenda rebuild, habits, skims update, ledger compaction into daily summaries, event programme proposals | Agendas regenerate from obligations; no accumulation of stale plans |
 | Weekly | Payroll, school week, weekend patterns, market days, social tie decay/strengthening | Wages = sum of postings; ties bounded (cap 12) |
-| Monthly | Rent, transit passes, business accounting (profit), restock policy adjustment | Ledger conservation; solvency KPIs |
+| Monthly | Rent, transit passes, business accounting (profit) | Ledger conservation; solvency KPIs |
 | Seasonal | Weather distributions, daylight, holiday calendar | Outdoor activity shares shift plausibly |
 | Continuous | City events by chance | Every event ends within its time limit and leaves nothing behind (EV-2) |
 
@@ -219,7 +219,7 @@ while individual jobs change.
 - Zero invariant violations over 90 days; state hash stable when the 90-day run is repeated.
 - Employment rate stays within ±3 points of initial; school attendance ≥ 97% on school days.
 - Household balances: median grows or is stable; distress rate within band.
-- Business solvency ≥ 95%; freight on-time ≥ 98%.
+- Business solvency ≥ 95%, where a business is one of the four companies of Phase 8. (Freight on-time ≥ 98% moved to Phase 10+ with the freight, 2026-12-29.)
 - Transit KPIs on undisrupted weekdays stable (on-time ≥ 85%).
 - Sim worker memory growth ≤ 5% per 30 days after day 7; headless throughput constant (no slowdown
   over time).
