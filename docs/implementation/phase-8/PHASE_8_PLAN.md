@@ -1,8 +1,7 @@
 # Phase 8 plan: the economy, and who arrives late
 
-**State:** the economy (steps 1 and 2, points 1 to 7 of §10) was approved by the owner on 2026-12-29, after the review by ChatGPT.
-**New since then, and not approved yet:** step 3, planned and actual arrival, which the owner asked for on the same day (§5.7, and point 8 of §10). ChatGPT has reviewed this revision and agrees with its direction, and its two points are worked in.
-**Nothing is built.** Building needs three things: the owner approves this revision, Phase 7 is accepted, and the plan is checked once more against the finished Phase 7.
+**State:** approved by the owner on 2026-12-29, after the reviews by ChatGPT: first the economy (points 1 to 7 of §10), then step 3, planned and actual arrival (point 8).
+**Nothing is built.** Building still needs three things: Phase 7 is accepted, the plan is checked once more against the finished Phase 7, and the owner gives the go.
 
 **In short**
 
@@ -360,18 +359,18 @@ The picture has no time to spare (report of the first half of Phase 7, #105). Ph
 | 12 | The limits of §7. For payday, the whole event on the M1 Pro, in both steps 1 and 2 | |
 | 13 | In each of the steps 1 to 3: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
 | 14 | One scene with everything at the same stop and crossing: buses, a bus that has broken down, people who cross and people who get on. Nobody touches a vehicle, no vehicle stands in another one, on a zebra crossing or in the place of the bus, and everybody gets on | new |
-| 15 | With step 3, everybody does the same as without it: same journeys, ways and times for a week, in all three cities | new, needs the owner's yes |
-| 16 | Every journey has a planned arrival. Every completed journey has an actual arrival, set when the person stands at the door of the place. A journey that is still going on has none yet, and one that is given up has none and sends no message `journeyArrived`. This also holds with a change, a full bus, a broken bus, rain, a car and a companion. A fire alarm or the end of a concert changes none of these times for somebody who only comes out. After setting off again from a stop to the same place, the planned time is the first one. The times of the message, the port and the page are the same, also after saving and loading on the way | new, needs the owner's yes |
-| 17 | The same city with and without bus breakdowns, in all three cities with three seeds: at least 90% of the journeys that take over 10 minutes longer are seen as more than 10 minutes late. On normal days, at most 1% of all journeys are. *Trial: 95 to 99%, and at most 0.35%* | new, needs the owner's yes |
-| 18 | Somebody whose planned time has passed counts as late before they arrive | new, needs the owner's yes |
+| 15 | With step 3, everybody does the same as without it: same journeys, ways and times for a week, in all three cities | new |
+| 16 | Every journey has a planned arrival. Every completed journey has an actual arrival, set when the person stands at the door of the place. A journey that is still going on has none yet, and one that is given up has none and sends no message `journeyArrived`. This also holds with a change, a full bus, a broken bus, rain, a car and a companion. A fire alarm or the end of a concert changes none of these times for somebody who only comes out. After setting off again from a stop to the same place, the planned time is the first one. The times of the message, the port and the page are the same, also after saving and loading on the way | new |
+| 17 | The same city with and without bus breakdowns, in all three cities with three seeds: at least 90% of the journeys that take over 10 minutes longer are seen as more than 10 minutes late. On normal days, at most 1% of all journeys are. *Trial: 95 to 99%, and at most 0.35%* | new |
+| 18 | Somebody whose planned time has passed counts as late before they arrive | new |
 
 Criteria 7 and 8 were about deliveries and are in §12 now. The other numbers stay, so that older comments still fit. Criterion 14 has to hold with the final places of the stops before Phase 9 begins. So if Phase 7.5 is finished after Phase 8, it runs it again. The phase that brings the lorries adds them to this scene.
 
 **Tests:** the rules of payday are pure functions with property tests: random households and businesses, no cent lost, never below 0. Small scenes for tickets: a change, a full bus, a family with a small child, no money. The long runs of criteria 2 and 3 run at night, as the week does.
 
-## 10. What the owner decided, and what is open
+## 10. What the owner decided
 
-**Points 1 to 7** were approved on 2026-12-29 as they stand here. The alternatives were not chosen. **Point 8 is new and open.**
+**Points 1 to 7** were approved on 2026-12-29 as they stand here. Point 8 was approved later on the same day. The alternatives were not chosen.
 
 1. **The rules of payday** (§5.1): pension, child benefit, rent as a share of the income, a fixed cost for a car, and one percentage for the costs of a business. *Alternative:* only a pension and the summary of the week. It cures the hunger, but shops go on piling up money, and there is little to look at.
 2. **Shops of one kind are one company** (§5.1, criterion 2). The roadmap asks for 95% of the *businesses* to be solvent. In the trials, only 75 to 91% of the single shops, cafés and pools needed no help in a week. **So the 95% would fail if every single shop counted as a business. It stays in the roadmap, and this plan reads "business" as the company** (§5.6).
@@ -394,8 +393,8 @@ Criteria 7 and 8 were about deliveries and are in §12 now. The other numbers st
 7. **Hills, a river or coast, and bridges.** They are in the scope of 3.0, but no phase has them. They do not belong to the economy, and this plan does not include them. *Recommended: after 3.0.* They change streets, buildings, stairs, car parks and the whole picture, which has no time to spare.
    *Alternative:* a phase of their own between Phases 8 and 9. This point can also wait. It holds up nothing in Phase 8.
 
-8. **Open: planned and actual arrival** (§5.7, step 3, criteria 15 to 18). The owner has given the direction: in addition to the economy, usable by all systems, without social consequences, without traffic mitigation, and without more work in Phase 7.
-   **You should know:** you asked for a general consequences system that starts with tracking. This plan builds only the tracking. The system itself comes with the first real consequence, because until then it would be empty. To approve:
+8. **Planned and actual arrival** (§5.7, step 3, criteria 15 to 18). The owner has given the direction: in addition to the economy, usable by all systems, without social consequences, without traffic mitigation, and without more work in Phase 7.
+   **You should know:** you asked for a general consequences system that starts with tracking. This plan builds only the tracking. The system itself comes with the first real consequence, because until then it would be empty. This was approved:
    - **It is a part of `mobility`,** with a message and a port, and not a package for consequences. *Alternative:* a package of its own now, with one fact to pass on.
    - **"Late" begins at 10 minutes** on the page and in the criteria. Other systems get the exact times and can choose their own limit.
    - **It does not say why somebody is late.** *Alternative:* each event marks the journeys that it touches. Then every new event needs code for it, and a delay that spreads through the traffic is still not found.
@@ -417,7 +416,7 @@ There is no `ECONOMY_SYSTEM.md`. This plan, the ADR and the README of the packag
 > 2. The city is an account of its own. It gets the tickets, and pays the school, pensions, child benefit and the lines.
 > 3. Shops of one type are one company with an account of its own. It helps its weak shops. The outside helps a company, never a single shop. Unpaid bills are forgiven and counted, and there is no debt. 4. Prices are fixed. 5. A ticket is for a whole journey and is paid when people board. Nobody is refused.
 > 6. Money never takes somebody's home, ride or school away. 7. Stock and deliveries come after 3.0.
-> 8. `mobility` keeps the planned and the actual arrival of each journey, and tells everybody. The planned one never changes, and a journey that is given up has no actual one. It does not know the reason, and nothing reacts to it yet. *(Only if point 8 is approved.)*
+> 8. `mobility` keeps the planned and the actual arrival of each journey, and tells everybody. The planned one never changes, and a journey that is given up has no actual one. It does not know the reason, and nothing reacts to it yet.
 >
 > **Alternatives.** The economy of `ARCHITECTURE.md` §6.7 in full; bills on different days; every shop on its own; tickets that change who takes the bus.
 >
