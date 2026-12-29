@@ -231,7 +231,7 @@ Together about two a day.
   - *Not measured yet:* the speed in Safari. It is measured together with the crowd of step 8.
   - *Without random events,* everybody does exactly the same as in step 6. Compared for one day in two large cities.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
-- **Built in step 8 (2026-12-30), the concert:**
+- **Built in step 8 (2026-12-29), the concert:**
   - *Who comes:* of 100 people who plan an outing, 12 choose the concert on a working day and 6 on a day off, if it is at most 30 minutes away. With an equal choice among all places, up to 1,370 would have planned
     to come to a park with room for 400. In six runs in large cities (a Tuesday and a Saturday of each character), 278 to 372 people planned to come, and all but one of them came. Nobody had to wait, the park was empty at 21:06, and all
     were at home at 22:30 (criterion 11). A check every five minutes found no small child alone.
