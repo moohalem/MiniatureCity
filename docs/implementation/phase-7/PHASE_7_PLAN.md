@@ -1,6 +1,6 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** steps 1 to 5 are built, and work stops for the review of the first half ([report](../PHASE_7_FIRST_HALF_REPORT.md)). Approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. The owner gave the signal to begin on 2026-12-28. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+**State:** steps 1 to 5 are built. The owner accepted the first half on 2026-12-29 ([report](../PHASE_7_FIRST_HALF_REPORT.md)) and gave the go for steps 6 to 10; step 9 is asked again after step 8. Approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. The owner gave the signal to begin on 2026-12-28. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
 [DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decided.**
 
 **In short**
