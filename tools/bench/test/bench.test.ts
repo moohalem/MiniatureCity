@@ -17,6 +17,7 @@ import {
   createChainDomain,
   createWideDomain,
   cityBenches,
+  eventsBench,
   generatedCityBench,
   loadLarge,
   townBenches,
@@ -177,7 +178,7 @@ describe('gates and comparison', () => {
       ['G0-load', null, null, true],
       ['G1s-day', null, null, true],
       ['G1s-week', null, null, true],
-      ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan', 'G3-drive', 'G4-ride', 'P6-rain'].map((id) => [id, null, null, true])).flat(),
+      ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan', 'G3-drive', 'G4-ride', 'P6-rain', 'EV-7'].map((id) => [id, null, null, true])).flat(),
     ]);
     expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4, 6).map((x) => x.pass)).toEqual([false, true]);
     const city = result({ create: 10_001, day: 10_001, save: 1001, load: 2000, wakeUpP95: 0.041, planP95: 0.05, driveP95: 2.1, rideP95: 5, rainStarts: 51 }, { memory: { value: 250.1, better: 'lower' }, perPerson: { value: 0.81, better: 'lower' } });
@@ -194,7 +195,7 @@ describe('gates and comparison', () => {
       ['G4-ride', 'g2-city-old-town', true],
       ['P6-rain', 'g2-city-old-town', false],
     ]);
-    expect(GATES).toHaveLength(42);
+    expect(GATES).toHaveLength(45);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -407,6 +408,12 @@ describe('fixtures and suites', () => {
     expect(evaluateGates({ [name]: r }, false).filter((g) => g.value !== null)).toHaveLength(11);
   }, 60_000);
 
+  it('the bench of the events has 20 of them at work', async () => {
+    const r = await runBench(eventsBench('grid-city'), { warmup: 0, iterations: 1 });
+    expect(r.facts['active']).toBe(20);
+    expect(evaluateGates({ 'ev7-events-grid-city': r }, false).filter((g) => g.value !== null)).toHaveLength(1);
+  }, 120_000);
+
   it('the city with 50,000 people can still be created, although its bench runs only at night and on the reference machine', () => {
     const { config, modules, simulation } = loadLarge();
     expect(config).toMatchObject({ sizePreset: 'large' });
@@ -416,7 +423,7 @@ describe('fixtures and suites', () => {
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {
     const smoke = ['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision', 'a2-town-grid-city', 'a2-town-old-town', 'a2-town-garden-suburb'];
     expect(suite('smoke').map((b) => b.name)).toEqual(smoke);
-    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'g2-city-grid-city', 'g2-city-old-town', 'g2-city-garden-suburb', 'g2-day-50000']);
+    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'g2-city-grid-city', 'g2-city-old-town', 'g2-city-garden-suburb', 'ev7-events-grid-city', 'ev7-events-old-town', 'ev7-events-garden-suburb', 'g2-day-50000']);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeGreaterThan(25);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeLessThan(30);
     expect(() => createChainDomain(0, 1)).toThrow(RangeError);

@@ -202,6 +202,42 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
   derive: (_m, f) => ({ perPerson: { value: f['kbPerPerson'] as number, unit: 'KB', better: 'lower' } }),
 });
 
+const OFFICE = (JSON.parse(packText('core')) as { sections: { facilityTypes: { id: string }[] } }).sections.facilityTypes.findIndex(({ id }) => id === 'office');
+
+/** What the events of a city cost: 20 minutes from 14:00, once without and once with ten fire alarms and ten broken buses. */
+export const eventsBench = (character: Character, size = 'city'): Bench<null> => ({
+  name: `ev7-events-${character}`,
+  description: `a generated ${character} with 10,000 people, 14:00 to 14:20: how much longer it takes with 20 active events, for each second of the city`,
+  atMost: FEW,
+  setup: () => null,
+  sample(_s, t) {
+    let active = 0;
+    const run = (events: boolean): number => {
+      const { config, modules, simulation } = loadGenerated(character, size);
+      const sim = createSimulation(config, modules(), simulation);
+      sim.advanceTo(simTime(14 * HOUR));
+      const world = sim.world!;
+      if (events) {
+        const offices = Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => world.facilityType(f) === OFFICE);
+        for (const facility of offices.slice(0, 10)) sim.submit({ k: 'startEvent', type: 'fire-alarm', facility });
+        const buses = Array.from({ length: world.lineCount }, (_, line) => line).filter((line) => world.lineKind(line) === 'bus');
+        const stops = buses.flatMap((line) => Array.from({ length: Math.max(0, world.stopCount(line) - 4) }, (_, i) => ({ line, stop: i + 2 })).filter((_, i) => i % 3 === 0));
+        for (const at of stops.slice(0, 10)) sim.submit({ k: 'startEvent', type: 'bus-breakdown', ...at });
+      }
+      const started = performance.now();
+      sim.advanceTo(simTime(14 * HOUR + 8 * MINUTE));
+      const pause = performance.now();
+      if (events) active = sim.readPorts<{ list(): { begins: number; ends: number }[] }>('cityevents').list().filter((e) => e.begins <= sim.now && e.ends > sim.now).length;
+      const resumed = performance.now();
+      sim.advanceTo(simTime(14 * HOUR + 20 * MINUTE));
+      return (performance.now() - resumed + pause - started) / 1200;
+    };
+    const without = run(false);
+    t.record('perSecond', Math.max(0, run(true) - without));
+    return { facts: { active } };
+  },
+});
+
 /** An old town with 50,000 people and the lines of a city. */
 export function loadLarge(): ReturnType<typeof loadCity> {
   type Row = { id?: string; size?: string; bus?: { weekday: string[]; weekend: string[] } };
@@ -235,4 +271,4 @@ const largeBench: Bench<null> = {
 };
 
 export const townBenches = CHARACTERS.map(townBench);
-export const generatedCityBenches = [...CHARACTERS.map((character) => generatedCityBench(character)), largeBench];
+export const generatedCityBenches = [...CHARACTERS.map((character) => generatedCityBench(character)), ...CHARACTERS.map((character) => eventsBench(character)), largeBench];
