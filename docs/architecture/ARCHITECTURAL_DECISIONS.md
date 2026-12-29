@@ -689,3 +689,24 @@ In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met insi
 car parks only in the grid city; people who wait below the platform, with empty stairs; narrower platforms, which are not the designs that the owner chose; an office that stays closed until the next working day.
 
 **Consequences.** `packages/presentation` gets the file `apart`, and no package gets a new dependency. The simulation is the same with and without the picture.
+
+## ADR-046 Bus stops: one list of places, far-side only, and a shelter where it fits
+
+**Status.** Accepted in principle by the owner on 2026-12-29. Nothing is built yet: Phase 7.5 starts after Phase 7 is accepted and the owner has explicitly authorised it. Changes to these points come back to the owner.
+
+**Context.** Buses have had fixed stops since Phase 5, and people wait and board there. The 3D view shows no sign or shelter, although people already run to a stop when it rains.
+At most stops a lamp post stands inside the waiting bus, and at a few stops, mostly in the old town, the bus stands on the zebra crossing.
+
+**Decision.** The details are in [PHASE_7_5_PLAN.md](../implementation/phase-7-5/PHASE_7_5_PLAN.md).
+1. **One list of physical stops,** calculated from the lines and streets when a city is created or loaded. It is not saved.
+2. **The simulation decides where buses and people stop.** The picture decides where the sign and the shelter fit around that place.
+3. **Far-side stops only.**
+4. **One design of shelter wherever it fits, and a sign everywhere else.** No level of a stop is stored.
+5. **No limit on how many people wait.**
+6. **Stopping positions are corrected,** so that the whole bus is clear of the zebra crossing and two buses fit where several lines stop. The distances are data in the `cities` pack.
+
+**Alternatives.** Bus stations, which need a lot, lanes and rules for platforms, for at most three lines; near-side stops, where cars wait for green; mid-block stops, which change four modules;
+another crossing chosen by the generator, which repairs only half of the faults; a level for each stop, which is one more thing to save.
+
+**Consequences.** Saves from before the first step no longer load. The version of the `cities` pack goes up, so the program names both versions and says why. The generated cities stay the same.
+No new package, dependency or transport system.

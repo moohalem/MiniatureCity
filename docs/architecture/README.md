@@ -18,6 +18,7 @@ Read in this order:
 | 12 | [ARCHITECTURE_VALIDATION.md](ARCHITECTURE_VALIDATION.md) | The seven validation scenarios walked through the architecture |
 
 Related: [../v2-audit/ASSET_AUDIT.md](../v2-audit/ASSET_AUDIT.md) (what Version 2 assets and
-algorithms can be reused, and how).
+algorithms can be reused, and how), and
+[../implementation/REVIEW_PROCESS.md](../implementation/REVIEW_PROCESS.md) (who reviews what in Phases 7, 7.5 and 8).
 
 Status: **Proposed**. Implementation starts with Phase 0 once these documents are approved.
