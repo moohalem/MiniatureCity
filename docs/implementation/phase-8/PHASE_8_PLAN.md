@@ -1,6 +1,6 @@
 # Phase 8 plan: the economy
 
-**State:** proposed on 2026-12-29, for the independent review by ChatGPT and then the owner's approval. **Nothing is built.** Building needs three things: Phase 7 is accepted, the owner has approved this plan, and the plan is checked once more against the finished Phase 7.
+**State:** proposed on 2026-12-29. ChatGPT has reviewed it once, and its points are worked in. It waits for the owner's approval. **Nothing is built.** Building needs three things: Phase 7 is accepted, the owner has approved this plan, and the plan is checked once more against the finished Phase 7.
 **§10 lists what the owner decides.**
 
 **In short**
@@ -76,7 +76,7 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 **Three principles**
 
 1. **Everything regular happens in one event, on payday.** No daily bills, no monthly calendar. So a rule costs nothing for the rest of the week.
-2. **Money never blocks a life.** Nobody is left at a stop, loses their home or goes without school because of money. What somebody cannot pay is counted and forgiven.
+2. **Money never blocks a life.** Nobody is left at a stop, loses their home or goes without school because of money. §5.6 says for each bill what happens when the money is missing.
 3. **The numbers are data.** Wages, pensions, rents, costs and the ticket are in the `core` pack.
 
 ## 3. Scope
@@ -108,11 +108,11 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 
 | What | Change | Step |
 | --- | --- | --- |
-| `core` pack, `economy` | New: pension, child benefit, weekly cost of a car, running costs of each type of business in percent of its sales, starting money of a business, weekly cost of a line, and after how many weeks of income money is spent outside. The reserve becomes an amount for each person. Wages go up, because rent is paid from them | 1 |
+| `core` pack, `economy` | New: pension, child benefit, weekly cost of a car, running costs of each type of business in percent of its sales, the money in the till of a business and the reserve of a company, weekly cost of a line, and after how many weeks of income money is spent outside. The reserve becomes an amount for each person. Wages go up, because rent is paid from them | 1 |
 | `core` pack, `households` | Each kind gets its rent in percent of its income. Retired people start with smaller savings, because they get a pension | 1 |
-| Table `account` | One more column: the balance at the last payday. One more account: the city | 1 |
+| Table `account` | One more column: the balance at the last payday. Five more accounts: the city and the four companies | 1 |
 | Table `posting` | Keeps only the payments since the last payday. Its rows are used again | 1 |
-| Table `week` (new) | One row for each account, one column for each kind of payment: the sums of the last full week. It replaces `LedgerDay` of `ARCHITECTURE.md` §6.7 | 1 |
+| Table `week` (new) | One row for each account, one column for each kind of payment: the sums of the last full week. One more column counts unpaid bills, which are not payments. It replaces `LedgerDay` of `ARCHITECTURE.md` §6.7 | 1 |
 | `economy`, `openHousehold` | Also gets the kind of the household, how many retired people and children it has, and whether it has a car | 1 |
 | `economy`, new ports | `payFare(household)` and `lastWeek(...)` | 1, 2 |
 | `mobility`, table `journey` | One more column: does this person have a ticket for this journey? It is cleared when they set off from a place, and **not when they set off again from a stop,** for example because a bus was full | 2 |
@@ -126,7 +126,7 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 
 **Same result in every run.** All amounts are whole cents. Percentages are rounded once, down. Payday goes through households, businesses and companies in the order of their numbers. No rule here uses chance.
 
-**Saves.** Each of the steps 1 to 3 changes what is saved, so older saves no longer load. The version of the `core` pack goes up each time (step 3 also raises that of the generator), and the program then names the reason, as today.
+**Saves.** Each of the steps 1 to 3 changes what is saved, so older saves no longer load. The version of the `core` pack goes up each time (step 3 also raises that of the generator), and the program then names the reason, as today: which pack has changed, and from which version to which. Criterion 13 tests this in each of the three steps.
 There is no conversion of old saves, and the page still has no button for saving, so no city of yours gets lost. Because of the summary, a save stops growing after the first weeks.
 
 ## 5. The rules
@@ -138,13 +138,13 @@ Every Friday at 12:00, in this order:
 1. **The last week is summed up.** The payments since the last payday go into `week`, and their rows become free.
 2. **The city pays** pensions and child benefit.
 3. **Businesses pay** their running costs (goods, energy and rent for the shop, as one percentage of the sales) and then the wages. Offices sell to customers outside the city, so the outside pays their wages, as today. The city pays those of the school.
-4. **Companies.** All groceries are one company, and so are the general stores, the cafés and the pools. A shop that earned too little gets the missing money from its company. What the company has above a small reserve goes to its owners outside.
+4. **Companies.** All groceries are one company, and so are the general stores, the cafés and the pools. A shop that earned too little gets the missing money from its company, before it pays its wages. What a shop has too much goes to its company, and what the company has too much goes to its owners outside. §5.6 has the details.
 5. **Households pay** their rent, and the cost of their car. The rent is a share of the income, so a family with little money pays little.
 6. **Money that nobody needs:** whoever has more than six weeks of income spends the rest outside the city, for example for a holiday.
 
 The city gets the tickets of step 2, and pays the school, the pensions, the child benefit and a fixed weekly cost for each line. A grant from outside covers what is missing.
 
-**Why companies?** In the trial, the median shop earned well. But from the second week on, 9 to 23% of the shops, cafés and pools had too few customers near them, mostly the same ones each week. Without help they could not pay their six to twenty workers, and closing them would send people on longer ways.
+**Why companies?** In the trial, the median shop earned well. But from the second week on, 9 to 25% of the shops, cafés and pools sold too little to pay their costs and wages, mostly the same ones each week. Without help they could not pay their six to twenty workers, and closing them would send people on longer ways.
 The idea is not new: by `ARCHITECTURE.md` §6.7, one business may have several facilities.
 
 ### 5.2 Tickets (step 2)
@@ -152,7 +152,7 @@ The idea is not new: by `ARCHITECTURE.md` §6.7, one business may have several f
 1. **The moment is the one that exists:** `stopAt` in `mobility`, where people get on while there is room. Nothing about waiting, order, seats or refusal changes. **There is no second way to board.**
 2. **One ticket for a journey.** Whoever changes lines, finds the next bus full, or gets off a bus that breaks down, does not pay again.
 3. **1.50 for each person,** and free for children under 11. Older children pay, from the money of their family.
-4. **Nobody is refused.** If the household has too little, the person rides, and the page counts it.
+4. **Nobody is refused.** If the household has less than the price, the person rides without paying, and the page counts it.
 5. **The price does not change who takes the bus.** People still decide by time. *Trial: with tickets, the number of rides in the second week differs by at most 0.5% from today.*
 
 How it goes: `mobility` sends `boarded`, `citizens` finds the household, and `economy` books the money. `ARCHITECTURE.md` §6.7 lets `mobility` pay directly, but `mobility` does not know households, and does not need to.
@@ -164,7 +164,7 @@ How it goes: `mobility` sends `boarded`, `citizens` finds the household, and `ec
    General stores open at 10:00 at the weekend. That does not matter: goods can be delivered to a closed shop.
    *Counted in six cities with the drive times of today: 14 lorries for 140 shops and cafés. The tours take 89 to 170 minutes, so the lorries are back before 12:00.*
 3. **A lorry drives like a car:** the same streets, lights and lines. There are two models: the bus, which already waits at lights and in lines, stops and drives on, and the fire engine of Phase 7 step 7, which drives from a building to a place and back but does not wait. Step 3 begins with a short comparison of the two. If the bus is closer, it needs less of Phase 7. A lorry has no crew among the citizens, as buses have none.
-   **It stands at the side of the street near the shop,** clear of bus stops, zebra crossings, stairs and ways into car parks. The place of a bus stop comes from the function that already calculates it. So Phase 7.5 can move stops, and nothing changes here.
+   **It stands at the side of the street near the shop,** clear of bus stops, zebra crossings, stairs and ways into car parks. The place of a bus stop comes from the one function that already calculates it, `stopBeside` in `mobility`. Phase 7.5 keeps it in one function too, and corrects the places there. So lorries follow the stops, and neither phase waits for the other.
 4. **A shop without goods** is left out when people choose where to go. Whoever arrives and finds nothing decides again, as in front of a closed shop.
 5. **Goods are paid when they arrive.** Then they are no longer part of the percentage of §5.1.
 
@@ -203,7 +203,48 @@ Throwaway code on `331645b`, outside of the repository. It had the rules of §5.
 **The Reviewer repeated the trial** with other cities (three large ones with seed 3, a large garden suburb with seed 4 for 13 weeks, three towns with seed 5 for 26 weeks), and with one ticket for a journey. Nobody was hungry, and all bills were paid. About 14% of all boardings are a second one on the same journey, so tickets bring that much less than in the first trial.
 Adding up and freeing the payments of a week took 7 to 15 ms in the container.
 
-**Not tried:** the companies (the outside helped instead, and the Reviewer added up what each company would have), the summary of the week in the real tables, saving and loading, the stock, the lorries, most criteria of the earlier phases with these rules, rain, and Safari.
+**Not tried:** the companies (the outside helped instead, and what each company would have was added up), the summary of the week in the real tables, saving and loading, the stock, the lorries, most criteria of the earlier phases with these rules, rain, and Safari.
+
+**Counted again for the review of ChatGPT,** now with an exact definition: a shop needs help in a week if its sales are smaller than its costs and wages. Eight large cities (garden suburb with seeds 1 to 6, grid city and old town with seed 3), weeks 2 to 4, of 150 shops, cafés and pools:
+
+| | Need help in a week |
+| --- | --- |
+| All | 13 to 38, so 9 to 25% |
+| Groceries | 4 to 17 of 40 |
+| General stores | 7 to 22 of 50 |
+| Cafés, pools | At most 1 of 50, and none of 10 |
+| **Companies** | **None.** The smallest surplus of a company in a week was about 12,000 (the pools) |
+
+The first week is different: it begins without customers of an earlier week, and in it three of the four companies needed money from outside in some of the cities.
+**An earlier version of this plan said "at most 23%".** That count left out shops that lived from their savings of the week before. With this plan they have none, because the money goes to the company.
+
+### 5.6 Accounts of the companies, and bills that cannot be paid
+
+**A company is the `Business` of `ARCHITECTURE.md` §6.7,** with several facilities. There is no new kind of thing: a company is one more account, and the type of a shop says to which company it belongs. Offices and the school have no company.
+
+| Question | Answer |
+| --- | --- |
+| Where do the sales go? | To the account of the shop, as today. It pays its own costs and wages |
+| What does a shop keep? | After each payday the same small amount, its till. Everything above it goes to the company |
+| Where is the reserve? | In the account of the company, up to a fixed amount. What is above it goes to the owners outside |
+| In which order? | First the shops with enough money pay and hand over the rest. Then the company fills up the others, and they pay. The owners come last |
+| How is it written down? | As ordinary payments, each with its own reason: *surplus* (shop to company), *support* (company to shop), *profit* (company to outside) and *funding* (outside to company). They add up in `week` like all others, for the shop and for the company |
+| When does a shop count as "needs help"? | When it gets *support* in that week |
+| When is a company solvent? | When it gets no *funding* in that week |
+
+**Bills that cannot be paid.** There is no debt, and nothing is paid later.
+
+| Bill | If the money is missing |
+| --- | --- |
+| Rent, and the cost of a car | The household pays what it has. The rest is forgiven |
+| Ticket | The household pays nothing, and the ride is free |
+| Food, a café, swimming | Not bought, as today. Criterion 3 makes sure that nobody goes hungry for it |
+| Running costs of a business | Cannot happen, because they are a share of the sales of that week |
+| Wages of a shop, café or pool | Always paid in full: by the shop, then its company, then the outside |
+| A company without enough money | The outside gives the missing amount (*funding*), and the week counts as not solvent |
+| Pensions, child benefit, school, lines | Always paid in full. The outside gives the city what is missing |
+
+**So the sum stays 0.** Only money that really moves is a payment. A forgiven amount is no payment and changes no balance: it is only added to the column of unpaid bills in `week`. Money from outside is a payment from account 0, which has a balance like all others.
 
 ## 6. Dependencies
 
@@ -214,7 +255,7 @@ Adding up and freeing the payments of a week took 7 to 15 ms in the container.
 | 4 Cars | Driving costs a fixed amount a week. Who drives does not change |
 | 5 Public transport | The moment of boarding, for the ticket |
 | **7 Order in the streets, and events** | **Phase 8 is built after Phase 7 is accepted.** Step 3 may use the service vehicle of Phase 7 step 7. A ticket stays valid after the bus breakdown of step 6. A fire alarm in a shop means fewer sales, and nothing more. Steps 1 and 2 need no code of Phase 7 |
-| **7.5 Bus stops** | **None, in both directions.** Tickets are paid in the bus, not at the stop, and no code of Phase 8 asks what a stop looks like or where exactly it is. The two phases can be built in any order. If they are built at the same time, both change numbers of the tests, so their pull requests are merged one after the other |
+| **7.5 Bus stops** | **None, in both directions.** Tickets are paid in the bus, not at the stop, and no code of Phase 8 asks what a stop looks like. Only the lorries of step 3 ask where it is, through the function that exists today (§5.3). The two phases can be built in any order. If they are built at the same time, both change numbers of the tests, so their pull requests are merged one after the other. **Whichever phase is finished last runs criterion 14 with the final places of the stops** |
 | 9 Scale | The summary of the week makes the run of 90 days possible |
 | After 3.0 | Prices, jobs, taxes and the growth of cities can use the accounts and the last week |
 
@@ -227,10 +268,13 @@ Adding up and freeing the payments of a week took 7 to 15 ms in the container.
 | Wake-up of a person | 95% at most 0.04 ms | 0.026 to 0.030 ms today. Tickets are not part of it. The budget needs one more value |
 | One day, 10,000 people | 10 s | 1.69 to 1.87 s today. In the trial, two weeks took about as long with the rules as without |
 | Memory after a week | 250 MB | 85 to 122 MB today |
-| **Payday (new)** | At most 20 ms on the M1 Pro | In the container, 2 to 9 ms for the rules and 7 to 15 ms for the summary. Not measured on the Mac |
+| **Payday (new)** | At most 20 ms on the M1 Pro | **Not yet shown.** In the container, 2 to 9 ms for the rules and 7 to 15 ms for the summary, so up to 24 ms together. Step 1 measures the whole event (below) |
 | **Save after 90 days (new)** | At most 10% larger than after two weeks | Without the summary, about three and a half times as large |
 | Save, load | 1 s, 2 s | |
 | Picture in Safari, level High | The limits of Phase 7, and at most 1 ms slower than the completed Phase 7 | Steps 1 and 2 draw nothing new in the city. Step 3 adds 14 lorries and one building |
+
+**The measurement of payday.** One time for the whole event, from its start to its end: summing up, freeing the rows, the city, businesses, companies and households. In each of the three cities with 10,000 people, on the paydays of weeks 2 to 5, on the M1 Pro, and the slowest one counts. Step 1 is not merged above 20 ms. Step 2 measures it again, because tickets add payments, and so does step 3.
+If it is too slow, the payments are summed up every night instead of once a week, so that payday has only one day to add up. The limit stays.
 
 The picture has no time to spare (report of the first half of Phase 7, #105). Step 3 is measured in Safari in turns with Phase 7 before it merges. If it is too slow, the lorry gets a simpler shape, and the limit stays.
 
@@ -243,7 +287,7 @@ The picture has no time to spare (report of the first half of Phase 7, #105). St
 | A family stands without food because all shops are empty | Shops have goods for two of the busiest days, and people choose among the 12 nearest open ones that have some. Criterion 8 tests a day without any delivery |
 | Lorries block streets or touch people | §5.3 says where they stand. The contact counts of Phase 7 are measured again between 09:00 and 12:00. The criteria for noon count too: no late buses, and drives wait at most 10 seconds |
 | The program is wrong and money appears or disappears | The sum of all accounts is checked every hour in the tests, and each balance against the last payday and the payments since then |
-| **The scope grows towards a business game** | §3 says what stays out. Step 3 goes first if the phase exceeds its budget |
+| **The scope grows towards a business game** | §3 says what stays out. If the phase exceeds its budget, step 3 is the first to go, after asking the owner |
 
 ## 9. Acceptance and tests
 
@@ -252,31 +296,43 @@ The picture has no time to spare (report of the first half of Phase 7, #105). St
 | # | Criterion | Roadmap |
 | --- | --- | --- |
 | 1 | The sum of all accounts is 0 at every full hour of 30 days, and each balance equals that of the last payday plus the payments since then | A8-1 |
-| 2 | In 30 days with 10,000 people, in each of the three cities with six seeds: **all four companies** need no money from outside after the first payday. **In each of these weeks, at most 25% of the single shops, cafés and pools need help from their company.** *Trial: at most 23%, 34 of 150* | A8-2 |
+| 2 | In 30 days with 10,000 people, in each of the three cities with six seeds, in each week after the first payday: **a) all four companies are solvent, and b) at most 30% of the single shops, cafés and pools need help from their company** (both words as in §5.6). The report gives both numbers, and the share of shops that need help also for each type. *Trial: no company, and at most 25%, 38 of 150* | A8-2. **It replaces "95% of businesses solvent" only if the owner says yes** (§10, point 2) |
 | 3 | In 26 weeks, in towns of all three characters with six seeds each: nobody is hungry because the household has no money, and at most 1% of the bills stay unpaid. Rule 6 keeps every household below about six weeks of income, so the report says how much money it takes away | A8-2, "distress rate within band", now with numbers |
 | 4 | With half of all wages and pensions, visits to cafés fall by at least 30%, and the share of groceries rises | A8-4 |
 | 5 | Everybody of 11 or more pays exactly once for a journey with a bus or train, also with a change, a full bus at the start and at the change, and a bus that breaks down. Nobody is left behind for lack of money | new |
 | 6 | With a ticket of 0, the rides are the same as before step 2: same people, lines and times | new |
-| 7 | At least 98% of the deliveries of a day arrive **before 13:00,** on days without events | A8-3 |
+| 7 | At least 98% of the deliveries of a day arrive **before 13:00,** on days without events | A8-3. **Falls away if step 3 waits** (§10, point 3) |
 | 8 | On a day without any delivery, everybody still finds food. After three such days, people see empty shops, and the week goes on without a broken rule | new |
 | 9 | The page shows for a person, a business and the city the same sums as the payments of the week | new |
 | 10 | The same seed gives the same result in Node and Chromium, and after saving and loading: just before and after a payday, on a journey with a ticket, and in the middle of a tour | SD rules |
 | 11 | All criteria and limits of earlier phases hold, with six seeds of each large city | |
-| 12 | The limits of §7 | |
+| 12 | The limits of §7. For payday, the whole event on the M1 Pro, in each of the steps 1 to 3 | |
+| 13 | In each of the steps 1 to 3: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
+| 14 | One scene with everything at the same stop and crossing: buses, a bus that has broken down, a lorry, people who cross and people who get on. Nobody touches a vehicle, no vehicle stands in another one, on a zebra crossing or in the place of the bus, and everybody gets on | new |
 
-Criteria 7 and 8, and the tour in 10, are only for step 3.
+Criteria 7, 8 and 14, and the tour in 10, are only for step 3. If Phase 7.5 is finished after Phase 8, it runs criterion 14 again with its places of the stops.
 
 **Tests:** the rules of payday are pure functions with property tests: random households and businesses, no cent lost, never below 0. Small scenes for tickets: a change, a full bus, a family with a small child, no money. The long runs of criteria 2 and 3 run at night, as the week does.
 
 ## 10. What the owner decides
 
 1. **The rules of payday** (§5.1): pension, child benefit, rent as a share of the income, a fixed cost for a car, and one percentage for the costs of a business. *Alternative:* only a pension and the summary of the week. It cures the hunger, but shops go on piling up money, and there is little to look at.
-2. **Shops of one kind are one company** (§5.1, criterion 2). The roadmap asks for 95% of the *businesses* to be solvent. In the trials, only 77 to 91% of the single shops, cafés and pools needed no help in a week.
-   **You should know:** the four companies earn far more than their weak shops lose, so this part of the criterion will hardly ever fail. That is why criterion 2 also has a limit for single shops, at most 25% that need help. This number is new.
+2. **Shops of one kind are one company** (§5.1, criterion 2). The roadmap asks for 95% of the *businesses* to be solvent. In the trials, only 75 to 91% of the single shops, cafés and pools needed no help in a week. **So the criterion of today, read for single shops, would fail.**
+   **You should know:** the four companies earn far more than their weak shops lose, so this part of the criterion will hardly ever fail. That is why criterion 2 also has a limit for single shops: at most 30% may need help. **This number is new and is your decision. Until you say yes, the 95% of the roadmap stays.**
+   The trial had up to 25%, so 30% leaves a little room. An earlier version of this plan proposed 25%, but an exact count shows that this has no room at all (§5.5).
    *Alternatives:* a lower number for single shops, without companies; or smaller costs for weak shops. The second one is not enough: in a garden suburb (seed 3), 12 of 150 shops could not pay their wages even with no other costs at all.
    The same 95% stands in scenario 7 of `ARCHITECTURE_VALIDATION.md`, which **the release of 3.0 has to pass** (A9-2). So your answer changes that too.
-3. **Stock and lorries** (step 3). *Recommended: build it, as the last step before the report, and leave it out first if the phase becomes too large.* The scope of 3.0 names it, and it is the visible part.
-   *Alternative:* after 3.0. Then the economy is done in three steps, no lorry drives in 3.0, and A8-3 and criteria 7 and 8 fall away. Scenario 7 of `ARCHITECTURE_VALIDATION.md` asks for 98% of the goods on time before **the release of 3.0,** so that line would go too.
+3. **Stock and lorries** (step 3). *Recommended: build it, as the last step before the report, and let it be the first to go if the phase becomes too large.* The scope of 3.0 names it, and it is the visible part.
+   *Alternative:* after 3.0. Then the economy is done in three steps, and no lorry drives in 3.0.
+
+   | | You say: build it | You say: after 3.0 |
+   | --- | --- | --- |
+   | A8-3 in the roadmap | Stays at 98%. "In time" means before 13:00 (criterion 7) | Moves to the work after 3.0, and is no condition for Phase 8 |
+   | Criteria 7, 8 and 14 | Count | Fall away |
+   | Scenario 7, which **the release of 3.0 has to pass** (A9-2) | "98% of the goods on time" stays | That half of the line goes. The other half, solvent businesses, stays as you decide in point 2 |
+   | `PROJECT_OVERVIEW.md` §3.1 | Stays | Stock and deliveries move out of 3.0 |
+
+   **If you say yes and the phase becomes too large later,** the step is not dropped silently. You are asked again first.
 4. **The ticket** (§5.2): 1.50 for a journey, free for small children, nobody refused, and no effect on who takes the bus. *Alternative:* people also weigh the price. That changes the numbers of riders that Phase 5 was built for.
 5. **What waits until after 3.0** (§3). The roadmap has price adjustments (U6), production, costs for each kilometre and staffing in this phase today.
 6. **Older saves no longer load** after the steps 1, 2 and 3 (§4).
@@ -296,7 +352,7 @@ The roadmap also asks for an `ECONOMY_SYSTEM.md`. This plan, the ADR and the REA
 >
 > **Decision.** 1. All regular payments happen in one event on Friday at 12:00. Then the payments of the week become one row of sums for each account.
 > 2. The city is an account of its own. It gets the tickets, and pays the school, pensions, child benefit and the lines.
-> 3. Shops of one type are one company. 4. Prices are fixed. 5. A ticket is for a whole journey and is paid when people board. Nobody is refused.
+> 3. Shops of one type are one company with an account of its own. It helps its weak shops. The outside helps a company, never a single shop. Unpaid bills are forgiven and counted, and there is no debt. 4. Prices are fixed. 5. A ticket is for a whole journey and is paid when people board. Nobody is refused.
 > 6. Money never takes somebody's home, ride or school away. 7. Lorries bring goods from one warehouse in the morning, and drive like cars. *(Only with step 3.)*
 >
 > **Alternatives.** The economy of `ARCHITECTURE.md` §6.7 in full; bills on different days; every shop on its own; tickets that change who takes the bus.
@@ -309,9 +365,9 @@ One pull request each. ChatGPT reviews this plan before anything is built, and a
 
 | Step | Changes | Done when |
 | --- | --- | --- |
-| **1 The money goes round** | §5.1, the summary of the week, the faster payday, the new numbers in the pack, and the ADR | First the week with six seeds. Then criteria 1 to 4, 10 and 11, and the save of 90 days |
-| **2 Tickets, and the money on the page** | §5.2 and §5.4 | Criteria 5, 6, 9 and 10 |
-| **3 Stock and lorries. Only if the owner wants it** | §5.3 | Criteria 7, 8, 10 and 11, the contact counts of Phase 7, the criteria for noon, and a comparison in Safari on the M1 Pro |
+| **1 The money goes round** | §5.1, the summary of the week, the faster payday, the new numbers in the pack, and the ADR | First the week with six seeds. Then criteria 1 to 4, 10, 11 and 13, the save of 90 days, and **the whole payday in at most 20 ms on the M1 Pro** (§7) |
+| **2 Tickets, and the money on the page** | §5.2 and §5.4 | Criteria 5, 6, 9, 10 and 13, and payday again |
+| **3 Stock and lorries. Only if the owner wants it** | §5.3 | Criteria 7, 8, 10, 11, 13 and 14, payday again, the contact counts of Phase 7, the criteria for noon, and a comparison in Safari on the M1 Pro |
 | **4 The whole** | 90 days in each large city, the measuring runs, the report of the phase | All of §9. Then work stops for the review of the phase |
 
 **The order.** Step 1 comes first, because tickets need families that can pay them. Step 2 changes nothing in the picture of the city. Step 3 is last, so leaving it out costs nothing. After each step, the city works.
