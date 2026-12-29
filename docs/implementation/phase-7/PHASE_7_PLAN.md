@@ -1,6 +1,6 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. Nothing is built before the owner gives a separate signal to begin. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+**State:** steps 1 to 5 are built. The owner accepted the first half on 2026-12-29 ([report](../PHASE_7_FIRST_HALF_REPORT.md)) and gave the go for steps 6 to 10; step 9 is asked again after step 8. Approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. The owner gave the signal to begin on 2026-12-28. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
 [DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decided.**
 
 **In short**
@@ -184,7 +184,7 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 - **Buses:** stairs also stay clear of the places where buses stand at their stops, because a bus reaches 0.85 m over the kerb there. In the 54 cities counted (seeds 2 to 19), no bus stands in any stairs.
 - **Known flaw:** in some cities, the corner of a bus that turns goes through the pillar at the top of the stairs, for a second or two (6 stairs in 4 of 24 cities, seeds 12 to 19).
 - **Known flaw:** some people who do not take the train cut through the edge of the stairs, mostly in the first and last metres (about 110 seconds in ten minutes at 08:00 in one grid city).
-- **Contacts, measured again** in the six windows of step 1: 160 pairs of people and vehicles with seed 1 (step 3: 171), and 176 with seed 2 (step 3: 224). Vehicles jump 116 times with seed 2 (step 3: 121).
+- **Contacts, measured again** in the six windows of step 1: 170 pairs of people and vehicles with seed 1 (step 3: 171; 160 before step 3 was made faster), and 176 with seed 2 (step 3: 224). Vehicles jump 116 times with seed 2 (step 3: 121).
 
 ### 5.4 Events (steps 6 to 9)
 
@@ -325,7 +325,7 @@ Each step is one pull request, built by one builder and checked by the Reviewer.
 | **3 Car parks in the 3D city** | Ways in and out, painted spaces with the right cars, drives at family houses. The hedges on the wrong side of the lots | Criteria 3 and 5 in the picture |
 | **4 The stations** | §5.3 | Criterion 7, and the slowest scenes on the M1 Pro. The owner compares them with the pictures |
 | **5 The first half is checked** | A week in each city, the measuring runs on the M1 Pro, a short report | Criteria 1 to 9. **Then work stops for the owner's review** |
-| **6 Events and the bus breakdown** | `cityevents`, the switch, the list on the page, the bus out of service | Scenario 6, EV-3 to EV-6 and EV-8, criterion 12 for the bus |
+| **6 Events and the bus breakdown** | `cityevents`, the switch, the list on the page, the bus out of service, **and room for the next bus behind the broken one, also at a stop just behind a crossing** (the owner, 2026-12-29: solved within Phase 7). Tests show that the broken bus keeps its place at the stop, the next one stops behind it without touching it, one more waits where it is in nobody's way, and none of them stands on a zebra crossing or in front of stairs. Phase 7.5 uses this rule. **Then the contacts on zebra crossings are counted again,** buses and cars apart, the goal is still none, and a car that is stuck in a full junction is part of it. The count has the seeds, windows and speeds of §6, B of the [report](../PHASE_7_FIRST_HALF_REPORT.md) | Scenario 6, EV-3 to EV-6 and EV-8, criterion 12 for the bus |
 | **7 The fire alarm** | The closed building, workers who wait, the service vehicle, smoke | Scenario 5, criteria 10 and 12 for the office and the fire engine |
 | **8 The concert** | The invitation, more room, stage and audience | Scenario 3, criteria 11 and 12 for the concert |
 | **9 The car bump** | The slower street, the police car. **Only if the owner still wants it after step 8** | Scenario 4 |

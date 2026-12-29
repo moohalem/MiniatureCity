@@ -201,7 +201,7 @@ export function keepApart(walkers: readonly Walker[], vehicles: Grid<Vehicle>, p
       }
     }
     // Within a moment, but not faster than somebody can step aside.
-    let [vx, vy] = isPushed ? [x / 200 + bx, y / 200 + by] : [bx, by];
+    let [vx, vy] = isPushed ? [x / 100 + bx, y / 100 + by] : [bx, by];
     const speed = Math.hypot(vx, vy);
     if (speed > STEP) [vx, vy] = [(vx * STEP) / speed, (vy * STEP) / speed];
     const ease = 1 - Math.exp(-passed / EASE);
