@@ -1,6 +1,7 @@
 /** The track of the train, on pillars above the houses, and its stations (PHASE_6_PLAN.md §5.3). Pure functions. */
 import { along, besides, cornersOf, distanceTo, lengthOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
-import type { CityPlan, House, Parking, Thing } from './types.js';
+import { around, bridgeOf, findStairs, HALF_LONG, pillarsOf, type Around } from './station.js';
+import type { CityPlan, Design, House, Station, Thing } from './types.js';
 
 /** From the ground to the rails, in metres. */
 export const TRACK_HEIGHT = 9;
@@ -9,19 +10,25 @@ const [HALF, ROOM] = [1.9, 3];
 const PILLAR_GAP = 22;
 /** From the edge of the pavement at a car park to the street, and how wide the way in is, in metres. */
 const [WAY_IN, LANE_WIDTH] = [6, 5.4];
-const [PLATFORM_LENGTH, PLATFORM_WIDTH, PLATFORM_HEIGHT] = [62, 2.6, 1];
-/** Each step of the stairs is so long. */
-const STEP = 0.6;
+/** A house stays so far away from the middle of the track at a station, because the platforms are there. */
+const STATION_ROOM = 7.2;
 /** A house under the track has at most this many floors, and a flat roof. */
 const LOW = 2;
 
 /** The lines of a plan go there and back, and the track is there once. */
 const trackOf = ({ lines }: Pick<CityPlan, 'lines'>): Pick<CityPlan['lines'][number], 'path' | 'stops'>[] => lines.filter(({ kind }) => kind === 'train').map(({ path, stops }) => ({ path: path.slice(0, Math.floor(path.length / 2) + 1), stops: stops.filter((a, i) => stops.findIndex((b) => a.x === b.x && a.y === b.y) === i) }));
+const stationsOf = ({ path, stops }: Pick<CityPlan['lines'][number], 'path' | 'stops'>): (Point & { readonly angle: number })[] => stops.map(({ x, y }) => ({ x, y, angle: along(path, nearestOn(path, { x, y })).angle }));
 const stripsOf = (path: readonly Point[]): Strip[] => path.slice(1).map((b, i) => ({ a: path[i]!, b, reach: ROOM }));
 
-/** Houses under the track stay lower. */
+/** Houses under the track and under the platforms stay lower. */
 export function belowTrack(houses: readonly House[], plan: Pick<CityPlan, 'lines'>): House[] {
-  const strips = trackOf(plan).flatMap(({ path }) => stripsOf(path));
+  const strips = trackOf(plan).flatMap((track) => [
+    ...stripsOf(track.path),
+    ...stationsOf(track).map(({ x, y, angle }) => {
+      const [c, s] = [Math.cos(angle) * HALF_LONG, Math.sin(angle) * HALF_LONG];
+      return { a: { x: x - c, y: y - s }, b: { x: x + c, y: y + s }, reach: STATION_ROOM };
+    }),
+  ]);
   return houses.map((house) => (strips.some((strip) => reaches(strip, cornersOf(house))) ? { ...house, floors: Math.min(LOW, house.floors), pitched: false } : house));
 }
 
@@ -31,8 +38,10 @@ export const isAtTrack = (plan: Pick<CityPlan, 'lines'>): ((p: Point) => boolean
   return (p) => strips.some((strip) => distanceTo(strip, p) < ROOM + 2);
 };
 
-export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, roads: readonly Strip[], houses: readonly House[], parking: Parking): Thing[] {
+export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, near: Around, design: Design): { readonly things: readonly Thing[]; readonly stations: readonly Station[] } {
+  const { roads, houses, parking } = near;
   const things: Thing[] = [];
+  const stations: Station[] = [];
   const add = (rectangle: Rectangle, from: number, height: number, kind: Thing['kind'] = 'stone'): void => void things.push({ ...rectangle, from, height, kind, isLarge: true });
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 25);
   const crossings = plan.streets.flatMap(({ path }) => [path[0]!, path.at(-1)!]);
@@ -47,7 +56,9 @@ export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, roads: rea
     return [{ x: lane.x + c * middle, y: lane.y + s * middle, angle: lane.angle, width: long + WAY_IN, depth: LANE_WIDTH }];
   });
   const housesNear = nearby<Rectangle>([...houses.filter(({ floors, spaces }) => floors > 0 || spaces !== undefined), ...waysIn], cornersOf, 25);
-  for (const { path, stops } of trackOf(plan)) {
+  for (const track of trackOf(plan)) {
+    const { path } = track;
+    const here = stationsOf(track).map((place) => ({ ...place, pillars: [] as { u: number; v: number }[] }));
     const length = lengthOf(path);
     for (const [i, b] of path.slice(1).entries()) {
       const a = path[i]!;
@@ -69,53 +80,30 @@ export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, roads: rea
       const at = along(path, far);
       if (far - last < PILLAR_GAP || !isFree(at)) continue;
       last = far;
+      const station = here.find(({ x, y }) => Math.hypot(x - at.x, y - at.y) < HALF_LONG);
+      if (station !== undefined) {
+        station.pillars.push({ u: (at.x - station.x) * Math.cos(station.angle) + (at.y - station.y) * Math.sin(station.angle), v: 0 });
+        continue;
+      }
       add({ ...at, width: 0.9, depth: 0.9 }, 0, TRACK_HEIGHT - 1.4);
       add({ ...at, width: 1.2, depth: 3.4 }, TRACK_HEIGHT - 1.7, 0.8);
     }
     // At both ends, the train stops with its middle at the stop, so the track goes on a little.
     for (const [end, way] of [[0, -1], [length, 1]] as const) {
       const at = along(path, end);
-      const far = (way * PLATFORM_LENGTH) / 4;
-      add({ x: at.x + Math.cos(at.angle) * far, y: at.y + Math.sin(at.angle) * far, angle: at.angle, width: PLATFORM_LENGTH / 2, depth: 2 * HALF }, TRACK_HEIGHT - 0.9, 0.7);
+      const far = (way * HALF_LONG) / 2;
+      add({ x: at.x + Math.cos(at.angle) * far, y: at.y + Math.sin(at.angle) * far, angle: at.angle, width: HALF_LONG, depth: 2 * HALF }, TRACK_HEIGHT - 0.9, 0.7);
     }
-    for (const stop of stops) station(stop, along(path, nearestOn(path, stop)).angle);
-  }
-
-  function station(stop: Point, angle: number): void {
-    const [c, s] = [Math.cos(angle), Math.sin(angle)];
-    /** From the stop along the track and to its left. */
-    const place = (far: number, left: number, width: number, depth: number): Rectangle => ({ x: stop.x + c * far - s * left, y: stop.y + s * far + c * left, angle, width, depth });
-    const top = TRACK_HEIGHT + PLATFORM_HEIGHT;
-    const beside = HALF + PLATFORM_WIDTH / 2 - 0.25;
-    for (const side of [-1, 1]) {
-      add(place(0, side * beside, PLATFORM_LENGTH, PLATFORM_WIDTH), top - 0.5, 0.5);
-      // A roof over the middle of the platform.
-      add(place(0, side * beside, 26, PLATFORM_WIDTH + 0.4), top + 2.9, 0.16, 'metal');
-      for (const far of [-11, 0, 11]) add(place(far, side * (beside + 0.9), 0.14, 0.14), top, 2.9, 'metal');
+    for (const { pillars, ...place } of here) {
+      const beside = around(place, near);
+      const stairs = findStairs({ ...place, design }, beside);
+      const bridge = bridgeOf({ ...place, stairs }, beside);
+      const station = { ...place, design, stairs, ...(bridge === undefined ? {} : { bridge }) };
+      stations.push({ ...station, pillars: pillarsOf(station, pillars, beside) });
     }
-    const steps = Math.round(top / 0.4);
-    const run = steps * STEP;
-    const isFree = (stairs: Rectangle): boolean => samples(stairs).every((p) => roadsNear(p).every((road) => distanceTo(road, p) > road.reach) && housesNear(p).every((house) => besides(house, p) > 0));
-    /** The place with the shortest way from the stop: at which end of the platform, on which side, and how far from the track. */
-    const places = [-1, 1].flatMap((end) => [-1, 1].flatMap((side) => [5.4, 7.8, 8.8, 11].flatMap((left) => [12, 18, 24, 30].map((far) => ({ end, side, left, far })))));
-    const found = places.sort((a, b) => a.far + a.left - b.far - b.left).find(({ end, side, left, far }) => isFree(place(end * (far - run / 2), side * left, run, 2)) || isFree(place(end * (far + run / 2), side * left, run, 2)));
-    if (found === undefined) return;
-    const { end, side, left, far } = found;
-    // Down towards the stop, or away from it.
-    const way = isFree(place(end * (far - run / 2), side * left, run, 2)) ? -end : end;
-    for (let i = 0; i < steps; i++) add(place(end * far + way * (i + 0.5) * STEP, side * left, STEP, 2), top - (i + 1.6) * (top / steps), 0.6 * (top / steps) + 0.15);
-    const inner = HALF + PLATFORM_WIDTH - 0.4;
-    add(place(end * far - way * 1, side * ((inner + left + 1) / 2), 2, left + 1 - inner), top - 0.4, 0.4);
-    add(place(end * far - way * 1, side * left, 0.5, 0.5), 0, top - 0.4);
   }
-  return things;
+  return { things, stations };
 }
-
-/** The corners of the stairs, and points along their middle. */
-const samples = (stairs: Rectangle): Point[] => {
-  const [c, s] = [Math.cos(stairs.angle), Math.sin(stairs.angle)];
-  return [...cornersOf(stairs), ...Array.from({ length: Math.ceil(stairs.width) + 1 }, (_, i) => i - stairs.width / 2).map((far) => ({ x: stairs.x + c * far, y: stairs.y + s * far }))];
-};
 
 /** How far along a path the point next to `p` is. */
 function nearestOn(path: readonly Point[], p: Point): number {

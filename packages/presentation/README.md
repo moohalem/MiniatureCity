@@ -32,7 +32,10 @@ view.quality('ultra'); // low, medium, high or ultra
 | `src/carpark.ts` | The way of a car between the street and its space |
 | `src/life.ts` | Draws people, cars, buses and trains, and the parked cars |
 | `src/models.ts`, `src/shape.ts` | The shapes of people, cars, buses and trains, after those of Version 1 |
-| `src/track.ts` | The track of the train on its pillars, and its stations. Pure |
+| `src/track.ts` | The track of the train on its pillars, and where its stations are. Pure |
+| `src/station.ts` | Where the stairs, the bridge and the pillars of a station fit, clear of everything around them. Pure |
+| `src/station-shape.ts` | The shapes of the three designs: glass, brick, and wood with a garden roof |
+| `src/climb.ts` | The way over the stairs of a station to a free spot on the platform, and back. Pure |
 | `src/pick.ts` | Which house a ray meets, or who is nearest to it |
 | `src/scene.ts` | Everything that stands in the city, for the picture, for the shadows and for the lamp light |
 | `src/squares.ts` | Everything that stands in the city, sorted into squares of 40 m |
@@ -88,6 +91,13 @@ From the second picture on, each car follows its place smoothly, and never goes 
 - *Over the other half of the street* to a car park on the left, a car waits until nobody comes.
 - *People leave the way in free:* a queue at a stop has a gap there.
 - *Not shown:* people do not walk through the car park. They get in and out where the simulation has its entrance, at the pavement. A car park right after a crossing has no room for the turn from that side (3 to 7% of all ways in), so these cars leave the picture at the pavement and stand in their spaces at once. The same happens from 30× on, and at buildings without spaces, as before.
+
+**Stations** (PHASE_7_PLAN.md §5.3). Each character has its design. `station.ts` tries all places on the pavements around a crossing, and takes the best one for each platform where the stairs touch no building and block no zebra crossing and no way into a car park.
+
+- *A platform without a place for stairs* (3 in 100) gets a bridge over the track from the other platform. Nobody walks over it.
+- *In the minute that the simulation gives for the stairs,* `climb.ts` leads people from their stop below over the pavement and the zebra crossings to the stairs, up, and to a spot of their own on the platform. After the ride, they come down in the same way, and at the end of the minute they are back on their line.
+- *One platform is used:* the simulation has one place below for both directions, and the train has one track. So everybody takes the stairs with the shortest way, and the other platform stays empty.
+- *Not exact:* on this short way, people do not wait for green. Where no better place was free, stairs stand in front of the drive of a family house, and its car goes through them.
 
 **How cars and buses turn.** The front wheels follow the way, and the rear wheels only roll after them, as in Version 1 (`put` in `motion.ts`). In a normal turn, no wheel slides,
 a long bus has its rear wheels further inside, and its rear end swings out. The rear wheels of a bus steer, too, against the front wheels and half as far, so it cuts corners less.

@@ -1,6 +1,6 @@
 /** The numbers that make the characters look different (PHASE_6_PLAN.md §1.1). All of it is decoration. */
 
-import type { Use } from './types.js';
+import type { Design, Use } from './types.js';
 
 /** Metres. They move to the `cities` pack when the simulation needs them too (§4.1). */
 export const ROAD_WIDTH = { main: 13, other: 7 } as const;
@@ -30,6 +30,7 @@ export interface Style {
   readonly hedges?: boolean;
   /** Plastered walls and red roofs. */
   readonly old?: boolean;
+  readonly stations: Design;
   /** What is on lots without a building. Together 1. */
   readonly free: Readonly<Partial<Record<Use, number>>>;
   /** By facility type. */
@@ -42,6 +43,7 @@ const OPEN: Style['houses'] = { park: { floors: [0, 0], size: [40, 40] }, 'swimm
 
 const STYLES: Readonly<Record<string, Style>> = {
   'grid-city': {
+    stations: 'glass',
     ground: 'paving',
     green: 0.35,
     free: { courtyard: 0.38, meadow: 0.38, playground: 0.24 },
@@ -55,6 +57,7 @@ const STYLES: Readonly<Record<string, Style>> = {
     other: { floors: [3, 5], size: [30, 22] },
   },
   'old-town': {
+    stations: 'brick',
     old: true,
     ground: 'paving',
     green: 0.3,
@@ -69,6 +72,7 @@ const STYLES: Readonly<Record<string, Style>> = {
     other: { floors: [2, 3], size: [30, 13], pitched: true },
   },
   'garden-suburb': {
+    stations: 'garden',
     ground: 'grass',
     green: 1,
     hedges: true,

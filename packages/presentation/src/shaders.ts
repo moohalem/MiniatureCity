@@ -93,6 +93,9 @@ void main(){
  vC=aPaint.rgb*(kind==1||kind==2?iCol:kind==3?CLOTH[code%${TROUSERS}]:kind==4?SKIN[code/${TROUSERS}%${SKINS}]:kind==5?HAIR[code/${TROUSERS * SKINS}%${HAIRS}]:vec3(1.));
 #elif defined(GROUND)
  vL=vec3(aAt,0.);vT=vec3(1.,0.,0.);
+#ifdef STATION
+ vL=vec3(aAt.x,aAt.y,aAt.x);vT=abs(normal.y)>.95?vec3(1.,0.,0.):normalize(vec3(normal.z,0.,-normal.x));
+#endif
 #else
  n=turned(normalize(normal/iScl),iRot);vL=(position+vec3(.5,0.,.5))*iScl;
  bool side=abs(normal.x)>abs(normal.z);vWide=side?iScl.z:iScl.x;
@@ -257,6 +260,14 @@ void main(){
   col=mix(col,col*.7+uFog*.15,uWet*.8*(1.-pud*.7));
   col=mix(col,seen,max(pud*(.28+.6*edge),look==${LOOK.grass}?0.:uWet*(.05+.4*edge)));
   col+=uSunCol*pow(max(dot(r,uSun),0.),pud>.5?120.:30.)*sun*(pud>.5?1.8:.4)*uWet;}
+#endif
+#ifdef STATION
+ // The light of its own lamps.
+ col+=base*vec3(1.25,.92,.56)*seed*uLamps*1.25;
+#endif
+#ifdef GLASS
+ {float e=pow(1.-abs(dot(V,flatN)),3.);vec3 r=reflect(-V,flatN);
+  col=mix(base*(uAbove+uSunCol*.35)*.7,mix(uFog,uAbove*1.3,smoothstep(-.1,.7,r.y)),.35+.5*e)+uSunCol*pow(max(dot(r,uSun),0.),60.)*.8+vec3(.5,.36,.18)*uLamps*.35;alpha=.2+.45*e;}
 #endif
  if(look==${LOOK.shining})col=mix(col,vC*1.7,uLamps);
  if(look==${LOOK.water}){float edge=pow(1.-max(dot(V,n),0.),3.);col=mix(col,uFog*.9,.25+.6*edge);col+=uSunCol*pow(max(dot(reflect(-uSun,n),V),0.),60.)*sun;}

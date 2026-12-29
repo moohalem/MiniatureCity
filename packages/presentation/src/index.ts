@@ -4,6 +4,7 @@ export { LANES, PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
 export type { Block, CityPlan, House, Layout, Moves, ParkedCar, State, Tree, Use } from './types.js';
 export { besides, contains, cornersOf, type Point, type Rectangle } from './geometry.js';
 export { doorsOf } from './pick.js';
+export { footprintOf, solidsOf, solidsOfPlatforms, solidsOfStair, touches } from './station.js';
 export { eyeOf, wholeCity, type CameraState } from './camera.js';
 export { crowdAt, summary } from './speed.js';
 export { CityView, PARTS, type Part, type Picked, type Picture, type Target } from './view.js';

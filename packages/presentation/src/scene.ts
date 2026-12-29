@@ -9,6 +9,7 @@ import { KERB, roofOf, wallsOf } from './pick.js';
 import { Life } from './life.js';
 import { HOUSES, LOOK } from './shaders.js';
 import { Squares, type Square } from './squares.js';
+import { stationShapes } from './station-shape.js';
 import { PATH_WIDTH } from './style.js';
 import { speciesShapes } from './trees.js';
 import type { Block, House, Layout, Marking, Surface, Thing } from './types.js';
@@ -179,7 +180,22 @@ export class CityScene {
       squares.add(KIND.tree + tree.species, tree.x, KERB, -tree.y, size * wide, size, size * wide, chance(i) * 6.28, pick(species[tree.species]!.colours, i + 9), chance(i + 20) * 0.98);
     });
     this.squares = squares.finish();
+    const stations = stationShapes(layout.stations);
+    for (const { x, y } of stations.lights) lights.add(x, KERB, -y, 0.8, 1, 0.8, 0, POST, 0);
     lights.finish();
+    if (layout.stations.length > 0) {
+      const [solid, shadow, mirrored] = [materials.station, materials.stationShadow, materials.station].map((material) => meshOf(stations.solid, material)) as [Mesh, Mesh, Mesh];
+      solid.layers.set(LAYER.houses);
+      this.picture.add(solid);
+      this.shadows.add(shadow);
+      this.mirror.add(mirrored);
+      if (stations.glass !== undefined) {
+        const glass = meshOf(stations.glass, materials.glass);
+        glass.renderOrder = 4;
+        glass.layers.set(LAYER.life);
+        this.picture.add(glass);
+      }
+    }
 
     const shapes = species.map(({ levels }) =>
       levels.map((level) => {
