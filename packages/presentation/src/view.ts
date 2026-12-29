@@ -1,6 +1,7 @@
 /** The city in 3D on a canvas. It draws only when something has changed. */
 import { OrthographicCamera, PerspectiveCamera, WebGLRenderer, type Camera, type Scene, type WebGLRenderTarget } from 'three';
 import { between, drag, eyeOf, groundAt, keepInside, rayThrough, turn, wholeCity, zoom, type CameraState, type Vector } from './camera.js';
+import { audienceIn, bandOn, STAGE, stageIn } from './concert.js';
 import { contains, type Point } from './geometry.js';
 import { boxFor, inRain, lightAt, type Light, type LightBox } from './light.js';
 import { Lens } from './lens.js';
@@ -13,7 +14,7 @@ import { CityScene, LAYER } from './scene.js';
 import { QUALITY, type Level, type Quality } from './quality.js';
 import { aim, mirrored, near, sightOf, wideSight } from './sight.js';
 import { Sharpness } from './sharpness.js';
-import type { CityPlan, Kind, Layout, Moves, ParkedCar, Use } from './types.js';
+import type { CityPlan, Concert, Kind, Layout, Moves, Park, ParkedCar, Place, Use } from './types.js';
 
 /** The light changes in steps of this many hours, which is a quarter of a minute. */
 const LIGHT_STEP = 1 / 240;
@@ -69,6 +70,8 @@ export class CityView {
   onPicture: ((picture: Picture) => void) | undefined;
   readonly #canvas: HTMLCanvasElement;
   readonly #layout: Layout;
+  /** Where the audience stands in each park that had a concert. */
+  readonly #audiences = new Map<Park, readonly Place[]>();
   readonly #onPick: (picked: Picked | undefined) => void;
   readonly #motion: Motion;
   readonly #renderer: WebGLRenderer;
@@ -150,8 +153,8 @@ export class CityView {
     if (isNew || isChanged) this.#redraw();
   }
 
-  /** For each building, the part of its windows that shine, and how many cars stand there. Whose car is in which space of the car parks, who is a small child, and from which buildings smoke rises. */
-  city({ windows, cars, parked, children, smoke = [] }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly parked: readonly ParkedCar[]; readonly children: Iterable<number>; readonly smoke?: readonly number[] }): void {
+  /** For each building, the part of its windows that shine, and how many cars stand there. Whose car is in which space of the car parks, who is a small child, from which buildings smoke rises, and in which parks a concert is today, with so many people. */
+  city({ windows, cars, parked, children, smoke = [], concerts = [] }: { readonly windows: readonly number[]; readonly cars: readonly number[]; readonly parked: readonly ParkedCar[]; readonly children: Iterable<number>; readonly smoke?: readonly number[]; readonly concerts?: readonly Concert[] }): void {
     const texture = this.#materials.windows;
     const shine = texture.image.data as Float32Array;
     if (windows.some((part, i) => shine[i] !== Math.fround(part))) {
@@ -161,8 +164,21 @@ export class CityView {
     this.#motion.park(parked);
     this.#city.life.park(cars, this.#motion.parked);
     this.#city.life.addChildren(children);
+    this.#showConcerts(concerts);
     this.#city.life.smoke = this.#layout.houses.filter(({ facility }) => smoke.includes(facility)).flatMap((house) => doorsOf([house]));
     this.#redraw();
+  }
+
+  #showConcerts(concerts: readonly Concert[]): void {
+    const { life } = this.#city;
+    const parks = concerts.flatMap(({ facility, people }) => this.#layout.parks.filter((park) => park.facility === facility).map((park) => ({ park, people })));
+    life.stages = parks.map(({ park }) => stageIn(park));
+    life.audience = parks.flatMap(({ park, people }) => {
+      let places = this.#audiences.get(park);
+      if (places === undefined) this.#audiences.set(park, (places = audienceIn(park, this.#layout.trees)));
+      const stands = (place: Place, i: number, up: number): Drawn => ({ kind: 'person', id: park.facility * 1000 + i, ...place, way: 0, steer: 0, pace: 0, umbrella: up === 0, up });
+      return [...(people > 0 ? bandOn(park).map((place, i) => stands(place, 900 + i, STAGE.floor)) : []), ...places.slice(0, people).map((place, i) => stands(place, i, 0))];
+    });
   }
 
   /** Marks somebody or something, or nothing. Whoever is on the way is marked where they are. */

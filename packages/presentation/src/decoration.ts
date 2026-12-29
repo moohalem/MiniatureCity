@@ -2,9 +2,10 @@
  * What the view adds to a city (PHASE_6_PLAN.md §1.1): lamps, road markings, trees, and something on every empty lot. Nobody
  * in the simulation knows about it. Pure functions; the same city always gets the same decoration.
  */
+import { STAGE } from './concert.js';
 import { along, areaOf, besides, bestRectangle, chance, contains, cornersOf, distanceTo, lengthOf, middleOf, nearby, type Point, type Rectangle, type Strip } from './geometry.js';
 import { PAVEMENT_WIDTH, type Style } from './style.js';
-import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type House, type Lamp, type Layout, type Marking, type Patch, type Place, type Surface, type Thing, type Tree, type Use } from './types.js';
+import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type House, type Lamp, type Layout, type Marking, type Park, type Patch, type Place, type Surface, type Thing, type Tree, type Use } from './types.js';
 
 interface Site extends Pick<Layout, 'houses' | 'paths'> {
   readonly streets: CityPlan['streets'];
@@ -38,8 +39,8 @@ const FOREST = 160;
 
 export function decorate(site: Site, style: Style): Decoration {
   const { lamps, markings } = streetsOf(site);
-  const { patches, things, trees, freeLots, bays, parking, waysIn } = groundsOf(site, style);
-  return { lamps: lamps.filter((lamp) => waysIn.every((way) => besides(way, lamp) > 0.3)), markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parking };
+  const { patches, things, trees, freeLots, parks, bays, parking, waysIn } = groundsOf(site, style);
+  return { lamps: lamps.filter((lamp) => waysIn.every((way) => besides(way, lamp) > 0.3)), markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parks, parking };
 }
 
 function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
@@ -123,13 +124,14 @@ function treeAt({ x, y }: Point, next: () => number, big = 1): Tree {
 }
 
 /** What is on the ground of all lots, with and without a building. */
-function groundsOf({ grounds, houses, roads }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots' | 'parking'> & { readonly bays: Marking[]; readonly waysIn: Rectangle[] } {
+function groundsOf({ grounds, houses, roads }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots' | 'parks' | 'parking'> & { readonly bays: Marking[]; readonly waysIn: Rectangle[] } {
   const bays: Marking[] = [];
   /** Over the pavement into the car parks. */
   const waysIn: Rectangle[] = [];
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
   const parking: (Rectangle & Place)[][] = houses.map(() => []);
   const [patches, things, trees, freeLots]: [Patch[], Thing[], Tree[], FreeLot[]] = [[], [], [], []];
+  const parks: Park[] = [];
   const housesNear = nearby(houses.filter(({ floors }) => floors > 0), cornersOf, TREE_ROOM + 1);
   for (const [i, { outline, front: lotFront, house }] of grounds.entries()) {
     const next = dice(i * 1000 + 500_000);
@@ -195,7 +197,7 @@ function groundsOf({ grounds, houses, roads }: Site, style: Style): Pick<Decorat
     if (house !== undefined) {
       if (house.type === 'park') {
         ground('grass');
-        const { x, y } = inner(1);
+        const { x, y, width, depth } = inner(1);
         const size = Math.sqrt(area);
         // Two ways that meet at a small square.
         for (const angle of [front, front + Math.PI / 2]) place(clip(outline, { x, y, angle, width: size * 3, depth: 2.4 }), 'gravel');
@@ -204,6 +206,11 @@ function groundsOf({ grounds, houses, roads }: Site, style: Style): Pick<Decorat
         fountain(well);
         for (const side of [-1, 1]) bench(well, side * 2.8, 3.4);
         taken[0] = well;
+        // At the back, no tree stands in the way of a stage.
+        const back = depth / 2 - STAGE.depth / 2 - 1;
+        const stage = { x: x - Math.sin(front) * back, y: y + Math.cos(front) * back, angle: front, width: Math.min(STAGE.width, width), depth: STAGE.depth };
+        parks.push({ facility: house.facility, outline, stage, taken: [well, ...[-1, 1].map((side) => ({ ...well, x: x + side * 2.8 * Math.cos(front) - 3.4 * Math.sin(front), y: y + side * 2.8 * Math.sin(front) + 3.4 * Math.cos(front), width: 1.8, depth: 0.6 }))] });
+        taken.push(stage);
         grow(55, outline, 1.15);
       } else if (house.type === 'swimming-pool') {
         ground('paving');
@@ -371,7 +378,7 @@ function groundsOf({ grounds, houses, roads }: Site, style: Style): Pick<Decorat
       put(well, 0, 0, 1.3, 1.3, 0.15, 'stone', 1.1);
     }
   }
-  return { patches, things, trees, freeLots, bays, parking, waysIn };
+  return { patches, things, trees, freeLots, parks, bays, parking, waysIn };
 }
 
 /** A rectangle that goes from side to side of a lot, through its own middle, and never out of the lot. */

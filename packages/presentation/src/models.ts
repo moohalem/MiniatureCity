@@ -4,6 +4,7 @@
  */
 import type { BufferGeometry } from 'three';
 import type { Colour } from './batch.js';
+import { STAGE } from './concert.js';
 import { AXLES, LENGTH } from './motion.js';
 import { JOINT, PAINT, Shape, type At } from './shape.js';
 
@@ -194,6 +195,24 @@ function puff(): BufferGeometry {
   return new Shape().paint(PAINT.body).loft([ring(-1, 0.3), ring(-0.6, 0.8), ring(0, 1), ring(0.6, 0.8), ring(1, 0.3)]).geometry(1);
 }
 
+/** A stage in metres. It looks along its x. */
+function stage(): BufferGeometry {
+  const shape = new Shape();
+  const { width, depth, floor } = STAGE;
+  const [top, wide] = [floor + 3.6, width / 2];
+  shape.paint(PAINT.own, [0.2, 0.17, 0.15]).box(0, floor / 2, 0, depth, floor, width);
+  shape.paint(PAINT.body).box(-depth / 2 + 0.1, (floor + top) / 2, 0, 0.1, top - floor, width).box(0, top + 0.1, 0, depth + 0.4, 0.2, width + 0.4);
+  shape.paint(PAINT.own, RIM);
+  for (const side of SIDES) for (const x of [-1, 1]) shape.box(x * (depth / 2 - 0.1), (floor + top) / 2, side * (wide - 0.1), 0.14, top - floor, 0.14);
+  shape.paint(PAINT.own, BLACK);
+  for (const side of SIDES) shape.box(depth / 2 - 0.6, floor + 0.9, side * (wide - 0.8), 0.7, 1.8, 0.8);
+  // The drums.
+  shape.paint(PAINT.own, WHITE).box(-0.7, floor + 0.35, 0.3, 0.5, 0.6, 0.6).box(-0.7, floor + 0.45, -0.4, 0.4, 0.25, 0.4).box(-0.7, floor + 0.45, 1, 0.4, 0.25, 0.4);
+  const lights: Colour[] = [[1, 0.75, 0.4], [1, 0.3, 0.35], [0.4, 0.55, 1], [0.4, 0.55, 1], [1, 0.3, 0.35], [1, 0.75, 0.4]];
+  lights.forEach((light, i) => shape.paint(PAINT.headlight, light).box(depth / 2 + 0.1, top - 0.15, (i - 2.5) * 1.3, 0.25, 0.25, 0.35));
+  return shape.geometry(1);
+}
+
 /** One wagon. Every one has lights at both ends, so a train looks the same in both directions. */
 function wagon(): BufferGeometry {
   const shape = new Shape();
@@ -288,5 +307,5 @@ function umbrella(): BufferGeometry {
 export const WHEELS = { cars: CARS.map(({ wheel }) => WHEEL * wheel * UNIT), bus: WHEEL * BUS_WHEEL * UNIT } as const;
 
 /** Every shape once. The near ones are for the picture from close by. */
-export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella(), engine: engine(), puff: puff() }) as const;
+export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella(), engine: engine(), puff: puff(), stage: stage() }) as const;
 export type Models<T> = { readonly [K in keyof ReturnType<typeof makeModels>]: ReturnType<typeof makeModels>[K] extends readonly unknown[] ? readonly T[] : T };

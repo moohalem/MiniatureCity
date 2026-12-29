@@ -119,6 +119,20 @@ export interface Patch {
   readonly over?: boolean;
 }
 
+/** A park, with the place where a stage can stand, and the things among which people stand. */
+export interface Park {
+  readonly facility: number;
+  readonly outline: readonly Point[];
+  readonly stage: Rectangle;
+  readonly taken: readonly Rectangle[];
+}
+
+/** A concert today in a park with so many people in it. Before and after the evening, nobody is drawn there. */
+export interface Concert {
+  readonly facility: number;
+  readonly people: number;
+}
+
 /** Paint on a road or a car park. */
 export interface Marking extends Rectangle {
   readonly pattern: 'line' | 'dashes' | 'middle' | 'zebra';
@@ -182,5 +196,6 @@ export interface Decoration {
   readonly trees: readonly Tree[];
   readonly things: readonly Thing[];
   readonly freeLots: readonly FreeLot[];
+  readonly parks: readonly Park[];
   readonly parking: Parking;
 }
