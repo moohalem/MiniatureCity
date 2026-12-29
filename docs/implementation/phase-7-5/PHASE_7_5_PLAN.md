@@ -1,6 +1,6 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the scope and the decisions in §10 are approved in principle by the owner (2026-12-29). This is the full plan ([REVIEW_PROCESS.md](../REVIEW_PROCESS.md)). ChatGPT's review of 2026-12-29 and the owner's guidance on it are worked in, except for one question (§10). **Nothing is built.**
+**State:** the scope and the decisions in §10 are approved in principle by the owner (2026-12-29). This is the full plan ([REVIEW_PROCESS.md](../REVIEW_PROCESS.md)). ChatGPT's review of 2026-12-29 and the owner's guidance on it are worked in. **Nothing is built.**
 Building needs two things: Phase 7 is completed and accepted, and the owner explicitly authorises Phase 7.5. §12 lists what stays open until Phase 7 is finished. The decision record is ADR-046.
 
 **In short**
@@ -253,7 +253,7 @@ The lines and the waiting people are already there. **The next buses are not:** 
 | 4 | All criteria of earlier phases hold in the week with six seeds of each character, dry and with rain, with the exceptions that the owner has accepted by then and no others. For the four weeks of §5.2, an exception would count only for the same child, and the later checks run there too. The late buses of garden suburb 5 are reported | 1 |
 | 5 | In the same 300 cities, no lamp, tree, hedge or station stairs stand in a waiting bus. *Today: a lamp at 70% of the stops* | 2 |
 | 6 | **Every stop has a sign.** Counted apart: at least 95% of the stops of each character have a shelter too. *Counted before: grid city 99%, old town 97%, garden suburb 97%.* No sign or shelter touches a building, a door, a drive, a way into a car park, stairs or a zebra crossing | 2 |
-| 7 | **The free strip.** With 130 people at one stop, the strip of §5.3 stays free of people who wait, posts, sign and bench. *Its width is the open question of §10* | 2 |
+| 7 | **The free strip.** With 130 people at one stop, the 1.25 m beside the road (§5.3) stay free of people who wait, posts, sign and bench | 2 |
 | 8 | The limits of §7 hold in Safari on the M1 Pro, in the scenes and cities listed there | 2 |
 | 9 | The same seed gives the same state in Node and Chromium, with and without the picture, and after saving and loading with people at a stop and in a bus | 1 |
 | 10 | The owner likes the look, by day and at night | 2 |
@@ -288,8 +288,7 @@ With these conditions: Phase 7 solves the space behind a broken bus itself; the 
 
 After ChatGPT's review, on the same day: Phase 7 owns the spacing at a broken bus; bends get tests of their own; every stop has a sign, and shelters are counted apart for each city; the scenes and seeds of the speed run are fixed, with all three cities; signs, shelters and clicks stay in the picture.
 
-**One question is open: how wide the free strip at a busy stop is.** The guidance asks for 3 m, but the whole pavement is 3 m wide, with the people who wait and the shelter on it.
-*Proposed: 1.25 m beside the road, as today.* The alternative is wider pavements, which would change the streets and all buildings beside them, in `worldgen`. That is more than this phase contains.
+**The free strip at a busy stop is 1.25 m wide, as today** (the owner, 2026-12-29). The guidance first asked for 3 m, but the whole pavement is 3 m wide, with the people who wait and the shelter on it. Wider pavements would change the streets and all buildings beside them, so they are not part of this phase.
 
 Changes to these points, to §3 or to the limits of §7 go back to the owner.
 
