@@ -245,6 +245,9 @@ Together about two a day.
     it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The likely cause is that cars stand in lines in the picture, and the simulation has no lines.
     This goes into the report of the phase.
   - *The speed of the simulation* does not change: the same day with and without a concert takes the same time.
+- **Step 9, the car bump, is left out.** On 2026-12-29 the owner said "Build it if it's easy". A trial of the slower street alone (gaps of cars three times as long for 30 minutes, on one main street from 17:00 on, seed 1) had up to 197 cars waiting
+  on that street in the grid city instead of 17, and 75 half an hour after its beginning. One bus was 24 minutes late instead of 7. In the picture, such a line does not fit on the street, so criterion 3a would get worse. The two cars and the police car would also need new
+  rules for how others drive past them. A later phase can add it as a further type of event.
 - **The page** shows today's events as a list. A click moves the camera there. Sounds are not part of this phase.
 
 ## 6. Dependencies
