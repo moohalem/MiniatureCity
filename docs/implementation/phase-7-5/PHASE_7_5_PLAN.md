@@ -1,92 +1,111 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the scope and the decisions below are approved in principle by the owner (2026-12-29), after ChatGPT's review of the proposal. **Nothing is built yet.** Building needs two things: Phase 7 is completed, reviewed and accepted, and the owner explicitly authorises Phase 7.5,
-on this plan in its final form (checked against the finished Phase 7). The reviews follow [REVIEW_PROCESS.md](../REVIEW_PROCESS.md). The decision record is ADR-046.
+**State:** the scope and the decisions in §10 are approved in principle by the owner (2026-12-29). This is the full plan for ChatGPT's review and the owner's approval ([REVIEW_PROCESS.md](../REVIEW_PROCESS.md)). **Nothing is built.**
+Building needs two things: Phase 7 is completed and accepted, and the owner explicitly authorises Phase 7.5. §12 lists what stays open until Phase 7 is finished. The decision record is ADR-046.
 
-## 1. Summary
+**In short**
 
-**The city already has designated bus stops, but nothing shows them in 3D.** Since Phases 5 and 6, every bus has fixed stops behind a crossing. People choose a stop, walk there, wait in rows, board while there is room, and get off at their stop. In the 3D view there is no sign, shelter or bench, so a bus seems to stop anywhere.
+- **The city already has bus stops, but nothing shows them in 3D.** People choose a stop, walk there, wait in rows, get on and get off. There is no sign, shelter or bench, so a bus seems to stop anywhere.
+- **The phase is small.** Three steps, one pull request each: buses stand in the right place; signs, shelters and benches in 3D; information on click, and the report.
+- **The two repairs of the bus positions were tried** in a throwaway copy, and both work (§5.2).
+- **It adds no** pathfinding, boarding rule, package, dependency or saved table.
 
-So Phase 7.5 can be small: **three steps that make the existing stops visible and repair where buses stand.** It needs no new pathfinding, no new boarding rules, no new package and no new saved table.
+| Asked by the governance | Where |
+| --- | --- |
+| 1 Objectives and outcomes | §1 |
+| 2 Architecture and components | §2 |
+| 3 Scope and exclusions | §3 |
+| 4 Data and interfaces | §4 |
+| 5 Dependencies | §6 |
+| 6 Speed and other limits | §7 |
+| 7 Risks | §8 |
+| 8 Acceptance and tests | §9 |
+| 9 The steps | §11 |
 
-- **Build in 3.0:** a sign, a waiting area, a shelter with a bench, and route information on click (Levels 1 and 2).
-- **Defer:** the bus station (Level 3). Only its useful part comes in: room for two buses at stops that several lines share.
-- **Repair:** three position faults that a visible stop would make obvious (§2).
+## 1. What you get
 
-## 2. Architecture assessment
+| Step | What you see |
+| --- | --- |
+| 1 Buses stand in the right place | No bus waits on a zebra crossing. Where several lines stop, two buses stand one behind the other. The flat map shows each stop on its own side of the street |
+| 2 Stops in 3D | A sign at every stop, and a shelter with a bench wherever it fits. No lamp post stands inside a bus |
+| 3 Information and report | A click on a stop shows its lines, the next bus of each line and how many people wait. **Then work stops for the audit of the phase** |
 
-### What exists today
+### 1.1 What exists already
 
-| Requirement | State | Where in the code |
+| What a stop needs | Today | Where |
 | --- | --- | --- |
-| Stops belong to valid places on the road | Exists. The generator puts a stop at a crossing about every 400 m, and the world refuses a line that leaves the streets | `worldgen/lines.ts`, `world/world.ts` |
-| Buses know their stops and stop at the right position | Exists. The bus passes the crossing, then stands 10 m behind the zebra crossing | `mobility/vehicles.ts`, `mobility/junctions.ts` |
-| Position fits the direction of travel | Exists. The stop is on the right side of the street on which the bus drives on | `stopBeside` in `mobility/pavement.ts` |
-| Boarding and alighting at stops only | Exists. People get off first, then others board in the order in which they came, up to 60 seats. Doors stay open for 20 seconds | `stopAt` in `mobility/mobility.ts` |
-| People choose a suitable stop | Exists. The best way with at most one change, by the timetable | `mobility/ways.ts` |
-| Stops connect to the pavements | Exists. Walks use pavements and zebra crossings and end at the stop | `mobility/pavement.ts` |
-| People wait in a waiting area | Exists. Three rows along the pavement, clear of car park entrances and station stairs | `#placeQueues` in `presentation/motion.ts` |
-| Several buses at one stop | Partly. The simulation allows it, but the picture has room for one bus | `presentation/motion.ts` |
-| Route information | Partly. The flat map shows stops and how many wait. A stop cannot be clicked | `apps/web/map.ts`, `inspector.ts` |
-| Sign, shelter, bench | **Missing** in 3D | |
+| A valid place on the road | A stop at a crossing about every 400 m. The world refuses a line that leaves the streets | `worldgen/lines.ts`, `world/world.ts` |
+| Buses that know and find it | The bus passes the crossing and stands 10 m behind the zebra crossing, on the right side for its direction | `mobility/vehicles.ts`, `mobility/junctions.ts` |
+| People who choose it and walk there | The best way with at most one change. Walks use pavements and zebra crossings | `mobility/ways.ts`, `mobility/pavement.ts` |
+| Waiting, getting on and off | Three rows on the pavement. First people get off, then others get on in the order in which they came, up to 60 seats | `presentation/motion.ts`, `mobility/mobility.ts` |
+| Shelter from the rain | **The simulation already counts every stop as a roof:** people without an umbrella run to a door or a bus stop. The 3D view shows them in the open | `mobility/rain.ts` |
+| Information | The flat map shows stops and how many wait. A stop cannot be clicked | `apps/web/map.ts` |
+| Sign, shelter, bench | **Missing** | |
 
-**The simulation already believes in shelters.** When it rains, people without an umbrella run to the next door *or bus stop* and wait there under its roof (`mobility/rain.ts`). The 3D view shows them standing in the open.
+### 1.2 What is wrong today
 
-### What is wrong today
-
-Measured: all 1,029 bus stops of 24 large cities (seeds 1 to 8 of each city type).
+Counted at all 1,029 bus stops of 24 large cities (seeds 1 to 8 of each character):
 
 | Fault | How often | Cause |
 | --- | --- | --- |
-| A lamp post stands inside the waiting bus | 716 stops (70%) | A waiting bus reaches 0.85 m over the kerb, and lamps stand 0.6 m behind it. Lamps avoid car parks and stairs, but not stops |
-| The rear of the waiting bus stands on the zebra crossing, by up to 5 m | 13 stops (1%), all in the old town | The stop is never placed beyond the next point of the street, and in the old town that point can be very near |
-| A second bus has no room and must wait before the crossing | Possible at every stop. 50 stops (5%) have more than one line | Only 10 m lie between the zebra crossing and the middle of the first bus |
+| A lamp post stands inside the waiting bus | 716 stops (70%) | The bus reaches 0.85 m over the kerb, and lamps stand 0.6 m behind it. Lamps avoid car parks and stairs, but not stops |
+| The rear of the bus stands on the zebra crossing, by up to 5 m | 13 stops, all in the old town | The place is never beyond the next point of the street. Such a point can be a door only 11 m away |
+| A second bus has no room | Every stop. 50 stops have more than one line | Between the zebra crossing and the middle of the first bus are only 10 m |
 
-The third fault was read in the code and not watched. In the simulation, two buses stood at one stop for 31 and 94 minutes of a working day in two grid cities, and for 32 minutes in one of two old towns. In both garden suburbs it never happened.
+**The third fault was watched** from 16:00 to 19:00 in four large cities. In the grid city with seed 1, the second bus waited before the crossing for 7.3 of the 7.6 minutes in which two buses were at one stop.
+With seed 2, the two buses stood partly inside each other for 10.5 of 17.7 minutes, and the second one covered the zebra crossing.
 
-### What can be reused
+## 2. Architecture
 
-- **Placing things safely:** the train stairs of Phase 7 already search for a place clear of doors, drives, car parks and houses (`presentation/station.ts`).
-- **Drawing:** benches, hedges and lamp posts are simple boxes, drawn together in a few calls (`Thing` in `presentation/scene.ts`). Shelters can be such boxes.
-- **Not needed:** the building placement of the generator. A stop needs no lot.
+**The simulation decides where buses and people stop, and the picture decides where posts and roofs fit around that place.** This is the rule of Phase 7, and it stays.
 
-## 3. Scope recommendation for 3.0
+| Module | Change | Size | Step |
+| --- | --- | --- | --- |
+| `mobility`, `junctions.ts` | The place of a stop follows the two rules of §5.2. **It stays the only place in the code that calculates it.** | Small | 1 |
+| `mobility`, `vehicles.ts` | A bus that leaves a stop beyond a door does not drive back to that door | Very small | 1 |
+| `mobility`, `sim-host` | One list of physical stops in `city.map` (§4) | Small | 1 |
+| `presentation`, `station.ts` | Station stairs keep clear of buses with numbers of their own today (5 to 32 m behind the crossing). They use the list instead | Small | 1 |
+| `apps/web`, `map.ts` | The flat map draws the list | Very small | 1 |
+| `presentation`, new file `bus-stop.ts` | Finds the place of the sign and the shelter, and gives their boxes. Pure functions | Medium | 2 |
+| `presentation`, `layout.ts` | Lamps, trees and hedges keep clear of stops, as they do for stations. A lamp moves along the pavement instead of vanishing | Small | 2 |
+| `presentation`, `motion.ts` | The waiting rows leave out the bench | Small | 2 |
+| `mobility`, `sim-host` | The question `city.stop` (§5.4) | Small | 3 |
+| `apps/web`, `inspector.ts`, `choice.ts` | A stop can be clicked, in 3D and on the map | Small | 3 |
+| `worldgen`, `world`, `citizens`, `facilities`, `economy` | None | | |
 
-| Level | Recommendation | Why |
+**Reused:** the search for a free place from the station stairs, the simple boxes that already draw benches and hedges in a few calls, and the waiting rows.
+**Not used:** the placement of buildings. A stop needs no lot.
+
+## 3. Scope
+
+**In:** the three steps of §1.
+
+- **Levels 1 and 2,** the basic stop and the standard stop. No level is stored: a stop gets a shelter where one fits, and a sign everywhere else.
+- **One design of shelter,** 4.4 m long, with a bench. About 18 people fit under it. In six simulated days, 79 to 90% of the waiting time was spent in groups of 18 or fewer.
+- **Large cities and towns** alike. A town of 1,000 people has only four stops.
+
+**Out:**
+
+- **Level 3, the bus station,** until after 3.0. At most three bus lines meet in a city, and a station would need a lot, its own lanes and rules for platforms.
+- Near-side and mid-block stops (§5.1).
+- A limit on how many people wait. The busiest stop had 134 people at 17:07, and they stand in rows beside the shelter, as today.
+- People who sit on the bench, names for stops, closed stops, and bus bays cut into the pavement.
+- Any further system for managing public transport, such as control of the distances between buses.
+- Costs of stops. Phase 8 does not need them.
+- The small district of Phase 1. It has no streets with pavements and keeps its bus as it is.
+
+## 4. Data and interfaces
+
+| What | Change | Step |
 | --- | --- | --- |
-| 1 Basic stop | **Build.** Only the sign and the marked waiting area are new | The behaviour exists |
-| 2 Standard stop | **Build, as the normal stop** | The simulation already counts every stop as a roof in the rain |
-| 3 Bus station | **Defer until after 3.0** | At most three bus lines meet in a city. A station would need a lot, its own lanes and rules for platforms |
-
-**The level is not stored.** A stop gets a shelter where one fits, and only a sign where it does not. A shelter of 4.4 m fits within 4 m of the present waiting place at 1,005 of 1,029 stops (98%), clear of doors, drives, car park entrances and stairs. A choice of level per stop would be one more thing to save and manage, and nobody could use it yet.
-
-**One size of shelter is enough.** It covers about 18 people with a bench. In six simulated working days, 79 to 90% of all waiting time was spent in groups of 18 or fewer.
-
-**No limit on how many may wait.** The busiest stop had 134 people at 17:07, but the median stop never had more than 13 to 17. Those who do not fit under the roof stand beside it in rows, as today. Turning people away would need new decisions for them and would solve no visible problem.
-
-**Left out:** any further system for managing public transport, people who sit on the bench, bus bays cut into the pavement, names for stops, and closed stops. The small district of Phase 1 has no streets with pavements, so it keeps its bus as it is. Towns of 1,000 people get the same stops as the large cities.
-
-## 4. Stop positions
-
-**Keep far-side for every stop.** All 1,029 measured stops are already behind a crossing with traffic lights, and each has at least 19 m of free street ahead of the bus.
-
-| Position | Verdict | Reason |
-| --- | --- | --- |
-| Far-side | **Keep as the only kind** | The bus has passed the lights, so it blocks neither the crossing nor the line of cars waiting there |
-| Near-side | Do not build | The bus would stand where cars wait for green. Phase 6 moved stops away from there on purpose |
-| Mid-block | Do not build | Lines, timetables and walks to stops all end at crossings. It would touch four modules and solve no measured problem |
-
-Two changes to the distance behind the crossing repair the faults:
-
-1. **Short street pieces:** the stop may lie beyond the next point of the street, so that the whole bus is clear of the zebra crossing. This was not tried yet. The other way was tried, choosing another crossing in the generator: it left 7 of the 13 faults and made the distances between stops less even.
-2. **Stops with several lines:** the first bus stands 13 m further on, so a second one fits behind it. All 50 shared stops have at least 20 m of free street for this.
-
-## 5. Data model and integration
-
-Today each line has its own list of stops, and one physical place can appear in several lists. Phase 7.5 adds **one list of physical stops**. It is calculated once, when a city is created or loaded, from the lines and streets that exist. It is not saved.
+| `packs/cities`, `streets` | Two distances, in metres: how far behind the zebra crossing a bus stands (10, a number in the code today), and how much further where several lines stop (11). **The version of the pack goes up** | 1 |
+| `city.map` | The new list `busStops`. Calculated once when a city is created or loaded, from the lines and the streets. Not saved | 1 |
+| `city.stop` | A new question about one entry of `busStops`. The answer has the next departure of each line, read from the timetable that `mobility` has | 3 |
+| `city.now` | Nothing new. It already says how many people wait at each stop of each line | |
+| Saved tables, events, random numbers | None | |
 
 ```ts
-/** In the answer to `city.map`: every place where buses stop. Empty in a world without streets. */
+/** In `city.map`: every place where buses stop. Empty in a world without streets. */
 readonly busStops: readonly {
   /** The middle of the waiting area, on the pavement. */
   readonly x: number;
@@ -98,157 +117,184 @@ readonly busStops: readonly {
 }[];
 ```
 
-The picture adds its own part, also once for each city: where the sign stands, and where the shelter stands if there is room.
+Two stops are one physical stop if they are at the same crossing and the buses drive on into the same street. The list has 36 to 50 entries in a large city.
 
-**Who decides what** stays as in Phase 7: the simulation decides where buses and people stop. The picture decides where posts and roofs fit around that place.
+**Saves.** Step 1 ends all earlier saves, and steps 2 and 3 end none.
 
-| Module | Change | Size |
+- *Why:* buses and walks in an old save are under way to the old places.
+- *What the program says:* because the version of the pack goes up, the load is refused with the message that exists today. It names both versions and says that older runs cannot go on. If only the content of the pack changed, the message would be vague.
+- *What stays:* the running city goes on after a refused load. The same seed still gives the same streets, buildings, lines and people.
+- *No conversion.* It would have to rebuild every walk and every bus on its way. The page has no button for saving, so no city of the owner is lost.
+
+## 5. The rules
+
+### 5.1 Behind the crossing only
+
+| Position | Verdict | Why |
 | --- | --- | --- |
-| `mobility` | Builds the list, and calculates the place of each stop with the two repairs. `vehicles.ts` and `pavement.ts` read the same place | Small |
-| `sim-host` | Passes the list on in `city.map` | Very small |
-| `presentation`, new file `bus-stop.ts` | Finds the place of sign and shelter, and gives their boxes | Medium |
-| `presentation`, `layout.ts` | Lamps, trees and hedges keep clear of stops, as they already do for stations | Small |
-| `presentation`, `motion.ts` | The rows leave out the bench. The rule for the second bus stays and now has room | Small |
-| `apps/web` | A click on a stop shows its lines, the next bus of each by the timetable, and how many wait | Small |
-| `worldgen`, `world`, `citizens`, `facilities`, `economy` | **None** | |
+| Behind the crossing (far-side) | **The only kind** | The bus has passed the lights, so it blocks neither the crossing nor the cars that wait there. All 1,029 stops are there today |
+| Before the crossing (near-side) | Not built | The bus would stand where cars wait for green |
+| Between two crossings (mid-block) | Not built | Lines, timetables and walks to stops all end at crossings. Four modules would change for no measured problem |
 
-### Save compatibility
+### 5.2 Where a bus stands (step 1)
 
-**Saves from before 7.5.1 can no longer be loaded.** Buses and walks in such a save are already under way to the old stopping places, so the run could not go on correctly.
+1. **The whole bus is clear of the zebra crossing.** It stands 10 m behind it, also beyond the next door, as long as the street goes straight on. Short pieces of street no longer pull it back.
+2. **Where several lines stop, the first bus stands 11 m further on,** and a second one fits behind it. People wait beside the first bus.
+3. **A third bus waits before the crossing,** as the second one does today.
+4. **At a stop with one line, nothing changes.** Two buses of the same line rarely meet there, and then the second one still waits before the crossing. In the trial this took 18 seconds at each stop.
 
-- **Only 7.5.1 ends old saves.** 7.5.2 and 7.5.3 change nothing that is saved.
-- **The city itself stays the same.** The same seed gives the same streets, buildings, lines and people. Only stops move by some metres, and the days run a little differently.
-- **The program says why.** The distances of the stops move from the code into the `cities` data pack, and 7.5.1 raises the version of that pack. The load is then refused with the message that exists today: the save was made with version X of the pack, this build has version Y, and older runs cannot go on. Without a new version, only a vague message about different data packs would appear.
-- **A refused load changes nothing.** The city that is running goes on.
-- **No conversion of old saves.** It would have to rebuild every walk and bus on its way. The web page has no save button yet, so no city of the owner is lost.
+**The trial.** About 25 changed lines in `junctions.ts` and `vehicles.ts`, on the code of Phase 7 step 4:
 
-## 6. Milestones
+| | Today | In the trial |
+| --- | --- | --- |
+| Stops where the bus stands on the zebra crossing, of 1,029 | 13 | **0** |
+| Minutes in which standing buses cover a zebra crossing, all buses added up, 16:00 to 19:00, old town, seeds 1 and 5 | 52 and 29 | 0.3 and 0.5 |
+| Second bus right behind the first, grid city, seed 1 | 0.3 of 7.6 min | 6.5 of 7.4 min |
+| Two buses inside each other at a stop, grid city, seed 2 | 10.5 min | 1.1 min |
+| Platforms with stairs in 24 cities, with the longer free space for buses | 139 of 144 | 139 of 144 |
+| Tests of `mobility`, `sim-host` and `presentation` | | 482 of 483 pass. The last one holds a fixed hash, which has to change |
 
-Three steps, one pull request each. **7.5.1 comes first. 7.5.2 and 7.5.3 each need only 7.5.1, and not each other.** Each one has its own tests and leaves a city that works, so work could stop after any of them. No step adds a transport system, a dependency or an abstraction for later.
+The minutes on the zebra crossing that are left are the last metres of buses that roll into their place. The 1.1 minutes come mostly from three buses at one stop, where the third one stands inside the second. **Step 1 repairs this** with rule 3.
 
-| Step | What changes for the viewer | Contains | Done when |
-| --- | --- | --- | --- |
-| **7.5.1 Stops with one place** | Buses stand clear of zebra crossings, and two buses fit at shared stops. The flat map shows each stop on its own side of the street | The list of stops, the two position repairs, the new version of the data pack, new reference values for the tests | Criteria 1 to 4, 8 and 10 |
-| **7.5.2 Stops in 3D** | Signs, shelters and benches at the stops. No lamp stands in a bus | Placing, drawing, clear surroundings, rows beside the bench | Criteria 5 to 7. The owner likes the look. One Safari run |
-| **7.5.3 Information and report** | A click on a stop shows its lines, the next buses and who waits | The page, the measurements, the report of the phase | All criteria. Then work stops for the review of the phase |
+**The week with 10,000 people,** six seeds of each character, on the code with and without the change:
 
-The eight steps that the owner suggested map onto these three:
+- **Late buses: no difference** in the 14 weeks that the test finishes, on all days (0 to 1.0%) and from 17:00 to 18:00 (grid city 3.3 to 12.2%, garden suburb 0.6 to 11.6%). All other numbers that the test reports differ by at most 0.1 percentage points, and the waiting time at 17:00 in one city by 4 seconds.
+- **Four weeks fail, with and without the change:** in grid city 3 and old town 2, 3 and 4, the same small child has only one meal on the Wednesday. This is known since Phase 3 and in the reports. The test stops there, so its later checks say nothing about these four weeks.
 
-| Suggested step | Here |
+*Tried and not chosen:* another crossing for the 13 stops, picked by the generator. It left 7 of them and made the distances between stops less even.
+
+**One stop is tight.** In one old town, a stop of two lines has only 5 m of street left ahead of the first bus. That is enough for step 1, but no shelter fits there.
+
+### 5.3 The sign and the shelter (step 2)
+
+1. **The sign** stands at every stop, near the front door of the bus.
+2. **The shelter** stands at the back of the pavement, beside the waiting place. Its roof hangs from posts at the back, so the 3 m of pavement stay free for people who walk past.
+3. **If something is in the way,** it moves up to 4 m along the pavement. It keeps clear of the zebra crossing, doors, drives, ways into car parks, stairs and buildings. If no place is free, the stop has only its sign.
+4. **People:** the rows leave out the bench, and nobody stands or walks through posts. Waiting in the rain follows today's rules.
+5. **Lamps, trees and hedges** keep clear of the bus and the shelter. A lamp moves along the pavement, so that the stop does not become darker.
+6. **The look:** boxes like the benches of today, with no glass and no light of its own. The three characters share one design.
+
+With the places of §5.2, a shelter fits within 4 m at 1,006 of 1,029 stops (98%): 301 of 303 in the grid city, 329 of 339 in the old town, 376 of 387 in the garden suburb.
+
+### 5.4 Information (step 3)
+
+A click on the sign or the shelter, or on the stop on the flat map, shows in the panel that exists for people and buildings: the lines and their directions, the next bus of each line **by the timetable,** and how many people wait for each line.
+How late a bus is, is shown at the bus, as today.
+
+The lines and the waiting people are already there. **The next buses are not:** the page does not know the timetable. So step 3 adds one small question, `city.stop`, in the way of `city.citizen`: the page asks it only while a stop is selected.
+
+## 6. Dependencies
+
+| Phase | What matters |
 | --- | --- |
-| 1 Data model and road association | 7.5.1. The association exists, the list is new |
-| 2 Designated stopping positions | 7.5.1. They exist, and two repairs are new |
-| 3 Route navigation | Exists |
-| 4 Waiting areas and pedestrian connection | Exists. 7.5.2 makes the area visible |
-| 5 Boarding and alighting | Exists |
-| 6 Basic visual assets, 7 shelters and benches | 7.5.2 |
-| 8 Bus station | Deferred |
+| 5 Public transport | Its criteria for late and full buses stay (§8) |
+| 6 The city in 3D | People, rows, rain and the levels of quality are used as they are |
+| 7, step 6: the bus breakdown | **Condition for the start.** A broken bus stands at any stop for 20 minutes, and the next one has no room behind it today. Phase 7 solves this itself. Step 1 of Phase 7.5 uses that solution and does not build a second one. If it already moves the stops, step 1 gets smaller |
+| 7, the other steps | Two things that help and cost nothing: the place of a stop stays in one function, and the search for a free place stays usable. The final speed numbers are the baseline of §7 |
+| 8 Economy | Neither needs the other. Tickets belong to the moment of getting on, which exists |
+| 9 Scale | Nothing |
 
-## 7. Complexity and performance
+## 7. Limits
 
-**Complexity: small.** It is much less than Phase 7: no new algorithm, table, package or dependency. The one uncertain part is the repair for short street pieces in 7.5.1.
+**All existing limits stay, no scene gets more than 1 ms slower than the completed Phase 7, and there is no new exception.** Both parts count: a scene that is already at its limit may not get slower at all.
 
-**Expected cost: almost nothing in the simulation, and little in the picture.** This is an estimate until 7.5.2 is measured in Safari.
+| | Limit | What is known |
+| --- | --- | --- |
+| Time between two pictures in Safari on the M1 Pro, 95% | 20 ms, and 25 ms for the garden suburb's quiet street on a rainy night. At most 1 ms more than Phase 7 | After step 4 of Phase 7: 18 to 20 ms in the grid city, **exactly 20 ms in all scenes of the old town,** 18 to 22 ms in the garden suburb |
+| Work of the page for one picture | 8 ms | 5 to 7 ms |
+| Graphics memory | 500 MB | 471 MB. All shelters together are 5,000 to 7,000 triangles, of 1.1 to 2.4 million in a picture |
+| Drawing calls | None added | 44 with and without shelters in a trial with 12 boxes (144 triangles) for each stop |
+| Wake-up of a person | 0.04 ms | 0.026 to 0.030 ms. No new event, search or route |
+| A day with 10,000 people; memory after a week | 10 s; 250 MB | 1.7 to 1.9 s; 85 to 122 MB |
 
-| Part | Cost |
+**How the picture is measured:** the completed Phase 7 and step 2 take turns in one run in Safari, in the old town and the garden suburb, by day and on a rainy night. One run by the owner, before step 2 is merged.
+
+**If it is too slow,** in this order: shelters disappear at a shorter distance, then the shelter gets fewer boxes, then the result goes to the owner. The limit does not move.
+
+## 8. Risks
+
+| Risk | What we do |
 | --- | --- |
-| Simulation, while it runs | No new event, search or route. A stop is found by its number, as today |
-| Creating a city | The list has 36 to 50 stops in a large city |
-| Triangles | A trial shelter with sign and bench has 12 boxes, so 144 triangles. All stops of a city have 5,000 to 7,000. A picture has 1.1 to 2.4 million |
-| Drawing calls | None added: 44 with and without shelters in the trial |
-| Materials and quality levels | No new material. All four levels draw the same boxes. Small parts disappear beyond 700 m on High, like lamps |
-| Glass | None. Walls are open or solid, because see-through surfaces cost more |
-
-### Baselines to compare with
-
-Simulation on the M1 Pro, with 10,000 people. Phase 7 is the run after its step 2, and the simulation has hardly changed since.
-
-| | Limit | Phase 6: grid / old town / suburb | Phase 7: grid / old town / suburb |
-| --- | --- | --- | --- |
-| Wake-up of a person, 95% | 0.04 ms | 0.026 / 0.030 / 0.027 | 0.026 / 0.030 / 0.027 |
-| One day | 10 s | 1.63 / 1.82 / 1.82 s | 1.69 / 1.81 / 1.87 s |
-| Memory after a week | 250 MB | 81 / 118 / 89 | 85 / 122 / 91 |
-
-Picture in Safari on the M1 Pro, garden suburb, time between pictures at 95%. Both versions ran in turns in one run on 2026-12-29.
-
-| Scene | Limit | Phase 6 | Phase 7, step 4 |
-| --- | --- | --- | --- |
-| Quiet street, day | 20 ms | 19 | 20 |
-| Middle of the city, day | 20 ms | 18 | 18 |
-| Quiet street, rainy night | 25 ms | 26 | 19 |
-| Middle of the city, rainy night | 20 ms | 21 | 19 |
-| 1,000 people, rainy night | 20 ms | 19 | 18 |
-
-**The rule for speed:** all existing limits stay, no scene may get more than 1 ms slower than the completed Phase 7, and there is no new exception. Both parts count. A scene that is already at its limit may not get slower at all.
-
-**There is no time to spare.** In the full run of all cities, four scenes of the garden suburb took 21 to 22 ms, and the old town is at exactly 20 ms in every scene. The report of the first half of Phase 7 (pull request 105, still under review) covers this. 7.5.2 is compared with the completed Phase 7 in turns within one run. If it is too slow, the shelters get simpler.
-
-## 8. Risks and dependencies
-
-| Risk | Answer |
-| --- | --- |
-| Moving stops by some metres changes walks and buses a little, and so the numbers for late buses. In the evening of the garden suburb with seed 5, only 0.6% are late, an exception the owner accepted | 7.5.1 runs the week with six seeds of each city before it merges. A missed limit goes to the owner |
-| The pavement is 3 m wide, and a waiting bus takes 0.85 m of it | The roof hangs from posts at the back, so the middle stays free for people who walk past |
-| People walk through posts or the bench | Everything stands in the back row of the waiting area, and the rows leave out the bench. The contact counts of Phase 7 are measured again |
-| A shelter hides a door or blocks a drive | It moves up to 4 m along the pavement, or the stop gets only a sign |
-| The picture has no time to spare | See §7. If it is late, the shelters get simpler, and the limit stays |
-| Scope grows towards a transport manager | Levels, names, closed stops and stations stay out (§3) |
-
-### What Phase 7 provides
-
-The first point is a condition for starting Phase 7.5. The other three are helpful and do not widen Phase 7.
-
-1. **The bus breakdown (Phase 7, step 6) solves its own missing room for a second bus.** Its plan says that a broken bus stands at the stop for 20 minutes and the next one stops behind it. By the code, the next one has no room there: it would wait before the crossing in the picture and block that lane. This is part of Phase 7 and is not moved to 7.5. Step 7.5.1 uses the solution of Phase 7 and does not build a second one.
-2. **The place of a stop should stay in one function** (`stopBeside` and the bay in `junctions.ts`), also for the broken bus.
-3. **The search for a free place** for the station stairs should stay usable for other things.
-4. **The final speed numbers of Phase 7** are the baseline for 7.5.2.
-
-Phase 8 (Economy) needs nothing from Phase 7.5, and Phase 7.5 needs nothing from Phase 8. Tickets belong to the moment of boarding, which exists.
+| **The old town has no time left** (20 of 20 ms) | Step 2 replaces nothing expensive, so this is the main risk. It is measured before the merge, and the shelter gets simpler if needed (§7) |
+| **Stops that move change the numbers of late buses.** The garden suburb with seed 5 already has only 0.6% at 17:00, an exception that the owner accepted | Six seeds of each character run a week before step 1 is merged. In the trial, the numbers stayed the same (§5.2). A criterion that fails goes to the owner |
+| Phase 7 step 6 changes the same lines of code | Step 1 starts from the finished Phase 7. §12 is checked first |
+| People walk through posts or the bench | Everything stands in the back row, and the rows leave it out. The counts of contacts of Phase 7 are measured again: not more than before |
+| A shelter hides a door or blocks a drive | It moves or is left out (§5.3), and criterion 6 tests 300 cities |
+| Lamps that move leave a dark place | A lamp moves by a few metres. The owner looks at a stop at night |
+| The scope grows towards a transport manager | §3 lists what stays out. A change goes to the owner |
 
 ## 9. Acceptance and tests
 
-| # | Criterion |
+| # | Criterion | Step |
+| --- | --- | --- |
+| 1 | In 100 cities of each character, every bus stop is behind its crossing, on the right side for its direction, and connected to the pavement | 1 |
+| 2 | In the same 300 cities, no bus that stands at a stop covers a zebra crossing. *Today: 13 of 1,029 stops. Trial: none* | 1 |
+| 3 | At every stop with several lines, two buses stand one behind the other. They do not touch each other or the zebra crossing. A third one waits before the crossing | 1 |
+| 4 | All criteria of earlier phases hold in the week with six seeds of each character, with the exceptions that the owner has accepted and no others. *What the owner decides about the four weeks of §5.2 when they accept Phase 7 also counts here* | 1 |
+| 5 | In the same 300 cities, no lamp, tree, hedge or station stairs stand in a waiting bus. *Today: a lamp at 70% of the stops* | 2 |
+| 6 | At least 95% of the stops of each character have a shelter, and all others a sign. No shelter touches a building, a door, a drive, a way into a car park, stairs or a zebra crossing | 2 |
+| 7 | The limits of §7 hold in Safari on the M1 Pro | 2 |
+| 8 | The same seed gives the same state in Node and Chromium, with and without the picture, and after saving and loading with people at a stop and in a bus | 1 |
+| 9 | The owner likes the look, by day and at night | 2 |
+| 10 | A save from before step 1 is refused with a message that names both versions and says why, and the running city does not change | 1 |
+| 11 | A click on a stop shows its lines, the next buses and the waiting people, and they agree with the simulation | 3 |
+
+**Tests**
+
+| What | Exists | New |
+| --- | --- | --- |
+| Buses find their stops and stand in the right place | `transport.test.ts`, `motion.test.ts` | Criteria 1 and 2 as property tests |
+| Several buses at one stop | | Two and three buses at the same moment, in a small world |
+| Getting on and off, a full bus, a crowded stop | `bus.test.ts` | 130 people at one stop stand in rows, clear of the road, doors and the bench |
+| Choosing a stop, and the walk there | `ways.property.test.ts`, `streets.test.ts` | A walk to and from a stop that lies beyond a door |
+| Places without room | `world.test.ts`, for lines that leave the streets | A stop without room for a shelter has only its sign |
+| Older saves | The refusal for another version of a pack | A save with the version before step 1 |
+| Transport as a whole | `week.test.ts` and the fixed hashes | New hashes for the same tests, once, in step 1 |
+
+## 10. What the owner decided
+
+On 2026-12-29:
+
+1. **Three steps,** each in its own pull request.
+2. **Levels 1 and 2 in 3.0,** and Level 3 after it.
+3. **One design of shelter wherever it fits,** and a simple sign everywhere else.
+4. **Stops behind the crossing only.**
+5. **No limit on how many people wait.**
+6. **The corrected positions of the buses,** if the regression tests pass (criteria 1 to 4, 8 and 10).
+
+With these conditions: Phase 7 solves the space behind a broken bus itself; the rule for speed of §7; a clear reason when an older save is refused; and no further transport systems, dependencies or unnecessary abstractions.
+
+Changes to these points, to §3 or to the limits of §7 go back to the owner.
+
+## 11. The steps
+
+**Step 1 comes first. Steps 2 and 3 each need only step 1, and not each other.** Each has its own tests and leaves a city that works, so work could stop after any of them. They go from this plan straight to code.
+
+| Step | Changes | Done when |
+| --- | --- | --- |
+| **1 Buses stand in the right place** | §5.2, the list `busStops`, the two distances and the new version of the pack, the stairs that use the list, the flat map, new hashes | Criteria 1 to 4, 8 and 10 |
+| **2 Stops in 3D** | §5.3: `bus-stop.ts`, the clear surroundings, the lamps that move, the rows beside the bench | Criteria 5 to 7 and 9. One run in Safari by the owner |
+| **3 Information and report** | §5.4, the measurements, the report of the phase | Criterion 11, and all others once more. **Then work stops for ChatGPT's audit and the owner's decision** |
+
+**The size:** step 1 is small, step 2 is medium, step 3 is small. All of it is much less than one half of Phase 7.
+
+## 12. What stays open until Phase 7 is finished
+
+| Open | What happens with it |
 | --- | --- |
-| 1 | For 100 seeds of each city type, every bus stop is behind its crossing, on the right side for its direction, and connected to the pavement |
-| 2 | A waiting bus never stands on a zebra crossing, for the same 300 cities. *Today: 13 of 1,029 stops* |
-| 3 | At every stop with several lines, two buses stand one behind the other without touching the crossing |
-| 4 | All criteria of earlier phases hold in the week with six seeds of each city, with the exceptions that the owner has accepted |
-| 5 | No lamp, tree or hedge stands in a waiting bus. *Today: a lamp at 70% of the stops* |
-| 6 | At least 95% of the stops have a shelter, and all others have a sign. No shelter touches a building, a door, a drive, a way into a car park or stairs |
-| 7 | All existing limits for the picture hold in Safari on the M1 Pro, no scene is more than 1 ms slower than the completed Phase 7, and there is no new exception |
-| 8 | The same seed gives the same state in Node and Chromium, also after saving and loading with people at a stop and in a bus. Wake-up at most 0.04 ms |
-| 9 | The owner likes the look |
-| 10 | A save from before 7.5.1 is refused with a message that names both versions and says why. The city that is running does not change |
+| How Phase 7 makes room behind a broken bus | Rules 2 to 4 of §5.2 are fitted to it. If this changes a decision of §10, it goes to the owner |
+| The final speed of Phase 7 | It fills the baseline of §7 |
+| The counts of §1.2 and §5.2 | They come from the code of Phase 7 step 4 and are taken again on the finished code |
+| The number of the version of the pack, and ADR-046 | The next free ones |
 
-### The owner's test list
+These four are filled in **before the owner is asked to authorise the start.** Nothing else in this plan waits for Phase 7.
 
-| Test | State |
-| --- | --- |
-| Bus finds its stops and stops at the right position | Exists (`transport.test.ts`, `motion.test.ts`). New: the exact place for short pieces and shared stops |
-| Boarding and alighting, a full bus, a crowded stop | Exists (`bus.test.ts`). New: 130 people at one stop stand in rows, clear of road, doors and bench |
-| Choosing a suitable stop | Exists (`ways.property.test.ts`, on random networks) |
-| Pedestrian connection | Exists (`streets.test.ts`, `pavement.test.ts`). New: criterion 1 for all stops |
-| Several buses at one stop | **New:** two lines at the same moment, in a small world with fixed choices |
-| Stops near crossings | **New:** criterion 2 as a property test |
-| Invalid or unreachable positions | Exists for lines that leave the streets (`world.test.ts`). New: a stop without room gets only a sign |
-| Transport stays unaffected | Exists: the week with 10,000 people, and the state hashes |
-| Older saves | New: a save with the earlier version of the data pack, for criterion 10 |
-
-## 10. Decisions
-
-1. **Three steps,** as in the milestones.
-2. **Levels 1 and 2 in 3.0.** Level 3, the bus station, comes after 3.0.
-3. **One design of shelter wherever it fits,** and a simple bus stop sign everywhere else.
-4. **Far-side stops only.**
-5. **No limit on how many people wait at a stop.**
-6. **The corrections of the stopping positions,** if the regression tests pass (criteria 1 to 4, 8 and 10).
-
-Approved on 2026-12-29, together with four conditions: the breakdown's stopping space is solved in Phase 7, the rule for speed, clear messages for older saves, and three independent steps without extra systems. A change to any of these goes back to the owner.
-
-## 11. How this was measured
+## 13. How this was measured
 
 - **Code:** `v3-development` at `331645b` (Phase 7, step 4), in a throwaway copy. Nothing from it is kept.
-- **Stops:** all bus stops in large cities with seeds 1 to 8 of each of the three types, counted once for each place and direction. In 18 towns of 1,000 people, all 72 stops are far-side, none has a bus on the zebra crossing, and all have room for a shelter within 4 m.
+- **Stops:** all bus stops of large cities with seeds 1 to 8 of each character, counted once for each place and direction. In 18 towns of 1,000 people, all 72 stops are behind the crossing, none has a bus on the zebra crossing, and each has room for a shelter.
 - **Waiting people:** the first Monday from 05:30 to 22:00, every 20 seconds, with seeds 1 and 2 of each large city.
-- **Shelter:** boxes added to the real 3D view, to see the look and count triangles and drawing calls.
-- **Not measured:** the speed on the M1 Pro, the repair for short street pieces, and two buses at one stop in the picture.
+- **Two buses:** the first Monday from 16:00 to 19:00, five pictures a second, in the grid city with seeds 1 and 2 and the old town with seeds 1 and 5.
+- **The week:** `week.test.ts` with `SEEDS=1,2,3,4,5,6`, once with and once without the change.
+- **Shelter:** boxes added to the real 3D view, to see the look and to count triangles and drawing calls.
+- **Not measured:** the speed on the M1 Pro, and the moved lamps.
