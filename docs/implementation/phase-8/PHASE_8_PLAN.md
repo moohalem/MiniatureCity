@@ -296,7 +296,7 @@ The picture has no time to spare (report of the first half of Phase 7, #105). St
 | # | Criterion | Roadmap |
 | --- | --- | --- |
 | 1 | The sum of all accounts is 0 at every full hour of 30 days, and each balance equals that of the last payday plus the payments since then | A8-1 |
-| 2 | In 30 days with 10,000 people, in each of the three cities with six seeds, in each week after the first payday: **a) all four companies are solvent, and b) at most 30% of the single shops, cafés and pools need help from their company** (both words as in §5.6). The report gives both numbers, and the share of shops that need help also for each type. *Trial: no company, and at most 25%, 38 of 150* | A8-2. **It replaces "95% of businesses solvent" only if the owner says yes** (§10, point 2) |
+| 2 | In 30 days with 10,000 people, in each of the three cities with six seeds, in each week after the first payday: **a) all four companies are solvent, and b) at most 30% of the single shops, cafés and pools need help from their company** (both words as in §5.6). The report gives both numbers, and the share of shops that need help also for each type. *Trial: no company, and at most 25%, 38 of 150* | A8-2. **The 95% stays.** a) reads "business" as the company of §5.6, and with four of them 95% means all four. b) is an additional limit. **Both need the owner's yes** (§10, point 2) |
 | 3 | In 26 weeks, in towns of all three characters with six seeds each: nobody is hungry because the household has no money, and at most 1% of the bills stay unpaid. Rule 6 keeps every household below about six weeks of income, so the report says how much money it takes away | A8-2, "distress rate within band", now with numbers |
 | 4 | With half of all wages and pensions, visits to cafés fall by at least 30%, and the share of groceries rises | A8-4 |
 | 5 | Everybody of 11 or more pays exactly once for a journey with a bus or train, also with a change, a full bus at the start and at the change, and a bus that breaks down. Nobody is left behind for lack of money | new |
@@ -310,15 +310,15 @@ The picture has no time to spare (report of the first half of Phase 7, #105). St
 | 13 | In each of the steps 1 to 3: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
 | 14 | One scene with everything at the same stop and crossing: buses, a bus that has broken down, a lorry, people who cross and people who get on. Nobody touches a vehicle, no vehicle stands in another one, on a zebra crossing or in the place of the bus, and everybody gets on | new |
 
-Criteria 7, 8 and 14, and the tour in 10, are only for step 3. If Phase 7.5 is finished after Phase 8, it runs criterion 14 again with its places of the stops.
+Criteria 7 and 8, the tour in 10 and the lorry in 14 are only for step 3. Criterion 14 has to hold with the final places of the stops before Phase 9 begins. So if Phase 7.5 is finished after Phase 8, it runs it again.
 
 **Tests:** the rules of payday are pure functions with property tests: random households and businesses, no cent lost, never below 0. Small scenes for tickets: a change, a full bus, a family with a small child, no money. The long runs of criteria 2 and 3 run at night, as the week does.
 
 ## 10. What the owner decides
 
 1. **The rules of payday** (§5.1): pension, child benefit, rent as a share of the income, a fixed cost for a car, and one percentage for the costs of a business. *Alternative:* only a pension and the summary of the week. It cures the hunger, but shops go on piling up money, and there is little to look at.
-2. **Shops of one kind are one company** (§5.1, criterion 2). The roadmap asks for 95% of the *businesses* to be solvent. In the trials, only 75 to 91% of the single shops, cafés and pools needed no help in a week. **So the criterion of today, read for single shops, would fail.**
-   **You should know:** the four companies earn far more than their weak shops lose, so this part of the criterion will hardly ever fail. That is why criterion 2 also has a limit for single shops: at most 30% may need help. **This number is new and is your decision. Until you say yes, the 95% of the roadmap stays.**
+2. **Shops of one kind are one company** (§5.1, criterion 2). The roadmap asks for 95% of the *businesses* to be solvent. In the trials, only 75 to 91% of the single shops, cafés and pools needed no help in a week. **So the 95% would fail if every single shop counted as a business. It stays in the roadmap, and this plan reads "business" as the company** (§5.6).
+   **You should know:** the four companies earn far more than their weak shops lose, so this part of the criterion will hardly ever fail. That is why criterion 2 also has a limit for single shops: at most 30% may need help. **This limit comes in addition to the 95% and does not replace it. Its number is new and is your decision.**
    The trial had up to 25%, so 30% leaves a little room. An earlier version of this plan proposed 25%, but an exact count shows that this has no room at all (§5.5).
    *Alternatives:* a lower number for single shops, without companies; or smaller costs for weak shops. The second one is not enough: in a garden suburb (seed 3), 12 of 150 shops could not pay their wages even with no other costs at all.
    The same 95% stands in scenario 7 of `ARCHITECTURE_VALIDATION.md`, which **the release of 3.0 has to pass** (A9-2). So your answer changes that too.
@@ -327,8 +327,9 @@ Criteria 7, 8 and 14, and the tour in 10, are only for step 3. If Phase 7.5 is f
 
    | | You say: build it | You say: after 3.0 |
    | --- | --- | --- |
-   | A8-3 in the roadmap | Stays at 98%. "In time" means before 13:00 (criterion 7) | Moves to the work after 3.0, and is no condition for Phase 8 |
-   | Criteria 7, 8 and 14 | Count | Fall away |
+   | A8-3 in the roadmap | Stays at 98%. "In time" means before 13:00 (criterion 7) | Is no condition for Phase 8 or for the release of 3.0. It is tested, with the same 98%, in the phase after 3.0 that brings the lorries |
+   | Criteria 7 and 8 | Count | Fall away |
+   | Criterion 14 | Counts | Counts, without the lorry |
    | Scenario 7, which **the release of 3.0 has to pass** (A9-2) | "98% of the goods on time" stays | That half of the line goes. The other half, solvent businesses, stays as you decide in point 2 |
    | `PROJECT_OVERVIEW.md` §3.1 | Stays | Stock and deliveries move out of 3.0 |
 
