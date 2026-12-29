@@ -4,10 +4,10 @@
 
 **In short**
 
-- People and vehicles make room for each other. Of the contacts of Phase 6, 6 to 7 in 100 are left. The goal was 1 in 100.
+- People and vehicles make room for each other. Of the contacts of Phase 6, 6 to 7 in 100 are left. The goal was 1 in 100. The owner accepted this as an exception.
 - Cars use real car parks, and each city has its own train stations with stairs that people climb.
-- In Safari, the grid city and the old town keep all limits. **In the garden suburb, four of nine scenes were late in the full run** (21 to 22 ms, limit 20). In two shorter runs of this city alone, with the same code on the same day, all nine kept it (§3).
-- **§6 is the decision brief:** each open point with its result, its criterion and a recommendation.
+- In Safari, the grid city and the old town keep all limits. **In the garden suburb, four of nine scenes were late in the full run** (21 to 22 ms, limit 20). In the owner's last comparison, 39 minutes long, these four scenes kept the limit in every round, and Phase 7 was not slower than Phase 6. The owner counts the speed as met (§6, C).
+- **§6 is the decision brief:** each point with its result, its criterion, what the owner decided and what is still open.
 
 "Seed" is the number from which a city is made. Cities are the large ones, with 10,000 people. The six windows are 08:00 to 08:10 and 17:00 to 17:10 in each of the three cities.
 
@@ -30,13 +30,13 @@ Measured on the finished code (`331645b`) if nothing else is said. The simulatio
 | --- | --- | --- | --- |
 | 1 | At most 1% of the people outside are inside another person | In all 24 windows (two seeds, three cities, 08:00 and 17:00, ten minutes each, at 1× and at 5×), with the repair of 2026-12-29: at 1× 0.27 to 0.78%, at 5× 0.23 to 0.68%. Before the repair, the grid city had 1.06 and 1.08% at 17:00 at 1× | Met |
 | 2 | Nobody moves to the side faster than 1 m a second, and nobody changes direction more than twice a second | In the same windows: at most 1.00 m a second. More than two changes in a second: in at most 0.002% of the moments at 1×, and 0.021% at 5× | First part met. **Second part not met, rarely.** Accepted on 2026-12-29 (§6, E) |
-| 3 | At most 1 in 100 of the contacts of people and vehicles is left, and none on zebra crossings. Nobody in a house, a stairway or on the road | 6 to 7 in 100 are left near the camera. On zebra crossings, 14 and 37 at 1× (seeds 1 and 2). In houses as in Phase 6, 0.15 to 2.5% of the people, as far as we see at doors. The road: §6, F | **Not met** (§6, A, B and F) |
+| 3 | At most 1 in 100 of the contacts of people and vehicles is left, and none on zebra crossings. Nobody in a house, a stairway or on the road | 6 to 7 in 100 are left near the camera. On zebra crossings, 14 and 37 at 1× (seeds 1 and 2). In houses as in Phase 6, 0.15 to 2.5% of the people, as far as we see at doors. The road: §6, F | **Not met.** The contacts near the camera and the edge of stairs are accepted exceptions. Zebra crossings go to step 6. The road is open (§6, A, B and F) |
 | 3a | How far everybody is from their place in the simulation | Cars and buses further than one car length: 0.7 to 2.4% (limit 5%), and because of people 0.2 to 0.5% (limit 5%), at most 75 m (limit 120). To the side: at most 2.1 m instead of 1.5, in less than 0.001% of the moments. Behind: at most 31 people in ten minutes are more than 3 m behind, and in the grid city at 17:00 some of them up to 8 m, for some seconds | Met for cars, buses and trains. **Not met for people, rarely.** Accepted on 2026-12-29 (§6, E) |
 | 4 | The simulation does not notice the picture | `life.test.ts`: the same state after a day in each large city, with and without the picture | Met |
 | 5 | Car parks | Step 2, seeds 1 to 6: at the worst full hour of a week, at least 95% of the cars have a space. Never two in one. Every car park can be reached in the simulation, for 100 seeds of each city | Met in the simulation. **In the picture,** 3 to 7% of the ways in have no room for the turn (§5), accepted on 2026-12-29 |
 | 6 | Everybody finds their car, and the criteria for late workers and small children hold | `pnpm test:week`: 6 of 6, seed 1. With seeds 1 to 6, the test stops in 4 of 18 weeks at the meals of one small child (§6, D). All other checks of these four weeks pass | Met, with the exception for one garden suburb (§4) |
 | 7 | Stations | 300 cities, 1,800 platforms: 97 in 100 have their own stairs, the others the bridge over the track. No part touches a building. The low houses take at most 1% of the beds of a city (seeds 1 to 10, limit 2%). People climb the stairs, wait and come back without a jump: `life.test.ts` for a day in each large city, and `station.test.ts` | Met, with the flaws of §5 |
-| 8 | All criteria and limits of earlier phases | Simulation: all 42 limits hold on the M1 Pro. Picture: §3. Rainy weeks (`RAIN=1`), seeds 1 to 6 of each city: the test passes for 13 of 18 (14 in Phase 6), and 12 keep the criterion | Speed: kept in the last comparison, after a miss in the full run (§6, C). **Rainy weeks: not met in 6 of 18.** Two are accepted, four are as in Phase 6 (§6, D) |
+| 8 | All criteria and limits of earlier phases | Simulation: all 42 limits hold on the M1 Pro. Picture: §3. Rainy weeks (`RAIN=1`), seeds 1 to 6 of each city: the test passes for 13 of 18 (14 in Phase 6), and 12 keep the criterion | Speed: counted as met by the owner after the last comparison (§6, C). **Rainy weeks: not met in 6 of 18.** Two are accepted, four are as in Phase 6 (§6, D) |
 | 9 | The owner likes it | The stations, 2026-12-29: "wow yeah i like it!" The rainy nights: "they look the same to me lol" | The whole first half is for the review |
 
 **Tests:** 1,215 unit and property tests, the week and 27 browser tests pass, and none is skipped. At night, the long tests passed on Linux after step 2. On macOS they did not start, because GitHub had no free machine.
@@ -77,7 +77,9 @@ Measured on the finished code (`331645b`) if nothing else is said. The simulatio
 | Rainy nights without the faint shadows of the moon | 2026-12-29 |
 | Late buses in the rain, where 1% is asked: 0.98% in garden suburb 2, and 0.3% in garden suburb 5 | 2026-12-29 |
 | The rare misses in where people walk (§6, E) | 2026-12-29 |
-| Small flaws of the picture (§6, G), without the stairs in front of drives, which were not named in the question | 2026-12-29 |
+| Small flaws of the picture (§6, G), with the stairs in front of drives | 2026-12-29 |
+| 6 to 7 in 100 of the contacts of people and vehicles near the camera, where 1 is asked. **Only for Phase 7:** the 1% stays for later phases | 2026-12-29 |
+| People who cut through the edge of the stairs of a station | 2026-12-29 |
 
 ## 5. Known flaws
 
@@ -94,17 +96,17 @@ Measured on the finished code (`331645b`) if nothing else is said. The simulatio
 
 ## 6. Decision brief
 
-No criterion is changed here. On 2026-12-29 the owner decided several points, partly with a [comment on this pull request](https://github.com/moohalem/MiniatureCity/pull/105#issuecomment-8183332242). What is still open stays "not met" until the owner decides.
+No criterion is changed here. On 2026-12-29 the owner decided several points, mostly in two comments on this pull request ([scope and limits](https://github.com/moohalem/MiniatureCity/pull/105#issuecomment-8183332242), [exceptions](https://github.com/moohalem/MiniatureCity/pull/105#issuecomment-8186129824)). An accepted exception does not mean that the criterion is met. What is still open stays "not met" until the owner decides.
 
 | | Point | Criterion met? | State |
 | --- | --- | --- | --- |
-| A | Contacts of people and vehicles | No | **Open.** Recommendation: accept |
-| B | Contacts on zebra crossings | No | **Open.** Recommendation: carry into step 6, with the same count |
-| C | Speed | In the full run no, in the last comparison yes | **Open.** Recommendation: accept as met |
+| A | Contacts of people and vehicles | No | Accepted as an exception for Phase 7 |
+| B | Contacts on zebra crossings | No | Goes to step 6. The goal stays none |
+| C | Speed | In the full run no, in the last comparison yes | Counted as met by the owner |
 | D | Rainy weeks | No, in 6 of 18 weeks | Two accepted. Four are the known child of Phase 6 |
-| E | Where people walk | No, rarely | Accepted |
-| F | People on the road and in the edge of stairs | Partly | Road decided. **Open:** the edge of the stairs. Recommendation: accept |
-| G | Other flaws of the picture | No criterion names them | Accepted. **Open:** stairs in front of drives. Recommendation: accept |
+| E | Where people walk | No, rarely | Accepted. **Open:** the full count has slightly larger numbers |
+| F | People on the road and in the edge of stairs | No | The edge of stairs is accepted. **Open:** three kinds of crossing the road |
+| G | Other flaws of the picture | No criterion names them | Accepted, with the stairs in front of drives |
 | H | People inside each other at 1× | Yes, after a repair | Repaired in this pull request |
 
 **How A, B, E, F and H were measured:** two seeds, all three large cities, ten minutes from 08:00 and from 17:00, in steps of 17 ms (1× at 60 pictures a second) and 83 ms (5×), with the repair of H. That is one hour of the city for each seed and speed.
@@ -119,18 +121,25 @@ No criterion is changed here. On 2026-12-29 the owner decided several points, pa
 | Seed 1 | 3,011 | 223 (7.4 in 100) | 213 (7.1) |
 | Seed 2 | 3,169 | 208 (6.6 in 100) | 188 (5.9) |
 
-- **For comparison, one camera that stands still** in each city: 5 contacts are left of 198 in its circle. That is too few for a share.
+- **For comparison, one camera that stands still** in each city: 5 contacts are left of 198 in its circle. That is too few for a share. The Reviewer put eight cameras in each of six cities: 26 contacts are left in their circles, and 27 in the same places when everybody makes room. So the count above is a fair one.
 - **The whole city, with such a camera:** 4,001 and 3,771 contacts, which is more than in Phase 6. The likely reason is the car parks, but nobody checked it. Outside the circle, nobody makes room, and somebody is at most four pixels wide there.
 - The numbers of Phase 6 were counted in steps of 100 ms. The Reviewer counted seed 1.
 - **In practice:** half of the contacts last less than a second, and nine in ten at most 2.3 seconds. In about two thirds, the vehicle had waited longer than its patience, and then it no longer stops for people.
-- **Recommendation: accept.** Longer patience was tried in step 1. It helped in the morning, but made the evening worse and brought more contacts on zebra crossings.
+- **Accepted by the owner on 2026-12-29** as an exception for Phase 7, not as reaching the 1%. Longer patience was tried in step 1. It helped in the morning, but made the evening worse and brought more contacts on zebra crossings.
 
 ### B. Contacts on zebra crossings
 
-- **Asked (criterion 3):** none. **Measured:** at 1× 14 and 37 (seeds 1 and 2), at 5× 14 and 21. In steps of 100 ms, it was 29 and 14 in Phase 6, and 12 and 22 before the repair.
+- **Asked (criterion 3):** none.
+
+| Contacts on zebra crossings in an hour of three cities | At 1× | At 5× |
+| --- | --- | --- |
+| Seed 1 | 11 buses, 3 cars | 12 buses, 2 cars |
+| Seed 2 | 12 buses, 25 cars | 19 buses, 2 cars |
+
+- **Compared with Phase 6:** 43 with both seeds, in steps of 100 ms. At 1×, there are 51 now, which is not fewer. At 5×, there are 35.
 - **Two causes:** first, buses that have waited longer than their patience and go on slowly to their stop just behind the crossing. Second, a car that got stuck behind others in the middle of a full junction while people had green. In one case, counted before the repair, 24 people walked through one such car, which is most of the contacts of seed 2 at 1×.
 - **In practice:** about 21,000 people walk over zebra crossings in this hour.
-- **Recommendation: carry it into step 6,** which must make room for buses behind a stop anyway. Step 6 then repeats this count with the same seeds, windows and speeds, and names buses and cars apart. The goal stays none.
+- **The owner decided: this goes to step 6, and the goal stays none.** Step 6 must make room for buses behind a stop anyway. It repeats this count with the same seeds, windows and speeds, and names buses and cars apart. **That room does not help the car in a full junction.** Step 6 looks at this case too, and if contacts are left after it, the owner decides again.
 
 ### C. The speed
 
@@ -148,7 +157,7 @@ No criterion is changed here. On 2026-12-29 the owner decided several points, pa
 - **What it shows:** Phase 7 keeps the limit in all four scenes and all rounds, and it is not slower than Phase 6. It did not get slower over the 39 minutes. So the misses of the full run did not come back, and nothing points to Phase 7 as their cause. Their real cause is unknown.
 - **What it does not show:** all 27 scenes in one run. The other 23 kept their limits in the full run.
 - **The repair of H** came after this run. It changes one number and adds no work: moving everybody takes 11.0 ms with and without it in the container. It needs no new run.
-- **Recommendation: accept as met.** The whole city has no time left (20 of 20 ms), so the concert of step 8 must be measured early.
+- **The owner counts the speed as met** (2026-12-29). The whole city has no time left (20 of 20 ms), so the concert of step 8 must be measured early.
 
 ### D. Rainy weeks and the small child
 
@@ -163,21 +172,26 @@ No criterion is changed here. On 2026-12-29 the owner decided several points, pa
 
 - **Asked:** at most 1.5 m to the side and 3 m behind (criterion 3a), and at most two changes of direction in a second (criterion 2).
 - **Measured:** see criteria 2 and 3a in §2. In practice, nobody jumps because of it. Whoever is behind catches up by walking faster.
-- **Accepted by the owner on 2026-12-29.** At that time, the known numbers were 1.75 m to the side and four people up to 8 m behind, from seed 1. The full count at 1× shows slightly more: 2.1 m, and up to 31 people in ten minutes more than 3 m behind.
+- **Accepted by the owner on 2026-12-29.** **To confirm:** at that time, the known numbers were 1.75 m to the side and four people up to 8 m behind, from seed 1. The full count at 1× shows slightly more: 2.1 m, and up to 31 people in ten minutes more than 3 m behind. The Reviewer found 2.5 m to the side in old town 3, with and without the repair of H.
 
 ### F. People on the road and in the edge of stairs
 
 - **Asked (criterion 3):** nobody steps into a house, a stairway or onto the road. **The owner decided:** crossing the road is fine when it leads to a real destination, such as a car park or a station, and is safe.
-- **Measured, the road:** in the hour, 1,461 and 1,208 people are on the road away from a zebra crossing, 0.03 to 0.22% of the people at one moment. With seed 1, 92 in 100 of them go to or come from a door, or accompany somebody. The other 8 in 100 are nearly all at one bend at the edge of the garden suburb, where the pavement cuts about 1 m into the road.
-- **Is it safe?** 39 and 31 of these people touch a vehicle, 3 in 100. They are part of A. On the way to the stairs of a station, nobody waits for green.
+- **Measured, the road:** in the hour, 1,461 and 1,208 people are on the road away from a zebra crossing, 0.03 to 0.22% of the people at one moment. With seed 1, 92 in 100 of them go to or come from a door, or accompany somebody. Most of the other 8 in 100 are at two bends at the edge of the garden suburb, where the pavement cuts about 1 m into the road.
+- **Is it safe?** 39 and 31 of these people touch a vehicle, 3 in 100. They are part of A.
 - **Measured, the stairs:** in one grid city at 08:00, people are in the edge of stairs for about 110 seconds in ten minutes, all of them together.
-- **Recommendation for the edge of the stairs: accept.** It is a flaw at the edge only, and since step 4 the picture already leads people past the stairs.
+- **Accepted by the owner on 2026-12-29:** the edge of the stairs, as a flaw of the picture. This does not cover crossing on red.
+- **Measured, on the way to the stairs of a station:** nobody waits for green, because the simulation has only a minute for the stairs (§5.3 of the plan). In the hour, 861 of 1,284 people on this way use a zebra crossing (both seeds), and 767 of them while people do not have green. **No vehicle touches any of them** (counted in steps of 100 ms).
+- **Open, because the owner allows only crossings that are safe and have a reason:**
+  1. *On red to the stairs:* recommendation: accept as an exception, because nobody is touched. To repair it, the minute on the stairs would have to become longer in the simulation, and trains, late workers and saves would change.
+  2. *The 3 in 100 between doors who touch a vehicle:* recommendation: accept, as a part of the exception in A.
+  3. *The two bends in the garden suburb:* recommendation: accept, because people only cut the corner by about 1 m there.
 
 ### G. Other flaws of the picture
 
 Listed in §5: vehicles that jump (116 in one hour of three cities with seed 2) or vanish at car parks, a turning bus that clips a pillar, the empty second platform, cars that vanish at the entrance of a car park without room for the turn, and cars without a space on the grass. **Accepted by the owner on 2026-12-29.**
 
-**Open: stairs in front of drives.** 6, 15 and 54 of 150 platforms (grid city, old town, garden suburb) have stairs in front of the drive of a family house, and its car goes through them. To repair it, the stairs would need other places, and fewer stations would have their own. **Recommendation: accept.**
+**Stairs in front of drives:** 6, 15 and 54 of 150 platforms (grid city, old town, garden suburb) have stairs in front of the drive of a family house, and its car goes through them. To repair it, the stairs would need other places, and fewer stations would have their own. **Accepted by the owner on 2026-12-29.**
 
 ### H. People inside each other at 1×
 
@@ -187,8 +201,6 @@ Listed in §5: vehicles that jump (116 in one hour of three cities with seed 2) 
 
 ### What needs the owner's word
 
-1. **A:** accept 6 to 7 in 100 contacts near the camera, where 1 is asked?
-2. **B:** carry the zebra crossings into step 6, with the same count and the goal none?
-3. **C:** count the speed as met?
-4. **F and G:** accept people in the edge of the stairs, and stairs in front of drives?
-5. After that: the first half accepted or not, and the go for steps 6 to 10. ChatGPT audits Phase 7 once more as a whole, at its end.
+1. **F:** accept people who walk to the stairs on red (nobody is touched), the 3 in 100 people between two doors who touch a vehicle, and the two bends in the garden suburb?
+2. **E:** do the slightly larger numbers of the full count change the acceptance?
+3. After that: the first half accepted or not, and the go for steps 6 to 10. ChatGPT audits Phase 7 once more as a whole, at its end.
