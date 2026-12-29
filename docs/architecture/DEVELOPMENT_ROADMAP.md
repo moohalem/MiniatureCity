@@ -25,8 +25,10 @@ flowchart LR
   P6 --> P7
   P5 --> P7["Phase 7\nOrder in the streets\n& city events"]
   P5 --> P8["Phase 8\nEconomy"]
+  P7 --> P75["Phase 7.5\nBus stops"]
+  P7 --> P8
   P3 --> P8
-  P7 --> P9["Phase 9\nScale, stability\n& 3.0 release"]
+  P75 --> P9["Phase 9\nScale, stability\n& 3.0 release"]
   P8 --> P9
   P6 --> P9
   P9 --> P10["Phase 10+\nGrowth & development\n(post-3.0)"]
@@ -42,11 +44,13 @@ flowchart LR
 | 5 | Public transport: three bus lines and a train, changes, late and full buses, jobs in the whole city (ADR-041) | 4 | L |
 | 6 | The city in 3D: the look of Version 1 on V3 contracts (ADR-042, steps 1 to 3 approved), and traffic with lights and lanes (not approved yet) | 2, 4 | XL |
 | 7 | First half: people and vehicles keep their distance, car parks that work, new train stations. Second half: a small framework for city events, with three or four of them (ADR-043) | 5, 6 | L |
-| 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5 | M |
-| 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 8 | L |
+| 7.5 | Bus stops: signs, shelters and benches at the stops that exist, and buses that stand clear of zebra crossings (ADR-046) | 7 | S |
+| 8 | Economy: rent, budgets, businesses, stock, freight, fares | 3, 5, 7 | M |
+| 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 7.5, 8 | L |
 | 10+ | Population dynamics, urban development, player intervention | 9 | — |
 
-Phases 6a and 3 can run in parallel; Phases 7 and 8 can run in parallel.
+Phases 6a and 3 can run in parallel. Phases 7.5 and 8 both begin after Phase 7 is accepted, and neither needs the other. Planning Phase 8 and preparing Phase 7.5 can go on earlier, side by side.
+The reviews of Phases 7, 7.5 and 8 follow [REVIEW_PROCESS.md](../implementation/REVIEW_PROCESS.md).
 
 **Old phase numbers.** ADR-030 put the living district first and moved the other phases. The other
 architecture documents and ADR-001…029 still use the earlier numbers. Read them like this:
@@ -328,12 +332,26 @@ M1 Pro.
 *Done when:* each city has its own style; all stairs end on a pavement; no stairs cut into a building, in many cities of each character; nobody walks through stairs;
 and the earlier criteria and limits still hold. The plan says what happens at a platform without a good place for stairs.
 
+### Phase 7.5 — Bus stops
+
+**Scope.** The owner approved it on 2026-12-29 (ADR-046). The city has had fixed bus stops since Phase 5, but the 3D view shows nothing there. This phase makes them visible and corrects where buses stand, in three steps:
+one list of stops with corrected places; signs, shelters and benches in 3D; information on click and the report.
+
+**The plan is [PHASE_7_5_PLAN.md](../implementation/phase-7-5/PHASE_7_5_PLAN.md).** It holds the details, the limits, the effect on saves and what stays out.
+
+**Before it starts:** Phase 7 is accepted, and the owner has approved the final plan. Phase 7 itself solves the room for the bus behind a broken bus.
+
+**Acceptance.** A7.5-1 to A7.5-10 are the ten criteria in §9 of the plan.
+
 ### Phase 8 — Economy
 
 **Scope.** Extends the economy core of Phase 1 (ADR-037): ledger compaction, rent, price adjustments
 (U6), household budgets feeding utilities, businesses (revenue, costs, staffing, stock), production
 cycles, freight orders → freight journeys, transit fares, costs of cars and fuel, city account. `ECONOMY_SYSTEM.md` written
 at phase start, conforming to the contract in `ARCHITECTURE.md` §6.7.
+
+**Limits towards Phase 7.5** (owner, 2026-12-29). Fares use the moment of boarding that exists. The economy does not depend on how bus stops look, and costs for building or maintaining them are optional at most.
+Bus stations stay out of 3.0. Phase 8 can be built after Phase 7 without Phase 7.5.
 
 **Acceptance.**
 - A8-1 Ledger conservation invariant (sum over all accounts + external sinks/sources constant).
@@ -380,7 +398,7 @@ closures, policies), bicycles/trams, long-term targets (50k).
 | M4 | Phase 4 | Cars and pedestrians commuting on the 2D debug map; rush hour emerges; follow a citizen |
 | M5 | Phase 5 | Multimodal commutes with buses and trains; crowding |
 | M6 | Phase 6 | Visual parity with V2 on V3 architecture (6a earlier: a generated city rendered statically) |
-| M7/M8 | Phases 7 & 8 | Nobody walks or drives through others; a concert, a fire alarm and a bus breakdown, and the city reacts; money flows |
+| M7/M8 | Phases 7, 7.5 & 8 | Nobody walks or drives through others; a concert, a fire alarm and a bus breakdown, and the city reacts; buses stop at real bus stops; money flows |
 | **3.0** | Phase 9 | Release |
 
 ---
@@ -407,6 +425,7 @@ within gates or justified in the PR.
 
 ## 5. Process notes for AI-assisted implementation
 
+- Who reviews what, and when, is in [REVIEW_PROCESS.md](../implementation/REVIEW_PROCESS.md) (Phases 7, 7.5 and 8).
 - Each phase starts with a short design delta (what this phase adds to these documents) reviewed
   before code.
 - Work in vertical slices: a scenario test is written first (red), then the domain work makes it
