@@ -1,13 +1,13 @@
 # Phase 7 report: order in the streets, and city events
 
-**Status:** steps 1 to 8 are built, step 9 (the car bump) is left out, and this report is step 10. It is also the audit of Phase 7. **The phase is not accepted yet.** After the reviews the work stops, and nothing of Phase 7.5 or 8 begins before the owner gives a separate signal.
+**Status:** steps 1 to 8 are built, step 9 (the car bump) is left out, and this report is step 10. It is the document for the audit of Phase 7. **The phase is not accepted yet.** After the reviews the work stops, and nothing of Phase 7.5 or 8 begins before the owner gives a separate signal.
 
 **In short**
 
 - People and vehicles make room for each other, cars use real car parks, and each city has its own stations with stairs.
 - Buses break down, buildings have fire alarms with a fire engine, and parks have concerts with an audience. A switch turns random events off.
-- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. **One is new and open:** in the evening, 14 to 21% of the cars and buses stand more than one car length behind their place (limit 5%).
-- **Two measurements on the owner's M1 Pro are still missing** (§6).
+- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. **Three small ones are open:** a few cars that are stuck in the picture (§5, A), contacts of fire engines (§5, C), and contacts at the end of a concert (§5, D).
+- All event scenes keep the speed limit in Safari, one of them only when its city was measured alone. **One run on the owner's M1 Pro is still missing,** the benchmark of the simulation (§6).
 
 The details of steps 1 to 5 are in the [report on the first half](PHASE_7_FIRST_HALF_REPORT.md), and those of steps 6 to 9 in §5.4 of the [plan](phase-7/PHASE_7_PLAN.md). This report gives the results and does not repeat all of it.
 
@@ -58,20 +58,20 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | # | Criterion, shortened | Result | State |
 | --- | --- | --- | --- |
 | 1 | At most 1% of the people outside are inside another person | First half, 24 windows: 0.23 to 0.78%. Finished code, seed 1, 12 windows: at most 0.71% at 1× and 0.61% at 5× | Met |
-| 2 | Nobody moves to the side faster than 1 m a second, or changes direction more than twice a second | At most 1.00 m a second. Too many changes in at most 0.021% of the moments | First part met. Second part **not met, rarely.** Accepted |
+| 2 | Nobody moves to the side faster than 1 m a second, or changes direction more than twice a second | At most 1.00 m a second. Too many changes in at most 0.021% of the moments, and 0.025% at the end of a concert (Reviewer, garden suburb 4) | First part met. Second part **not met, rarely.** Accepted |
 | 3 | At most 1 in 100 of the contacts with vehicles is left, none on zebra crossings, and nobody in a house, a stairway or on the road | Near the camera, 6 to 7 in 100 are left. Finished code, seed 1: 214 contacts at 1× (7.1 in 100) and 201 at 5× (6.7). Zebra crossings: §5 | **Not met.** Accepted for Phase 7 only |
-| 3a | Cars and buses: at most 5% further than one car length from their place, and at most 5% more because of people, never more than 120 m | Average of a day: 0.7 to 2.4%, and 0.2 to 0.5% because of people. **At 17:00 14%, and at 21:00 18 to 21% with a concert and 14 to 16% without.** The furthest were 122 and 128 m behind | **Not met in the evening. Open (§5, A)** |
+| 3a | Cars and buses: at most 5% further than one car length from their place, and at most 5% more because of people, never more than 120 m | Average of a day: 0.7 to 2.4%, and 0.2 to 0.5% because of people. In the densest ten minutes (17:00 and 21:00, with and without events, three cities): 1.1 to 4.0%, and 0.5 to 1.4%. **A few of them are further than 120 m** | The shares are met. **The 120 m are not, rarely. Open (§5, A)** |
 | 3a | People: at most 1.5 m to the side and 3 m behind | At most 2.5 m to the side, and some up to 8 m behind for seconds | **Not met, rarely.** Accepted |
 | 4 | The simulation does not notice the picture | `life.test.ts`: the same state after a day in each large city | Met |
 | 5 | Car parks: reachable, one car in a space, a space for 95% of the cars | Seeds 1 to 6: at least 95% at the worst hour of a week. In the picture, 3 to 7% of the ways in have no room for the turn | Met in the simulation. The flaw of the picture is accepted |
 | 6 | Everybody finds their car, and late workers and small children stay within the limits | `pnpm test:week`: 6 of 6 with seed 1. With seeds 1 to 6, 4 of 18 weeks stop at the meals of one small child, as in Phase 6 | Met, with the known exceptions |
 | 7 | Stations: stairs, platforms, no part in a building | 1,800 platforms: 97 in 100 have their own stairs, the others the bridge | Met, with accepted flaws |
-| 8 | All criteria and limits of earlier phases | Rainy weeks: 12 of 18 keep the criterion. Speed: §6 | **Not met in 6 rainy weeks:** two accepted, four as in Phase 6. Speed: §6 |
+| 8 | All criteria and limits of earlier phases | Rainy weeks: 12 of 18 keep the criterion. Cars that touch each other (limit 0.5%): 0.20% in grid city 3 and 0.30% in garden suburb 4, at 17:00 at 5× (Reviewer, step 6). Speed: §6 | **Not met in 6 rainy weeks:** two accepted, four as in Phase 6. The rest is met, but the last benchmark is missing (§6) |
 | 9 | The owner likes it | The stations: "wow yeah i like it!" | Yes for the first half. **The events are for this review** |
 | 10 | After a fire alarm, 90% of the workers are back 15 minutes after its end, and no small child is alone | 91 to 100% for alarms in the morning and at 14:00. **53 to 87% at 12:30 and 13:00,** because people are at lunch. No child was alone | Met outside lunch time. **At lunch time the owner decided** that whoever eats counts as present |
 | 11 | People come to a concert, and all get home | 212 to 372 planned to come, and all but one came. All were home at 22:30 | Met |
 | 11a | How often events happen, in 30 days | See below | Reported |
-| 12 | Criteria 1 to 3a and the speed in the four densest scenes | People inside each other: below 0.01% at an emptied office, at most 0.6% with a broken bus, and 0.53 to 0.73% at the end of a concert, all in the whole picture. Close to these places it is more: up to 1.3% and 2.4%. Contacts with fire engines: §5, C. Speed: §6 | Criterion 1 met. **Not met:** contacts (§5), criterion 3a (§5, A), and one scene in Safari (§6) |
+| 12 | Criteria 1 to 3a and the speed in the four densest scenes | People inside each other: below 0.01% at an emptied office, at most 0.6% with a broken bus, and 0.53 to 0.73% at the end of a concert, all in the whole picture. Close to these places it is more: up to 1.3% and 2.4%. Contacts with fire engines: §5, C. Speed: §6 | Criterion 1 met. Speed met. **Not met:** contacts (§5, B to D), and the 120 m (§5, A) |
 
 **The events (EV-1 to EV-8):**
 
@@ -100,25 +100,33 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 
 ## 5. What is not met
 
-### A. Cars and buses behind their place in the evening: open
+### A. A few cars are stuck in the picture: open
 
-- **Asked (criterion 3a):** at most 5% of the cars and buses that drive are further than one car length from their place in the simulation.
-- **Measured:** at 21:00 18 to 21% with a concert, and 14 to 16% without. At 17:00 14%. Over a whole day it is 0.7 to 2.4%, and this average was what the owner saw in the first half.
-- **In practice:** nobody comes later because of it, because the simulation does not know about it. A car that you follow can arrive in the picture some seconds after it arrived in the simulation, and then it drives on faster.
-- **The likely cause:** cars stand in lines in the picture, and the simulation has no lines. Nobody has proved this.
-- **What we propose:** accept it for Phase 7 only, and keep the 5% as the goal. A repair would mean real lines in the simulation. The plan calls that a phase of its own (§10, point 2).
+- **Asked (criterion 3a):** no car or bus is more than 120 m from its place in the simulation because of people.
+- **Measured** in ten minutes each, seed 1: in the grid city at 21:00 with a concert, 3 cars stood at a crossing for one to four minutes, until the end of the count. The simulation had them up to 1,000 m further on. In the old town at 17:00 it was one vehicle (232 m, for 10 seconds), and in the garden suburb 8, for at most 20 seconds each. Not all of them had waited for people.
+- **The cause:** the three cars stand at their line although their time to drive on has come. It looks like the car of §5, B: cars in a full junction that wait for each other. We have not followed it for these three.
+- **In practice:** a car that you follow can stand at a crossing for minutes. Nobody comes later in the simulation because of it.
+- **What we propose:** accept it for Phase 7 only. Step 6 tried two repairs for such cars, and both made something else worse.
+
+**A correction:** the plan and the first version of this report said that 14 to 21% of the cars and buses are too far behind in the evening. That was a mistake of our count. It compared each car with the end of its line, but the simulation itself puts waiting cars behind each other. Counted like in `life.test.ts`, the share is 1.1 to 4.0%.
 
 ### B. Contacts on zebra crossings: accepted for Phase 7 only
 
 The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 32 cars touch somebody at 1×, and 8 buses and 7 cars at 5×. Before step 6 there were 23 and 28 at 1×, and 31 and 4 at 5×. 25 of the 32 cars are one car that is stuck in a full junction.
 
-### C. Contacts of fire engines
+### C. Contacts of fire engines: open
 
 - **Asked (criterion 12):** the same limits where a fire engine passes cars.
 - **Measured,** four engines in each city: 6 people and 6 cars at 5×, and 4 cars and 2 buses at 1×. Most last less than two seconds, and one bus stood 10 cm too close for 11 seconds. In 1 of 114 buildings, the engine stands 0.75 m inside the stairs of a station.
-- They belong to the contacts of criterion 3, which the owner accepted for Phase 7. Nobody asked the owner about the engines alone.
+- **Open.** What the owner accepted before (criterion 3) did not name the engines. We propose to accept them for Phase 7 only.
 
-### D. Accepted earlier
+### D. Contacts at the end of a concert: open
+
+- **Asked (criterion 12):** the same limits in the ten minutes after a concert.
+- **Measured** at 1×, three runs: 9 to 14 people in the whole city touch a vehicle. On zebra crossings, two cars do in one of the three runs, for 153 and 17 ms.
+- They are of the same kind as the contacts that the owner accepted at 08:00 and 17:00. We propose to accept them for Phase 7 only.
+
+### E. Accepted earlier
 
 | What | Accepted on |
 | --- | --- |
@@ -130,17 +138,17 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 
 ## 6. The speed
 
-**In Safari on the M1 Pro,** 95% of the pictures come at most so many ms after the one before (limit 20). The page's work was at most 7 ms (limit 8), and the sharpness at least 1.25.
+**In Safari on the M1 Pro,** 95% of the pictures come at most so many ms after the one before (limit 20). The page's work was at most 8 ms (limit 8), and the sharpness at least 1.25.
 
 | Scene (2026-12-29, step 8) | Grid city | Old town | Garden suburb |
 | --- | --- | --- | --- |
-| An office with 76 people is emptied | 19 | 17 | 18 |
-| A full bus breaks down | 20 | 20 | **21** |
-| A concert | 18 | 18 | 19 |
-| A concert in the rain | 17 | 19 | 18 |
-| The end of a concert in the rain | 19 | 19 | 18 |
+| An office with 76 people is emptied | 19 | 17 | 18, alone 18 |
+| A full bus breaks down | 20 | 20 | **21,** alone 20 |
+| A concert | 18 | 18 | 19, alone 18 |
+| A concert in the rain | 17 | 19 | 18, alone 17 |
+| The end of a concert in the rain | 19 | 19 | 18, alone 19 |
 
-- **14 of 15 scenes keep the limit.** The late one is in the last city of the run. **It is still to be measured alone.**
+- **In the full run (22:43 UTC), 14 of 15 scenes keep the limit.** The late one was in the last city. **Alone (23:40 UTC), all five scenes of that city keep it.** The broken bus is then exactly at both limits: 20 ms, and 8 ms for the page. So there is no time left in this scene. The first half had the same difference between a long run and one city alone.
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
 **The simulation on the M1 Pro:** the last run is of 2026-12-28, after step 2, and all its 42 limits held. **A run on the finished code is still missing.** It has three limits more, one for EV-7 in each city.
@@ -202,13 +210,12 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 | Rule | Evidence |
 | --- | --- |
 | Works offline | No new request to another computer, and no new dependency |
-| Safari on an M1 Pro with 16 GB | §6, with one late scene and two missing runs |
+| Safari on an M1 Pro with 16 GB | §6. The benchmark on the finished code is still missing |
 | No unnecessary complexity | One small package. The car bump was left out, and so were repairs that brought new problems |
 | What worked still works | All tests of the phases before run. With events off, the city does the same as before step 6 |
 
 ## 13. What the owner and ChatGPT should judge
 
-1. **§5, A:** cars and buses behind their place in the evening. We propose to accept it for Phase 7 only.
-2. **§5, C:** the few contacts of fire engines.
-3. **§6:** the two runs on the M1 Pro that are missing.
-4. **The look of the events** (criterion 9).
+1. **§5, A, C and D:** a few stuck cars, the contacts of fire engines, and those at the end of a concert. We propose to accept them for Phase 7 only, and the Reviewer does too for the fire engines.
+2. **The look of the events** (criterion 9).
+3. **The speed** (§6), with a broken bus that is exactly at the limit.

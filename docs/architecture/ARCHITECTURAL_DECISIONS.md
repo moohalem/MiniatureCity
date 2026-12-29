@@ -599,7 +599,7 @@ each house of the view is the best rectangle that fits into its lot, and not the
 
 ## ADR-043 City events in 3.0: one small framework, four effects, and three or four events
 
-**Status.** Accepted by the owner on 2026-12-26. Not built yet: it belongs to the second half of Phase 7. In 3.0, it replaces what ADR-018 says about templates,
+**Status.** Accepted by the owner on 2026-12-26. Built in steps 6 to 8 of Phase 7, without the car bump, which was left out on 2026-12-29. In 3.0, it replaces what ADR-018 says about templates,
 kinds of impositions and cascades. Changes to these points come back to the owner.
 
 **Context.** The documents described a large event system: 17 kinds of effects, accident chances calculated from rain and traffic, events that cause events, fire that spreads,
@@ -652,8 +652,8 @@ of the owner.
 
 ## ADR-045 Order in the streets: the picture keeps people and vehicles apart, car parks are real, and people wait on the platform
 
-**Status.** Accepted by the owner on 2026-12-27, with the plan of Phase 7 (#98, §10). Point 1 is built in step 1, and point 3 and the minute for the stairs in step 2. The rest of points 3 to 5 follows in steps 3 and 4 of Phase 7.
-Points 6 and 7 belong to its second half. Changes to these points come back to the owner.
+**Status.** Accepted by the owner on 2026-12-27, with the plan of Phase 7 (#98, §10). Point 1 is built in step 1, and point 3 and the minute for the stairs in step 2. The rest of points 3 to 5 is built in steps 3 and 4 of Phase 7,
+and points 6 and 7 in steps 6 to 8. Changes to these points come back to the owner.
 
 **Context.** In the simulation, people and vehicles are points on lines. In the picture they have a size, so people walked through each other, and cars drove through people at doors.
 In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met inside each other in a large city.
