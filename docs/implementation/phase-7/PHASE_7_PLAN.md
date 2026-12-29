@@ -242,7 +242,7 @@ Together about two a day.
     The first minutes are denser: 1.4% in the grid city from 21:00 to 21:03, also without a concert, because the workers of a shop come out of one door together. Within 60 m of the park it is up to 2.4%.
     At 1×, 9 to 14 people touch a vehicle in these ten minutes, in the whole city. On zebra crossings, two cars do in one of the three runs, for 153 and 17 ms.
   - ***Not met at this time:* the limit for cars and buses of criterion 3a.** At 21:00, 18 to 21% of those that drive are further than one car length from their place (limit 5%), and one was 128 m behind (limit 120). The concert is not the cause: in the grid city
-    it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The cause is that cars stand in lines in the picture, and the simulation has no lines.
+    it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The likely cause is that cars stand in lines in the picture, and the simulation has no lines.
     This goes into the report of the phase.
   - *The speed of the simulation* does not change: the same day with and without a concert takes the same time.
 - **The page** shows today's events as a list. A click moves the camera there. Sounds are not part of this phase.

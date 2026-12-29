@@ -75,9 +75,10 @@ export function createFacilities(): DomainModule {
   const waitsAt = (traveller: number): number => cell(traveller, 'waitsAt');
   /** The first or last one in the queue, or -1. */
   const endOf = (facility: number, end: 'first' | 'last'): number => states.view().col(end).get(facility) - 1;
-  /** An event can make room for more visitors. */
-  const roomFor = (facility: number, role: CapacityRole, isLeaving = false): number => Math.max(world.capacity(facility, role), (role === 'visitor' ? events.read.roomIn(facility, isLeaving) : undefined) ?? 0);
-  const hasRoom = (facility: number, role: CapacityRole, people = 1): boolean => occupancy(facility, role) + people <= roomFor(facility, role);
+  /** Is there room for `people` in all? An event can make room for more visitors. It is only asked when the normal room is full, because this is asked very often. */
+  const isRoomFor = (facility: number, role: CapacityRole, people: number, isLeaving = false): boolean =>
+    people <= world.capacity(facility, role) || (role === 'visitor' && people <= (events.read.roomIn(facility, isLeaving) ?? 0));
+  const hasRoom = (facility: number, role: CapacityRole, people = 1): boolean => isRoomFor(facility, role, occupancy(facility, role) + people);
   const createRow = (traveller: number): void => {
     while (occupants.count <= traveller) occupants.alloc();
   };
@@ -270,7 +271,7 @@ export function createFacilities(): DomainModule {
         CAPACITY_ROLES.forEach((role, r) => {
           const n = occupancy(f, role);
           if (n !== row[r]) problems.push(`facility ${f} counts ${n} as ${role}, but ${row[r]} are inside`);
-          if (n > roomFor(f, role, true)) problems.push(`facility ${f} holds ${n} as ${role}, more than ${roomFor(f, role, true)}`);
+          if (!isRoomFor(f, role, n, true)) problems.push(`facility ${f} holds ${n} as ${role}, more than it has room for`);
         });
       });
       let waiting = 0;
