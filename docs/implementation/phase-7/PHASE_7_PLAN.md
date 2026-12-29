@@ -231,6 +231,20 @@ Together about two a day.
   - *Not measured yet:* the speed in Safari. It is measured together with the crowd of step 8.
   - *Without random events,* everybody does exactly the same as in step 6. Compared for one day in two large cities.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
+- **Built in step 8 (2026-12-30), the concert:**
+  - *Who comes:* of 100 people who plan an outing, 12 choose the concert on a working day and 6 on a day off, if it is at most 30 minutes away. With an equal choice among all places, up to 1,370 would have planned
+    to come to a park with room for 400. In six runs in large cities (a Tuesday and a Saturday of each character), 278 to 372 people planned to come, and all but one of them came. Nobody had to wait, the park was empty at 21:06, and all
+    were at home at 22:30 (criterion 11). A check every five minutes found no small child alone.
+  - *A command* is for the next evening that people have not planned yet. After 03:00, that is tomorrow.
+  - *In the picture,* the stage stands at the back of the park all day, where no tree grows, and it lights its audience. The audience looks at it, and four people play. In 0 to 8 of the 40 parks of a large city
+    there is room in front of the stage for fewer than 400 people, in the smallest for 134. The others are inside the park as before, but are not drawn.
+  - *The end of a concert* (criterion 12, 21:00 to 21:10, seed 1 in the grid city and the garden suburb, seed 2 in the grid city): at 1×, 0.57 to 0.73% of the people in the whole picture are inside each other (limit 1%), and at 5× 0.53 to 0.66% in the three cities.
+    The first minutes are denser: 1.4% in the grid city from 21:00 to 21:03, also without a concert, because the workers of a shop come out of one door together. Within 60 m of the park it is up to 2.4%.
+    At 1×, 9 to 14 people touch a vehicle in these ten minutes, in the whole city. On zebra crossings, two cars do in one of the three runs, for 153 and 17 ms.
+  - ***Not met at this time:* the limit for cars and buses of criterion 3a.** At 21:00, 18 to 21% of those that drive are further than one car length from their place (limit 5%), and one was 128 m behind (limit 120). The concert is not the cause: in the grid city
+    it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The cause is that cars stand in lines in the picture, and the simulation has no lines.
+    This goes into the report of the phase.
+  - *The speed of the simulation* does not change: the same day with and without a concert takes the same time.
 - **The page** shows today's events as a list. A click moves the camera there. Sounds are not part of this phase.
 
 ## 6. Dependencies

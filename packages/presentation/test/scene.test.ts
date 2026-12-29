@@ -127,7 +127,7 @@ describe('CityScene', () => {
   scene.pictureFor(everything, { x: 50, y: 40, up: 100 });
   scene.shadowsFor(everything, 100);
   /** The first meshes are those of people and cars. */
-  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(12) : shadows.children.slice(7)) as Mesh[];
+  const meshesOf = ({ picture, shadows }: CityScene, which: 'picture' | 'shadows' = 'picture'): Mesh[] => (which === 'picture' ? picture.children.slice(13) : shadows.children.slice(8)) as Mesh[];
   const [ground] = meshesOf(scene) as [Mesh];
   /** The ground seen from above: how high, and what it looks like. */
   const groundAt = (x: number, y: number): { up: number; look: number } => {

@@ -70,8 +70,8 @@ export class CityView {
   onPicture: ((picture: Picture) => void) | undefined;
   readonly #canvas: HTMLCanvasElement;
   readonly #layout: Layout;
-  /** How many lights of stages shine. */
-  #stageLights = 0;
+  /** The parks with light from a stage. */
+  #litStages = '';
   /** Where the audience stands in each park that had a concert. */
   readonly #audiences = new Map<Park, readonly Place[]>();
   readonly #onPick: (picked: Picked | undefined) => void;
@@ -175,8 +175,9 @@ export class CityView {
     const { life } = this.#city;
     const parks = concerts.flatMap(({ facility, people }) => this.#layout.parks.filter((park) => park.facility === facility).map((park) => ({ park, people })));
     const lights = parks.flatMap(({ park, people }) => (people > 0 ? lightsOf(park) : []));
-    if (lights.length !== this.#stageLights) {
-      this.#stageLights = lights.length;
+    const lit = parks.flatMap(({ park, people }) => (people > 0 ? [park.facility] : [])).join();
+    if (lit !== this.#litStages) {
+      this.#litStages = lit;
       this.#city.lightStages(lights);
       this.#lamps = undefined;
     }

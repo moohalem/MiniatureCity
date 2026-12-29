@@ -2,7 +2,7 @@ import { DAY, HOUR, MINUTE } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import { isFree, leisureSchema, outingStart } from '../src/leisure.js';
 
-const good = { activities: ['stroll'], chance: { weekday: 15, weekend: 40 }, starts: { weekday: ['17:30', '19:30'], weekend: ['10:00', '10:00'] }, family: 60, friend: 70, minutes: 90 };
+const good = { activities: ['stroll'], chance: { weekday: 15, weekend: 40 }, starts: { weekday: ['17:30', '19:30'], weekend: ['10:00', '10:00'] }, family: 60, event: { weekday: 12, weekend: 6 }, friend: 70, minutes: 90 };
 
 describe('leisureSchema', () => {
   it('accepts the numbers of the plan', () => expect(leisureSchema.parse(good)).toEqual(good));
@@ -10,6 +10,7 @@ describe('leisureSchema', () => {
   it.each([
     ['no activity', { activities: [] }],
     ['a chance above 100', { chance: { weekday: 15, weekend: 101 } }],
+    ['a chance for an event above 100', { event: { weekday: 101, weekend: 6 } }],
     ['a start that is not on a half hour', { starts: { ...good.starts, weekend: ['10:00', '10:45'] } }],
     ['a last start before the first', { starts: { ...good.starts, weekend: ['10:00', '09:30'] } }],
     ['an outing of less than half an hour', { minutes: 29 }],

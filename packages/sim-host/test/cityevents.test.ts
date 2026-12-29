@@ -1,4 +1,4 @@
-/** City events in the real host (Phase 7 step 6): the dice, the switch, and a bus that breaks down (EVENT_SYSTEM.md §7, scenario 6). */
+/** City events in the real host (Phase 7 steps 6 to 8): the dice, the switch, a bus that breaks down, a fire alarm and a concert (EVENT_SYSTEM.md §7, scenarios 3, 5 and 6). */
 import type { CityEventsPorts } from '@cityscape/cityevents';
 import type { FacilitiesPorts } from '@cityscape/facilities';
 import { DAY, MINUTE, simTime, unwrap } from '@cityscape/kernel';
@@ -113,7 +113,7 @@ describe('a bus that breaks down', () => {
   it('a bad command does nothing', () => {
     const { sim } = createTown(() => [], {}, setup);
     const stops = world.stopCount(0);
-    for (const bad of [breakdown(0), breakdown(stops - 1), breakdown(stops), breakdown(1, 7), { ...breakdown(1), type: 'rain of frogs' }, { ...breakdown(1), type: 'fire-alarm' }, { k: 'startEvent', type: 'fire-alarm', facility: homes[0]! }, { k: 'startEvent', type: 'fire-alarm', facility: -1 }, { k: 'startEvent', type: 'bus-breakdown', facility: 1 }, { k: 'startEvent' }]) sim.submit(bad);
+    for (const bad of [breakdown(0), breakdown(stops - 1), breakdown(stops), breakdown(1, 7), { ...breakdown(1), type: 'rain of frogs' }, { ...breakdown(1), type: 'fire-alarm' }, { k: 'startEvent', type: 'fire-alarm', facility: homes[0]! }, { k: 'startEvent', type: 'fire-alarm', facility: -1 }, { k: 'startEvent', type: 'bus-breakdown', facility: 1 }, { k: 'startEvent', type: 'park-concert', facility: homes[0]! }, { k: 'startEvent', type: 'park-concert', line: 0, stop: 1 }, { k: 'startEvent' }]) sim.submit(bad);
     sim.advanceTo(simTime(MINUTE));
     expect(eventsOf(sim)).toEqual([]);
   });
@@ -155,6 +155,14 @@ describe('the dice', () => {
     expect(new Set(all.map(([, { line, stop }]) => `${line} ${stop}`)).size).toBeGreaterThan(all.length / 2);
   }, SLOW);
 
+  it.each([1, 2])('about 9 concerts in 30 days are in different parks, always from 19:00 to 21:00 (seed %i)', (seed) => {
+    const concerts = [...days(30, { seed })].filter(([, { type }]) => type === 'park-concert');
+    // 30 of 100 days: three standard deviations are 7.5.
+    expect(Math.abs(concerts.length - 9)).toBeLessThanOrEqual(7);
+    for (const [key, { ends }] of concerts) expect([Number(key.split(' ')[1]) % DAY, ends % DAY]).toEqual([clock(0, 19), clock(0, 21)]);
+    expect(new Set(concerts.map(([, { facility }]) => facility)).size).toBeGreaterThan(concerts.length / 2);
+  }, SLOW);
+
   it('a new type is only data, and changes nothing about when the others happen', () => {
     const more = structuredClone(core);
     more.sections.events.push({ ...more.sections.events[0]!, id: 'flat-tyre', number: 9, chance: 100 });
@@ -175,8 +183,11 @@ describe('the dice', () => {
 
 describe('10,000 people', () => {
   it('are in a full bus that breaks down at 17:20: all of them find another way, and the switch changes nothing until something happens', async () => {
+    // People plan for a concert at 03:00, so this city has none.
+    const calm = JSON.parse(CORE_TEXT) as { sections: { events: { id: string; chance: number }[] } };
+    calm.sections.events.find(({ id }) => id === 'park-concert')!.chance = 0;
     const run = (isOn: boolean): Simulation => {
-      const { config, modules, simulation } = loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character: 'garden-suburb', size: 'city' }, isOn);
+      const { config, modules, simulation } = loadCity(JSON.stringify(calm), 1, { packText: CITIES_TEXT, character: 'garden-suburb', size: 'city' }, isOn);
       return createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 10, onViolation: 'throw' } });
     };
     const [on, off] = [run(true), run(false)];
@@ -204,7 +215,7 @@ describe('10,000 people', () => {
     expect(eventsOf(off).length).toBeGreaterThan(seen.events.length);
     expect(seen.events.length).toBe(buses.length);
     for (const { type, x, y, from, until } of seen.events) expect([type, until - from, buses.some((bus) => Math.hypot(x - bus.x, y - bus.y) < 30)]).toEqual(['bus-breakdown', 20 * MINUTE, true]);
-    const { config, modules, simulation } = loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character: 'garden-suburb', size: 'city' });
+    const { config, modules, simulation } = loadCity(JSON.stringify(calm), 1, { packText: CITIES_TEXT, character: 'garden-suburb', size: 'city' });
     const rest = unwrap(await restoreSimulation(await off.save(), config, modules(), { ...simulation, audit: 'off' }));
     for (const sim of [off, rest]) sim.advanceTo(simTime(clock(0, 19)));
     expect(rest.stateHash()).toEqual(off.stateHash());
@@ -273,6 +284,89 @@ describe('a fire alarm in an office with many people', () => {
 
     const again = load();
     const rest = unwrap(await restoreSimulation(saved, again.config, again.modules(), { ...again.simulation, audit: 'off' }));
+    rest.advanceTo(sim.now);
+    expect(rest.stateHash()).toEqual(sim.stateHash());
+  }, 2 * SLOW);
+});
+
+describe('a concert in a park', () => {
+  const core = JSON.parse(CORE_TEXT) as { sections: { facilityTypes: { id: string }[] } };
+  const parksOf = (sim: Simulation): number[] => upTo(sim.world!.facilityCount).filter((f) => core.sections.facilityTypes[sim.world!.facilityType(f)]!.id === 'park');
+  const concert = (facility: number) => ({ k: 'startEvent', type: 'park-concert', facility });
+
+  it('is for the next evening that people have not planned yet, and only once', () => {
+    const { sim } = createTown(() => [], {}, setup);
+    const [park, other] = parksOf(sim) as [number, number];
+    const begins = (): [number | undefined, number][] => eventsOf(sim).map(({ at, begins }) => [(at as { facility: number }).facility, begins]);
+    for (let i = 0; i < 2; i++) sim.submit(concert(park));
+    sim.advanceTo(simTime(clock(0, 3)));
+    expect(begins()).toEqual([[park, clock(0, 19)]]);
+    for (const f of [park, park, other]) sim.submit(concert(f));
+    sim.advanceTo(simTime(clock(0, 4)));
+    expect(begins()).toEqual([[park, clock(0, 19)], [park, clock(1, 19)], [other, clock(1, 19)]]);
+  }, SLOW);
+
+  it('gives more room from an hour before: whoever waits comes in, and nobody comes in as a guest after the end', () => {
+    const answers: unknown[] = [];
+    let park = 0;
+    const people = upTo(70);
+    const { sim, facilities } = createTown((f) => ({
+      steps: [
+        [clock(0, 17, 30), () => people.forEach((p) => f.request.requestEntry(p, park, 'stroll') === 'full' && f.request.joinQueue(p, park))],
+        [clock(0, 21, 1), () => answers.push(f.request.requestEntry(70, park, 'stroll'))],
+      ],
+      onFree: (p, facility) => void f.request.requestEntry(p, facility, 'stroll'),
+    }), {}, setup);
+    park = parksOf(sim)[0]!;
+    sim.submit(concert(park));
+    const inside = (): number => facilities.read.occupancy(park, 'visitor');
+    sim.advanceTo(simTime(clock(0, 18) - 1));
+    expect(inside()).toBe(60);
+    sim.advanceTo(simTime(clock(0, 18)));
+    expect(inside()).toBe(70);
+    sim.advanceTo(simTime(clock(0, 21, 2)));
+    expect(inside()).toBe(70);
+    expect(answers).toEqual(['full']);
+  }, SLOW);
+
+  it('has hundreds of guests in time, who are all home at 22:30, and no small child is alone', async () => {
+    const load = () => loadCity(CORE_TEXT, 1, { packText: CITIES_TEXT, character: 'garden-suburb', size: 'city' });
+    const { config, modules, simulation } = load();
+    const sim = createSimulation(config, modules(), { ...simulation, audit: 'off', invariants: { everyMinutes: 5, onViolation: 'throw' } });
+    const parks = parksOf(sim);
+    const park = parks[Math.floor(parks.length / 2)]!;
+    const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
+    const count = citizensOf(sim).count();
+    const inside = (): number[] => upTo(count).filter((c) => facilities.placeOf(c) === park);
+    const now = (): CityNow['events'] => (setup.queries['city.now'](sim, {}) as CityNow).events;
+    sim.submit(concert(park));
+    // The view puts up the stage in the morning.
+    sim.advanceTo(simTime(clock(0, 9)));
+    expect(now()).toMatchObject([{ type: 'park-concert', facility: park, from: clock(0, 19), until: clock(0, 21) }]);
+    sim.advanceTo(simTime(clock(0, 19, 15)));
+    const guests = inside();
+    expect(guests.length).toBeGreaterThan(200);
+    expect(guests.length).toBeLessThanOrEqual(400);
+
+    const stages = cells(sim, 'citizen', 'stage');
+    const households = cells(sim, 'citizen', 'household');
+    const adults = new Map<number, number[]>();
+    const small = upTo(count).filter((c) => citizensOf(sim).describe(c).stage === 'child');
+    for (const c of upTo(count)) if (['adult', 'retiree'].includes(citizensOf(sim).describe(c).stage)) adults.set(households.get(c), [...(adults.get(households.get(c)) ?? []), c]);
+    expect([small.length > 100, stages.get(small[0]!)]).toEqual([true, stages.get(small[1]!)]);
+    const isAlone = (c: number): boolean => facilities.placeOf(c) !== undefined && !adults.get(households.get(c))!.some((p) => facilities.placeOf(p) === facilities.placeOf(c));
+    let saved: Uint8Array | undefined;
+    for (let time = clock(0, 19, 20); time <= clock(0, 22, 30); time += 5 * MINUTE) {
+      sim.advanceTo(simTime(time));
+      expect(small.filter(isAlone)).toEqual([]);
+      if (time === clock(0, 20, 30)) saved = await sim.save();
+    }
+    expect(facilities.occupancy(park, 'visitor')).toBeLessThan(10);
+    const home = (c: number): number => citizensOf(sim).describe(c).home;
+    expect(guests.filter((c) => facilities.placeOf(c) !== home(c))).toEqual([]);
+
+    const again = load();
+    const rest = unwrap(await restoreSimulation(saved!, again.config, again.modules(), { ...again.simulation, audit: 'off' }));
     rest.advanceTo(sim.now);
     expect(rest.stateHash()).toEqual(sim.stateHash());
   }, 2 * SLOW);
