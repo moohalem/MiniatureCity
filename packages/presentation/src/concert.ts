@@ -34,9 +34,15 @@ export function audienceIn(park: Park, trees: Layout['trees']): Place[] {
   return found.sort((a, b) => a.far - b.far);
 }
 
-/** Four people who play, one of them in front. */
-export function bandOn(park: Park): Place[] {
+/** So far ahead of the middle of the stage and beside it. */
+const at = (park: Park, places: readonly (readonly [ahead: number, aside: number])[]): Place[] => {
   const { x, y, angle } = stageIn(park);
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
-  return ([[1.3, 0], [-0.4, -2], [-0.4, 2], [-1.2, 0.3]] as const).map(([ahead, aside]) => ({ x: x + c * ahead - s * aside, y: y + s * ahead + c * aside, angle }));
-}
+  return places.map(([ahead, aside]) => ({ x: x + c * ahead - s * aside, y: y + s * ahead + c * aside, angle }));
+};
+
+/** Four people who play, one of them in front. */
+export const bandOn = (park: Park): Place[] => at(park, [[1.3, 0], [-0.4, -2], [-0.4, 2], [-1.2, 0.3]]);
+
+/** What the lamps of the stage light: the band, and the two sides of the audience. */
+export const lightsOf = (park: Park): Place[] => at(park, [[2, 0], [8.5, -6], [8.5, 6]]);

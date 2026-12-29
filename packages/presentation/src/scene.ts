@@ -140,6 +140,7 @@ export class CityScene {
   readonly picture = new Scene();
   readonly shadows = new Scene();
   readonly lamps = new Scene();
+  readonly #stageLights: Batch;
   /** What a wet street shows upside down: the same things that throw shadows, because they stand around the same place. */
   readonly mirror = new Scene();
   readonly #layout: Layout;
@@ -159,7 +160,10 @@ export class CityScene {
     const [slopes, ends] = roofShapes();
     const species = speciesShapes();
     const squares = new Squares(KIND.tree + species.length);
-    const lights = new Batch(flatShape([[-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [-0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, 0, -0.5]]));
+    const circle = flatShape([[-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [-0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, 0, -0.5]]);
+    const lights = new Batch(circle);
+    this.#stageLights = new Batch(circle);
+    this.#stageLights.finish();
     for (const house of layout.houses) if (house.floors > 0) build(house, layout.old, squares);
     layout.things.forEach((t, i) => {
       const [colours, look] = THINGS[t.kind];
@@ -217,7 +221,7 @@ export class CityScene {
     paint.renderOrder = 1;
     this.picture.add(...ground, paint, this.#mark);
     for (const mesh of [...ground, paint]) mesh.layers.set(LAYER.ground);
-    this.lamps.add(lights.mesh(materials.lamp));
+    this.lamps.add(lights.mesh(materials.lamp), this.#stageLights.mesh(materials.lamp));
     for (const [scene, { boxes, roofs, gables, trees }, city, tree, farTree, first] of [[this.picture, this.#drawn.picture, materials.city, materials.tree, materials.farTree, 0], [this.shadows, this.#drawn.shadows, materials.shadow, materials.treeShadow, materials.treeShadow, SOLID], [this.mirror, this.#drawn.shadows, materials.city, materials.farTree, materials.farTree, SOLID]] as const) {
       const houses = [boxes, roofs, gables].map((batch) => batch.mesh(city));
       const all = trees.flatMap((levels) => levels.map((batch, i) => {
@@ -288,6 +292,13 @@ export class CityScene {
       trees.forEach((levels, species) => levels[level]!.copy(things[KIND.tree + species]!));
     }
     for (const batch of all) batch.finish();
+  }
+
+  /** While a concert is on, these places are lit like those below a lamp. */
+  lightStages(places: readonly Point[]): void {
+    this.#stageLights.clear();
+    for (const { x, y } of places) this.#stageLights.add(x, KERB, -y, 1, 1, 1, 0, POST, 0);
+    this.#stageLights.finish();
   }
 
   /** Marks a building, or a point above somebody or something, or nothing. */

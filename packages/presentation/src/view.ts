@@ -1,7 +1,7 @@
 /** The city in 3D on a canvas. It draws only when something has changed. */
 import { OrthographicCamera, PerspectiveCamera, WebGLRenderer, type Camera, type Scene, type WebGLRenderTarget } from 'three';
 import { between, drag, eyeOf, groundAt, keepInside, rayThrough, turn, wholeCity, zoom, type CameraState, type Vector } from './camera.js';
-import { audienceIn, bandOn, STAGE, stageIn } from './concert.js';
+import { audienceIn, bandOn, lightsOf, STAGE, stageIn } from './concert.js';
 import { contains, type Point } from './geometry.js';
 import { boxFor, inRain, lightAt, type Light, type LightBox } from './light.js';
 import { Lens } from './lens.js';
@@ -70,6 +70,8 @@ export class CityView {
   onPicture: ((picture: Picture) => void) | undefined;
   readonly #canvas: HTMLCanvasElement;
   readonly #layout: Layout;
+  /** How many lights of stages shine. */
+  #stageLights = 0;
   /** Where the audience stands in each park that had a concert. */
   readonly #audiences = new Map<Park, readonly Place[]>();
   readonly #onPick: (picked: Picked | undefined) => void;
@@ -172,6 +174,12 @@ export class CityView {
   #showConcerts(concerts: readonly Concert[]): void {
     const { life } = this.#city;
     const parks = concerts.flatMap(({ facility, people }) => this.#layout.parks.filter((park) => park.facility === facility).map((park) => ({ park, people })));
+    const lights = parks.flatMap(({ park, people }) => (people > 0 ? lightsOf(park) : []));
+    if (lights.length !== this.#stageLights) {
+      this.#stageLights = lights.length;
+      this.#city.lightStages(lights);
+      this.#lamps = undefined;
+    }
     life.stages = parks.map(({ park }) => stageIn(park));
     life.audience = parks.flatMap(({ park, people }) => {
       let places = this.#audiences.get(park);
