@@ -35,6 +35,8 @@ export interface RunSpec {
   readonly city: boolean;
   /** A generated city of `packs/cities` instead of the authored district. */
   readonly generated?: { readonly character: string; readonly size: string };
+  /** Random city events happen, such as a bus that breaks down. */
+  readonly events?: true;
   readonly agents: number;
   /** Toy micro windows on (default) or off (an all-meso run). */
   readonly micro: boolean;
@@ -52,6 +54,7 @@ export const SPEC_OPTIONS = {
   city: { type: 'boolean' },
   character: { type: 'string' },
   size: { type: 'string' },
+  events: { type: 'boolean' },
   seed: { type: 'string' },
   agents: { type: 'string' },
   'no-micro': { type: 'boolean' },
@@ -70,6 +73,7 @@ export const SPEC_HELP = `Run options:
   --character <id> --size <id>
                           with --city: a generated city of packs/cities/pack.json, such as
                           --character old-town --size town
+  --events                with --city: random events happen, such as a bus that breaks down
   --agents <n>            toy agents, 1..1000000 (default ${DEFAULT_TOY_SETTINGS.agents})
   --no-micro              no toy micro windows (all-meso run)
   --synthetic-rows <n>    add the synthetic store domain with n rows (default 0: none)
@@ -92,7 +96,7 @@ type SpecValues = { [K in keyof typeof SPEC_OPTIONS]?: (typeof SPEC_OPTIONS)[K][
 
 const TOY_ONLY = ['agents', 'no-micro', 'synthetic-rows'] as const;
 /** What a visitor can do in the city. */
-const CITY_COMMANDS = ['setFacilityOpen', 'setRain'];
+const CITY_COMMANDS = ['setFacilityOpen', 'setRain', 'startEvent'];
 
 export function parseSpec(v: SpecValues, cwd: string): RunSpec {
   const toyOnly = v.city === true ? TOY_ONLY.find((name) => v[name] !== undefined) : undefined;
@@ -100,11 +104,13 @@ export function parseSpec(v: SpecValues, cwd: string): RunSpec {
   const { character, size } = v;
   if ((character === undefined) !== (size === undefined)) throw new UsageError('--character and --size only work together');
   if (character !== undefined && v.city !== true) throw new UsageError('--character and --size need --city');
+  if (v.events === true && v.city !== true) throw new UsageError('--events needs --city');
   const fault = v.inject === undefined ? undefined : parseFault(v.inject);
   return {
     city: v.city === true,
     ...(character === undefined || size === undefined ? {} : { generated: { character, size } }),
     seed: intOption(v.seed, 'seed', DEFAULT_SEED, 0, 0xffff_ffff),
+    ...(v.events === true ? { events: true } : {}),
     agents: intOption(v.agents, 'agents', DEFAULT_TOY_SETTINGS.agents, 1, 1_000_000),
     micro: v['no-micro'] !== true,
     syntheticRows: intOption(v['synthetic-rows'], 'synthetic-rows', 0, 0, 1_000_000),
@@ -118,6 +124,7 @@ export function parseSpec(v: SpecValues, cwd: string): RunSpec {
 export function specArgs(spec: RunSpec): string[] {
   const a = spec.city ? ['--city', '--seed', String(spec.seed)] : ['--seed', String(spec.seed), '--agents', String(spec.agents)];
   if (spec.generated !== undefined) a.push('--character', spec.generated.character, '--size', spec.generated.size);
+  if (spec.events === true) a.push('--events');
   if (!spec.micro) a.push('--no-micro');
   if (spec.syntheticRows > 0) a.push('--synthetic-rows', String(spec.syntheticRows));
   if (spec.logFile !== undefined) a.push('--log', spec.logFile);
@@ -150,7 +157,7 @@ function packText(id: 'core' | 'cities'): string {
 
 /** What a run of `spec` is built from. */
 export function specRun(spec: RunSpec): { readonly config: SimConfig; readonly modules: () => DomainModule[]; readonly simulation: SimulationOptions } {
-  if (spec.city) return loadCity(packText('core'), spec.seed, spec.generated && { packText: packText('cities'), ...spec.generated });
+  if (spec.city) return loadCity(packText('core'), spec.seed, spec.generated && { packText: packText('cities'), ...spec.generated }, spec.events);
   return { config: toyConfig(toyOptions(spec)), modules: () => toyModules(toyOptions(spec)), simulation: {} };
 }
 

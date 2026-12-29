@@ -190,6 +190,94 @@ describe('a bus', () => {
     const [a, b] = [motion.get('bus', 7)!, motion.get('bus', 8)!];
     expect(Math.abs(a.x - b.x)).toBeGreaterThan(LENGTH.bus);
   });
+
+  it('stands behind one of another line that comes just before it, whichever has the smaller number', () => {
+    const before = (id: number, time: number): State => drives({ kind: 'bus', id }, 0, LINE, time);
+    const after = (id: number, time: number): State => moves({ kind: 'bus', id }, 200, 0, time, 300, 0, time + 10_000, 300, 0, time + 40_000);
+    for (const [first, second] of [[7, 8], [8, 7]] as const) {
+      const motion = start(before(first, 0), before(second, 3000));
+      run(motion, 22_000);
+      tell(motion, 22_000, after(first, 22_000));
+      run(motion, 25_000);
+      tell(motion, 25_000, after(second, 25_000));
+      run(motion, 45_000);
+      expect(motion.get('bus', first)!.x).toBeCloseTo(300, 0);
+      expect(motion.get('bus', first)!.x - motion.get('bus', second)!.x).toBeGreaterThan(LENGTH.bus);
+    }
+  });
+
+  it('stands further on when it has broken down, and the next one stops behind it and drives past it', () => {
+    const second: Id = { kind: 'bus', id: 8 };
+    const motion = start({ ...moves(bus, 0, 0, 0, STOP, 0, 10_000, STOP, 0, 200_000), broken: true } as State, moves(second, 0, 0, 20_000, STOP, 0, 30_000, STOP, 0, 50_000));
+    run(motion, 49_000);
+    const [broken, next] = [motion.get('bus', 7)!, motion.get('bus', 8)!];
+    expect(broken.x - STOP).toBeCloseTo(26, 0);
+    expect(next.x).toBeCloseTo(STOP, 0);
+    // `run` throws when they touch.
+    tell(motion, 50_000, drives(second, STOP, LINE, 50_000));
+    run(motion, 75_000);
+    expect(next.x).toBeGreaterThan(broken.x + LENGTH.bus);
+    expect(broken.x - STOP).toBeCloseTo(26, 0);
+  });
+
+  describe('at a stop right behind a crossing', () => {
+    /** The simulation lets it stand 10 m behind the middle of the crossing. */
+    const NEAR = 210;
+    const over = (id: number, time: number, until: number): State => moves({ kind: 'bus', id }, 200, 0, time, NEAR, 0, time + 2600, NEAR, 0, until);
+    const comes = (id: number, time: number): State => drives({ kind: 'bus', id }, 0, LINE, time);
+    const isOnZebra = ({ x }: Mover): boolean => Math.abs(x - 194) < LENGTH.bus / 2 || Math.abs(x - 206) < LENGTH.bus / 2;
+
+    it('one has broken down, a second one stops behind it, and a third one waits before the crossing, and nobody stands on a zebra crossing', () => {
+      const motion = start(...[1, 2, 3].map((id) => comes(id, 25_000 * (id - 1))));
+      const still = new Map<number, number>();
+      const last = new Map<number, number>();
+      const see = (): void => {
+        for (const id of [1, 2, 3]) {
+          const it = motion.get('bus', id);
+          if (it === undefined || it.hidden !== undefined) continue;
+          if (isOnZebra(it) && it.x === last.get(id)) still.set(id, (still.get(id) ?? 0) + 1);
+          last.set(id, it.x);
+        }
+      };
+      run(motion, 22_000, see);
+      tell(motion, 22_000, { ...over(1, 22_000, 400_000), broken: true } as State);
+      run(motion, 47_000, see);
+      tell(motion, 47_000, over(2, 47_000, 110_000));
+      run(motion, 72_000, see);
+      tell(motion, 72_000, over(3, 72_000, 130_000));
+      run(motion, 100_000, see);
+      const [first, second, third] = [1, 2, 3].map((id) => motion.get('bus', id)!) as [Mover, Mover, Mover];
+      // All of the second one is behind the zebra crossing.
+      expect(second.x - LENGTH.bus / 2).toBeGreaterThan(207);
+      expect(first.x - second.x).toBeGreaterThan(LENGTH.bus + 1);
+      expect(third.x + LENGTH.bus / 2).toBeLessThan(194);
+      // The second one drives on, and the third one takes its place.
+      tell(motion, 110_000, moves({ kind: 'bus', id: 2 }, NEAR, 0, 110_000, 392, 0, 128_000));
+      run(motion, 128_000, see);
+      expect(third.x).toBeCloseTo(213.5, 0);
+      expect([...still]).toEqual([]);
+    });
+
+    it('one that is late does not stop on the crossing when its doors open in the simulation', () => {
+      // Two cars before it hold it up.
+      const motion = start(...line(2, 1), comes(1, 4000));
+      run(motion, 26_000);
+      tell(motion, 26_000, ...[1, 2].map((id) => moves(car(id), 200, 0, 24_000 + 2000 * id, 392, 0, 44_000 + 2000 * id)), over(1, 30_000, 52_600));
+      const xs: number[] = [];
+      run(motion, 32_600, () => xs.push(motion.get('bus', 1)!.x));
+      // The doors open.
+      expect(isOnZebra(motion.get('bus', 1)!)).toBe(true);
+      tell(motion, 32_600, moves({ kind: 'bus', id: 1 }, 200, 0, 32_600, NEAR, 0, 32_600, NEAR, 0, 52_600));
+      let stood = 0;
+      run(motion, 50_000, (time) => {
+        const it = motion.get('bus', 1)!;
+        if (time > 32_600 && it.x === xs.at(-1) && isOnZebra(it)) stood++;
+        xs.push(it.x);
+      });
+      expect(motion.get('bus', 1)!.x).toBeCloseTo(213.5, 0);
+      expect(stood).toBe(0);
+    });
+  });
 });
 
 describe('people', () => {

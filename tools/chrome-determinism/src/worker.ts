@@ -14,8 +14,8 @@ declare const self: { readonly name: string };
 // command submitted before the first slice, so this run diverges from Node's on purpose.
 const { poke, ...raw } = JSON.parse(self.name) as Record<string, unknown>;
 const params = 'city' in raw ? (raw as unknown as CityParams) : checkParams(raw);
-function city({ seed, generated, rain }: CityParams): Parameters<typeof startWorker>[0] {
-  const loaded = loadCity(packText, seed, generated && { packText: citiesText, ...generated });
+function city({ seed, generated, events, rain }: CityParams): Parameters<typeof startWorker>[0] {
+  const loaded = loadCity(packText, seed, generated && { packText: citiesText, ...generated }, events === true);
   const replay = rain && commandLogFromNdjson(rainLog(rain), ['setRain']);
   if (!replay?.ok) return loaded;
   // The host leaves `replay` to the simulation. That is only right without saves, as here.

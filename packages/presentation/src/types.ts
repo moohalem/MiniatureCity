@@ -53,7 +53,7 @@ export interface Moves {
 
 export type Kind = 'person' | 'car' | 'bus' | 'train';
 
-export type State = { readonly kind: Kind; readonly id: number; readonly from: number; readonly umbrella?: true } & (
+export type State = { readonly kind: Kind; readonly id: number; readonly from: number; readonly umbrella?: true; readonly broken?: true } & (
   /** x, y, time, and again. */
   | { readonly does: 'moves'; readonly line: readonly number[] }
   | { readonly does: 'waits'; readonly x: number; readonly y: number; readonly at: { readonly line: number; readonly stop: number } | { readonly facility: number } }

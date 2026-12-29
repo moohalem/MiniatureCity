@@ -234,7 +234,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     if (people > 0) text(people, { x: x + 12, y: y - 12 }, BUS);
   }
 
-  for (const { line, start, late, riders, ...point } of now.vehicles) {
+  for (const { line, start, late, broken, riders, ...point } of now.vehicles) {
     const { x, y } = toCanvas(view, point);
     const marked = (selection?.kind === 'vehicle' && selection.line === line && selection.start === start) || riders.some(isSelected);
     const isTrain = map.lines[line]!.kind === 'train';
@@ -242,7 +242,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     ctx.fillStyle = marked ? MARK : isTrain ? TRAIN : BUS;
     ctx.fillRect(x - half, y - 8, 2 * half, 16);
     text(riders.length, { x, y }, '#fff');
-    if (late > LATE) text(`+${minutesLate(late)}`, { x: x + half + 12, y }, MARK);
+    if (broken || late > LATE) text(broken ? 'broken down' : `+${minutesLate(late)}`, { x: x + half + 12, y }, MARK);
   }
 }
 

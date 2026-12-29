@@ -8,7 +8,7 @@ import { WorkerClient, type CityCitizen, type CityMap, type CityMoves, type City
 import { buildingsOf } from './buildings.js';
 import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
-import { describeCity, describeSelection, peopleAround } from './inspector.js';
+import { describeCity, describeEvent, describeSelection, peopleAround } from './inspector.js';
 import { drawGround, drawMap, fitMap, pick, type Selection } from './map.js';
 
 const byId = <T extends HTMLElement>(id: string): T => {
@@ -186,6 +186,22 @@ async function showMap(): Promise<void> {
     );
   };
 
+  /** What has happened today, as buttons that show the place. */
+  let events = '';
+  const showEvents = (): void => {
+    const lines = now.events.map((event) => describeEvent(event, now.now));
+    if (lines.join() === events) return;
+    events = lines.join();
+    byId('today').replaceChildren(
+      ...now.events.map((event, i) => {
+        const button = document.createElement('button');
+        button.textContent = lines[i]!;
+        button.addEventListener('click', () => view3d?.goTo(event));
+        return button;
+      }),
+    );
+  };
+
   let [askedMoves, askedNow]: [number, number] = [-Infinity, -Infinity];
   let shownFor: Selection | undefined;
   for (;;) {
@@ -204,6 +220,7 @@ async function showMap(): Promise<void> {
     const [latest, answer] = await Promise.all([ask<CityNow>('city.now'), selected?.kind === 'person' ? client.query('city.citizen', { citizen: selected.citizen }) : undefined]);
     now = latest;
     holiday.hidden = !now.holiday;
+    showEvents();
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
 

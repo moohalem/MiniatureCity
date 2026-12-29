@@ -1,0 +1,25 @@
+{
+  "name": "@cityscape/cityevents",
+  "private": true,
+  "type": "module",
+  "description": "L2 city events domain: what happens in the city today, by dice or by command, and the schema of the events data-pack section (ADR-043).",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./ports": {
+      "source": "./src/ports.ts",
+      "types": "./dist/src/ports.d.ts",
+      "default": "./dist/src/ports.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cityscape/contracts": "workspace:*",
+    "@cityscape/kernel": "workspace:*",
+    "@cityscape/world": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

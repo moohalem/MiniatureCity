@@ -13,6 +13,7 @@
   "sideEffects": false,
   "dependencies": {
     "@cityscape/citizens": "workspace:*",
+    "@cityscape/cityevents": "workspace:*",
     "@cityscape/contracts": "workspace:*",
     "@cityscape/data": "workspace:*",
     "@cityscape/economy": "workspace:*",

@@ -37,8 +37,8 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     const title = `${nameOf(map, line)}, the trip of ${time(start)}`;
     const vehicle = now.vehicles.find((v) => v.line === line && v.start === start);
     if (vehicle === undefined) return `${title}\nNot on the road`;
-    const { late, riders } = vehicle;
-    return [title, minutesLate(late) < 1 ? 'On time' : `${minutesLate(late)} min late`, `Riders: ${riders.length === 0 ? 'none' : riders.map((c) => `person ${c}`).join(', ')}`].join('\n');
+    const { late, riders, broken } = vehicle;
+    return [title, broken ? 'Broken down' : minutesLate(late) < 1 ? 'On time' : `${minutesLate(late)} min late`, `Riders: ${riders.length === 0 ? 'none' : riders.map((c) => `person ${c}`).join(', ')}`].join('\n');
   }
 
   if (person === undefined) return `There is no person ${selection.citizen}.`;
@@ -59,6 +59,14 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     `Household: ${portions} meals and ${(money / 100).toFixed(2)} in money`,
     `Outing today: ${outing === undefined ? 'none' : `${DOING[outing.activity] ?? outing.activity} in ${building(outing.place)}, from ${time(outing.start)} to ${time(outing.end)}`}`,
   ].join('\n');
+}
+
+const EVENTS: Readonly<Record<string, string>> = { 'bus-breakdown': 'A bus broke down' };
+
+/** `17:20 A bus broke down (until 17:40)`. */
+export function describeEvent({ type, from, until }: CityNow['events'][number], now: number): string {
+  const time = (t: number): string => formatClock(t).slice(-8, -3);
+  return `${time(from)} ${EVENTS[type] ?? type} (${now < until ? `until ${time(until)}` : 'over'})`;
 }
 
 /** The people around a person, for the links below the text. Without the groups that are empty. */

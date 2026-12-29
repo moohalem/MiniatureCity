@@ -203,6 +203,22 @@ Together about two a day.
 - **After an alarm, workers wait in front of the building and go back in** (§10, point 6). Visitors go on with their day. Those who come to work before the opening already wait at the door and look again every five minutes. The workers of an alarm do the same.
   A quick trial showed that it needs a small rule of its own: if only the end of the shift is left out, they stay inside the closed building.
 - **The service vehicle** (fire engine or police car) has its place at the one station of the city, drives on the streets of the cars, and does not stop at lights and lines. In the picture, cars go to the side, as they do today for a bus in its bay.
+- **Built in step 6 (2026-12-29), the bus breakdown:**
+  - *Where:* at a stop between the first and the last one of a line, where the street has 60 m or more to the next crossing. In all large cities with seeds 1 and 2, only the old town has shorter ones. So there is always room behind the broken bus.
+  - *In the picture,* the broken bus stands 26 m further on than the others at its stop. The next one stops at the stop, behind it, and can drive out past it. One more waits before the crossing. If possible, the broken bus does not stand in front of stairs or of the way into a car park.
+  - *Known flaw:* the people who get off a broken bus come out at the stop, as in the simulation, so in the picture they are 20 to 27 m behind the bus, and a third of them come out while it still drives its last metres. To bring them out beside it, they would have to be more than the 10 m from their place that criterion 3a allows.
+  - *The rule of Phase 6 for stops right behind a crossing is stricter now:* all of a bus stands behind the zebra crossing.
+  - *Contacts on zebra crossings,* counted like in the [report](../PHASE_7_FIRST_HALF_REPORT.md) (§6, B). **The goal is none, and it is not reached.** Seeds 1 and 2 together, two hours of the three large cities, buses and cars apart:
+
+    | | At 1×, before | At 1×, step 6 | At 5×, before | At 5×, step 6 |
+    | --- | --- | --- | --- | --- |
+    | Buses | 23 | 5 | 31 | 8 |
+    | Cars | 28 | 32 | 4 | 7 |
+
+    25 of the 32 cars are one car that is stuck on a crossing in the garden suburb (seed 2, 17:04) while 24 people walk through it. It waits for a car that stands at its line in another street, and that one waits for it. Two repairs were tried. One that keeps cars from driving onto a crossing with a full street behind it brought more contacts. One that frees the stuck car let more cars drive into each other than Phase 6 allows. The others are mostly vehicles that go on slowly after they have waited too long.
+  - *A full bus that breaks down* (criterion 12: 51 to 60 people, 17:00 to 17:20, one city of each kind): in the whole picture, at most 0.6% of the people are inside each other at 1× and 5× (limit 1%), and the numbers for vehicles are those of the same time without the event. Around the broken buses alone, it is up to 1.3% in the grid city at 1×.
+  - *Without random events,* everybody does exactly the same as before step 6. Compared for two days in three large cities, each hour.
+  - *Of EV-3 and EV-6,* step 6 shows two breakdowns at one stop, and a further type as data only. The building that two events close comes with the fire alarm in step 7.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
 - **The page** shows today's events as a list. A click moves the camera there. Sounds are not part of this phase.
 
@@ -325,7 +341,7 @@ Each step is one pull request, built by one builder and checked by the Reviewer.
 | **3 Car parks in the 3D city** | Ways in and out, painted spaces with the right cars, drives at family houses. The hedges on the wrong side of the lots | Criteria 3 and 5 in the picture |
 | **4 The stations** | §5.3 | Criterion 7, and the slowest scenes on the M1 Pro. The owner compares them with the pictures |
 | **5 The first half is checked** | A week in each city, the measuring runs on the M1 Pro, a short report | Criteria 1 to 9. **Then work stops for the owner's review** |
-| **6 Events and the bus breakdown** | `cityevents`, the switch, the list on the page, the bus out of service, **and room for the next bus behind the broken one, also at a stop just behind a crossing** (the owner, 2026-12-29: solved within Phase 7). Tests show that the broken bus keeps its place at the stop, the next one stops behind it without touching it, one more waits where it is in nobody's way, and none of them stands on a zebra crossing or in front of stairs. Phase 7.5 uses this rule. **Then the contacts on zebra crossings are counted again,** buses and cars apart, the goal is still none, and a car that is stuck in a full junction is part of it. The count has the seeds, windows and speeds of §6, B of the [report](../PHASE_7_FIRST_HALF_REPORT.md) | Scenario 6, EV-3 to EV-6 and EV-8, criterion 12 for the bus |
+| **6 Events and the bus breakdown** | `cityevents`, the switch, the list on the page, the bus out of service, **and room for the next bus behind the broken one, also at a stop just behind a crossing** (the owner, 2026-12-29: solved within Phase 7). Tests show that the broken bus keeps its place at the stop, the next one stops behind it without touching it, one more waits where it is in nobody's way, and none of them stands on a zebra crossing or in front of stairs. Phase 7.5 uses this rule. **Then the contacts on zebra crossings are counted again,** buses and cars apart, the goal is still none, and a car that is stuck in a full junction is part of it. The count has the seeds, windows and speeds of §6, B of the [report](../PHASE_7_FIRST_HALF_REPORT.md) | Scenario 6, EV-3 to EV-6 and EV-8, criterion 12 for the bus. *Still open:* Safari on the M1 Pro with a broken bus. It is measured together with the crowds of steps 7 and 8 |
 | **7 The fire alarm** | The closed building, workers who wait, the service vehicle, smoke | Scenario 5, criteria 10 and 12 for the office and the fire engine |
 | **8 The concert** | The invitation, more room, stage and audience | Scenario 3, criteria 11 and 12 for the concert |
 | **9 The car bump** | The slower street, the police car. **Only if the owner still wants it after step 8** | Scenario 4 |

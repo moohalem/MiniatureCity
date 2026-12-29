@@ -138,7 +138,7 @@ test('Chromium worker and Node have the same four days in the city, up to the en
 
 test('Chromium worker and Node have the same day in a town with cars, minute by minute', async ({ page }, info) => {
   test.setTimeout(120_000);
-  const c = await compare(page, info, { city: true, generated: { character: 'garden-suburb', size: 'town' }, seed: 1, minutes: 24 * 60 });
+  const c = await compare(page, info, { city: true, generated: { character: 'garden-suburb', size: 'town' }, events: true, seed: 1, minutes: 24 * 60 });
   if (c.status !== 0) throw new Error(c.report);
   expect(c.minutes).toBe(24 * 60);
   expect(c.errors).toEqual([]);

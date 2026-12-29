@@ -1,6 +1,7 @@
 /** The city's domains on the real `core` pack, or on an edited copy, with or without a script that plays the people. */
 import { readFileSync } from 'node:fs';
 import { loadPack, type LoadedPack, type SectionSchemas } from '@cityscape/data';
+import { createCityEvents } from '@cityscape/cityevents';
 import type { DomainModule } from '@cityscape/contracts';
 import { createEconomy, POSTING_REASONS, type EconomyPorts } from '@cityscape/economy';
 import { createFacilities, type FacilitiesMessages, type FacilitiesPorts, type FacilityType } from '@cityscape/facilities';
@@ -184,7 +185,7 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
 }
 
 /** The domains that a script can act on. There are no citizens, because the script plays them. */
-const scripted = (): DomainModule[] => [createFacilities(), createEconomy(), createMobility()];
+const scripted = (): DomainModule[] => [createCityEvents(), createFacilities(), createEconomy(), createMobility()];
 
 export function createCity(pack: CorePack, play: Parameters<typeof build>[1] = () => [], more: SimulationOptions = {}, startDayOfWeek = 0): City {
   const city = build(pack, play, scripted(), (modules, opts) => createSimulation(pinned(pack, startDayOfWeek), modules, { ...opts, ...more }));

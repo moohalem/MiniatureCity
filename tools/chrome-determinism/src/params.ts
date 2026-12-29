@@ -10,6 +10,8 @@ import { MINUTE, type DomainModule, type SimConfig } from '@cityscape/sim-host';
 export interface CityParams {
   readonly city: true;
   readonly generated?: { readonly character: string; readonly size: string };
+  /** Random events happen. */
+  readonly events?: true;
   readonly seed: number;
   readonly minutes: number;
   /** When the rain starts and stops, in game minutes. */
@@ -72,6 +74,6 @@ export const harnessModules = (p: HarnessParams): DomainModule[] => toyModules(t
 
 /** `cityscape run` arguments for the same run (the Node side of the comparison). */
 export function cliRunArgs(p: HarnessParams | CityParams): string[] {
-  if ('city' in p) return ['--city', '--seed', String(p.seed), ...(p.generated ? ['--character', p.generated.character, '--size', p.generated.size] : []), '--minutes', String(p.minutes)];
+  if ('city' in p) return ['--city', '--seed', String(p.seed), ...(p.generated ? ['--character', p.generated.character, '--size', p.generated.size] : []), ...(p.events ? ['--events'] : []), '--minutes', String(p.minutes)];
   return ['--seed', String(p.seed), '--agents', String(p.agents), ...(p.micro ? [] : ['--no-micro']), '--minutes', String(p.minutes)];
 }

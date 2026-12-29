@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createSimulation, HOUR, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 import { readChoice } from '../src/choice.js';
-import { describeCity, describeSelection, peopleAround } from '../src/inspector.js';
+import { describeCity, describeEvent, describeSelection, peopleAround } from '../src/inspector.js';
 import { drawMap, fitMap, pick, toCanvas, type Selection } from '../src/map.js';
 
 /** A district of 100 × 50 m: a school on the left, a house on the right, and a street below them. */
@@ -24,6 +24,7 @@ const now: CityNow = {
   travellers: [{ citizen: 1, x: 40, y: 0 }, { citizen: 2, x: 60, y: 0 }, { citizen: 3, x: 60, y: 0 }, { citizen: 4, x: 20, y: 0 }, { citizen: 6, x: 20, y: 0 }, { citizen: 7, x: 80, y: 0 }],
   vehicles: [{ line: 0, start: 7 * HOUR, x: 60, y: 0, late: 0, riders: [2, 3] }, { line: 0, start: 8 * HOUR, x: 100, y: 0, late: 239_999, riders: [] }],
   waiting: [[0, 3]],
+  events: [],
   lights: [],
   cars: [{ x: 20, y: 0, waits: true, people: [4, 6] }, { x: 80, y: 0, waits: false, people: [7] }],
 };
@@ -158,8 +159,14 @@ it('describeCity gives the measurements of a generated city', () => {
 });
 
 it('readChoice reads the address, and is the district with seed 1 without one', () => {
-  expect(readChoice('')).toEqual({ character: '', size: 'town', seed: 1 });
-  expect(readChoice('?character=old-town&size=city&seed=7')).toEqual({ character: 'old-town', size: 'city', seed: 7 });
+  expect(readChoice('')).toEqual({ character: '', size: 'town', seed: 1, events: 'on' });
+  expect(readChoice('?character=old-town&size=city&seed=7&events=off')).toEqual({ character: 'old-town', size: 'city', seed: 7, events: 'off' });
+});
+
+it('describeEvent says when something happens, what it is, and whether it is over', () => {
+  const event = { type: 'bus-breakdown', x: 0, y: 0, from: 8.5 * 3_600_000, until: 8.5 * 3_600_000 + 20 * 60_000 };
+  expect(describeEvent(event, event.from)).toBe('08:30 A bus broke down (until 08:50)');
+  expect(describeEvent(event, event.until)).toBe('08:30 A bus broke down (over)');
 });
 
 describe('describeSelection', () => {

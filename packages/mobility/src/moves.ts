@@ -12,6 +12,8 @@ export type MovingState = MovingThing & {
   readonly from: number;
   /** Of a person: they have an umbrella, or whoever leads them has one. It is open while it rains. */
   readonly umbrella?: true;
+  /** Of a bus: it has a problem. Its trip ends at the next stop, and it stands there until it is gone. */
+  readonly broken?: true;
 } & (
     /**
      * x, y, time, and again: a straight line at an even speed between two points. Two times at one place: it stands there. Two places at one time: it already comes from there. At the end of the line, it waits for its next state.
