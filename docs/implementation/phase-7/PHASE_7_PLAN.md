@@ -1,6 +1,6 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. Nothing is built before the owner gives a separate signal to begin. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+**State:** steps 1 to 5 are built, and work stops for the review of the first half ([report](../PHASE_7_FIRST_HALF_REPORT.md)). Approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. Nothing is built before the owner gives a separate signal to begin. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
 [DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decided.**
 
 **In short**
@@ -184,7 +184,7 @@ What stays: the picture never tells the simulation about it. Whoever is held up 
 - **Buses:** stairs also stay clear of the places where buses stand at their stops, because a bus reaches 0.85 m over the kerb there. In the 54 cities counted (seeds 2 to 19), no bus stands in any stairs.
 - **Known flaw:** in some cities, the corner of a bus that turns goes through the pillar at the top of the stairs, for a second or two (6 stairs in 4 of 24 cities, seeds 12 to 19).
 - **Known flaw:** some people who do not take the train cut through the edge of the stairs, mostly in the first and last metres (about 110 seconds in ten minutes at 08:00 in one grid city).
-- **Contacts, measured again** in the six windows of step 1: 160 pairs of people and vehicles with seed 1 (step 3: 171), and 176 with seed 2 (step 3: 224). Vehicles jump 116 times with seed 2 (step 3: 121).
+- **Contacts, measured again** in the six windows of step 1: 170 pairs of people and vehicles with seed 1 (step 3: 171; 160 before step 3 was made faster), and 176 with seed 2 (step 3: 224). Vehicles jump 116 times with seed 2 (step 3: 121).
 
 ### 5.4 Events (steps 6 to 9)
 
