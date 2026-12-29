@@ -1365,8 +1365,13 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
     const { end, leaves, arrives, stops, over } = drive;
     const [isBus, length, want] = [car.kind === 'bus', LENGTH[car.kind], wanted.get(car)!];
     if (stops && isBus) {
-      // Its middle is where the simulation says. A second bus stands behind the first one.
-      while (cars.some((other) => other !== car && other.kind === 'bus' && other.bay === car.bay && other.drive!.end === end && (other.bay < car.bay || (other.isPlaced && !car.isPlaced) || (other.isPlaced === car.isPlaced && other.id < car.id)))) car.bay += 1;
+      // Its middle is where the simulation says. A second bus stands behind the first one. The first one is further along the road.
+      const isFirst = (other: Thing): boolean => {
+        if (other.isPlaced !== car.isPlaced) return other.isPlaced;
+        const ahead = (other.front ?? 0) - (car.front ?? 0);
+        return Math.abs(ahead) > 0.1 ? ahead > 0 : other.id < car.id;
+      };
+      while (cars.some((other) => other !== car && other.kind === 'bus' && other.bay === car.bay && other.drive!.end === end && isFirst(other))) car.bay += 1;
       const isBefore = !isNew && car.front !== undefined && car.front <= drive.begin + 0.1;
       // Where a second one would stand on the zebra crossing, it waits before the crossing until the first one is gone.
       const isHeld = isBefore && car.bay > 0 && end + length / 2 - car.bay * (length + LEAST_GAP) - length < road.mouth;

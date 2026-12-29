@@ -191,6 +191,21 @@ describe('a bus', () => {
     expect(Math.abs(a.x - b.x)).toBeGreaterThan(LENGTH.bus);
   });
 
+  it('stands behind one of another line that comes just before it, whichever has the smaller number', () => {
+    const before = (id: number, time: number): State => drives({ kind: 'bus', id }, 0, LINE, time);
+    const after = (id: number, time: number): State => moves({ kind: 'bus', id }, 200, 0, time, 300, 0, time + 10_000, 300, 0, time + 40_000);
+    for (const [first, second] of [[7, 8], [8, 7]] as const) {
+      const motion = start(before(first, 0), before(second, 3000));
+      run(motion, 22_000);
+      tell(motion, 22_000, after(first, 22_000));
+      run(motion, 25_000);
+      tell(motion, 25_000, after(second, 25_000));
+      run(motion, 45_000);
+      expect(motion.get('bus', first)!.x).toBeCloseTo(300, 0);
+      expect(motion.get('bus', first)!.x - motion.get('bus', second)!.x).toBeGreaterThan(LENGTH.bus);
+    }
+  });
+
   it('stands further on when it has broken down, and the next one stops behind it and drives past it', () => {
     const second: Id = { kind: 'bus', id: 8 };
     const motion = start({ ...moves(bus, 0, 0, 0, STOP, 0, 10_000, STOP, 0, 200_000), broken: true } as State, moves(second, 0, 0, 20_000, STOP, 0, 30_000, STOP, 0, 50_000));
