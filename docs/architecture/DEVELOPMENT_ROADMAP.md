@@ -341,7 +341,7 @@ one list of stops with corrected places; signs, shelters and benches in 3D; info
 
 **Before it starts:** Phase 7 is accepted, and the owner has explicitly authorised Phase 7.5. Phase 7 itself solves the room for the bus behind a broken bus.
 
-**Acceptance.** A7.5-1 to A7.5-10 are the ten criteria in §9 of the plan.
+**Acceptance.** The criteria in §9 of the plan.
 
 ### Phase 8 — Economy
 

@@ -695,7 +695,7 @@ car parks only in the grid city; people who wait below the platform, with empty 
 **Status.** Accepted in principle by the owner on 2026-12-29. Nothing is built yet: Phase 7.5 starts after Phase 7 is accepted and the owner has explicitly authorised it. Changes to these points come back to the owner.
 
 **Context.** Buses have had fixed stops since Phase 5, and people wait and board there. The 3D view shows no sign or shelter, although people already run to a stop when it rains.
-At most stops a lamp post stands inside the waiting bus, and at a few stops in the old town the bus stands on the zebra crossing.
+At most stops a lamp post stands inside the waiting bus, and at a few stops, mostly in the old town, the bus stands on the zebra crossing.
 
 **Decision.** The details are in [PHASE_7_5_PLAN.md](../implementation/phase-7-5/PHASE_7_5_PLAN.md).
 1. **One list of physical stops,** calculated from the lines and streets when a city is created or loaded. It is not saved.
