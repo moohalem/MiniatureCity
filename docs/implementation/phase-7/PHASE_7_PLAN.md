@@ -203,6 +203,12 @@ Together about two a day.
 - **After an alarm, workers wait in front of the building and go back in** (§10, point 6). Visitors go on with their day. Those who come to work before the opening already wait at the door and look again every five minutes. The workers of an alarm do the same.
   A quick trial showed that it needs a small rule of its own: if only the end of the shift is left out, they stay inside the closed building.
 - **The service vehicle** (fire engine or police car) has its place at the one station of the city, drives on the streets of the cars, and does not stop at lights and lines. In the picture, cars go to the side, as they do today for a bus in its bay.
+- **Built in step 6 (2026-12-29), the bus breakdown:**
+  - *Where:* at a stop between the first and the last one of a line, where the street has 60 m or more to the next crossing. In all large cities with seeds 1 and 2, only the old town has shorter ones. So there is always room behind the broken bus.
+  - *In the picture,* the broken bus stands 26 m further on than the others at its stop. The next one stops at the stop, behind it, and can drive out past it. One more waits before the crossing. If possible, the broken bus does not stand in front of stairs or of the way into a car park.
+  - *The rule of Phase 6 for stops right behind a crossing is stricter now:* all of a bus stands behind the zebra crossing.
+  - *Without random events,* everybody does exactly the same as before step 6. Compared for two days in three large cities, each hour.
+  - *Of EV-3 and EV-6,* step 6 shows two breakdowns at one stop, and a further type as data only. The building that two events close comes with the fire alarm in step 7.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
 - **The page** shows today's events as a list. A click moves the camera there. Sounds are not part of this phase.
 

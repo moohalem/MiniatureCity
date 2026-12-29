@@ -1,6 +1,6 @@
 # Cityscape 3.0: Event System
 
-**Status:** Accepted by the owner on 2026-12-26 (ADR-043), not built yet · **Package:** `packages/cityevents` · **Built in:** the second half of
+**Status:** Accepted by the owner on 2026-12-26 (ADR-043). Phase 7 step 6 built the framework and the bus breakdown; the other events follow in steps 7 to 9 · **Package:** `packages/cityevents` · **Built in:** the second half of
 Phase 7 (`DEVELOPMENT_ROADMAP.md`)
 
 Sections 1 to 7 say what 3.0 builds. Section 8 lists what can come later; nothing in it belongs to 3.0. The detailed plan of Phase 7 comes after

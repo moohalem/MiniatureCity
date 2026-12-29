@@ -561,10 +561,15 @@ export class Motion {
     const stop = thing.kind === 'bus' && fars.at(-2) === far ? Math.max(far, road.mouth + LENGTH.bus / 2) : far;
     const end = thing.state.broken ? this.#breakdownAt(road, stop) : stop;
     for (let i = fars.length - 1; fars[i] === far; i--) fars[i] = end;
+    // A bus has opened its doors. In the picture, it can still be on its way there, over the crossing.
+    if (thing.kind === 'bus' && last?.road === road && last.stops && last.end === end) return;
     const times = points.map(({ time }) => time);
     // A bus drives on from where its front is.
     const begin = thing.kind === 'bus' && fars[0]! > 0.01 && last?.road === road ? Math.max(fars[0]!, thing.front ?? 0) : fars[0]!;
-    const [leaves, arrives] = [times[fars.findLastIndex((far) => far === fars[0])]!, times[fars.indexOf(end)]!];
+    const [leaves, comes] = [times[fars.findLastIndex((far) => far === fars[0])]!, fars.indexOf(end)];
+    // One that breaks down drives the metres beyond the stop as fast as those before it.
+    if (end !== stop && times[comes]! > leaves) times[comes]! += ((end - stop) * (times[comes]! - leaves)) / (stop - fars[0]!);
+    const arrives = times[comes]!;
     let over: Drive['over'];
     if (begin < 0.01 && arrives > leaves) {
       const [a, b] = [points[0]!, points.find(({ x, y }) => x !== points[0]!.x || y !== points[0]!.y)!];

@@ -100,7 +100,7 @@ describe('cityscape run', () => {
 
   it('runs the city (--city), where a fault changes the result', async () => {
     const day = json((await cli('run', '--city', '--seed', '1', '--hours', '24')).text);
-    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '7af6af8c', telemetry: { microSteps: 0, minutes: 1440 } });
+    expect(day).toMatchObject({ city: true, seed: 1, stateHash: '6dc45a87', telemetry: { microSteps: 0, minutes: 1440 } });
     expect(day).not.toHaveProperty('agents');
     // Rain from noon on. The district has no pavements, so only the weather is different.
     writeFileSync(join(dir, 'rain.ndjson'), '{"applyAt":43200000,"cmd":{"k":"setRain","raining":true},"cseq":0}\n');
@@ -115,7 +115,8 @@ describe('cityscape run', () => {
 
   it('runs a generated city, and refuses a character or a size that the pack does not have', async () => {
     const town = ['--city', '--seed', '1', '--character', 'old-town', '--size', 'town'];
-    expect(specArgs(parseSpec({ city: true, seed: '1', character: 'old-town', size: 'town' }, dir))).toEqual(['--city', '--seed', '1', '--character', 'old-town', '--size', 'town']);
+    expect(specArgs(parseSpec({ city: true, seed: '1', character: 'old-town', size: 'town', events: true }, dir))).toEqual([...town, '--events']);
+    expect(() => parseSpec({ events: true }, dir)).toThrow('--events needs --city');
     expect(json((await cli('run', ...town, '--hours', '1')).text)).toMatchObject({ city: true, character: 'old-town', size: 'town' });
     for (const [args, message] of [
       [['--character', 'new-town', '--size', 'town'], "no character 'new-town'"],
