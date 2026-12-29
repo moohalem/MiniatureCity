@@ -208,6 +208,15 @@ Together about two a day.
   - *In the picture,* the broken bus stands 26 m further on than the others at its stop. The next one stops at the stop, behind it, and can drive out past it. One more waits before the crossing. If possible, the broken bus does not stand in front of stairs or of the way into a car park.
   - *Known flaw:* the people who get off a broken bus come out at the stop, as in the simulation, so in the picture they are 20 to 27 m behind the bus, and a third of them come out while it still drives its last metres. To bring them out beside it, they would have to be more than the 10 m from their place that criterion 3a allows.
   - *The rule of Phase 6 for stops right behind a crossing is stricter now:* all of a bus stands behind the zebra crossing.
+  - *Contacts on zebra crossings,* counted like in the [report](../PHASE_7_FIRST_HALF_REPORT.md) (§6, B). **The goal is none, and it is not reached.** Seeds 1 and 2 together, two hours of the three large cities, buses and cars apart:
+
+    | | At 1×, before | At 1×, step 6 | At 5×, before | At 5×, step 6 |
+    | --- | --- | --- | --- | --- |
+    | Buses | 23 | 5 | 31 | 8 |
+    | Cars | 28 | 32 | 4 | 7 |
+
+    25 of the 32 cars are one car that is stuck on a crossing in the garden suburb (seed 2, 17:04) while 24 people walk through it. It waits for a car that stands at its line in another street, and that one waits for it. Two repairs were tried. One that keeps cars from driving onto a crossing with a full street behind it brought more contacts. One that frees the stuck car let more cars drive into each other than Phase 6 allows. The others are mostly vehicles that go on slowly after they have waited too long.
+  - *A full bus that breaks down* (criterion 12: 51 to 60 people, 17:00 to 17:20, one city of each kind): in the whole picture, at most 0.6% of the people are inside each other at 1× and 5× (limit 1%), and the numbers for vehicles are those of the same time without the event. Around the broken buses alone, it is up to 1.3% in the grid city at 1×.
   - *Without random events,* everybody does exactly the same as before step 6. Compared for two days in three large cities, each hour.
   - *Of EV-3 and EV-6,* step 6 shows two breakdowns at one stop, and a further type as data only. The building that two events close comes with the fire alarm in step 7.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
