@@ -49,7 +49,7 @@ flowchart LR
 | 9 | Scale to targets, governor, save/load hardening, 90-day soak, UX polish → **3.0** | 6, 7, 7.5, 8 | L |
 | 10+ | Population dynamics, urban development, player intervention | 9 | — |
 
-Phases 6a and 3 can run in parallel. Phases 7.5 and 8 both begin after Phase 7 is accepted, and neither needs the other. Planning Phase 8 and preparing Phase 7.5 can go on earlier, side by side.
+Phases 6a and 3 can run in parallel. Phases 7.5 and 8 both begin after Phase 7 is accepted and the owner has given the go for each, and neither needs the other. Planning Phase 8 and preparing Phase 7.5 can go on earlier, side by side.
 The reviews of Phases 7, 7.5 and 8 follow [REVIEW_PROCESS.md](../implementation/REVIEW_PROCESS.md).
 
 **Old phase numbers.** ADR-030 put the living district first and moved the other phases. The other
@@ -334,12 +334,12 @@ and the earlier criteria and limits still hold. The plan says what happens at a 
 
 ### Phase 7.5 — Bus stops
 
-**Scope.** The owner approved it on 2026-12-29 (ADR-046). The city has had fixed bus stops since Phase 5, but the 3D view shows nothing there. This phase makes them visible and corrects where buses stand, in three steps:
+**Scope.** The owner approved it in principle on 2026-12-29 (ADR-046). The city has had fixed bus stops since Phase 5, but the 3D view shows nothing there. This phase makes them visible and corrects where buses stand, in three steps:
 one list of stops with corrected places; signs, shelters and benches in 3D; information on click and the report.
 
 **The plan is [PHASE_7_5_PLAN.md](../implementation/phase-7-5/PHASE_7_5_PLAN.md).** It holds the details, the limits, the effect on saves and what stays out.
 
-**Before it starts:** Phase 7 is accepted, and the owner has approved the final plan. Phase 7 itself solves the room for the bus behind a broken bus.
+**Before it starts:** Phase 7 is accepted, and the owner has explicitly authorised Phase 7.5. Phase 7 itself solves the room for the bus behind a broken bus.
 
 **Acceptance.** A7.5-1 to A7.5-10 are the ten criteria in §9 of the plan.
 

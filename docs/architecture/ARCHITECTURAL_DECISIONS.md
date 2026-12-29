@@ -692,7 +692,7 @@ car parks only in the grid city; people who wait below the platform, with empty 
 
 ## ADR-046 Bus stops: one list of places, far-side only, and a shelter where it fits
 
-**Status.** Accepted by the owner on 2026-12-29. Nothing is built yet: Phase 7.5 starts after Phase 7 is accepted. Changes to these points come back to the owner.
+**Status.** Accepted in principle by the owner on 2026-12-29. Nothing is built yet: Phase 7.5 starts after Phase 7 is accepted and the owner has explicitly authorised it. Changes to these points come back to the owner.
 
 **Context.** Buses have had fixed stops since Phase 5, and people wait and board there. The 3D view shows no sign or shelter, although people already run to a stop when it rains.
 At most stops a lamp post stands inside the waiting bus, and at a few stops in the old town the bus stands on the zebra crossing.

@@ -1,7 +1,7 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the owner approved the decisions below on 2026-12-29, after ChatGPT's review of the proposal. **Nothing is built yet.** Building needs two things: Phase 7 is completed, reviewed and accepted, and the owner approves this plan
-in its final form (checked against the finished Phase 7). The reviews follow [REVIEW_PROCESS.md](../REVIEW_PROCESS.md). The decision record is ADR-046.
+**State:** the scope and the decisions below are approved in principle by the owner (2026-12-29), after ChatGPT's review of the proposal. **Nothing is built yet.** Building needs two things: Phase 7 is completed, reviewed and accepted, and the owner explicitly authorises Phase 7.5,
+on this plan in its final form (checked against the finished Phase 7). The reviews follow [REVIEW_PROCESS.md](../REVIEW_PROCESS.md). The decision record is ADR-046.
 
 ## 1. Summary
 

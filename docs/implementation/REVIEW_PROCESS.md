@@ -1,8 +1,8 @@
 # Review process for Phases 7, 7.5 and 8
 
-**State:** proposed on 2026-12-29, for the owner's approval. It writes down what the owner asked for on that day. Two points are open, see [What the owner decides](#5-what-the-owner-decides).
+**State:** agreed with the owner on 2026-12-29 (§5). It applies from step 6 of Phase 7 on.
 
-**In short:** every remaining implementation pull request of Phase 7, the plan of Phase 8, and all three implementation pull requests of Phase 7.5 get an independent review by ChatGPT, in addition to Claude's own.
+**In short:** every remaining implementation pull request of Phase 7, the plan of Phase 8, and all three implementation pull requests of Phase 7.5 get an independent review by ChatGPT before the merge, in addition to Claude's own.
 Only the owner accepts a plan or a phase.
 
 ## 1. Who does what
@@ -18,7 +18,7 @@ Only the owner accepts a plan or a phase.
 ## 2. How one review goes
 
 1. Claude opens the pull request. The internal reviewer, who did not write it, checks it. Its findings are corrected and the automatic checks are green.
-2. Claude writes a comment for ChatGPT: the commit to review, what changed, the evidence for each point of the list in §3, and what is not tested or not met.
+2. Claude writes one comment for ChatGPT: the commit to review, the evidence for the list in §3, and what is not tested or not met. ChatGPT judges this evidence and need not repeat the measurements.
 3. ChatGPT reviews that commit on the pull request and names what must change before the merge, and what can wait.
 4. Claude corrects each point, or says why not. ChatGPT looks again only at what changed after its review. If Claude and ChatGPT disagree, the owner decides.
 5. Claude merges when ChatGPT has no open point that must change. A plan, or the last pull request of a phase, also needs the owner's approval.
@@ -58,13 +58,13 @@ A point that a pull request does not touch is answered with "not touched". The r
 | | Needs first |
 | --- | --- |
 | Phase 7 is accepted | All its steps, their reviews, and the owner's yes to the phase |
-| Phase 7.5 is built | Phase 7 is accepted, and the owner has approved the final plan of Phase 7.5 |
+| Phase 7.5 is built | Phase 7 is accepted, and the owner has explicitly authorised Phase 7.5 on its final plan |
 | Phase 8 is built | Phase 7 is accepted, and the owner has approved the plan of Phase 8 |
 
 **Planning Phase 8 and preparing Phase 7.5 can go on side by side,** also while Phase 7 is being built. Neither waits for the other. Phase 8 does not need Phase 7.5 to be built.
 
-## 5. What the owner decides
+## 5. What the owner decided on 2026-12-29
 
-1. **When ChatGPT reviews the remaining steps of Phase 7.** *Proposed: each implementation pull request waits for ChatGPT's review before it is merged.* A mistake is then found before the next step builds on it. The cost is up to five more waits
-   (steps 6 to 10, or four without the car bump). The alternative: steps are merged after the internal review, as until now, and ChatGPT reviews them all together at the end of the phase. That is faster, but a mistake in step 6 would then be under four other steps.
-2. **This procedure as a whole.** Nothing waits for this answer today: work on Phase 7 stops after step 5 until the owner has accepted the first half.
+1. **Each remaining implementation pull request of Phase 7 waits for ChatGPT's review before it is merged,** so that a mistake does not spread into the next steps.
+2. **The process stays light.** No further approval layers, and no check is done twice without a reason.
+3. **Only the owner changes acceptance criteria or allows an exception.**
