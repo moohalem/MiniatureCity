@@ -296,7 +296,7 @@ The roadmap also asks for an `ECONOMY_SYSTEM.md`. This plan, the ADR and the REA
 
 ## 11. The steps
 
-One pull request each. Under the review process that #106 proposes, ChatGPT reviews this plan. Whether it also reviews each pull request of Phase 8 is not written there yet, so the owner can say it with the approval.
+One pull request each. ChatGPT reviews this plan before anything is built, and audits the finished phase after step 4. The steps between are built, reviewed, tested and merged by Claude, without another approval. The owner approves the plan, decides about exceptions, and accepts the phase.
 
 | Step | Changes | Done when |
 | --- | --- | --- |
