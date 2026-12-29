@@ -3,7 +3,9 @@ import { z } from 'zod';
 
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'must be a time from "00:00" to "23:59"');
 
-const eventType = z.strictObject({
+const buildings = z.array(z.string());
+/** What all types have. */
+const common = {
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
   /** It never changes, so that a new type changes nothing for the others. */
   number: z.int().min(1).max(255),
@@ -11,15 +13,17 @@ const eventType = z.strictObject({
   chance: z.int().min(0).max(100),
   /** It begins between these times. They compare as text. */
   between: z.tuple([time, time]).refine(([first, last]) => first < last, 'the last time is not after the first'),
-  /** At which places it can happen. */
-  at: z.literal('bus-stop'),
-  /** `busOutOfService`: the trip of the next bus that comes there ends. */
-  effect: z.literal('busOutOfService'),
   /** Minutes from the moment when the vehicle is there that the event is about, until the end. */
   stays: z.int().min(1),
   /** After so many minutes, it is over in any case. */
   limit: z.int().min(1),
-});
+};
+const eventType = z.discriminatedUnion('effect', [
+  /** The trip of the next bus that comes to the stop ends there. */
+  z.strictObject({ ...common, effect: z.literal('busOutOfService'), at: z.literal('bus-stop') }),
+  /** A building is closed, and a vehicle of the rescue station comes. `at` are the types of buildings that have one on such a day. */
+  z.strictObject({ ...common, effect: z.literal('closed'), at: z.strictObject({ weekday: buildings, weekend: buildings }) }),
+]);
 export type EventType = z.output<typeof eventType>;
 export type Effect = EventType['effect'];
 

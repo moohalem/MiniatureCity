@@ -43,6 +43,8 @@ export type MobilityPorts = {
      * both. `late` is how late it opened its doors the last time, in ms. `broken`: its trip ends at the stop where it is, or to which it is on its way.
      */
     vehicles(): readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly broken?: true; readonly riders: readonly number[] }[];
+    /** Every fire engine on its way to a building, in front of it, or on its way back, in metres. */
+    rescue(): readonly { readonly building: number; readonly x: number; readonly y: number; readonly isThere: boolean }[];
     /** The line that the traveller rides on, waits for or walks to; `undefined` for everybody else. */
     lineOf(traveller: number): number | undefined;
     /** How many people wait at each stop of each line. */
@@ -56,6 +58,8 @@ export type MobilityPorts = {
     lights(): readonly Light[];
   };
   request: {
+    /** Leaves the facility and stands at its first entrance, as if they had just arrived there. Throws if they are inside none. */
+    goOutside(traveller: number): void;
     /**
      * Sets off from where the traveller is: the facility they are in, the entrance they stand at, or the
      * stop where they wait. Throws for `'ride'` if nothing comes any more today, and for `'drive'` if `options` has none. A driver walks to

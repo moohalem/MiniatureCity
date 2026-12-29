@@ -315,6 +315,9 @@ importers:
 
   packages/facilities:
     dependencies:
+      '@cityscape/cityevents':
+        specifier: workspace:*
+        version: link:../cityevents
       '@cityscape/contracts':
         specifier: workspace:*
         version: link:../contracts

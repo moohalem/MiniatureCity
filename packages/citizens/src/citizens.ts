@@ -28,7 +28,7 @@ const EVENTS = eventKinds(NAME, { wake: 5001 });
  * Why a citizen wakes up. The number is the event's `arg`; of two at the same time, the first one wins.
  * After `plan` they go on with what they were doing, and after every other reason they decide.
  */
-const REASONS = ['plan', 'activityEnd', 'getUp', 'take', 'fetch', 'leave', 'out', 'snack', 'bedtime', 'hungry'] as const;
+const REASONS = ['plan', 'activityEnd', 'getUp', 'take', 'fetch', 'leave', 'out', 'snack', 'bedtime', 'hungry', 'alarm'] as const;
 type Reason = (typeof REASONS)[number];
 const PLAN_TIME = 3 * HOUR;
 /** Somebody who is hungry and finds nothing to eat tries again after this time. */
@@ -40,6 +40,8 @@ const PATIENCE = 15 * MINUTE;
 const VISIT = PATIENCE + 30 * MINUTE;
 /** A parent who cannot leave the children alone looks again after this time, and so does whoever stands in front of their work before it opens. */
 const LOOK_AGAIN = 5 * MINUTE;
+/** Everybody comes out of a building within this time after an alarm. */
+const GET_OUT = 2 * MINUTE;
 /** An outing is dropped if somebody cannot set off within this time after its start. */
 const LATEST = 30 * MINUTE;
 
@@ -66,8 +68,12 @@ export function createCitizens(): DomainModule {
       setWake = (c) => {
         const { now, day, timeOfDay } = ctx.clock;
         const [activity, since, isChild] = [activityOf(c), get(c, 'since'), stageOf(c) === 'child'];
-        const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, take: Infinity, fetch: Infinity, leave: Infinity, out: Infinity, snack: Infinity, bedtime: Infinity, hungry: Infinity };
-        if (isOuting(c, facilities.read.placeOf(c), activity, since)) times.activityEnd = outing(c, 'end');
+        const times: Record<Reason, number> = { plan: (timeOfDay < PLAN_TIME ? day : day + 1) * DAY + PLAN_TIME, activityEnd: Infinity, getUp: Infinity, take: Infinity, fetch: Infinity, leave: Infinity, out: Infinity, snack: Infinity, bedtime: Infinity, hungry: Infinity, alarm: Infinity };
+        const place = facilities.read.placeOf(c);
+        const alarm = place === undefined ? undefined : facilities.read.alarmSince(place);
+        // A family comes out together, and the first of them takes the children along.
+        if (alarm !== undefined && !isChild) times.alarm = alarm + Math.floor(randomOf(familyOf(c).members[0]!, DRAWS.alarm) * GET_OUT);
+        if (isOuting(c, place, activity, since)) times.activityEnd = outing(c, 'end');
         else if (activity === 'eat' || activity === 'shop') times.activityEnd = since + activities[activity].minutes * MINUTE;
         if (activity === 'work' || activity === 'study') times.activityEnd = (isChild ? today(templates.study[1]) : dutyEnds(c)) + Math.floor(randomOf(c, DRAWS.leave) * rushHour.leave * MINUTE);
         // At work, only the time to fetch the children can come: they take them before.
@@ -118,12 +124,18 @@ export function createCitizens(): DomainModule {
       };
       /** Does it at `place`, or sets off to it. `at` is where they are, or at whose entrance they stand. */
       const go = (c: number, at: number, place: number, goal: Activity): void => {
-        if (facilities.read.placeOf(c) === place) {
+        const isInside = facilities.read.placeOf(c) === place;
+        if (isInside && facilities.read.alarmSince(place) === undefined) {
           if (goal === 'eat') eatPortion(c);
           else begin(c, goal);
           return;
         }
         setGoal(c, goal);
+        if (isInside) {
+          // They wait in front of their work until the alarm is over.
+          mobility.request.goOutside(c);
+          return begin(c, 'walk');
+        }
         // A teacher who brings a child to school is there already.
         if (at === place) return arrive(c, place);
         setOff(c, place);
@@ -150,7 +162,7 @@ export function createCitizens(): DomainModule {
         const timeLeft = nextLeaving(c, activity) - ctx.clock.now;
         const staysIn = isNeeded(c);
         const candidates: Candidate[] = [];
-        if (activity === 'eat' && portionsOf(household) > 0) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
+        if (activity === 'eat' && portionsOf(household) > 0 && facilities.read.alarmSince(base) === undefined) candidates.push({ place: base, walk: walkTime(at, base), cost: 0 });
         if (budget >= price && !staysIn) {
           // If the nearest shops are closed, others are near enough: a family without food may have no other time to go.
           for (const place of placesNear(base, activity).filter((p) => facilities.read.isOpen(p)).slice(0, NEAREST)) {
@@ -320,8 +332,8 @@ export function createCitizens(): DomainModule {
         if (visiting && result === 'full') {
           facilities.request.joinQueue(c, place);
           begin(c, 'queue');
-        } else if (result === 'closed' && place === dutyNow(c) && ctx.clock.now < today(dutyOf(c)!.hours[0])) {
-          // They found a faster way than they thought, and wait at the door.
+        } else if (result === 'closed' && place === dutyNow(c) && (ctx.clock.now < today(dutyOf(c)!.hours[0]) || facilities.read.alarmSince(place) !== undefined)) {
+          // They found a faster way than they thought, or there is an alarm. They wait at the door.
           begin(c, 'walk');
         } else if (result !== 'admitted') {
           // Work or school is closed, so it is over for today.
@@ -375,6 +387,15 @@ export function createCitizens(): DomainModule {
       });
       // The bus was full. They wait for the next one if that still saves enough, and walk otherwise.
       ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => setOff(traveller, facility));
+      ctx.subscribe<FacilitiesMessages, 'facilityAlarm'>('facilityAlarm', ({ payload: { facility } }) => {
+        for (let c = 0; c < citizens.count; c++) {
+          if (facilities.read.waitsAt(c) === facility) decide(c, facility);
+          else if (facilities.read.placeOf(c) === facility) {
+            scheduler.cancel(get(c, 'wake') as EventHandle);
+            setWake(c);
+          }
+        }
+      });
       ctx.subscribe<FacilitiesMessages, 'facilityClosed'>('facilityClosed', ({ payload: { facility } }) => {
         const there: number[] = [];
         for (let c = 0; c < citizens.count; c++) if ((facilities.read.placeOf(c) ?? facilities.read.waitsAt(c)) === facility) there.push(c);

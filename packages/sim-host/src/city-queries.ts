@@ -162,11 +162,12 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         return position === undefined ? [] : [{ citizen, ...position, ...(isChild(citizen) ? { child: true as const } : {}), ...(mobility.isUnderUmbrella(citizen) ? { umbrella: true as const } : {}) }];
       }),
       vehicles,
-      events: sim.readPorts<CityEventsPorts['read']>('cityevents').list().flatMap(({ type, at: { line, stop }, comes, ends }) => {
+      events: sim.readPorts<CityEventsPorts['read']>('cityevents').list().flatMap(({ type, at, begins, comes, ends }) => {
         // Nobody sees a breakdown before its bus is there.
-        if (comes === undefined || comes > sim.now || ends <= sim.clock.day * DAY) return [];
-        const node = sim.world!.stopNode(line, stop);
-        return [{ type, x: sim.world!.nodeX(node), y: sim.world!.nodeY(node), from: comes, until: ends }];
+        const from = 'facility' in at ? begins : (comes ?? Infinity);
+        if (from > sim.now || ends <= sim.clock.day * DAY) return [];
+        const node = 'facility' in at ? sim.world!.entrance(at.facility, 0) : sim.world!.stopNode(at.line, at.stop);
+        return [{ type, x: sim.world!.nodeX(node), y: sim.world!.nodeY(node), from, until: ends }];
       }),
       waiting: mobility.waiting(),
       lights: mobility.lights(),

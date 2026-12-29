@@ -61,7 +61,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   ].join('\n');
 }
 
-const EVENTS: Readonly<Record<string, string>> = { 'bus-breakdown': 'A bus broke down' };
+const EVENTS: Readonly<Record<string, string>> = { 'bus-breakdown': 'A bus broke down', 'fire-alarm': 'Fire alarm in a building' };
 
 /** `17:20 A bus broke down (until 17:40)`. */
 export function describeEvent({ type, from, until }: CityNow['events'][number], now: number): string {
