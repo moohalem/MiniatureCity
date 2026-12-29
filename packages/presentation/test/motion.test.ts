@@ -319,6 +319,23 @@ describe('a fire engine', () => {
     });
   });
 
+  it('is the only one that is shown at its building after two alarms, until it has driven off', () => {
+    const second: Id = { kind: 'rescue', id: 4 };
+    const motion = start(arrival, moves(second, 0, 0, 12_000, 100, 0, 22_000, 100, 0, 60_000));
+    const shown: number[] = [];
+    run(motion, 49_000, (time) => {
+      if (time >= 40_000 && time < 40_100) tell(motion, 40_000, moves(engine, 100, 0, 40_000, 200, 0, 50_000));
+      const [a, b] = [motion.get('rescue', 3)!, motion.get('rescue', 4)!];
+      if (time < 15_000 || a.hidden !== undefined) return;
+      if (b.hidden === undefined) {
+        shown.push(time);
+        expect(touch(a, b), `at ${time}`).toBe(false);
+      }
+    });
+    expect(shown[0]).toBeGreaterThan(40_000);
+    expect(shown.length).toBeGreaterThan(50);
+  });
+
   it('does not drive through somebody who stands on the road', () => {
     const motion = start(arrival, moves(person(1), 60, 0, 0, 60, 0.1, 14_000));
     run(motion, 13_000, () => {

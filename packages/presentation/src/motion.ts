@@ -484,7 +484,10 @@ export class Motion {
       placeCars(road, cars, gone, { time, passed: Math.min(2 * passed, time - placed), isNew, crossings, roads: this.#traffic, all: this.#things.car, engines, people: !isNew && passed <= CLOSE ? this.#people : undefined });
       traffic.placed = time;
     }
-    for (const engine of engines) placeRescue(engine, { time, passed, isNew, people: !isNew && passed <= CLOSE ? this.#people : undefined, others: [this.#things.car, this.#things.bus, this.#things.rescue] });
+    for (const engine of engines) {
+      if (engines.some((other) => takesPlaceOf(other, engine))) hide(engine, 'at a building', engine);
+      else placeRescue(engine, { time, passed, isNew, people: !isNew && passed <= CLOSE ? this.#people : undefined, others: [this.#things.car, this.#things.bus, this.#things.rescue] });
+    }
     this.#isNew = false;
     this.#placePeople(time, passed);
     this.#keepApart(passed, isNew || passed > CLOSE);
@@ -1597,6 +1600,14 @@ function sideOf({ drive, front = 0 }: Thing, others: readonly ReadonlyMap<number
     else right = Math.max(right, needs);
   }
   return Math.max(-1.5, Math.min(1.5, left > 0 && right > 0 ? (left - right) / 2 : left - right));
+}
+
+/** After two alarms in one building, only the first of its fire engines is shown there, until it has driven off. */
+function takesPlaceOf(first: Thing, second: Thing): boolean {
+  const [a, b] = [first.drive!, second.drive!];
+  if (first === second || first.hidden !== undefined || !b.stops || a.road !== b.road) return false;
+  if (a.stops) return a.end === b.end && (a.arrives < b.arrives || (a.arrives === b.arrives && first.id < second.id));
+  return second.hidden !== undefined && first.front !== undefined && first.front - LENGTH.rescue < b.end;
 }
 
 /** Places a fire engine: where the simulation says, or a little behind it, because it waits for people and for whoever is right in its way. */
