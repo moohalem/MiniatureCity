@@ -734,7 +734,9 @@ export class Motion {
       const place = stepAt(way, Math.max(0, far - (i + 1) * IN_LINE * (at.up > 0 && at.up < TOP ? 1.3 : 1)));
       const back = far === 0 ? (i + 1) * IN_LINE : 0;
       const goal = { x: place.x - at.x - Math.cos(at.angle) * back, y: place.y - at.y - Math.sin(at.angle) * back };
-      other.beside = towards(other.beside ?? goal, goal, passed);
+      // From their own place on the platform, they walk to their place behind the first one.
+      const from = other.beside ?? (other.isAtTrain ? { x: other.x - at.x, y: other.y - at.y } : goal);
+      other.beside = towards(from, goal, passed);
       Object.assign(other, { x: at.x + other.beside.x, y: at.y + other.beside.y, angle: who.angle, moves: who.moves, way: who.way, aside: MIDDLE, isPlaced: true, up: place.up, isAtTrain: true });
     });
   }
