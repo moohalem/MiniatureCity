@@ -7,7 +7,7 @@ import type { LightBox } from './light.js';
 import type { Materials } from './materials.js';
 import { makeModels, WAGON, WHEELS } from './models.js';
 import { LENGTH, MOST_STEER, type Mover } from './motion.js';
-import { KERB } from './pick.js';
+import { KERB, ON_LOT } from './pick.js';
 import { HAIRS, HOLDS, SKINS, TROUSERS } from './shaders.js';
 import { TRACK_HEIGHT } from './track.js';
 import type { Kind, Parking, Place } from './types.js';
@@ -25,9 +25,6 @@ const PACE = 0.78;
 const NEAR: Readonly<Record<'person' | 'car', number>> = { person: 45, car: 70 };
 /** Further away than this, somebody is smaller than a pixel. */
 const GONE: Readonly<Record<Kind, number>> = { person: 900, car: 3000, bus: Infinity, train: Infinity };
-
-/** So much higher than on the road is a car on a lot. */
-const ON_LOT = KERB + 0.05;
 
 /** What is needed to draw something: `Mover` has all of it. */
 export type Drawn = Pick<Mover, 'kind' | 'id' | 'x' | 'y' | 'angle' | 'way' | 'steer' | 'pace' | 'umbrella'> & { readonly up?: number };
@@ -101,15 +98,15 @@ export class Life {
     const { people, farPeople, umbrellas, cars, farCars, buses, wagons } = this.#picture;
     for (const batch of listOf(this.#picture)) batch.clear();
     const distance = (x: number, y: number, up: number): number => Math.hypot(x - eye.x, y - eye.y, eye.up - up);
-    const isSeen = ({ kind, x, y }: Pick<Drawn, 'kind' | 'x' | 'y'>): boolean => {
-      at.set(x, middleUp(kind), -y);
-      return sight.planes.every((plane) => plane.distanceToPoint(at) > -(LENGTH[kind] / 2 + 1)) && distance(x, y, middleUp(kind)) < GONE[kind];
+    const isSeen = ({ kind, x, y, up = 0 }: Pick<Drawn, 'kind' | 'x' | 'y' | 'up'>): boolean => {
+      at.set(x, middleUp(kind) + up, -y);
+      return sight.planes.every((plane) => plane.distanceToPoint(at) > -(LENGTH[kind] / 2 + 1)) && distance(x, y, middleUp(kind) + up) < GONE[kind];
     };
     for (const thing of movers) {
       if (!isSeen(thing)) continue;
-      const { kind, id, x, y } = thing;
-      if (kind === 'person') this.#person(distance(x, y, 1) < NEAR.person * far ? people[chance(id + 31) < 0.45 ? 1 : 0]! : farPeople, umbrellas, thing);
-      else if (kind === 'car') car(distance(x, y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, thing, id, 0.01 + (thing.up ?? 0) * ON_LOT);
+      const { kind, id, x, y, up = 0 } = thing;
+      if (kind === 'person') this.#person(distance(x, y, 1 + up) < NEAR.person * far ? people[chance(id + 31) < 0.45 ? 1 : 0]! : farPeople, umbrellas, thing);
+      else if (kind === 'car') car(distance(x, y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, thing, id, 0.01 + up);
       else if (kind === 'bus') this.#bus(buses, thing);
       else train(wagons, thing);
     }
@@ -128,7 +125,7 @@ export class Life {
       for (const thing of movers) {
         if (!isNear(thing.x, thing.y)) continue;
         if (thing.kind === 'person') this.#person(farPeople, umbrellas, thing);
-        else if (thing.kind === 'car') car(farCars, thing, thing.id, 0.01 + (thing.up ?? 0) * ON_LOT);
+        else if (thing.kind === 'car') car(farCars, thing, thing.id, 0.01 + (thing.up ?? 0));
         else if (thing.kind === 'bus') this.#bus(buses, thing);
         else train(wagons, thing);
       }
@@ -146,12 +143,13 @@ export class Life {
     });
   }
 
-  #person(batch: Batch, umbrellas: Batch, { id, x, y, angle, way, pace, umbrella }: Drawn): void {
+  #person(batch: Batch, umbrellas: Batch, { id, x, y, angle, way, pace, umbrella, up = 0 }: Drawn): void {
     const size = sizeOf(id, this.#children.has(id));
     const colours = Math.floor(chance(id + 1) * TROUSERS) + TROUSERS * (Math.floor(chance(id + 2) * SKINS) + SKINS * Math.floor(chance(id + 3) * HAIRS));
     const step = ((way * Math.PI) / (PACE * size)) % (2 * Math.PI);
-    const isOpen = umbrella && this.rain > 0.1 + 0.8 * chance(id + 6);
-    batch.add(x, KERB + 0.03, -y, size, step, colours + (isOpen ? HOLDS : 0), angle, SHIRTS[Math.floor(chance(id + 4) * SHIRTS.length)]!, pace);
+    // Stairs and platforms have a roof.
+    const isOpen = umbrella && up === 0 && this.rain > 0.1 + 0.8 * chance(id + 6);
+    batch.add(x, KERB + 0.03 + up, -y, size, step, colours + (isOpen ? HOLDS : 0), angle, SHIRTS[Math.floor(chance(id + 4) * SHIRTS.length)]!, pace);
     if (isOpen) umbrellas.add(x, KERB + 0.03, -y, size, step, 0, angle, UMBRELLAS[Math.floor(chance(id + 7) * UMBRELLAS.length)]!, pace);
   }
 

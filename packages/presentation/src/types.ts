@@ -61,6 +61,35 @@ export type State = { readonly kind: Kind; readonly id: number; readonly from: n
   | { readonly does: 'ends'; readonly facility?: number }
 );
 
+/** The look of a station. */
+export type Design = 'glass' | 'brick' | 'garden';
+
+/** Stairs from a pavement to a platform. */
+export interface Stair {
+  /** The platform on the left of the track, or on the right. */
+  readonly side: -1 | 1;
+  readonly top: Point;
+  readonly foot: Point;
+  /** The direction of the way down. */
+  readonly way: number;
+  /** On which side of that way the houses are, and not the street: 1 for the left one. */
+  readonly inside: -1 | 1;
+  /** Where the bridge from the platform to the stairs is: along the track, and how far beside it the stairs are. */
+  readonly u: number;
+  readonly v: number;
+}
+
+export interface Station extends Point {
+  /** The direction of the track. */
+  readonly angle: number;
+  readonly design: Design;
+  /** At most one for each platform. */
+  readonly stairs: readonly Stair[];
+  /** Where one platform has no stairs, a bridge over the track leads to the other one, at this end of the station. */
+  readonly bridge?: -1 | 1;
+  readonly pillars: readonly { readonly u: number; readonly v: number }[];
+}
+
 /** Where everything is. */
 export interface Layout extends Decoration {
   readonly west: number;
@@ -77,6 +106,7 @@ export interface Layout extends Decoration {
   readonly ground: 'grass' | 'paving';
   /** With plastered walls and red roofs. */
   readonly old: boolean;
+  readonly stations: readonly Station[];
 }
 
 export type Surface = 'grass' | 'paving' | 'asphalt' | 'gravel' | 'sand' | 'soil' | 'water';

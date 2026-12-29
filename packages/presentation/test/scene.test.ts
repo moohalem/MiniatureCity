@@ -94,7 +94,7 @@ describe('the track of a train', () => {
   // There and back above the main street, with a stop in the middle of it.
   const path = [{ x: -200, y: 0 }, e, { x: 300, y: 0 }, e, { x: -200, y: 0 }];
   const withTrain = { ...plan, lines: [{ kind: 'train', path, stops: [e, { x: 300, y: 0 }, e] }] };
-  const things = buildTrack(withTrain, [{ a: { x: -200, y: 0 }, b: { x: 300, y: 0 }, reach: 3.5 }], [], []);
+  const { things, stations } = buildTrack(withTrain, { roads: [{ a: { x: -200, y: 0 }, b: { x: 300, y: 0 }, reach: 3.5 }], houses: [], parking: [], zebras: [] }, 'glass');
 
   it('is there once, on pillars in the middle of the street, with two stations', () => {
     // One slab for each of the two pieces, and one behind each end.
@@ -102,14 +102,7 @@ describe('the track of a train', () => {
     const pillars = things.filter(({ from, width }) => from === 0 && width === 0.9);
     expect(pillars.length).toBeGreaterThan(10);
     for (const { y } of pillars) expect(y).toBeCloseTo(0);
-    expect(things.filter(({ width }) => width === 62)).toHaveLength(4);
-  });
-
-  it('has stairs that begin at the ground beside the street', () => {
-    const steps = things.filter(({ width, depth }) => width === 0.6 && depth === 2);
-    expect(steps).toHaveLength(50);
-    expect(Math.min(...steps.map(({ from }) => from!))).toBeLessThan(0.3);
-    for (const { y } of steps) expect(Math.abs(y)).toBeGreaterThan(3.5 + 1);
+    expect(stations.map(({ x, y }) => ({ x, y }))).toEqual([e, { x: 300, y: 0 }]);
   });
 
   it('keeps the houses and trees under it low', () => {

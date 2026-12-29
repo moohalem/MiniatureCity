@@ -271,12 +271,13 @@ test.describe('in 3D', () => {
   test('the quality changes at once, the camera stays, and the page remembers it, also in the rain', async ({ page }) => {
     test.setTimeout(240_000);
     const problems = await open(page, { search: '?character=grid-city', in3d: true });
-    await page.addStyleTag({ content: '#scene { width: 300px !important; height: 200px !important; min-height: 0 !important; }' });
+    // Nothing of the page lies over the picture.
+    await page.addStyleTag({ content: '#scene { width: 300px !important; height: 200px !important; min-height: 0 !important; } #bar { position: static !important; } #camera { opacity: 0; }' });
     const quality = page.locator('#quality');
     await expect(quality).toHaveValue('low', { timeout: 60_000 });
     const picture = async (): Promise<string> => (await page.locator('#scene').screenshot()).toString('base64');
-    // Near enough for the mirror.
-    for (let i = 0; i < 6; i++) await page.locator('#nearer').click();
+    // Near enough for the mirror, and a street with lamps is in the picture: on a rainy night, only the glow of lights tells Medium from Low.
+    for (let i = 0; i < 5; i++) await page.locator('#nearer').click();
     await page.locator('#rain').click();
     await page.waitForTimeout(3000);
     await page.locator('#pause').click();

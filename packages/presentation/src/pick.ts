@@ -11,6 +11,8 @@ const HAND = 0.008;
 export const FLOOR_HEIGHT = 3;
 /** The height of the pavements and lots above the roads. */
 export const KERB = 0.15;
+/** So much higher than on the road is a car on a lot. */
+export const ON_LOT = KERB + 0.05;
 
 /** How far the walls go up from the ground. A place without a house is a thin plate. */
 export const wallsOf = ({ floors }: House): number => (floors === 0 ? 0.05 : floors * FLOOR_HEIGHT);

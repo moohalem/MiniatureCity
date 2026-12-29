@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { doorsOf, layoutCity, LENGTH, Motion, touch, type Mover, type State } from '@cityscape/presentation';
+import { besides, doorsOf, footprintOf, layoutCity, LENGTH, Motion, STAIRS, touch, type Mover, type State } from '@cityscape/presentation';
 import { createSimulation, loadCity, simTime, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 import { buildingsOf } from '../src/buildings.js';
@@ -35,11 +35,12 @@ function dice(seed: number): () => number {
 describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s', (character) => {
   it('has everybody and everything once, where the simulation says, and the simulation does not notice', { timeout: 1_800_000 }, () => {
     const { sim, map, now, moves } = open(character);
-    const { houses, parking } = layoutCity(map, character);
-    const motion = new Motion(map, doorsOf(houses), parking);
+    const { houses, parking, stations } = layoutCity(map, character);
+    const stairs = stations.flatMap((station) => station.stairs);
+    const motion = new Motion(map, doorsOf(houses), parking, stations);
     const alone = open(character).sim;
     const next = dice(7);
-    const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, heldUp: 0, furthest: 0, touching: 0, away: 0, inBus: 0, inSpaces: 0, drivesIn: 0 };
+    const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, heldUp: 0, furthest: 0, touching: 0, away: 0, inBus: 0, inSpaces: 0, drivesIn: 0, onStairs: 0, onPlatforms: 0, inStairs: 0 };
     let [raining, roofs] = [false, 0];
     for (let begin = 5 * HOUR; begin < 24 * HOUR; begin += 10 * 60 * SECOND + Math.floor(next() * 10 * 60 * SECOND)) {
       for (const run of [sim, alone]) run.advanceTo(simTime(begin));
@@ -50,7 +51,10 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         sim.advanceTo(simTime(sim.now + (sim.now < begin + WATCHES ? 500 : 100)));
         motion.hear(moves(motion.heard) as Parameters<Motion['hear']>[0], 0);
         if (sim.now % 500 < 100) motion.park(buildingsOf(map, now()).parked);
+        const before = sim.now < begin + WATCHES + 1000 ? [] : [...motion.all()].filter(({ kind, isAtTrain, inside }) => kind === 'person' && isAtTrain && inside === undefined).map((mover) => ({ mover, x: mover.x, y: mover.y, up: mover.up }));
         motion.moveTo(sim.now);
+        // To the platform and back, nobody jumps, also not at the foot of the stairs.
+        for (const { mover, x, y, up } of before) if (mover.inside === undefined && motion.get('person', mover.id) === mover) expect(Math.hypot(mover.x - x, mover.y - y, mover.up - up), `person ${mover.id} at ${sim.now}`).toBeLessThan(0.6);
       }
       check();
     }
@@ -58,7 +62,12 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     expect(sim.stateHash()).toEqual(alone.stateHash());
     expect(Math.min(seen.person, seen.car, seen.bus)).toBeGreaterThan(20);
     // The README of `presentation` says why some cars are elsewhere, above all in the rush hour of a large city.
-    if (SIZE !== 'town') console.log(character, seen, roofs);
+    if (SIZE !== 'town') {
+      console.log(character, seen, roofs);
+      // Only a large city has a train.
+      expect(Math.min(seen.onStairs, seen.onPlatforms)).toBeGreaterThan(20);
+      expect(seen.inStairs / seen.person).toBeLessThan(0.001);
+    }
     expect(roofs).toBeGreaterThan(0);
     expect(seen.far / (seen.car + seen.bus)).toBeLessThan(SIZE === 'town' ? 0.01 : 0.05);
     expect(seen.heldUp / (seen.car + seen.bus)).toBeLessThan(0.05);
@@ -113,6 +122,13 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
         const mover = get('person', citizen);
         if (mover.inside !== undefined) continue;
         seen.person++;
+        if (mover.isAtTrain) {
+          seen[mover.up === 10 ? 'onPlatforms' : 'onStairs']++;
+          expect(Math.hypot(mover.x - x, mover.y - y), `person ${citizen} at ${sim.now}`).toBeLessThan(75);
+          continue;
+        }
+        expect(mover.up).toBe(0);
+        if (stairs.some((stair) => besides(footprintOf(stair), mover) === 0)) seen.inStairs++;
         // Under a roof, or on the way there.
         const { aside } = mover;
         expect(Math.hypot(aside.x, aside.y)).toBeLessThan(10.3);
@@ -149,4 +165,9 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
       return other?.does === 'waits';
     }
   });
+});
+
+it('the stairs of a station take as long in the picture as in the data pack', () => {
+  const minutes = [...cities.matchAll(/"stairs": (\d+)/g)].map(([, seconds]) => Number(seconds) * SECOND);
+  expect(new Set(minutes)).toEqual(new Set([STAIRS]));
 });

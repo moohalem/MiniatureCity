@@ -1,5 +1,5 @@
 /** The textures and materials of the city. All of them are made when the page starts, and nothing is loaded. */
-import { AddEquation, CustomBlending, DataTexture, DepthTexture, DoubleSide, FloatType, GLSL3, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, BufferGeometry, Camera, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedIntType, Vector3, ZeroFactor, WebGLArrayRenderTarget, WebGLRenderTarget, Float32BufferAttribute, type IUniform, type ShaderMaterialParameters, type WebGLRenderer } from 'three';
+import { AddEquation, BufferGeometry, Camera, CustomBlending, DataTexture, DepthTexture, DoubleSide, Float32BufferAttribute, FloatType, GLSL3, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, SrcAlphaFactor, UnsignedIntType, Vector3, WebGLArrayRenderTarget, WebGLRenderTarget, ZeroFactor, type IUniform, type ShaderMaterialParameters, type WebGLRenderer } from 'three';
 import type { CameraState } from './camera.js';
 import type { Colour, Light } from './light.js';
 import { QUALITY } from './quality.js';
@@ -68,6 +68,10 @@ export class Materials {
     this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1 }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
     this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1, PAINT: 1 }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...SOFT }),
   ] as const;
+  /** Stations: their glass is seen through, and hides nothing. */
+  readonly station = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1, STATION: 1 } });
+  readonly glass = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { GROUND: 1, STATION: 1, GLASS: 1 }, side: DoubleSide, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor });
+  readonly stationShadow = this.#make(SHADOW_VERTEX, SHADOW_FRAGMENT, { defines: { GROUND: 1 }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false });
   readonly tree = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { TREE: 1 }, side: DoubleSide, ...SOFT });
   /** Far away, leaves are not cut out. Then the graphics chip can skip everything that is hidden, which it cannot do behind holes. */
   readonly farTree = this.#make(CITY_VERTEX, CITY_FRAGMENT, { defines: { TREE: 1, SOLID: 1 }, side: DoubleSide });

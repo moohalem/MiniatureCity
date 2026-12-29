@@ -3,10 +3,11 @@
  * Three.js: the same city always gives the same layout. Everything is in metres, with `y` to the north.
  */
 import { decorate } from './decoration.js';
-import { areaOf, chance, contains, cornersOf, cutAway, distanceTo, bestRectangle, least, middleOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
+import { areaOf, besides, chance, contains, cornersOf, cutAway, distanceTo, bestRectangle, least, middleOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
 import { PAVEMENT_WIDTH, ROAD_WIDTH, styleOf, type Style } from './style.js';
+import { EDGE, footprintOf, HALF_LONG, inStation, onStair, RUN, WIDE } from './station.js';
 import { belowTrack, buildTrack, isAtTrack } from './track.js';
-import type { Block, CityPlan, Ground, House, Layout } from './types.js';
+import type { Block, CityPlan, Ground, House, Layout, Station } from './types.js';
 
 /** Between a house and the next lot. */
 const GAP = 0.1;
@@ -27,6 +28,9 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
   const paths = plan.streets.length > 0 ? [] : plan.footways.flatMap((path) => besideRoads(path, roads));
   const decoration = decorate({ streets, crossings: plan.crossings, roads, grounds, houses, paths, bounds, ...outside }, style);
   const isBelow = isAtTrack(plan);
+  const zebras = plan.crossings.flatMap((crossing) => crossing.streets.flatMap(({ zebra }) => zebra));
+  const track = buildTrack(plan, { roads, houses, parking: decoration.parking, zebras }, style.stations);
+  const isFree = clearOfStations(track.stations);
   return {
     ...bounds,
     blocks: faces.filter((face) => face !== around).map(blockIn),
@@ -36,10 +40,22 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
     ground: style.ground,
     old: style.old ?? false,
     ...decoration,
-    trees: decoration.trees.filter((tree) => !isBelow(tree)),
-    things: [...decoration.things, ...buildTrack(plan, roads, houses, decoration.parking)],
+    trees: decoration.trees.filter((tree) => !isBelow(tree) && isFree(tree, 3.2)),
+    lamps: decoration.lamps.filter((lamp) => isFree(lamp, 1.6)),
+    things: [...decoration.things.filter((thing) => isFree(thing, 1.2)), ...track.things],
+    stations: track.stations,
   };
 }
+
+/** Is nothing of a station within `room` metres? A tree (3 m) also needs the air below the platforms. */
+const clearOfStations = (stations: readonly Station[]) => (p: Point, room: number): boolean =>
+  stations.every((station) => {
+    if (Math.hypot(p.x - station.x, p.y - station.y) > 70) return true;
+    const platforms = { ...station, width: 2 * HALF_LONG, depth: 2 * EDGE };
+    // Also right in front of the stairs, there is room for people.
+    return station.stairs.every((stair) => besides(footprintOf(stair), p) > room - WIDE / 2 && distance(onStair(stair, RUN + 2, 0), p) > room + 0.9) && station.pillars.every(({ u, v }) => distance(inStation(station, u, v), p) > room) && (room < 3 || besides(platforms, p) > 3);
+  });
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** The areas between the roads, each as the pieces of road around it. The area is on the left of each piece. */
 function facesOf(roads: readonly Strip[]): Strip[][] {

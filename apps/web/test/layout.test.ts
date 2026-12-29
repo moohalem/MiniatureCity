@@ -1,6 +1,6 @@
 /** The layout of the 3D city for many real cities (PHASE_6_PLAN.md §9, criterion 5). `CITY_SEEDS=100` checks as many large cities as towns. */
 import { readFileSync } from 'node:fs';
-import { besides, contains, cornersOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, type House, type Layout, type Point } from '@cityscape/presentation';
+import { besides, contains, cornersOf, footprintOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, solidsOf, solidsOfPlatforms, solidsOfStair, touches, type House, type Layout, type Point } from '@cityscape/presentation';
 import { createSimulation, loadCity, type CityMap } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 
@@ -34,7 +34,7 @@ const apart = (a: readonly Point[], b: readonly Point[]): boolean =>
   }));
 
 /** What is wrong with a city, and how many houses stand on a part of the pavement. */
-function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, patches, parking, markings, freeLots }: Layout): { wrong: string[]; onPavement: number } {
+function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, patches, parking, markings, freeLots, stations }: Layout): { wrong: string[]; onPavement: number } {
   const wrong: string[] = [];
   const roads = map.streets.flatMap(({ path, main }) => path.slice(1).map((b, i) => ({ a: path[i]!, b, half: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
   const cells = new Map<string, { corners: Point[]; house: House }[]>();
@@ -100,6 +100,23 @@ function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, pa
     const at = (far: number, aside: number): Point => ({ x: lane.x + far * c - aside * s, y: lane.y + far * s + aside * c });
     if (!roadsNear(lane).some(({ a, b, half }) => distance(at(-PAVEMENT_WIDTH - 3, 0), a, b) < half)) wrong.push(`the lane of car park ${facility} does not begin at a street`);
     for (let far = -PAVEMENT_WIDTH - 1; far < (spaces / 2) * 2.5; far += 0.5) for (const aside of [-2.7, 0, 2.7]) if (near.some((thing) => besides(thing, at(far, aside)) <= 0)) wrong.push(`something stands in the lane of car park ${facility}`);
+  }
+  // Everybody can get from a pavement to each platform, and nothing of a station cuts into a building.
+  // A train stops at most stations twice, on its way there and back.
+  const stops = new Set(map.lines.filter(({ kind }) => kind === 'train').flatMap((line) => line.stops.map(({ x, y }) => `${x},${y}`)));
+  if (stations.length !== stops.size) wrong.push('a stop of the train without a station');
+  for (const station of stations) {
+    const name = `the station at ${station.x}, ${station.y}`;
+    if (station.stairs.length === 0 || (station.stairs.length === 1 && station.bridge === undefined)) wrong.push(`${name} has a platform that nobody can reach`);
+    for (const stair of station.stairs) {
+      for (const p of outline(cornersOf(footprintOf(stair)))) {
+        const free = roadsNear(p).reduce((least, { a, b, half }) => Math.min(least, distance(p, a, b) - half), Infinity);
+        if (free < -0.05 || free > PAVEMENT_WIDTH) wrong.push(`${name} has stairs that are not on a pavement`);
+      }
+    }
+    const buildings = houses.filter((house) => house.floors > 0 && Math.hypot(house.x - station.x, house.y - station.y) < 100).flatMap(solidsOf);
+    const parts = [...solidsOfPlatforms(station), ...station.stairs.flatMap((stair) => solidsOfStair(station, stair))];
+    for (const part of parts) if (buildings.some((building) => touches(part, building))) wrong.push(`${name} touches a building with its ${part.what}`);
   }
   // No car of a family house stands on grass.
   const [grass, paved] = ['grass', 'paving'].map((kind) => byCell(patches.filter(({ surface }) => surface === kind), ({ outline: [p] }) => p!)) as [Map<string, Layout['patches'][number][]>, Map<string, Layout['patches'][number][]>];

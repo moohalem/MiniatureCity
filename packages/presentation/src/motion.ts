@@ -4,11 +4,13 @@
  */
 import { ASIDE_ROOM, Grid, isIn, keepApart, outOfWall, outOf, ROOM, seenFrom, type Vehicle, type Walker } from './apart.js';
 import { edgeOf, poseAt, WAITS_INSIDE, wayOf, type Pose, type Way } from './carpark.js';
-import { chance, type Point } from './geometry.js';
-import type { Door } from './pick.js';
+import { besideTrain, climbOf, pastStairs, platformFrom, spotOn, stepAt, type Climb, type Platform, type Step } from './climb.js';
+import { chance, type Point, type Strip } from './geometry.js';
+import { ON_LOT, type Door } from './pick.js';
 import { besideRoad, Roads, seenFromRoad, type Road } from './roads.js';
-import { PAVEMENT_WIDTH } from './style.js';
-import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, State } from './types.js';
+import { onStair, RUN, TOP } from './station.js';
+import { BAY, PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
+import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, Stair, State, Station } from './types.js';
 
 /** The picture is this much behind the last answer, on the clock on the wall in ms, so that it knows what comes next. */
 export const BEHIND = 200;
@@ -29,8 +31,6 @@ const GAP = 3.1;
 const LEAST_GAP = 1;
 /** The middle of the first lane, and from one lane to the next, in metres from the middle of the street. */
 const [ASIDE, LANE] = [2, 3];
-/** From the edge of the road to the middle of a bus that stands in its bay. */
-const BAY = 0.4;
 /** On these last metres, a car leaves its lane for a place at a building, or a bus its bay. */
 const SHIFT = 12;
 /** A car does it on fewer metres, so that it is on the pavement for a shorter time. */
@@ -82,6 +82,14 @@ const [FIRST, ROWS, BEHIND_ROW] = [0.8, 6, 0.5];
 const COLUMNS = [0.26, 0.78, 1.3] as const;
 /** In ms: whoever stands on their line for longer than this is under a roof. It is at most so many metres away, and they go there at this speed, in metres for each ms. */
 const [LONG_WAIT, ROOF, HURRIES] = [150_000, 9, 0.0021];
+/** So long the stairs of a station take, in ms, as in the data pack of the cities. */
+export const STAIRS = 60_000;
+/** How fast people climb them, in metres for each ms, and how long somebody stays on the platform after the ride. */
+const [CLIMBS, STAYS] = [0.00125, 12_000];
+/** On stairs, companions go one behind the other. */
+const IN_LINE = 0.65;
+/** Higher than this, nobody meets somebody on the street. */
+const ABOVE = 2;
 /** To each side of the middle of a way into a car park, nobody waits on so many metres. */
 const WAY = 3.5;
 /** Whoever waits stands in three rows, this far apart, with so many metres from one to the next in a row, and at most `QUEUE` people to each side. */
@@ -114,10 +122,12 @@ export interface Mover {
   aside: Point;
   /** Is this car or bus behind its place because it has waited for people? */
   isHeldUp: boolean;
-  /** From 0 on the road to 1 on the lots, which are a kerb higher. */
+  /** How far above the road a car is, because lots are a little higher, or somebody above the pavement, on stairs or on a platform. In metres. */
   up: number;
   /** Is this car in a car park, on its way into its space or out of it? */
   isInCarPark: boolean;
+  /** Is this person on their way to a platform, on it, or on their way back? The simulation has them below. */
+  isAtTrain: boolean;
   /** What it does now. */
   state: State;
 }
@@ -226,6 +236,11 @@ class Thing implements Mover {
   parked: { readonly drive: Drive; readonly at: number } | undefined;
   isHeldUp = false;
   up = 0;
+  isAtTrain = false;
+  /** Their ways to a platform and back, each on one piece of their line. */
+  climbs: readonly { readonly piece: number; readonly way: Climb; readonly isUp: boolean }[] = [];
+  /** Which places they have on which platform, also for their company. */
+  spots: { readonly platform: Platform; readonly numbers: readonly number[]; readonly places: readonly Step[] } | undefined;
   /** Its way between the edge of a car park and its space, and how long it has been on it. `off`: so far beside that way it began. */
   lot: { readonly space: Space; readonly way: Way; at: number; readonly off: Pose | undefined } | undefined;
   /** Its drive as it would be without the car park that it comes out of. */
@@ -290,6 +305,12 @@ export class Motion {
   readonly #directions = new Map<string, { readonly angle: number; readonly ways: readonly number[] }>();
   /** Where the ways into the car parks begin. */
   readonly #lanes: readonly Point[];
+  readonly #stations: readonly Station[];
+  readonly #stairs: readonly Stair[];
+  readonly #plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>;
+  /** The platform for each place below where people wait for a train, and which places on it are taken. */
+  readonly #platforms = new Map<string, Platform | undefined>();
+  readonly #spots = new Map<Station, Map<Stair, Set<number>>>();
   /** What the camera sees. Nobody makes room outside of it. */
   #near: (Point & { readonly reach: number }) | undefined;
   /** The cars and buses on each road, and those that left it over the crossing and are not away from it yet, the first one first. */
@@ -302,9 +323,11 @@ export class Motion {
   #isNew = false;
 
   /** `doors` are the places in front of the houses where people stand under a roof. */
-  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = [], parking: Parking = []) {
-    [this.#doors, this.#parking] = [doors, parking];
-    this.#lanes = parking.flatMap(([place]) => place?.lane ?? []);
+  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = [], parking: Parking = [], stations: readonly Station[] = []) {
+    [this.#plan, this.#doors, this.#parking, this.#stations] = [plan, doors, parking, stations];
+    this.#stairs = stations.flatMap(({ stairs }) => stairs);
+    // Nobody waits for a bus where stairs are.
+    this.#lanes = [...parking.flatMap(([place]) => place?.lane ?? []), ...this.#stairs.flatMap((stair) => [0, RUN / 3, (2 * RUN) / 3, RUN].map((far) => onStair(stair, far, 0)))];
     this.#roads = new Roads(plan);
     this.#traffic = new Map(this.#roads.all.map((road) => [road, { cars: [], gone: [], placed: 0 }]));
   }
@@ -367,6 +390,7 @@ export class Motion {
       for (const things of Object.values(this.#things)) things.clear();
       this.#queues.clear();
       this.#rows.clear();
+      this.#spots.clear();
       this.#people = new Grid(8);
       for (const traffic of this.#traffic.values()) traffic.gone.length = 0;
     }
@@ -472,6 +496,10 @@ export class Motion {
     thing.state = state;
     if (thing.kind === 'person') {
       // They are where they were seen, and not beside another place.
+      thing.climbs = state.does === 'moves' ? this.#climbsOf(thing, state.line) : [];
+      if (state.does !== 'waits' && !thing.climbs.some(({ isUp }) => isUp)) this.#leaveSpots(thing);
+      thing.isAtTrain = false;
+      if (state.does !== 'waits' && !thing.climbs.some(({ piece }) => piece === 3)) thing.up = 0;
       thing.getsOff = thing.inside?.kind === 'bus' ? { x: thing.x, y: thing.y } : undefined;
       thing.comesFrom = thing.isPlaced && thing.inside === undefined ? { x: thing.x, y: thing.y } : undefined;
       thing.walker.off = thing.walker.pushed = { x: 0, y: 0 };
@@ -490,7 +518,8 @@ export class Motion {
       thing.queue = undefined;
     }
     if (state.does === 'waits') {
-      const key = `${Math.round(state.x * 10)},${Math.round(state.y * 10)}`;
+      // A bus can stop right below a station.
+      const key = `${Math.round(state.x * 10)},${Math.round(state.y * 10)}${this.#isForTrain(state) ? ',train' : ''}`;
       let queue = this.#queues.get(key);
       if (queue === undefined) this.#queues.set(key, (queue = []));
       let i = queue.length;
@@ -505,6 +534,10 @@ export class Motion {
       this.#goals.delete(thing.id);
     }
     if (state.does === 'moves' && (thing.kind === 'car' || thing.kind === 'bus')) this.#beginDrive(thing, state.line);
+  }
+
+  #isForTrain({ at }: State & { does: 'waits' }): boolean {
+    return 'line' in at && this.#plan.lines[at.line]?.kind === 'train';
   }
 
   #beginDrive(thing: Thing, line: readonly number[]): void {
@@ -595,6 +628,12 @@ export class Motion {
         const since = kind === 'person' ? Math.min(2 * passed, time - thing.walkedAt) : passed;
         thing.walkedAt = time;
         walk(thing, thing.state.line, now, since);
+        const climb = thing.climbs.find(({ piece }) => piece === Math.min(thing.piece, (thing.state as State & { does: 'moves' }).line.length - 3));
+        if (climb !== undefined) {
+          this.#climb(thing, climb, now, since);
+          continue;
+        }
+        if (kind === 'person' && (thing.isAtTrain || thing.up > 0)) [thing.isAtTrain, thing.up, thing.wallOf] = [false, 0, undefined];
         if (kind === 'person') {
           this.#goUnderRoof(thing, thing.state.line, now, since);
           this.#beginWalker(thing, thing.state.line, now);
@@ -608,14 +647,106 @@ export class Motion {
           // When the family turns or somebody leaves it, they walk to their new place in it.
           const [bx, by] = [s * aside - c * back * behind, -c * aside - s * back * behind];
           const from = other.beside ?? { x: bx, y: by };
-          const part = passed > CLOSE ? 1 : Math.min(1, (passed * MOVE_UP) / Math.max(1e-9, Math.hypot(bx - from.x, by - from.y)));
-          other.beside = { x: mix(from.x, bx, part), y: mix(from.y, by, part) };
-          Object.assign(other, { x: thing.x + other.beside.x, y: thing.y + other.beside.y, angle: thing.angle, moves: thing.moves, way: thing.way, aside: thing.aside, isPlaced: true });
+          other.beside = towards(from, { x: bx, y: by }, passed);
+          Object.assign(other, { x: thing.x + other.beside.x, y: thing.y + other.beside.y, angle: thing.angle, moves: thing.moves, way: thing.way, aside: thing.aside, isPlaced: true, up: 0, isAtTrain: false });
         });
       }
     }
     for (const bus of this.#things.bus.values()) if (bus.drive === undefined && bus.state?.does === 'moves') walk(bus, bus.state.line, time, passed);
     this.#placeQueues(passed);
+  }
+
+  /** The platform for those who wait for a train at a place below. */
+  #platformAt(place: Point): Platform | undefined {
+    if (this.#stairs.length === 0) return undefined;
+    const key = `${Math.round(place.x * 10)},${Math.round(place.y * 10)}`;
+    if (!this.#platforms.has(key)) {
+      const { streets, crossings } = this.#plan;
+      const roads = streets.flatMap(({ path, main }): Strip[] => path.slice(1).map((b, i) => ({ a: path[i]!, b, reach: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
+      this.#platforms.set(key, platformFrom(place, this.#stations, roads, crossings.flatMap((crossing) => crossing.streets.map(({ zebra }) => zebra))));
+    }
+    return this.#platforms.get(key);
+  }
+
+  /** For the minute on the stairs, the simulation has people below, at the beginning or at the end of their line. */
+  #climbsOf(who: Thing, line: readonly number[]): Thing['climbs'] {
+    const last = line.length - 3;
+    const isOnStairs = (i: number): boolean => i >= 3 && line[i] === line[i - 3] && line[i + 1] === line[i - 2] && line[i + 2]! - line[i - 1]! === STAIRS;
+    const [isDown, isUp] = [isOnStairs(3), isOnStairs(last) && (last > 3 || who.inside?.kind !== 'train')];
+    const climbs: Thing['climbs'][number][] = [];
+    if (isDown && !(isUp && last === 3)) {
+      const platform = this.#platformAt({ x: line[0]!, y: line[1]! });
+      // From the train, or from where they have waited.
+      const from = who.up > ABOVE && who.inside === undefined ? { x: who.x, y: who.y, up: who.up } : platform && besideTrain(platform, chance(who.id + 40_000));
+      if (platform !== undefined) climbs.push({ piece: 3, isUp: false, way: climbOf([from!, ...[...platform.way].reverse()]) });
+    }
+    if (isUp) {
+      const platform = this.#platformAt({ x: line[last]!, y: line[last + 1]! });
+      if (platform !== undefined) climbs.push({ piece: last, isUp: true, way: climbOf([...platform.way, this.#takeSpots(who, platform, 1)[0]!]) });
+    }
+    return climbs;
+  }
+
+  /** The first free places on a platform. Who has some keeps them. */
+  #takeSpots(who: Thing, platform: Platform, count: number): readonly Step[] {
+    if (who.spots?.platform === platform && who.spots.places.length >= count) return who.spots.places;
+    const numbers = [...(who.spots?.numbers ?? [])];
+    const { station, stair } = platform;
+    let taken = this.#spots.get(station)?.get(stair);
+    if (taken === undefined) this.#spots.set(station, (this.#spots.get(station) ?? new Map<Stair, Set<number>>()).set(stair, (taken = new Set())));
+    for (let i = 0; numbers.length < count; i++) if (!taken.has(i)) {
+      taken.add(i);
+      numbers.push(i);
+    }
+    const places = numbers.map((number) => spotOn(platform, number));
+    who.spots = { platform, numbers, places };
+    return places;
+  }
+
+  #leaveSpots(who: Thing): void {
+    if (who.spots === undefined) return;
+    const { platform, numbers } = who.spots;
+    for (const number of numbers) this.#spots.get(platform.station)?.get(platform.stair)?.delete(number);
+    who.spots = undefined;
+  }
+
+  /** Goes to a platform or comes back from it, alone or with others behind. */
+  #climb(who: Thing, { way, isUp }: Thing['climbs'][number], now: number, passed: number): void {
+    const line = (who.state as State & { does: 'moves' }).line;
+    const [begins, ends] = isUp ? [line.at(-4)!, line.at(-1)!] : [line[2]!, line[5]!];
+    const all = way.fars.at(-1)!;
+    // Up, everybody goes at once and waits there. Down, they come one after the other, and are at the end of the stairs in time.
+    const spare = Math.max(0, ends - begins - all / CLIMBS);
+    const waits = isUp ? 0 : Math.min(spare, chance(who.id + 50_000) * STAYS);
+    const speed = isUp ? Math.max(CLIMBS, all / (ends - begins)) : all / (ends - begins - waits);
+    const far = Math.max(0, Math.min(all, (now - begins - waits) * speed));
+    const at = stepAt(way, far);
+    who.moves = far > 0 && far < all;
+    who.way += who.isAtTrain ? Math.hypot(at.x - who.x, at.y - who.y) : 0;
+    const angle = who.moves || !isUp ? at.angle : this.#toTrain(who);
+    who.angle = who.isAtTrain ? turned(who.angle, angle, 1 - Math.exp((-2 * passed) / EASE)) : at.angle;
+    [who.x, who.y, who.up, who.aside, who.isAtTrain, who.isPlaced] = [at.x, at.y, at.up, MIDDLE, true, true];
+    this.#leaveRow(who);
+    const isAbove = at.up > 0;
+    const right = isAbove ? 0.3 : RIGHT;
+    Object.assign(who.walker, { heading: at.angle, walks: who.moves, starts: Infinity, wall: undefined, queue: undefined, goal: who.moves ? { x: Math.sin(at.angle) * right, y: -Math.cos(at.angle) * right } : MIDDLE, // Houses can be right beside the pavement.
+      aside: 0.4, before: 0.4, behind: 0.4 });
+    who.company.forEach((other, i) => {
+      const place = stepAt(way, Math.max(0, far - (i + 1) * IN_LINE * (at.up > 0 && at.up < TOP ? 1.3 : 1)));
+      const back = far === 0 ? (i + 1) * IN_LINE : 0;
+      const goal = { x: place.x - at.x - Math.cos(at.angle) * back, y: place.y - at.y - Math.sin(at.angle) * back };
+      // From their own place on the platform, they walk to their place behind the first one.
+      const from = other.beside ?? (other.isAtTrain ? { x: other.x - at.x, y: other.y - at.y } : goal);
+      other.beside = towards(from, goal, passed);
+      Object.assign(other, { x: at.x + other.beside.x, y: at.y + other.beside.y, angle: who.angle, moves: who.moves, way: who.way, aside: MIDDLE, isPlaced: true, up: place.up, isAtTrain: true });
+    });
+  }
+
+  /** The direction from somebody's place on a platform to the track. */
+  #toTrain({ spots }: Thing): number {
+    if (spots === undefined) return 0;
+    const { station, stair } = spots.platform;
+    return station.angle - (stair.side * Math.PI) / 2;
   }
 
   /** How somebody who walks can make room, and where they like to be. */
@@ -651,6 +782,10 @@ export class Motion {
     if (who.wallOf !== i) {
       who.wallOf = i;
       walker.wall = j === 0 ? this.#wallAt(line[0]!, line[1]!) : i === line.length - 3 ? this.#wallAt(bx, by) : undefined;
+    }
+    const past = isUnder || who.row !== undefined ? undefined : pastStairs(this.#stairs, who, walker.heading);
+    if (past !== undefined) {
+      [walker.goal, walker.wall, who.wallOf] = [past.goal, past.wall ?? walker.wall, undefined];
     }
     walker.queue = who.row?.key;
     walker.walks = who.moves;
@@ -743,12 +878,15 @@ export class Motion {
       }
       const walkers = who.map(({ walker }) => walker);
       const lateBefore = walkers.map(({ late }) => late);
-      keepApart(walkers, vehicles, passed);
+      const isAbove = who.map(({ up }) => up > ABOVE);
+      keepApart(walkers.filter((_, i) => !isAbove[i]), vehicles, passed);
+      keepApart(walkers.filter((_, i) => isAbove[i]), new Grid<Vehicle>(8), passed);
       walkers.forEach(({ place, off, walks, starts, heading, family, late }, i) => {
         const [person, last] = [who[i]!, before[i]!];
         const step = Math.hypot(off.x - last.x, off.y - last.y);
         // A few steps to the side are steps, too.
         if (!person.moves && step > passed * 0.0003) [person.moves, person.way] = [true, person.way + step];
+        if (isAbove[i]!) return;
         const speed = walks || starts < Infinity ? WALKS : 0;
         for (const beside of family) {
           const body = { x: place.x + off.x + beside.x, y: place.y + off.y + beside.y, dx: Math.cos(heading) * speed, dy: Math.sin(heading) * speed, waits: walks ? 0 : starts, yields: late > lateBefore[i]! };
@@ -814,7 +952,20 @@ export class Motion {
         this.#queues.delete(key);
         continue;
       }
-      const { x, y, at } = queue[0]!.state as State & { does: 'waits' };
+      const state = queue[0]!.state as State & { does: 'waits' };
+      const { x, y, at } = state;
+      const platform = this.#isForTrain(state) ? this.#platformAt({ x, y }) : undefined;
+      if (platform !== undefined) {
+        for (const person of queue) {
+          const spots = this.#takeSpots(person, platform, 1 + person.company.length);
+          [person, ...person.company].forEach((who, i) => {
+            if (who.up < TOP) who.isPlaced = false;
+            moveUp(who, spots[i]!.x, spots[i]!.y, this.#toTrain(person), passed);
+            [who.up, who.isAtTrain, who.beside] = [TOP, true, undefined];
+          });
+        }
+        continue;
+      }
       const { angle, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
       this.#directions.set(key, { angle, ways });
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
@@ -828,6 +979,7 @@ export class Motion {
           place += 1;
           // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
           const aside = (('facility' in at ? 2 - row : row) + gap) * ROW;
+          who.up = 0;
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);
         }
       }
@@ -907,6 +1059,12 @@ function farAhead({ states }: Thing, time: number): number {
 /** Stands where they like to be, without making room. */
 function rest(walker: Walker, goal: Point): void {
   [walker.off, walker.goal, walker.pushed, walker.late] = [goal, goal, MIDDLE, 0];
+}
+
+/** On the way from one place in a family to another one. */
+function towards(from: Point, to: Point, passed: number): Point {
+  const part = passed > CLOSE ? 1 : Math.min(1, (passed * MOVE_UP) / Math.max(1e-9, Math.hypot(to.x - from.x, to.y - from.y)));
+  return { x: mix(from.x, to.x, part), y: mix(from.y, to.y, part) };
 }
 
 /** Has it begun? */
@@ -1070,7 +1228,7 @@ function putInLot(car: Thing, at: number, passed: number): void {
   // Backwards, the wheels roll the other way.
   car.way += Math.hypot(dx, dy) * (dx * Math.cos(angle) + dy * Math.sin(angle) < 0 ? -1 : 1);
   car.moves = Math.hypot(dx, dy) > passed * 0.0003;
-  [car.x, car.y, car.angle, car.steer, car.up, car.isPlaced, car.hidden] = [x, y, angle, steer, 1, true, undefined];
+  [car.x, car.y, car.angle, car.steer, car.up, car.isPlaced, car.hidden] = [x, y, angle, steer, ON_LOT, true, undefined];
 }
 
 /** How far a point is in a car park, seen from the street. */
@@ -1329,7 +1487,7 @@ function placeCars(road: Road, cars: readonly Thing[], gone: Thing[], { time, pa
       }
     }
     // The pavement and the lots are a kerb higher than the road.
-    car.up = Math.max(drive.in === undefined ? 0 : smooth((car.front - drive.in.to + 5) / 2), drive.out === undefined ? 0 : smooth((drive.out.from + WAITS_INSIDE + 6 - car.front) / 2));
+    car.up = Math.max(drive.in === undefined ? 0 : smooth((car.front - drive.in.to + 5) / 2) * ON_LOT, drive.out === undefined ? 0 : smooth((drive.out.from + WAITS_INSIDE + 6 - car.front) / 2) * ON_LOT);
     const { x, y, angle, way, steer } = car;
     put(car, drive, before, car.front, passed);
     // In the curve, it also waits for a car that it would touch.

@@ -7,6 +7,7 @@ import { Lens } from './lens.js';
 import { LAMP_PIXELS, Materials } from './materials.js';
 import { middleUp, sizeOf, type Drawn } from './life.js';
 import { LENGTH, Motion, type Mover } from './motion.js';
+import { TRACK_HEIGHT } from './track.js';
 import { doorsOf, houseAt, nearestTo } from './pick.js';
 import { CityScene, LAYER } from './scene.js';
 import { QUALITY, type Level, type Quality } from './quality.js';
@@ -111,7 +112,7 @@ export class CityView {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#onPick = onPick;
-    this.#motion = new Motion(plan, doorsOf(layout.houses), layout.parking);
+    this.#motion = new Motion(plan, doorsOf(layout.houses), layout.parking, layout.stations);
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
@@ -287,7 +288,7 @@ export class CityView {
       if (moved > CLICK) return;
       const { eye, ray } = this.#ray(e.offsetX, e.offsetY);
       const seen = [...this.#motion.all()].filter(({ hidden, inside }) => hidden === undefined && inside === undefined);
-      const near = nearestTo(seen, ({ kind }) => ({ up: middleUp(kind), radius: kind === 'train' ? 12 : Math.max(1, LENGTH[kind] / 3) }), eye, ray);
+      const near = nearestTo(seen, ({ kind, up }) => ({ up: middleUp(kind) + up, radius: kind === 'train' ? 12 : Math.max(1, LENGTH[kind] / 3) }), eye, ray);
       const [house, at] = [houseAt(this.#layout.houses, eye, ray, near?.far), groundAt(eye, ray)];
       const lot = at && this.#layout.freeLots.find(({ outline }) => contains(outline, at));
       this.#onPick(house !== undefined ? { kind: 'building', facility: house.facility } : near !== undefined ? { kind: near.thing.kind, id: near.thing.id } : lot && { kind: 'lot', use: lot.use });
@@ -366,11 +367,11 @@ export class CityView {
     if (target === undefined || target.kind === 'building') return this.#city.mark(target?.facility);
     // Whoever sits in a car or bus is where it is. Of somebody in a building, the building is marked.
     const inside = mover === undefined ? target.inside : undefined;
-    const at = mover ?? (inside === undefined ? undefined : this.#layout.houses[inside]);
+    const at = mover === undefined ? (inside === undefined ? undefined : this.#layout.houses[inside]) : this.#below(mover.inside ?? mover);
     if (mover === undefined) this.#city.mark(inside);
     else {
       const top = mover.inside === undefined && mover.kind === 'person' ? sizeOf(mover.id, this.#city.life.isChild(mover.id)) : 1.6;
-      this.#city.mark({ x: at!.x, y: at!.y, up: middleUp((mover.inside ?? mover).kind) + top });
+      this.#city.mark({ x: mover.x, y: mover.y, up: middleUp((mover.inside ?? mover).kind) + (mover.inside ?? mover).up + top });
     }
     if (!this.#follows || at === undefined) return;
     const before = this.#before;
@@ -380,6 +381,13 @@ export class CityView {
     this.#before = { x: at.x, y: at.y, inside };
     this.#at = { ...this.#at, x: this.#at.x + dx, y: this.#at.y + dy };
     if (dx !== 0 || dy !== 0 || !isSameWay) this.#goal = { ...this.#goal, x: at.x, y: at.y };
+  }
+
+  /** The camera looks at the ground. To have somebody on a platform in the middle of the picture, it looks at the ground behind them. */
+  #below({ kind, x, y, up }: Mover): Point {
+    const { yaw, pitch } = this.#at;
+    const far = (kind === 'train' ? TRACK_HEIGHT : up) / Math.max(0.3, Math.tan(pitch));
+    return { x: x - Math.sin(yaw) * far, y: y + Math.cos(yaw) * far };
   }
 
   /** Makes the canvas as large as it is on the page, with so many pixels for each point. */
