@@ -350,4 +350,29 @@ describe('people and vehicles', () => {
     run(motion, 8000);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(BODY);
   });
+
+  it('far from the camera, people walk in every second picture, but they have a place in all of them', () => {
+    const states = [moves(person(1), 0, 5, 0, 100, 5, 74_000), moves(person(2), 0, 5, 300, 20, 5, 15_100, 20, 60, 56_000)];
+    const motion = start(...states);
+    motion.look({ x: 5000, y: 5000, reach: 200 });
+    const last = new Map<number, { x: number; y: number }>();
+    const [walks, all] = [new Set<string>(), new Set<string>()];
+    run(motion, 40_000, (time) => {
+      for (const id of [1, 2]) {
+        const mover = motion.get('person', id);
+        if (mover === undefined) continue;
+        const [{ x, y }, before] = [mover, last.get(id)];
+        // Their place, on the right side of their line, and at most one picture late.
+        const [px, py] = id === 1 || time < 15_100 ? [((time - (id - 1) * 300) * 20) / 14_800, 5] : [20, 5 + ((time - 15_100) * 55) / 40_900];
+        expect(Math.hypot(x - px, y - py), `${id} at ${time}`).toBeLessThan(1.1);
+        if (before !== undefined) {
+          if (time !== 15_100 && time !== 15_150) expect(Math.hypot(x - before.x, y - before.y)).toBeLessThan(0.15);
+          all.add(`${id} ${time}`);
+          if (x !== before.x || y !== before.y) walks.add(`${id} ${time}`);
+        }
+        last.set(id, { x, y });
+      }
+    });
+    expect(walks.size / all.size).toBeCloseTo(0.5, 1);
+  });
 });

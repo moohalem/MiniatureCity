@@ -195,7 +195,7 @@ function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }:
 async function run(what: () => Promise<void>): Promise<void> {
   for (const id of ['all', 'garden', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
-  write(`Speed check, Phase 7 step 1 (faster), ${new Date().toISOString().slice(0, 16)}Z`);
+  write(`Speed check, Phase 7 step 3, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
   if (!SAFARI) write('NOT SAFARI: these numbers do not count for the limits.');
   write('All times in ms. Limits: 95% of the pictures at most 20 after the one before, page at most 8, sharpness at least 1.25. They are for the quality High.');

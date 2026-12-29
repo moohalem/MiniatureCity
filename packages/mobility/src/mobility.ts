@@ -461,6 +461,7 @@ export function createMobility(): DomainModule {
     driveTime: (from, to) => (from === to ? (0 as Duration) : ((parking.usualWalk(from) + driveTime(from, to) + parking.usualWalk(to)) as Duration)),
     carOf: (traveller) => (traveller < cars.count && cars.view().col('place').get(traveller) === ON_ROAD ? 'road' : carPlace(traveller)),
     carStands: (traveller) => (carPlace(traveller) === undefined ? undefined : carCell(traveller, 'park') > 0 ? { facility: carCell(traveller, 'park') - 1, space: carCell(traveller, 'space') } : { facility: carPlace(traveller)! }),
+    carComesTo: (traveller) => (traveller < cars.count && cars.view().col('place').get(traveller) === ON_ROAD && carCell(traveller, 'park') > 0 ? { facility: carCell(traveller, 'park') - 1, space: carCell(traveller, 'space') } : undefined),
     cars: () => onRoad().cars,
     moves: (since) => {
       const states = diary.since(since);

@@ -4,7 +4,7 @@
  */
 import { along, areaOf, besides, bestRectangle, chance, contains, cornersOf, distanceTo, lengthOf, middleOf, nearby, type Point, type Rectangle, type Strip } from './geometry.js';
 import { PAVEMENT_WIDTH, type Style } from './style.js';
-import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type House, type Lamp, type Layout, type Marking, type Patch, type Surface, type Thing, type Tree, type Use } from './types.js';
+import { SPECIES, type Block, type CityPlan, type Decoration, type FreeLot, type Ground, type House, type Lamp, type Layout, type Marking, type Patch, type Place, type Surface, type Thing, type Tree, type Use } from './types.js';
 
 interface Site extends Pick<Layout, 'houses' | 'paths'> {
   readonly streets: CityPlan['streets'];
@@ -27,15 +27,19 @@ const CORNER = 8;
 export const TREE_ROOM = 2;
 /** The room for a parked car, and how many are shown at a building. In a full car park of an office, the others are inside. */
 const [CAR_PLACE, MOST_PARKED] = [[5, 2.3], 6] as const;
+/** So many of the places at a family house are paved. No more cars stand there. */
+const MOST_AT_HOME = 3;
 /** A space in a car park, and the lane between its two rows (the same as in `worldgen`). */
 const SPACE = { width: 2.5, depth: 4.8, lane: 6 };
+/** From the front of a car park to its first spaces. What is left behind the last ones is room to turn, for cars that come out. */
+const BEFORE_SPACES = 2;
 /** A row of trees this wide grows around the city. */
 const FOREST = 160;
 
 export function decorate(site: Site, style: Style): Decoration {
   const { lamps, markings } = streetsOf(site);
-  const { patches, things, trees, freeLots, bays, parking } = groundsOf(site, style);
-  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parking };
+  const { patches, things, trees, freeLots, bays, parking, waysIn } = groundsOf(site, style);
+  return { lamps: lamps.filter((lamp) => waysIn.every((way) => besides(way, lamp) > 0.3)), markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parking };
 }
 
 function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
@@ -119,19 +123,21 @@ function treeAt({ x, y }: Point, next: () => number, big = 1): Tree {
 }
 
 /** What is on the ground of all lots, with and without a building. */
-function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots' | 'parking'> & { readonly bays: Marking[] } {
+function groundsOf({ grounds, houses, roads }: Site, style: Style): Pick<Decoration, 'patches' | 'things' | 'trees' | 'freeLots' | 'parking'> & { readonly bays: Marking[]; readonly waysIn: Rectangle[] } {
   const bays: Marking[] = [];
-  const parking: Rectangle[][] = houses.map(() => []);
+  /** Over the pavement into the car parks. */
+  const waysIn: Rectangle[] = [];
+  const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
+  const parking: (Rectangle & Place)[][] = houses.map(() => []);
   const [patches, things, trees, freeLots]: [Patch[], Thing[], Tree[], FreeLot[]] = [[], [], [], []];
   const housesNear = nearby(houses.filter(({ floors }) => floors > 0), cornersOf, TREE_ROOM + 1);
-  for (const [i, { outline, house }] of grounds.entries()) {
+  for (const [i, { outline, front: lotFront, house }] of grounds.entries()) {
     const next = dice(i * 1000 + 500_000);
     const area = areaOf(outline);
     /** Where no tree grows and no hedge stands. */
     const taken: Rectangle[] = house === undefined ? [] : [house];
     const middle = middleOf(outline);
-    const [a, b] = outline as readonly [Point, Point];
-    const front = house?.angle ?? Math.atan2(b.y - a.y, b.x - a.x);
+    const front = house?.angle ?? lotFront;
     const ground = (surface: Surface): void => void patches.push({ outline, surface });
     const place = (rectangle: Rectangle, surface: Surface): void => {
       patches.push({ outline: cornersOf(rectangle), surface, over: true });
@@ -214,6 +220,7 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
         const reach = outline.map((p) => (p.x - house.x) * s - (p.y - house.y) * c).reduce((x, y) => Math.max(x, y), 0) - house.depth / 2;
         if (reach > 1) place({ x: house.x + s * (house.depth / 2 + reach / 2), y: house.y - c * (house.depth / 2 + reach / 2), angle: front, width: 1.6, depth: reach }, 'paving');
         park(house);
+        if (house.type === 'house') paveDrives(house);
         if (style.hedges && house.pitched) hedge();
         grow(style.hedges ? 75 : 95);
       } else {
@@ -299,18 +306,57 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       }
     }
 
+    /** From the street to the places where the cars of a family house stand, or only these places where the house is in between. */
+    function paveDrives(home: House): void {
+      const [c, s, half] = [Math.cos(home.angle), Math.sin(home.angle), CAR_PLACE[1] / 2];
+      /** By how far they are to the right: where the drive ends at the street and in the back. */
+      const drives = new Map<string, readonly [right: number, begin: number, end: number]>();
+      for (const { x, y } of parking[home.facility]!.slice(0, MOST_AT_HOME)) {
+        const [right, back] = [(x - home.x) * c + (y - home.y) * s, (y - home.y) * c - (x - home.x) * s];
+        const isBehind = back > home.depth / 2 && Math.abs(right) < home.width / 2;
+        const isInside = (far: number): boolean => [-half, half].every((side) => contains(outline, { x: home.x + (right + side) * c - far * s, y: home.y + (right + side) * s + far * c }));
+        let begin = back - CAR_PLACE[0] / 2;
+        while (!isBehind && isInside(begin - 0.2)) begin -= 0.2;
+        const key = `${right.toFixed(1)} ${isBehind}`;
+        drives.set(key, [right, begin, Math.max(back + CAR_PLACE[0] / 2, drives.get(key)?.[2] ?? -Infinity)]);
+      }
+      for (const [right, begin, end] of drives.values()) {
+        const middle = (begin + end) / 2;
+        place({ x: home.x + right * c - middle * s, y: home.y + right * s + middle * c, angle: home.angle, width: CAR_PLACE[1], depth: end - begin }, 'paving');
+      }
+    }
+
     /** Two rows of spaces, one on each side of a lane that begins at the street. The spaces count from there, and go from side to side. */
     function carPark(on: House, spaces: number): void {
       const [c, s] = [Math.cos(on.angle), Math.sin(on.angle)];
       const at = (right: number, back: number): Point => ({ x: on.x + right * c - back * s, y: on.y + right * s + back * c });
-      const first = on.depth / 2 - (spaces / 2) * SPACE.width;
+      const first = BEFORE_SPACES - on.depth / 2;
+      const edge = -on.depth / 2;
+      /** How far it is from the front to the nearest road, up to `more` metres before its edge. */
+      const reach = (right: number, more: number): number => {
+        const isClear = (forward: number): boolean => {
+          const p = at(right, edge - forward);
+          return roadsNear(p).every((road) => distanceTo(road, p) > road.reach + more);
+        };
+        let forward = 0;
+        while (forward < 60 && isClear(forward + 0.1)) forward += 0.1;
+        return forward;
+      };
+      // A little before the pavement, a car that comes out waits.
+      const lane = { ...at(0, edge - reach(0, PAVEMENT_WIDTH + 1)), angle: on.angle + Math.PI / 2 };
+      const toRoad = reach(0, 0);
+      const way = { ...at(0, edge - toRoad / 2), angle: on.angle, width: SPACE.lane, depth: toRoad };
+      // The street can be at an angle to the lane.
+      const half = SPACE.lane / 2;
+      patches.push({ outline: [at(-half, edge - reach(-half, 0)), at(half, edge - reach(half, 0)), at(half, edge), at(-half, edge)], surface: 'asphalt', over: true });
+      waysIn.push(way);
       for (const side of [-1, 1]) {
         const right = (side * (SPACE.lane + SPACE.depth)) / 2;
         for (let k = 0; k <= spaces / 2; k++) bays.push({ ...at(right, first + k * SPACE.width), angle: on.angle, width: SPACE.depth, depth: 0.12, pattern: 'line', raised: true });
       }
       for (let k = 0; k < spaces; k++) {
         const side = k % 2 === 0 ? -1 : 1;
-        parking[on.facility]!.push({ ...at((side * (SPACE.lane + SPACE.depth)) / 2, first + (Math.floor(k / 2) + 0.5) * SPACE.width), angle: on.angle + (side < 0 ? Math.PI : 0), width: SPACE.depth, depth: SPACE.width });
+        parking[on.facility]!.push({ ...at((side * (SPACE.lane + SPACE.depth)) / 2, first + (Math.floor(k / 2) + 0.5) * SPACE.width), angle: on.angle + (side < 0 ? Math.PI : 0), width: SPACE.depth, depth: SPACE.width, lane });
       }
     }
 
@@ -325,7 +371,7 @@ function groundsOf({ grounds, houses }: Site, style: Style): Pick<Decoration, 'p
       put(well, 0, 0, 1.3, 1.3, 0.15, 'stone', 1.1);
     }
   }
-  return { patches, things, trees, freeLots, bays, parking };
+  return { patches, things, trees, freeLots, bays, parking, waysIn };
 }
 
 /** A rectangle that goes from side to side of a lot, through its own middle, and never out of the lot. */

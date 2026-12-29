@@ -1,6 +1,6 @@
 /** The layout of the 3D city for many real cities (PHASE_6_PLAN.md §9, criterion 5). `CITY_SEEDS=100` checks as many large cities as towns. */
 import { readFileSync } from 'node:fs';
-import { besides, cornersOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, type House, type Layout, type Point } from '@cityscape/presentation';
+import { besides, contains, cornersOf, layoutCity, PAVEMENT_WIDTH, ROAD_WIDTH, SMALLEST_HOUSE, type House, type Layout, type Point } from '@cityscape/presentation';
 import { createSimulation, loadCity, type CityMap } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 
@@ -34,7 +34,7 @@ const apart = (a: readonly Point[], b: readonly Point[]): boolean =>
   }));
 
 /** What is wrong with a city, and how many houses stand on a part of the pavement. */
-function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, parking, markings, freeLots }: Layout): { wrong: string[]; onPavement: number } {
+function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, patches, parking, markings, freeLots }: Layout): { wrong: string[]; onPavement: number } {
   const wrong: string[] = [];
   const roads = map.streets.flatMap(({ path, main }) => path.slice(1).map((b, i) => ({ a: path[i]!, b, half: ROAD_WIDTH[main ? 'main' : 'other'] / 2 })));
   const cells = new Map<string, { corners: Point[]; house: House }[]>();
@@ -79,6 +79,36 @@ function check(map: CityMap, { houses, blocks, outside, trees, lamps, things, pa
     if (roadsNear(p).some(({ a, b, half }) => distance(p, a, b) < half + road - 1e-6 && !(what === 'pillar' && distance(p, a, b) < 0.1))) wrong.push(`a ${what} at ${p.x}, ${p.y} on a road`);
     // In a park, trees are at home.
     if (housesNear(p).some((house) => house.floors > 0 && besides(house, p) <= wall)) wrong.push(`a ${what} at ${p.x}, ${p.y} in a house`);
+  }
+  const cellOf = ({ x, y }: Point): string => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+  const around = <T>(all: Map<string, T[]>, { x, y }: Point): T[] => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => all.get(cellOf({ x: x + i * CELL, y: y + j * CELL })) ?? []));
+  const byCell = <T>(all: readonly T[], at: (one: T) => Point): Map<string, T[]> => {
+    const found = new Map<string, T[]>();
+    for (const one of all) found.set(cellOf(at(one)), [...(found.get(cellOf(at(one))) ?? []), one]);
+    return found;
+  };
+  // Cars can drive from the street along the lane of a car park.
+  const inTheWay = byCell<Point & { width: number; depth: number; angle: number }>([...things.filter(({ from = 0 }) => from < 3), ...[...lamps, ...trees].map(({ x, y }) => ({ x, y, angle: 0, width: 0.3, depth: 0.3 }))], (p) => p);
+  for (const { facility, spaces } of houses) {
+    if (spaces === undefined) continue;
+    const { lane } = parking[facility]![0]!;
+    if (parking[facility]!.length !== spaces || lane === undefined) {
+      wrong.push(`car park ${facility} without its spaces or its lane`);
+      continue;
+    }
+    const [c, s, near] = [Math.cos(lane.angle), Math.sin(lane.angle), around(inTheWay, lane)];
+    const at = (far: number, aside: number): Point => ({ x: lane.x + far * c - aside * s, y: lane.y + far * s + aside * c });
+    if (!roadsNear(lane).some(({ a, b, half }) => distance(at(-PAVEMENT_WIDTH - 3, 0), a, b) < half)) wrong.push(`the lane of car park ${facility} does not begin at a street`);
+    for (let far = -PAVEMENT_WIDTH - 1; far < (spaces / 2) * 2.5; far += 0.5) for (const aside of [-2.7, 0, 2.7]) if (near.some((thing) => besides(thing, at(far, aside)) <= 0)) wrong.push(`something stands in the lane of car park ${facility}`);
+  }
+  // No car of a family house stands on grass.
+  const [grass, paved] = ['grass', 'paving'].map((kind) => byCell(patches.filter(({ surface }) => surface === kind), ({ outline: [p] }) => p!)) as [Map<string, Layout['patches'][number][]>, Map<string, Layout['patches'][number][]>];
+  for (const { facility, type } of houses) {
+    if (type !== 'house') continue;
+    for (const place of parking[facility]!.slice(0, 3)) {
+      const isOn = (all: Map<string, Layout['patches'][number][]>): boolean => around(all, place).some((patch) => contains(patch.outline, place));
+      if (isOn(grass) && !isOn(paved)) wrong.push(`a car of house ${facility} on grass`);
+    }
   }
   // People and cars keep to the zebra crossings of the simulation, so the paint must be there.
   const painted = new Set(markings.filter(({ pattern }) => pattern === 'zebra').map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`));

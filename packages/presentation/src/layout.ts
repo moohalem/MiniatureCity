@@ -37,7 +37,7 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
     old: style.old ?? false,
     ...decoration,
     trees: decoration.trees.filter((tree) => !isBelow(tree)),
-    things: [...decoration.things, ...buildTrack(plan, roads, houses)],
+    things: [...decoration.things, ...buildTrack(plan, roads, houses, decoration.parking)],
   };
 }
 
@@ -164,7 +164,8 @@ function housesOf({ facilities, lots, lines }: CityPlan, roads: readonly Strip[]
   const grounds = lots.map((lot) => {
     const house = built.get(lot);
     const outline = freePart(lot, roadsNear(middleOf(lot)).map((road) => ({ ...road, reach: road.reach + PAVEMENT_WIDTH })), 0);
-    return { outline, ...(house === undefined ? {} : { house: houses[house.facility]! }) };
+    const [a, b] = lot as readonly [Point, Point];
+    return { outline, front: Math.atan2(b.y - a.y, b.x - a.x), ...(house === undefined ? {} : { house: houses[house.facility]! }) };
   });
   return { houses, grounds: grounds.filter(({ outline }) => outline.length > 2) };
 }

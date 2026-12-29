@@ -36,7 +36,7 @@ export type CityMap = {
   readonly measurements?: CityMeasurements;
 };
 
-export type ParkedCar = { readonly space: number; readonly citizen: number };
+export type ParkedCar = { readonly space: number; readonly citizen: number; readonly comes?: true };
 
 /** The answer to `city.now`. */
 export type CityNow = {
@@ -45,7 +45,7 @@ export type CityNow = {
   /** Is today a holiday? */
   readonly holiday: boolean;
   readonly raining: boolean;
-  /** `inside` is the number of people, `awake` how many of them do not sleep, `waiting` how many stand in the queue in front of it, and `cars` how many cars stand there. A car park says which citizen's car is in which space. */
+  /** `inside` is the number of people, `awake` how many of them do not sleep, `waiting` how many stand in the queue in front of it, and `cars` how many cars stand there. A car park says which citizen's car is in which space, or `comes` there. */
   readonly facilities: readonly { readonly open: boolean; readonly inside: number; readonly awake: number; readonly waiting: number; readonly cars: number; readonly parked?: readonly ParkedCar[] }[];
   /** Everybody on a journey or in a queue, those in buses, trains and cars included. `child` is there for small children only, and `umbrella` for those under one in the rain. */
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true; readonly umbrella?: true }[];
@@ -136,6 +136,8 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     for (let c = count() - 1; c >= 0; c--) {
       const [place, car] = [facilities.placeOf(c), mobility.carStands(c)];
       if (place !== undefined && isAwake(c)) awake[place]!++;
+      const goal = car === undefined ? mobility.carComesTo(c) : undefined;
+      if (goal !== undefined) parked[goal.facility]!.push({ space: goal.space, citizen: c, comes: true });
       if (car === undefined) continue;
       standing[car.facility]!++;
       if (car.space !== undefined) parked[car.facility]!.push({ space: car.space, citizen: c });

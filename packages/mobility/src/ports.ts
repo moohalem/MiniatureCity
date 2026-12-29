@@ -26,6 +26,8 @@ export type MobilityPorts = {
     carOf(traveller: number): number | 'road' | undefined;
     /** Where the car itself stands: in a space of a car park, or at the building for which it is parked. `undefined` if they have none, or it is on the road. */
     carStands(traveller: number): { readonly facility: number; readonly space?: number } | undefined;
+    /** The space to which the car is on its way, from getting in until it is parked. `undefined` without one. */
+    carComesTo(traveller: number): { readonly facility: number; readonly space: number } | undefined;
     /** Every car on the road, in metres, and the people in it, the driver first. `waits`: it stands at a crossing. */
     cars(): readonly { readonly x: number; readonly y: number; readonly waits: boolean; readonly people: readonly number[] }[];
     /** The question `city.moves` of the view: what everybody and everything outside of the buildings has begun since the `now` of the last answer. With 0, it is everybody and everything. */

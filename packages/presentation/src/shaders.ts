@@ -83,7 +83,7 @@ const vec3 HAIR[${HAIRS}]=vec3[${HAIRS}](vec3(.07,.055,.05),vec3(.2,.12,.07),vec
 const vec3 CLOTH[${TROUSERS}]=vec3[${TROUSERS}](vec3(.13,.17,.28),vec3(.2,.27,.42),vec3(.12,.12,.13),vec3(.3,.3,.32),vec3(.45,.38,.28),vec3(.24,.2,.16),vec3(.55,.52,.46),vec3(.18,.24,.2));
 #endif
 uniform mat4 projectionMatrix,viewMatrix,uShadowMatrix;uniform float uShadowPixel;
-out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;out float vSun;uniform sampler2DShadow uShadow;
+out vec3 vW,vN,vL,vC,vLN,vS;flat out float vM,vPart,vWide;flat out vec3 vT;out vec3 vUV;out float vSun;uniform sampler2DShadow uShadow;uniform vec3 uSunCol;
 void main(){
  vC=iCol;vM=iMat;vLN=normal;vPart=0.;vUV=vec3(0.);vWide=1.;
  vec3 p=place(),n=normal;
@@ -106,7 +106,7 @@ void main(){
  vS=(uShadowMatrix*vec4(p+n*(.1+1.5*uShadowPixel),1.)).xyz;
 #if defined(TREE) && !defined(SOLID)
  // Leaves lie over each other many times, so they look for the sun only at their corners.
- vSun=texture(uShadow,vS*.5+.5-vec3(0.,0.,.0002));
+ vSun=uSunCol.b>0.?texture(uShadow,vS*.5+.5-vec3(0.,0.,.0002)):0.;
 #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
@@ -240,7 +240,7 @@ void main(){
 #if defined(TREE) && !defined(SOLID)
  sun=vSun;
 #else
- sun=facing>0.||leaf>0.?sunlight(leaf>0.||far>300.):0.;
+ sun=uSunCol.b>0.&&(facing>0.||leaf>0.)?sunlight(leaf>0.||far>300.):0.;
 #endif
  if(leaf>0.){facing=max((dot(n,uSun)+.55)/1.55,0.);sun=mix(.34,1.,sun);}
  vec3 around=mix(uBelow,uAbove,n.y*.5+.5),col=base*(around+uSunCol*facing*sun)+shine;

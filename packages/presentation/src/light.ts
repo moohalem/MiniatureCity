@@ -54,7 +54,13 @@ export function lightAt(hour: number): Light {
   };
 }
 
-/** The same light through the clouds of Version 1's rain. `rain` goes from 0 to 1. Its direction stays, so the shadows do too. */
+/** So much of the moonlight comes through the clouds from everywhere instead. */
+const THROUGH = 0.2;
+
+/**
+ * The same light through the clouds of Version 1's rain. `rain` goes from 0 to 1. Its direction stays, so by day the shadows do too. At night,
+ * the clouds hide the moon, so nothing has a shadow, and the view need not draw any.
+ */
 export function inRain(light: Light, rain: number): Light {
   if (rain === 0) return light;
   const grey = (c: Colour, k: number): Colour => {
@@ -63,13 +69,16 @@ export function inRain(light: Light, rain: number): Light {
   };
   /** At night, the clouds send some of the light of the city back. Version 1 is darker here. */
   const lit = (c: Colour, k: number): Colour => [c[0] + 0.055 * k * rain * light.lamps, c[1] + 0.057 * k * rain * light.lamps, c[2] + 0.075 * k * rain * light.lamps];
+  const isNight = light.sun.up < 0;
+  const moon = scaled(light.colour, isNight ? THROUGH * rain : 0);
+  const above = lit(grey(light.above, 0.9), 1);
   return {
     ...light,
-    colour: scaled(light.colour, mix(1, 0.28, rain)),
+    colour: scaled(light.colour, mix(1, isNight ? 0 : 0.28, rain)),
     sunColour: scaled(light.sunColour, mix(1, 0.03, rain)),
     zenith: grey(light.zenith, 0.82),
     horizon: lit(grey(light.horizon, 0.82), 0.5),
-    above: lit(grey(light.above, 0.9), 1),
+    above: [above[0] + moon[0], above[1] + moon[1], above[2] + moon[2]],
     below: lit(light.below, 0.6),
     lamps: Math.min(1, light.lamps + 0.35 * rain),
     stars: light.stars * mix(1, 0.1, rain),

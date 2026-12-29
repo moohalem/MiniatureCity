@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { doorsOf, layoutCity, LENGTH, Motion, touch, type Mover, type State } from '@cityscape/presentation';
 import { createSimulation, loadCity, simTime, type CityMap, type CityMoves, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
+import { buildingsOf } from '../src/buildings.js';
 
 const read = (pack: string): string => readFileSync(fileURLToPath(new URL(`../../../packs/${pack}/pack.json`, import.meta.url)), 'utf8');
 const [core, cities] = [read('core'), read('cities')];
@@ -34,11 +35,11 @@ function dice(seed: number): () => number {
 describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s', (character) => {
   it('has everybody and everything once, where the simulation says, and the simulation does not notice', { timeout: 1_800_000 }, () => {
     const { sim, map, now, moves } = open(character);
-    const { houses } = layoutCity(map, character);
-    const motion = new Motion(map, doorsOf(houses));
+    const { houses, parking } = layoutCity(map, character);
+    const motion = new Motion(map, doorsOf(houses), parking);
     const alone = open(character).sim;
     const next = dice(7);
-    const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, heldUp: 0, furthest: 0, touching: 0, away: 0, inBus: 0 };
+    const seen = { person: 0, car: 0, bus: 0, held: 0, far: 0, heldUp: 0, furthest: 0, touching: 0, away: 0, inBus: 0, inSpaces: 0, drivesIn: 0 };
     let [raining, roofs] = [false, 0];
     for (let begin = 5 * HOUR; begin < 24 * HOUR; begin += 10 * 60 * SECOND + Math.floor(next() * 10 * 60 * SECOND)) {
       for (const run of [sim, alone]) run.advanceTo(simTime(begin));
@@ -48,6 +49,7 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
       for (const end = begin + WATCHES + 15 * SECOND; sim.now < end; ) {
         sim.advanceTo(simTime(sim.now + (sim.now < begin + WATCHES ? 500 : 100)));
         motion.hear(moves(motion.heard) as Parameters<Motion['hear']>[0], 0);
+        if (sim.now % 500 < 100) motion.park(buildingsOf(map, now()).parked);
         motion.moveTo(sim.now);
       }
       check();
@@ -67,7 +69,8 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
     expect(seen.touching / (seen.car + seen.bus)).toBeLessThan(0.005);
 
     function check(): void {
-      const { travellers, cars, vehicles } = now();
+      const { travellers, cars, vehicles, facilities } = now();
+      motion.park(buildingsOf(map, now()).parked);
       const all = new Map([...motion.all()].map((mover) => [`${mover.kind} ${mover.id}`, mover]));
       const get = (kind: string, id: number): Mover => {
         const mover = all.get(`${kind} ${id}`);
@@ -79,11 +82,23 @@ describe.each(['grid-city', 'old-town', 'garden-suburb'])('a day in a town: %s',
       const cars3d = [...all.values()].filter(({ kind, hidden }) => (kind === 'car' || kind === 'bus') && hidden === undefined);
       cars3d.forEach((a, i) => (seen.touching += cars3d.slice(i + 1).filter((b) => touch(a, b)).length));
       expect(all.size).toBe(travellers.length + cars.length + vehicles.length);
+      // Whose car stands in which space: the right one, or it still drives there.
+      facilities.forEach(({ parked = [] }, f) => {
+        for (const { space, citizen, comes } of parked) {
+          if (comes === true) continue;
+          const place = parking[f]![space]!;
+          const stands = motion.parked.get(citizen);
+          if (stands === undefined) expect(motion.get('car', citizen), `car ${citizen} at ${sim.now}`).toBeDefined();
+          else expect([stands.x, stands.y]).toEqual([place.x, place.y]);
+          seen.inSpaces++;
+        }
+      });
       for (const { people, x, y } of cars) {
         const mover = get('car', people[0]!);
         for (const id of people) expect(get('person', id).inside).toBe(mover);
         seen.car++;
-        if (mover.hidden === undefined) count(mover, offOf(mover, x, y), PLACE + 0.1);
+        if (mover.isInCarPark) seen.drivesIn++;
+        else if (mover.hidden === undefined) count(mover, offOf(mover, x, y), PLACE + 0.1);
         else if (mover.hidden !== 'at a building') seen.held++;
       }
       for (const { line, start, x, y, riders } of vehicles) {
