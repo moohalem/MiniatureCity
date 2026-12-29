@@ -15,13 +15,13 @@ const gridOf = (vehicles: readonly Vehicle[]): Grid<Vehicle> => {
 const closest = (walkers: readonly Walker[]): number => Math.min(...walkers.flatMap((a, i) => walkers.slice(i + 1).map((b) => Math.hypot(at(a).x - at(b).x, at(a).y - at(b).y))));
 
 /** Everybody walks on for some ms, a little later while they wait for a vehicle. */
-function run(walkers: readonly Walker[], ms: number, vehicles: readonly Vehicle[] = [], see: () => void = () => undefined): void {
+function run(walkers: readonly Walker[], ms: number, vehicles: readonly Vehicle[] = [], see: () => void = () => undefined, step = STEP): void {
   const grid = gridOf(vehicles);
-  for (let time = 0; time < ms; time += STEP) {
+  for (let time = 0; time < ms; time += step) {
     const late = walkers.map((one) => one.late);
-    keepApart(walkers, grid, STEP);
+    keepApart(walkers, grid, step);
     walkers.forEach((one, i) => {
-      const passed = one.walks ? (STEP - one.late + late[i]!) * SPEED : 0;
+      const passed = one.walks ? (step - one.late + late[i]!) * SPEED : 0;
       one.place = { x: one.place.x + Math.cos(one.heading) * passed, y: one.place.y + Math.sin(one.heading) * passed };
     });
     see();
@@ -29,11 +29,11 @@ function run(walkers: readonly Walker[], ms: number, vehicles: readonly Vehicle[
 }
 
 describe('keepApart', () => {
-  it('lets two people pass who walk towards each other on nearly the same line, and then they are back on it', () => {
+  it.each([17, STEP, 83])('lets two people pass who walk towards each other on nearly the same line, and then they are back on it, with a picture every %d ms', (step) => {
     // Both keep to the right of their line, and one of them is not quite on it.
     const pair = [walker(0, 0, 0, { goal: { x: 0, y: -0.35 } }), walker(10, -0.3, Math.PI, { goal: { x: 0, y: 0.35 } })];
     let least = Infinity;
-    run(pair, 10_000, [], () => (least = Math.min(least, closest(pair))));
+    run(pair, 10_000, [], () => (least = Math.min(least, closest(pair))), step);
     expect(least).toBeGreaterThan(BODY);
     for (const { off, goal } of pair) expect(Math.hypot(off.x - goal.x, off.y - goal.y)).toBeLessThan(0.05);
   });
@@ -42,6 +42,18 @@ describe('keepApart', () => {
     const crowd = Array.from({ length: 6 }, () => walker(0, 0, 0, { walks: false }));
     run(crowd, 5000);
     expect(closest(crowd)).toBeGreaterThan(BODY);
+  });
+
+  it.each([17, 83])('keeps two crowds that go through each other apart, with a picture every %d ms', (step) => {
+    const crowd = Array.from({ length: 40 }, (_, i) => walker((i % 2 === 0 ? -1 : 1) * (3 + (i >> 1) * 0.7), (i % 2 === 0 ? -0.35 : 0.35) + (((i * 7) % 10) - 4.5) * 0.14, i % 2 === 0 ? 0 : Math.PI));
+    let [close, all] = [0, 0];
+    run(crowd, 14_000, [], () => {
+      for (const one of crowd) {
+        all += 1;
+        if (crowd.some((other) => other !== one && Math.hypot(at(one).x - at(other).x, at(one).y - at(other).y) < BODY)) close += 1;
+      }
+    }, step);
+    expect(close / all).toBeLessThan(0.005);
   });
 
   it('keeps a family together when somebody comes towards it', () => {
