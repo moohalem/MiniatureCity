@@ -18,6 +18,9 @@ const BUSES: readonly Colour[] = [[0.85, 0.3, 0.2], [0.2, 0.45, 0.75], [0.92, 0.
 const UMBRELLAS: readonly Colour[] = [[0.72, 0.1, 0.12], [0.12, 0.2, 0.42], [0.09, 0.09, 0.1], [0.88, 0.7, 0.14], [0.16, 0.42, 0.34], [0.78, 0.78, 0.76], [0.45, 0.16, 0.36]];
 const TRAIN: Colour = [0.86, 0.87, 0.88];
 const FIRE_ENGINE: Colour = [0.78, 0.07, 0.06];
+const SMOKE: Colour = [0.3, 0.3, 0.31];
+/** So many clouds rise from a building, each for so many ms and so many metres, from this height on. */
+const [PUFFS, RISES, HIGH, WINDOW] = [10, 7000, 14, 4.5];
 /** Times the usual size of 1.72 m: small children, and all others from the first to the first and second number together. */
 const [CHILD, SMALLEST, MORE] = [0.64, 0.93, 0.14];
 /** One step of somebody with the size 1, in metres. */
@@ -45,6 +48,7 @@ interface Batches {
   readonly buses: Batch;
   readonly wagons: Batch;
   readonly engines: Batch;
+  readonly puffs: Batch;
 }
 
 export class Life {
@@ -60,13 +64,16 @@ export class Life {
   readonly #children = new Set<number>();
   /** From 0 to 1: the later somebody opens their umbrella, the more it must rain. */
   rain = 0;
+  /** The doors above which smoke rises, and the time in the city in ms. */
+  smoke: readonly Pick<Place, 'x' | 'y'>[] = [];
+  time = 0;
 
   constructor(parking: Parking, lines: number, materials: Materials, scenes: { readonly picture: Scene; readonly shadows: Scene; readonly mirror: Scene }) {
     [this.#parking, this.#lines] = [parking, Math.max(1, lines)];
-    const { people, cars, farPerson, farCar, bus, wagon, umbrella, engine } = makeModels();
+    const { people, cars, farPerson, farCar, bus, wagon, umbrella, engine, puff } = makeModels();
     const batches = (near: boolean): Batches => {
       const of = (shapes: readonly BufferGeometry[]): Batch[] => shapes.map((shape) => new Batch(shape));
-      return { people: near ? of(people) : [], farPeople: new Batch(farPerson), umbrellas: new Batch(umbrella), cars: near ? of(cars) : [], farCars: new Batch(farCar), buses: new Batch(bus), wagons: new Batch(wagon), engines: new Batch(engine) };
+      return { people: near ? of(people) : [], farPeople: new Batch(farPerson), umbrellas: new Batch(umbrella), cars: near ? of(cars) : [], farCars: new Batch(farCar), buses: new Batch(bus), wagons: new Batch(wagon), engines: new Batch(engine), puffs: new Batch(puff) };
     };
     // Nobody sees a nose in a shadow.
     [this.#picture, this.#shadows] = [batches(true), batches(false)];
@@ -116,6 +123,7 @@ export class Life {
     this.#eachParked((place, id) => {
       if (isSeen({ kind: 'car', ...place })) car(distance(place.x, place.y, 1) < NEAR.car * far ? cars[modelOf(id)]! : farCars, { ...place, way: 0, steer: 0 }, id, 0.01 + ON_LOT);
     });
+    for (const door of this.smoke) smoke(this.#picture.puffs, door, this.time);
     for (const batch of listOf(this.#picture)) batch.finish();
   }
 
@@ -162,7 +170,7 @@ export class Life {
   }
 }
 
-const listOf = ({ people, farPeople, umbrellas, cars, farCars, buses, wagons, engines }: Batches): Batch[] => [...people, farPeople, umbrellas, ...cars, farCars, buses, wagons, engines];
+const listOf = ({ people, farPeople, umbrellas, cars, farCars, buses, wagons, engines, puffs }: Batches): Batch[] => [...people, farPeople, umbrellas, ...cars, farCars, buses, wagons, engines, puffs];
 const modelOf = (id: number): number => Math.floor(chance(id + 11) * 3);
 
 const wheelsOf = (steer: number): number => Math.max(-MOST_STEER, Math.min(MOST_STEER, steer));
@@ -173,6 +181,16 @@ function car(batch: Batch, { x, y, angle, way, steer }: Pick<Drawn, 'x' | 'y' | 
 
 function fireEngine(batch: Batch, { x, y, angle, way, steer }: Drawn): void {
   batch.add(x, 0.01, -y, 1, (way / WHEELS.bus) % (2 * Math.PI), wheelsOf(steer), angle, FIRE_ENGINE, 0);
+}
+
+function smoke(batch: Batch, { x, y }: Pick<Place, 'x' | 'y'>, time: number): void {
+  for (let i = 0; i < PUFFS; i++) {
+    const t = (time / RISES + i / PUFFS) % 1;
+    // The wind comes from the west. At the end, a cloud gets small and is gone.
+    const size = (0.7 + 2.4 * t) * Math.min(1, 5 * (1 - t)) * (0.85 + 0.3 * chance(i));
+    const light = 1 + 1.2 * t;
+    batch.add(x + 6 * t * t + (chance(i + 20) - 0.5) * 2, WINDOW + HIGH * t, -(y + (chance(i + 40) - 0.5) * 2), size, 0, 0, i, SMOKE.map((c) => c * light) as unknown as Colour, 0);
+  }
 }
 
 function train(batch: Batch, { x, y, angle }: Drawn): void {

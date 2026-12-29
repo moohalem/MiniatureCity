@@ -1000,8 +1000,9 @@ export class Motion {
       const { angle, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
       this.#directions.set(key, { angle, ways });
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      // A fire engine in front of the building reaches over the kerb, so they stand nearer to the wall.
-      const besideEngine = 'facility' in at && [...this.#things.rescue.values()].some((engine) => Math.hypot(engine.x - x, engine.y - y) < 40) ? 1 : 0;
+      // Next to a fire engine, they stand at the wall, so that others can pass.
+      const beside = 'facility' in at ? [...this.#things.rescue.values()].find((engine) => Math.hypot(engine.x - x, engine.y - y) < 40)?.drive?.road : undefined;
+      const besideEngine = beside === undefined ? 0 : beside.half + PAVEMENT_WIDTH - 0.4 - 2 * ROW - Math.abs(seenFromRoad(beside, { x, y }).aside);
       let place = 0;
       for (const person of queue) {
         for (const who of [person, ...person.company]) {

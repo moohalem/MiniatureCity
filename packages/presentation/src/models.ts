@@ -188,6 +188,12 @@ function engine(): BufferGeometry {
   return shape.geometry(UNIT);
 }
 
+/** One cloud of smoke. */
+function puff(): BufferGeometry {
+  const ring = (up: number, wide: number): At[] => Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * wide, up, Math.sin((i * Math.PI) / 4) * wide]);
+  return new Shape().paint(PAINT.body).loft([ring(-1, 0.3), ring(-0.6, 0.8), ring(0, 1), ring(0.6, 0.8), ring(1, 0.3)]).geometry(1);
+}
+
 /** One wagon. Every one has lights at both ends, so a train looks the same in both directions. */
 function wagon(): BufferGeometry {
   const shape = new Shape();
@@ -282,5 +288,5 @@ function umbrella(): BufferGeometry {
 export const WHEELS = { cars: CARS.map(({ wheel }) => WHEEL * wheel * UNIT), bus: WHEEL * BUS_WHEEL * UNIT } as const;
 
 /** Every shape once. The near ones are for the picture from close by. */
-export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella(), engine: engine() }) as const;
+export const makeModels = () => ({ cars: CARS.map(car), farCar: farCar(), bus: bus(), wagon: wagon(), people: [person(false), person(true)], farPerson: farPerson(), umbrella: umbrella(), engine: engine(), puff: puff() }) as const;
 export type Models<T> = { readonly [K in keyof ReturnType<typeof makeModels>]: ReturnType<typeof makeModels>[K] extends readonly unknown[] ? readonly T[] : T };

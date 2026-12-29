@@ -52,8 +52,10 @@ export type CityNow = {
   readonly travellers: readonly { readonly citizen: number; readonly x: number; readonly y: number; readonly child?: true; readonly umbrella?: true }[];
   /** Every bus and train on the road. `line` is a place in the lines of the map, `start` when its trip started, `late` in ms, and `riders` are citizens. */
   readonly vehicles: readonly { readonly line: number; readonly start: number; readonly x: number; readonly y: number; readonly late: number; readonly broken?: true; readonly riders: readonly number[] }[];
-  /** What has happened in the city today, in the order in which it began: the id of the event type in the `core` pack, where, and from when until when, in game time in ms. */
-  readonly events: readonly { readonly type: string; readonly x: number; readonly y: number; readonly from: number; readonly until: number }[];
+  /** What has happened in the city today, in the order in which it began: the id of the event type in the `core` pack, where, and from when until when, in game time in ms. `facility` is the building, if it is in one. */
+  readonly events: readonly { readonly type: string; readonly facility?: number; readonly x: number; readonly y: number; readonly from: number; readonly until: number }[];
+  /** Every fire engine on its way, or in front of a building. */
+  readonly rescue: readonly { readonly x: number; readonly y: number }[];
   /** How many people wait at each stop of each line, in the order of the map. */
   readonly waiting: readonly (readonly number[])[];
   /** Who has green at each crossing of the map: the cars of a direction, people on foot, or nobody. */
@@ -167,8 +169,9 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         const from = 'facility' in at ? begins : (comes ?? Infinity);
         if (from > sim.now || ends <= sim.clock.day * DAY) return [];
         const node = 'facility' in at ? sim.world!.entrance(at.facility, 0) : sim.world!.stopNode(at.line, at.stop);
-        return [{ type, x: sim.world!.nodeX(node), y: sim.world!.nodeY(node), from, until: ends }];
+        return [{ type, ...('facility' in at ? { facility: at.facility } : {}), x: sim.world!.nodeX(node), y: sim.world!.nodeY(node), from, until: ends }];
       }),
+      rescue: mobility.rescue().map(({ x, y }) => ({ x, y })),
       waiting: mobility.waiting(),
       lights: mobility.lights(),
       cars,

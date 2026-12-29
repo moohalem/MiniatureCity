@@ -6,5 +6,6 @@ export const buildingsOf = (map: CityMap, now: CityNow): Parameters<CityView['ci
   windows: now.facilities.map(({ awake }, f) => Math.min(1, awake / Math.max(1, map.facilities[f]!.people))),
   cars: now.facilities.map(({ cars }) => cars),
   parked: now.facilities.flatMap(({ parked = [] }, facility) => parked.map((car) => ({ facility, ...car }))),
+  smoke: now.events.filter(({ type, until }) => type === 'fire-alarm' && now.now < until).map(({ facility }) => facility!),
   children: now.travellers.filter(({ child }) => child === true).map(({ citizen }) => citizen),
 });
