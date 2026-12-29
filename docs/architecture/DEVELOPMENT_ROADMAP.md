@@ -366,6 +366,7 @@ Bus stations stay out of 3.0. Phase 8 can be built after Phase 7 without Phase 7
 **Scope.** Performance work to targets (`PERFORMANCE_STRATEGY.md` §10 initial targets), governor
 tuning, route workers if needed, large preset, save/load hardening and migrations, 90-day soak,
 determinism across Node/Chrome, UX polish (speed presets, notifications, city report), docs.
+Before that, one test checks Phases 7, 7.5 and 8 together ([REVIEW_PROCESS.md](../implementation/REVIEW_PROCESS.md) §3).
 
 **Acceptance (= 3.0 release criteria).**
 - A9-1 All initial targets in `PERFORMANCE_STRATEGY.md` §10.2 met on M1 Pro.
