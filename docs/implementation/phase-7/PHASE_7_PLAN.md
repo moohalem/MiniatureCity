@@ -208,7 +208,7 @@ Together about two a day.
   - *In the picture,* the broken bus stands 26 m further on than the others at its stop. The next one stops at the stop, behind it, and can drive out past it. One more waits before the crossing. If possible, the broken bus does not stand in front of stairs or of the way into a car park.
   - *Known flaw:* the people who get off a broken bus come out at the stop, as in the simulation, so in the picture they are 20 to 27 m behind the bus, and a third of them come out while it still drives its last metres. To bring them out beside it, they would have to be more than the 10 m from their place that criterion 3a allows.
   - *The rule of Phase 6 for stops right behind a crossing is stricter now:* all of a bus stands behind the zebra crossing.
-  - *Contacts on zebra crossings,* counted like in the [report](../PHASE_7_FIRST_HALF_REPORT.md) (§6, B). **The goal is none, and it is not reached.** Seeds 1 and 2 together, two hours of the three large cities, buses and cars apart:
+  - *Contacts on zebra crossings,* counted like in the [report](../PHASE_7_FIRST_HALF_REPORT.md) (§6, B). **The goal is none, and it is not reached.** **The owner accepted the contacts that are left on 2026-12-29, for Phase 7 only.** Seeds 1 and 2 together, two hours of the three large cities, buses and cars apart:
 
     | | At 1×, before | At 1×, step 6 | At 5×, before | At 5×, step 6 |
     | --- | --- | --- | --- | --- |
