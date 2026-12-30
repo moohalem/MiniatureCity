@@ -83,7 +83,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | EV-4 | The same events in Node, in Chromium and after loading | The Chromium check runs a day with events. In the 30 days, a run that was saved on day 16 at 14:00 and loaded ends in the same state, in each city | Met |
 | EV-5 | 30 days: the number fits the chances, and all end in time | See below. Every event ended within its limit. The rules for the state of the city were checked every hour | Met |
 | EV-6 | A new type needs only data | `cityevents.test.ts`, with a type that exists only there | Met |
-| EV-7 | At most 0.2 ms of CPU for each second of the city with 20 events | With 20 events active all the time, in each city: 0.06 ms in the container. **The M1 Pro has measured only the first version of this bench** (0.045 to 0.050 ms, see §6). A day with a concert takes as long as without one, measured in the container | Met in the container. A short run on the M1 Pro is still to come |
+| EV-7 | At most 0.2 ms of CPU for each second of the city with 20 events | **M1 Pro,** with 20 events active all the time: 0.027 ms in the grid city, 0.027 in the old town and 0.031 in the garden suburb. A day with a concert takes as long as without one, measured in the container | Met |
 | EV-8 | With events off, everything is as before | Compared each hour, for two days in three cities (step 6) and one day in two cities (step 7). `cityevents.test.ts` keeps checking it | Met |
 
 **30 days with events** (large cities, seed 1, from Monday):
@@ -154,7 +154,7 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 - **Open:** whether the 21 ms of the full run are accepted for Phase 7 only. We do not count the full run as passed.
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
-**The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold.** Three of them are new, for EV-7, and their bench has been corrected since (below).
+**The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold.** Three of them are new, for EV-7, and their bench has been corrected and run again since (below).
 
 | For grid city / old town / garden suburb | Limit | Phase 6 | Now |
 | --- | --- | --- | --- |
@@ -166,7 +166,7 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 
 Apart from the last row, the benchmark runs without random events.
 
-**The bench for EV-7 was corrected after ChatGPT's audit.** The first version ran for 20 minutes, but the fire alarms end after about 18, and in the old town only 17 events were active. Now it measures 15 minutes, and it fails if not exactly 20 events are active at the beginning and at the end. Container: 0.057 / 0.059 / 0.058 ms. This needs a run of about a minute on the M1 Pro, and nothing else has to be repeated.
+**The bench for EV-7 was corrected after ChatGPT's audit.** The first version ran for 20 minutes, but the fire alarms end after about 18, and in the old town only 17 events were active. Now it measures 15 minutes, and it fails if not exactly 20 events are active at the beginning and at the end. The owner's M1 Pro ran it at `81b23df` on the same day: **0.027 / 0.027 / 0.031 ms** ([file](phase-7/ev7-m1pro-2026-12-30.json)). The file calls the machine "local" and its result "not decisive", because only the long run may use the name of the reference machine. Processor, clean code and mains power are written in it.
 
 **50,000 people, for information:** one day takes 617 s. That it is far too slow is not new, but Phase 7 made it about 14% slower:
 
