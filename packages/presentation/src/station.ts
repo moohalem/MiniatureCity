@@ -127,8 +127,14 @@ export function baysNear(station: Point, { lines, busStops }: Pick<CityPlan, 'li
   return busStops.filter(({ x, y }) => Math.hypot(x - station.x, y - station.y) < 100).flatMap(({ x, y, angle, calls }) => {
     const { path, stops } = lines[calls[0]!.line]!;
     const [node, next] = [stops[calls[0]!.stop]!, { x: Math.cos(angle), y: Math.sin(angle) }];
-    // The line comes past its stop on the way there and on the way back.
-    const way = path.slice(path.findIndex((p, i) => p.x === node.x && p.y === node.y && i < path.length - 1 && (path[i + 1]!.x - p.x) * next.x + (path[i + 1]!.y - p.y) * next.y > 0));
+    // The line comes past its stop on the way there and on the way back, and it can turn off here only one time.
+    let [start, best] = [0, -Infinity];
+    path.slice(1).forEach((p, i) => {
+      const a = path[i]!;
+      const ahead = ((p.x - a.x) * next.x + (p.y - a.y) * next.y) / Math.hypot(p.x - a.x, p.y - a.y);
+      if (a.x === node.x && a.y === node.y && ahead > best) [start, best] = [i, ahead];
+    });
+    const way = path.slice(start);
     const stands = (x - node.x) * next.x + (y - node.y) * next.y;
     const from = stands - BUS.before - (new Set(calls.map(({ line }) => line)).size > 1 ? SECOND : 0);
     return Array.from({ length: Math.ceil(stands + BUS.behind - from) }, (_, far): Solid => {

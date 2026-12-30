@@ -71,6 +71,12 @@ describe('a station', () => {
     expect(moved).toBeGreaterThan(0);
   });
 
+  it('finds the bay of a bus that turned off into another street before it came back to its stop', () => {
+    const line = { kind: 'bus' as const, path: [west, middle, { x: 100, y: 90 }, middle, east, middle, west], stops: [middle] };
+    const bays = baysNear(middle, { lines: [line], busStops: [{ x: 20, y: -wide, angle: 0, calls: [{ line: 0, stop: 0 }] }] }, roads);
+    expect(bays.flatMap(({ corners }) => corners).every(({ x, y }) => x > 5 && y < 0)).toBe(true);
+  });
+
   it.each(['glass', 'brick', 'garden'] as const)('is drawn in %s, on the ground and around its platforms, also with a bridge over the track', (design) => {
     const [station] = stationOf(design);
     const plain = stationShapes([station!]);
