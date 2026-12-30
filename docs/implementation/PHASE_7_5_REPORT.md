@@ -7,7 +7,7 @@
 - Every bus stop has a sign, and about 95% (garden suburb) to 99.8% (grid city) of them have a shelter with a bench. People wait below it, and in the rain too.
 - Buses stand completely behind the zebra crossing, and two buses fit where several lines stop.
 - A click on a stop shows its lines, the next buses and who waits.
-- **Still open:** the speed in Safari (criterion 8) and the owner's look by day and at night (criterion 10). Both come in one run at the end of the phase, as the owner decided on 2026-12-30. The limits are the same as before. The owner also judges the ten weeks of criterion 4 that fail as in Phase 7.
+- **Still open:** the speed in Safari (criterion 8). In the first run, 19 of 27 scenes were good, and a second run on the final code follows (§4). The owner likes the look. The limits are the same as before. The owner also judges the ten weeks of criterion 4 that fail as in Phase 7.
 
 The details of each step are in §5.5 to §5.7 of the [plan](phase-7-5/PHASE_7_5_PLAN.md). "300 cities" are those with seeds 1 to 100 of each character, with 10,000 people each. "Container" is a shared cloud machine, whose times only inform.
 
@@ -43,24 +43,45 @@ Approved are §2 of the plan and ADR-046.
 | 7 | With 130 people at one stop, 1.25 m beside the road stay free | `bus-stop.test.ts` | Met |
 | 8 | The speed in Safari on the M1 Pro | §4 | **Open** |
 | 9 | The same state in Node and Chromium, with and without the picture, and after saving and loading | The tests of the earlier phases, with the new fixed hashes of step 1 | Met |
-| 10 | The owner likes the look by day and at night | | **Open** |
+| 10 | The owner likes the look by day and at night | "Yes I like it! But people waiting outside of designated shelter area" (2026-12-30). They fill the shelter first now (§5.7 of the plan) | Met, with the repair that the owner asked for |
 | 11 | An older save is refused with both versions and the reason | `bus-stops.test.ts` | Met |
 | 12 | A click shows lines, next buses and who waits, and they agree with the simulation | `bus-stops.test.ts` waits for the next bus at each stop of a town at noon: each one stands there in the second after the time that is shown. The Reviewer compared 230 more in large cities, at five times of day. A late bus is not shown any more once its time has passed (§5). Clicks in 3D and on the flat map in `bus-stop.test.ts`, `map.test.ts` and `app.spec.ts` | Met |
 | 13 | Steps 2 and 3 change nothing in the simulation | The state hash after each of seven days is the same after step 1 and after step 3, in all three cities (seed 1) | Met |
 
 ## 4. The speed
 
-**In Safari: not measured yet.** One page opens the finished Phase 7 and the finished Phase 7.5 side by side and shows the nine scenes of the speed check in all three cities, the two versions one right after the other (§7 of the plan). Only the version that is shown computes and draws.
+**How it is measured:** one page opens the finished Phase 7 and Phase 7.5 side by side and shows the nine scenes of the speed check, the two versions one right after the other (§7 of the plan). Only the version that is shown computes and draws.
 
-**In the container,** the page's work for one picture is about 2% more: 6.2 instead of 6.1 ms in the old town, and 5.7 instead of 5.6 in the grid city. That is less than the times differ from run to run. No drawing call is added.
+**The first run (2026-12-30, 21:22 UTC, `25b12fd`): 19 of 27 scenes are good.** 95% of the pictures come at most so many ms after the one before, Phase 7 / Phase 7.5 (limit 20, for the quiet street of the garden suburb on a rainy night 25):
+
+| Scene | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- |
+| Quiet street, day | 19 / 19 | 18 / 19 | **22 / 22** |
+| Middle of the city, day | 19 / 18 | 19 / 19 | **22 / 21** |
+| Whole city, day | 19 / 19 | 18 / 19 | 20 / **21** |
+| 1,000 people, day | 18 / 19 | 20 / 20 | **21 / 22** |
+| Quiet street, rainy night | 19 / 19, **one picture after 129** | 19 / 20 | 21 / 22 |
+| Middle of the city, rainy night | 18 / 19 | 19 / 19 | 20 / 19 |
+| Whole city, rainy night | 19 / 18 | 18 / 19 | **21 / 21** |
+| 1,000 people, rainy night | 20 / **21** | 19 / 19 | 19 / 20 |
+| Middle at 600×, day | 19 / 20 | 18 / 18 | **22 / 21** |
+
+- **Never more than 1 ms slower than Phase 7,** and 0.26 ms on average. The page's work is at most 8 ms and the sharpness at least 1.25 everywhere.
+- **Three misses by the rule of §7:** two scenes with 21 ms where Phase 7 has 20, and one with a single picture after 129 ms (limit 100).
+- **In five scenes, both versions are over the limit,** all in the garden suburb, which was the last city of a long run.
+- **The single long pictures follow the order in which the cities were opened, not the version.** The slowest picture after the first 5 seconds took 40 to 129 ms in the city that was opened last, in all 27 scenes, and 20 to 39 ms in the one that was opened first. In the old town, that was Phase 7. So the 129 ms probably come from the test page. That is not proven.
+
+**After this run,** a needless search in every picture was removed. In the container, it was nearly all of the extra work since Phase 7. **A second run on the final code is open:** the garden suburb and the grid city, with Phase 7 opened last.
+
+**In the container,** the page's work for one picture is about 2% more: 6.2 instead of 6.1 ms in the old town, and 5.7 instead of 5.6 in the grid city. That was before the last change. No drawing call is added.
 
 ## 5. What to know
 
 - **Ten of 36 weeks fail exactly as in Phase 7 (criterion 4), and the owner has to judge it.** What the owner accepted in Phase 7 counts for Phase 7 only: garden suburb 5 with few late buses, dry and with rain, and garden suburb 2 with rain. For the one child with one meal on a Wednesday (grid city 3 and old town 2, 3 and 4, dry and with rain, known since Phase 3), we find no acceptance by name. This phase changes none of it.
 - **The next bus is the one of the timetable.** If a bus is late and its time has passed, the panel shows the one after it, as planned.
 - **Some people still turn round on the spot on their way,** as before this phase: 1,328 walks of a Monday in the old town and 3,433 in the garden suburb (seed 1), and none in the grid city.
-- **People inside each other: more, but within the limit of 1%.** 0.23 to 0.73% in six cities at 17:00, and 0.18 to 0.58% after step 1. The bench and the posts take some of the room of the people who wait.
-- **People and vehicles in contact: fewer.** In the same six windows of ten minutes, 168 contacts and 164 seconds, and 184 and 188 after step 1. In single cities, it is up to 4 more or 10 fewer. The goals of Phase 7 (1 in 100, none on zebra crossings) are still not met, as the owner accepted for Phase 7 only. This phase was not to repair them.
+- **People inside each other: more, but within the limit of 1%.** 0.23 to 0.76% in six cities at 17:00, and 0.18 to 0.58% after step 1. The bench and the posts take some of the room of the people who wait.
+- **People and vehicles in contact: fewer.** In the same six windows of ten minutes, 170 contacts and 169 seconds, and 184 and 188 after step 1. In single cities, it is up to 4 more or 11 fewer. The goals of Phase 7 (1 in 100, none on zebra crossings) are still not met, as the owner accepted for Phase 7 only. This phase was not to repair them.
 - **In the garden suburb, about 1 stop in 20 has only a sign, and the share depends on the seeds.** With seeds 1 to 100 it is 95.1% with a shelter, with seeds 101 to 160 it is 94.1% (Reviewer, 2,718 of 2,889 stops), and with all 160 it is 94.7%. The search was not tuned further for this number.
 - **Old saves no longer load,** as planned.
 - **The counts of contacts are made with scripts by hand,** as in Phase 7. The 300 cities run with `CITIES=100`, and every test run looks at two cities of each character.
@@ -78,7 +99,7 @@ Approved are §2 of the plan and ADR-046.
 | Check | Result |
 | --- | --- |
 | Build, lint, dependencies | Pass |
-| Unit tests | 1,257 pass |
+| Unit tests | 1,258 pass |
 | `stops.test.ts` with 300 cities | Pass |
 | Week and browser tests in Chromium | Run by GitHub for each pull request. They passed for steps 1 and 2 |
 
