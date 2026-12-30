@@ -7,7 +7,7 @@
 - People and vehicles make room for each other, cars use real car parks, and each city has its own stations with stairs.
 - Buses break down, buildings have fire alarms with a fire engine, and parks have concerts with an audience. A switch turns random events off.
 - **Not everything is met.** §5 lists each miss. The owner has accepted most of them. **Three small ones are open:** a few cars that are stuck in the picture (§5, A), contacts of fire engines (§5, C), and contacts at the end of a concert (§5, D).
-- All event scenes keep the speed limit in Safari, one of them only when its city was measured alone. **One run on the owner's M1 Pro is still missing,** the benchmark of the simulation (§6).
+- All event scenes keep the speed limit in Safari, one of them only when its city was measured alone. The benchmark of the simulation on the owner's M1 Pro keeps all 45 limits (§6).
 
 The details of steps 1 to 5 are in the [report on the first half](PHASE_7_FIRST_HALF_REPORT.md), and those of steps 6 to 9 in §5.4 of the [plan](phase-7/PHASE_7_PLAN.md). This report gives the results and does not repeat all of it.
 
@@ -66,7 +66,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | 5 | Car parks: reachable, one car in a space, a space for 95% of the cars | Seeds 1 to 6: at least 95% at the worst hour of a week. In the picture, 3 to 7% of the ways in have no room for the turn | Met in the simulation. The flaw of the picture is accepted |
 | 6 | Everybody finds their car, and late workers and small children stay within the limits | `pnpm test:week`: 6 of 6 with seed 1. With seeds 1 to 6, 4 of 18 weeks stop at the meals of one small child, as in Phase 6 | Met, with the known exceptions |
 | 7 | Stations: stairs, platforms, no part in a building | 1,800 platforms: 97 in 100 have their own stairs, the others the bridge | Met, with accepted flaws |
-| 8 | All criteria and limits of earlier phases | Rainy weeks: 12 of 18 keep the criterion. Cars that touch each other (limit 0.5%): 0.20% in grid city 3 and 0.30% in garden suburb 4, at 17:00 at 5× (Reviewer, step 6). Speed: §6 | **Not met in 6 rainy weeks:** two accepted, four as in Phase 6. The rest is met, but the last benchmark is missing (§6) |
+| 8 | All criteria and limits of earlier phases | Rainy weeks: 12 of 18 keep the criterion. Cars that touch each other (limit 0.5%): 0.20% in grid city 3 and 0.30% in garden suburb 4, at 17:00 at 5× (Reviewer, step 6). Speed: §6 | **Not met in 6 rainy weeks:** two accepted, four as in Phase 6. The rest is met |
 | 9 | The owner likes it | The stations: "wow yeah i like it!" | Yes for the first half. **The events are for this review** |
 | 10 | After a fire alarm, 90% of the workers are back 15 minutes after its end, and no small child is alone | 91 to 100% for alarms in the morning and at 14:00. **53 to 87% at 12:30 and 13:00,** because people are at lunch. No child was alone | Met outside lunch time. **At lunch time the owner decided** that whoever eats counts as present |
 | 11 | People come to a concert, and all get home | 212 to 372 planned to come, and all but one came. All were home at 22:30 | Met |
@@ -83,7 +83,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | EV-4 | The same events in Node, in Chromium and after loading | The Chromium check runs a day with events. In the 30 days, a run that was saved on day 16 at 14:00 and loaded ends in the same state, in each city | Met |
 | EV-5 | 30 days: the number fits the chances, and all end in time | See below. Every event ended within its limit. The rules for the state of the city were checked every hour | Met |
 | EV-6 | A new type needs only data | `cityevents.test.ts`, with a type that exists only there | Met |
-| EV-7 | At most 0.2 ms of CPU for each second of the city with 20 events | **Container:** 0.04 ms, and 0.09 ms while other work ran beside it. The day with a concert takes as long as without one | **The M1 Pro is missing** (§6) |
+| EV-7 | At most 0.2 ms of CPU for each second of the city with 20 events | **M1 Pro:** 0.045 ms in the grid city and 0.046 in the garden suburb. In the old town 0.050, with 17 events active and not 20. A day with a concert takes as long as without one, measured in the container only | Met |
 | EV-8 | With events off, everything is as before | Compared each hour, for two days in three cities (step 6) and one day in two cities (step 7). `cityevents.test.ts` keeps checking it | Met |
 
 **30 days with events** (large cities, seed 1, from Monday):
@@ -153,7 +153,25 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 - **In the full run (22:43 UTC), 14 of 15 scenes keep the limit.** The late one was in the last city. **Alone (23:40 UTC), all five scenes of that city keep it.** The broken bus is then exactly at both limits: 20 ms, and 8 ms for the page. So there is no time left in this scene. The first half had the same difference between a long run and one city alone.
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
-**The simulation on the M1 Pro:** the last run is of 2026-12-28, after step 2, and all its 42 limits held. **A run on the finished code is still missing.** It has three limits more, one for EV-7 in each city.
+**The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold,** three of them new for EV-7.
+
+| For grid city / old town / garden suburb | Limit | Phase 6 | Now |
+| --- | --- | --- | --- |
+| Creating the run | 10 s | 0.5 / 0.6 / 0.6 s | 0.6 / 0.6 / 0.6 s |
+| One day | 10 s | 1.6 / 1.8 / 1.8 s | 1.7 / 1.9 / 1.9 s |
+| Memory after the week | 250 MB | 81 / 118 / 89 MB | 85 / 123 / 91 MB |
+| One wake-up with its decision, 95% of all | 0.04 ms | 0.026 / 0.030 / 0.027 ms | 0.026 / 0.030 / 0.027 ms |
+| New: 20 active events, for each second of the city | 0.2 ms | | 0.045 / 0.050 (17 events) / 0.046 ms |
+
+Apart from the last row, the benchmark runs without random events.
+
+**50,000 people, for information:** one day takes 617 s. That it is far too slow is not new, but Phase 7 made it about 14% slower:
+
+| | Phase 4 | Phase 5 | Phase 6 | Phase 7, step 2 | Now |
+| --- | --- | --- | --- | --- | --- |
+| One day | 365 s | 488 s | 543 s | 626 s | 617 s |
+
+The increase came with step 2, most likely with the car parks. Steps 3 to 8 added nothing. No city of the data packs has this size, and its limit belongs to Phase 9 (gate G8).
 
 ## 7. The tests
 
@@ -188,7 +206,7 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 - Old saves no longer load.
 - The counts of contacts are made with scripts by hand. No automatic test would notice if they got worse by a little.
 - The dense scenes in Safari are run by hand.
-- 50,000 people are far too slow, as before (626 s for a day on the M1 Pro).
+- 50,000 people are far too slow, as before (617 s for a day on the M1 Pro, 543 in Phase 6).
 
 ## 10. Deferred work
 
@@ -212,7 +230,7 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 | Rule | Evidence |
 | --- | --- |
 | Works offline | No new request to another computer, and no new dependency |
-| Safari on an M1 Pro with 16 GB | §6. The benchmark on the finished code is still missing |
+| Safari on an M1 Pro with 16 GB | §6 |
 | No unnecessary complexity | One small package. The car bump was left out, and so were repairs that brought new problems |
 | What worked still works | All tests of the phases before run. With events off, the city does the same as before step 6 |
 
