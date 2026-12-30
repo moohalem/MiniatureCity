@@ -6,8 +6,8 @@
 
 - People and vehicles make room for each other, cars use real car parks, and each city has its own stations with stairs.
 - Buses break down, buildings have fire alarms with a fire engine, and parks have concerts with an audience. A switch turns random events off.
-- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. On 2026-12-30 they accepted three small ones more, for Phase 7 only (§5, A, C and D). They did not accept 21 ms in one scene in Safari. The page was made faster, and that scene has 19 ms now. **One is open:** a single picture after 155 ms in another scene (§6).
-- All event scenes keep the speed limit in Safari, but one of them only when its city was measured alone. The benchmark of the simulation on the owner's M1 Pro keeps all 45 limits (§6).
+- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. On 2026-12-30 they accepted three small ones more, for Phase 7 only (§5, A, C and D). They did not accept 21 ms in one scene in Safari. The page was made faster, and that scene has 19 ms now. In that run, one single picture of another scene came after 155 ms (limit 100). It did not come again in three more runs (§6).
+- All event scenes keep the speed limits in Safari, but one of them only when it was repeated. The benchmark of the simulation on the owner's M1 Pro keeps all 45 limits (§6).
 
 The details of steps 1 to 5 are in the [report on the first half](PHASE_7_FIRST_HALF_REPORT.md), and those of steps 6 to 9 in §5.4 of the [plan](phase-7/PHASE_7_PLAN.md). This report gives the results and does not repeat all of it.
 
@@ -155,7 +155,7 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
   Lists that nearly always stay the same are no longer made again for every picture, and whoever is outside is looked up once and not twice. In the container, that is about 10% less work: the Reviewer measured a mean of 7.8 ms before and 7.0 after, in six runs of each version in turns. The Builder had about 20% in only two runs.
   **The picture stays exactly the same:** in the garden suburb and the grid city, all places and everything that is drawn were compared for 8 seconds. 
   **The full run was repeated on 2026-12-30** (328152d): in all 15 scenes, 95% of the pictures come after at most 19 ms, also with the broken bus (18, 18 and 19 ms; page 7 ms). But 14 of 15 scenes keep all limits: in the old town with the broken bus, **one single picture came after 155 ms** (limit 100 after the first 5 seconds).
-- **Open:** that one picture. In the container, the same scene ran three times in a browser that computes everything but does not draw, and no picture came later than 17 ms. So the page's own computing does not explain it. It can be the graphics or something else on the Mac. A new button of the speed check runs only this scene, three times, and tells how much of a late picture was the page's own work.
+- **That one picture did not come again.** In the container, the same scene ran three times in a browser that computes everything but does not draw, and no picture came later than 17 ms. So the page's own computing does not explain it. It can be the graphics or something else on the Mac. Then the same scene ran three times more in Safari (10:59 UTC): each time, 95% of the pictures came after at most 18 ms, and the slowest after 28 to 36 ms. **We do not know what caused the 155 ms.** Taken strictly, no full run has kept all limits in all 15 scenes at once, but every scene has kept them on the final code.
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
 **The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold.** Three of them are new, for EV-7, and their bench has been corrected and run again since (below).
@@ -228,7 +228,7 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 ## 11. What this means for later phases
 
 - **The accepted misses count only for Phase 7.** The 1% for contacts, none on zebra crossings, the 5% of criterion 3a and the 20 ms stay the goals of later phases.
-- **The picture has no time left.** A full bus that breaks down is at 20 to 21 ms. Whatever adds to the picture must be measured in Safari early.
+- **The picture has no time left.** A full bus that breaks down is at 18 to 19 ms, and the limit is 20. Whatever adds to the picture must be measured in Safari early.
 - **Phase 7.5** can use the rule for the room behind a broken bus (`motion.ts`). §12 of its plan is filled in before the owner is asked for the go.
 - **Phase 8** meets a fire alarm in a shop as fewer sales, and concerts are free, as its plan says.
 
@@ -243,5 +243,5 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 
 ## 13. What the owner and ChatGPT should judge
 
-1. **The speed** (§6): the one late picture in Safari, once the short run is done.
+1. **The speed** (§6): whether one single late picture, which did not come again, stands in the way of the acceptance.
 2. **The look of the events** (criterion 9).
