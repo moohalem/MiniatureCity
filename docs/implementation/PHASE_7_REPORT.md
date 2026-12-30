@@ -1,6 +1,6 @@
 # Phase 7 report: order in the streets, and city events
 
-**Status:** steps 1 to 8 are built, step 9 (the car bump) is left out, and this report is step 10. It is the document for the audit of Phase 7. **The phase is not accepted yet.** After the reviews the work stops, and nothing of Phase 7.5 or 8 begins before the owner gives a separate signal.
+**Status:** steps 1 to 8 are built, step 9 (the car bump) is left out, and this report is step 10. It is the document for the audit of Phase 7. **The owner accepted the phase on 2026-12-30,** after ChatGPT's review. The accepted misses count for Phase 7 only, and all goals and limits stay. The work stops now, and nothing of Phase 7.5 or 8 begins before the owner gives a separate signal.
 
 **In short**
 
@@ -67,7 +67,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | 6 | Everybody finds their car, and late workers and small children stay within the limits | `pnpm test:week`: 6 of 6 with seed 1. With seeds 1 to 6, 4 of 18 weeks stop at the meals of one small child, as in Phase 6 | Met, with the known exceptions |
 | 7 | Stations: stairs, platforms, no part in a building | 1,800 platforms: 97 in 100 have their own stairs, the others the bridge | Met, with accepted flaws |
 | 8 | All criteria and limits of earlier phases | Rainy weeks: 12 of 18 keep the criterion. Cars that touch each other (limit 0.5%): 0.20% in grid city 3 and 0.30% in garden suburb 4, at 17:00 at 5× (Reviewer, step 6). Speed: §6 | **Not met in 6 rainy weeks:** two accepted, four as in Phase 6. The rest is met, except for one single picture that came later than 100 ms and did not come again (§6) |
-| 9 | The owner likes it | The stations: "wow yeah i like it!" | Yes for the first half. **The events are for this review** |
+| 9 | The owner likes it | The stations: "wow yeah i like it!" | Yes for the first half. The events: accepted with the phase |
 | 10 | After a fire alarm, 90% of the workers are back 15 minutes after its end, and no small child is alone | 91 to 100% for alarms in the morning and at 14:00. **53 to 87% at 12:30 and 13:00,** because people are at lunch. No child was alone | Met outside lunch time. **At lunch time the owner decided** that whoever eats counts as present |
 | 11 | People come to a concert, and all get home | 212 to 372 planned to come, and all but one came. All were home at 22:30 | Met |
 | 11a | How often events happen, in 30 days | See below | Reported |
@@ -241,7 +241,6 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 | No unnecessary complexity | One small package. The car bump was left out, and so were repairs that brought new problems |
 | What worked still works | All tests of the phases before run. With events off, the city does the same as before step 6 |
 
-## 13. What the owner and ChatGPT should judge
+## 13. The decision
 
-1. **The speed** (§6): whether one single late picture, which did not come again, stands in the way of the acceptance.
-2. **The look of the events** (criterion 9).
+On 2026-12-30, the owner accepted Phase 7 with this report, after ChatGPT's review.
