@@ -38,7 +38,7 @@ export const isAtTrack = (plan: Pick<CityPlan, 'lines'>): ((p: Point) => boolean
   return (p) => strips.some((strip) => distanceTo(strip, p) < ROOM + 2);
 };
 
-export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, near: Around, design: Design): { readonly things: readonly Thing[]; readonly stations: readonly Station[] } {
+export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets' | 'busStops'>, near: Around, design: Design): { readonly things: readonly Thing[]; readonly stations: readonly Station[] } {
   const { roads, houses, parking } = near;
   const things: Thing[] = [];
   const stations: Station[] = [];
@@ -96,7 +96,7 @@ export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets'>, near: Arou
     }
     for (const { pillars, ...place } of here) {
       const close = around(place, near);
-      const beside = { ...close, bays: baysNear(place, plan.lines, close.roads) };
+      const beside = { ...close, bays: baysNear(place, plan, close.roads) };
       const stairs = findStairs({ ...place, design }, beside);
       const bridge = bridgeOf({ ...place, stairs }, beside);
       const station = { ...place, design, stairs, ...(bridge === undefined ? {} : { bridge }) };

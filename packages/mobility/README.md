@@ -46,6 +46,7 @@ Things to know:
   it saves `mustSave` against walking: five minutes in a city, nothing in a town or the district.
 - **Every trip starts on time.** A bus then drives from crossing to crossing in the same lines as the cars, and can be late. A train is never late.
   The bus of the district is not either, because the district has no streets.
+- **A bus stops behind its crossing** (`PHASE_7_5_PLAN.md` §5.2), with all of it clear of the zebra crossing, and further on where several lines stop. `createJunctions` calculates this place, and nothing else does. `busStops()` gives all of them.
 - **Nobody leaves too early:** a bus that is early waits at its stop, and opens its doors at the time of the timetable. Who comes until then gets on.
 - **The doors open in one moment:** people get off, then those who waited get on, first come, first served.
   Who comes in the same moment or later takes the next one. The vehicle then stands there for some seconds more.

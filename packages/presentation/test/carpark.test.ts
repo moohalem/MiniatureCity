@@ -13,6 +13,7 @@ const plan: CityPlan = {
   footways: [],
   streets: [{ path: [{ x: 0, y: 0 }, { x: 200, y: 0 }], main: false }],
   crossings: [],
+  busStops: [],
   lines: [],
   lots: [turned(lot), lot],
   facilities: [turned(footprint), footprint].map((points) => ({ type: 'car-park', spaces: 16, footprint: points })),

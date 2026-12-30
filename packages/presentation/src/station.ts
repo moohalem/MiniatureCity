@@ -119,20 +119,31 @@ export interface Around {
   readonly bays?: readonly Solid[];
 }
 
-/** At a stop, a bus stands behind the crossing and reaches over the kerb, from so far to so far along its way, and it is so high and wide. */
-const BUS = { from: 5, to: 32, up: 3.4, wide: 2.6 } as const;
-export function baysNear(stop: Point, lines: CityPlan['lines'], roads: readonly Strip[]): Solid[] {
-  return lines.filter(({ kind }) => kind === 'bus').flatMap(({ path, stops }) =>
-    path.flatMap((p, i) => {
-      if (i === path.length - 1 || Math.hypot(p.x - stop.x, p.y - stop.y) > 100 || !stops.some(({ x, y }) => x === p.x && y === p.y)) return [];
-      return Array.from({ length: BUS.to - BUS.from }, (_, far): Solid => {
-        const { x, y, angle } = along(path.slice(i), BUS.from + far + 0.5);
-        const road = roads.reduce((best, other) => (distanceTo(other, { x, y }) < distanceTo(best, { x, y }) ? other : best));
-        const right = road.reach - BAY;
-        return { what: 'bus', corners: cornersOf({ x: x + Math.sin(angle) * right, y: y - Math.cos(angle) * right, angle, width: 1.2, depth: BUS.wide }), from: 0, to: BUS.up };
-      });
-    }),
-  );
+/** A bus at its stop reaches over the kerb. From so far before the place where it stands to so far behind it along its way, nothing may be there, so that it can come and leave. It is so high and wide. */
+const BUS = { before: 13, behind: 14, up: 3.4, wide: 2.6 } as const;
+/** Where several lines stop, a second bus stands behind the first one. */
+const SECOND = 11;
+export function baysNear(station: Point, { lines, busStops }: Pick<CityPlan, 'lines' | 'busStops'>, roads: readonly Strip[]): Solid[] {
+  return busStops.filter(({ x, y }) => Math.hypot(x - station.x, y - station.y) < 100).flatMap(({ x, y, angle, calls }) => {
+    const { path, stops } = lines[calls[0]!.line]!;
+    const [node, next] = [stops[calls[0]!.stop]!, { x: Math.cos(angle), y: Math.sin(angle) }];
+    // The line comes past its stop on the way there and on the way back, and it can turn off here only one time.
+    let [start, best] = [0, -Infinity];
+    path.slice(1).forEach((p, i) => {
+      const a = path[i]!;
+      const ahead = ((p.x - a.x) * next.x + (p.y - a.y) * next.y) / Math.hypot(p.x - a.x, p.y - a.y);
+      if (a.x === node.x && a.y === node.y && ahead > best) [start, best] = [i, ahead];
+    });
+    const way = path.slice(start);
+    const stands = (x - node.x) * next.x + (y - node.y) * next.y;
+    const from = stands - BUS.before - (new Set(calls.map(({ line }) => line)).size > 1 ? SECOND : 0);
+    return Array.from({ length: Math.ceil(stands + BUS.behind - from) }, (_, far): Solid => {
+      const at = along(way, Math.max(0, from + far + 0.5));
+      const road = roads.reduce((best, other) => (distanceTo(other, at) < distanceTo(best, at) ? other : best));
+      const right = road.reach - BAY;
+      return { what: 'bus', corners: cornersOf({ x: at.x + Math.sin(at.angle) * right, y: at.y - Math.cos(at.angle) * right, angle: at.angle, width: 1.2, depth: BUS.wide }), from: 0, to: BUS.up };
+    });
+  });
 }
 
 /** What is so near to a station that it counts. */

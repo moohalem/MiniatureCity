@@ -1,12 +1,14 @@
 /** The way of somebody on foot in a world with streets: on the pavements, and over the zebra crossings when the lights allow it (PHASE_6_PLAN.md §5.2). */
 import type { WorldView } from '@cityscape/world';
-import { armTo, pointBeside, type Arm, type Junction, type Lights } from './junctions.js';
+import { armTo, besideStop, pointBeside, type Arm, type Junction, type Lights } from './junctions.js';
 import { nodeAfter } from './lines.js';
 import { WALKING_SPEED, type Point } from './route.js';
 
 /** Where a walk begins or ends. A stop is beside the street to `arm`, on the right of somebody who walks away from the crossing; a door is on one side of its street. */
 export interface Place extends Point {
   readonly arm?: number;
+  /** So many nodes of that street are between the crossing and the stop. */
+  readonly passed?: number;
 }
 
 /** From `now` on, the points of the way with their times in ms: x, y, time, and again. Between two of them, people walk in a straight line. Two times at one place: they wait there. The zebra crossings on it are added to `zebras`. */
@@ -75,7 +77,9 @@ export function createPavement(world: WorldView, junctions: readonly Junction[],
     const startsOnWay = from.arm !== undefined && from.arm === nodes[1];
     let endsOnWay = to.arm !== undefined && last > 0 && to.arm === nodes[last - 1];
     if (from.arm !== undefined && !startsOnWay) cross(nodes[0]!, from.arm, nodes[1] ?? to.arm!);
-    for (let i = 1; i < last; i++) cross(nodes[i]!, nodes[i - 1]!, nodes[i + 1]!);
+    // Whoever comes to a stop or leaves it on its street does not walk past the doors between it and its crossing.
+    const [first, end] = [1 + (startsOnWay ? from.passed ?? 0 : 0), last - (endsOnWay ? to.passed ?? 0 : 0)];
+    for (let i = first; i < end; i++) cross(nodes[i]!, nodes[i - 1]!, nodes[i + 1]!);
     if (to.arm !== undefined && !endsOnWay && last > 0) cross(nodes[last]!, nodes[last - 1]!, to.arm);
 
     // Between two stops on both sides of a street, they go past the second one to the zebra crossing, and back.
@@ -165,8 +169,7 @@ export const inFrontOfDoors = (world: WorldView, doors: readonly Place[], juncti
 /** Where people wait at a stop: behind the crossing, on the right of the street on which the bus goes on. Under a train, it is one of the streets. */
 export function stopBeside(world: WorldView, { arms }: Junction, line: number, stop: number): Place {
   const arm = arms[world.lineKind(line) === 'bus' ? armTo({ arms }, nodeAfter(world, line, world.stopAt(line, stop))) : 0]!;
-  const node = world.stopNode(line, stop);
-  return { ...pointBeside({ x: world.nodeX(node), y: world.nodeY(node) }, arm, arm.bay, -arm.aside), arm: arm.to };
+  return { ...besideStop(arm, -arm.aside), arm: arm.to, passed: arm.stand.through.length };
 }
 
 /** Where somebody is at `time` who walks along these points. */

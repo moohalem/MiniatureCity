@@ -17,12 +17,13 @@ const plan: CityPlan = {
   lots: [],
   streets: [{ path: [west, middle], main: true }, { path: [middle, east], main: true }, { path: [south, middle], main: false }, { path: [middle, north], main: false }],
   lines: [{ kind: 'train', path: [west, middle, east, middle, west], stops: [middle, middle] }],
+  busStops: [],
   crossings: [{ streets: [zebra({ x: -far, y: -wide }, { x: -far, y: wide }), zebra({ x: far, y: -wide }, { x: far, y: wide }), zebra({ x: -narrow, y: -far }, { x: narrow, y: -far }), zebra({ x: -narrow, y: far }, { x: narrow, y: far })] }],
 };
 const roads: Strip[] = plan.streets.flatMap(({ path: [a, b], main }) => [{ a: a!, b: b!, reach: ROAD_WIDTH[main ? 'main' : 'other'] / 2 }]);
 const zebras = plan.crossings[0]!.streets.flatMap((street) => street.zebra);
 const house = (x: number, y: number): House => ({ x, y, angle: 0, width: 14, depth: 12, facility: 0, type: 'house', floors: 4, pitched: true });
-const stationOf = (design: Design, houses: readonly House[] = [], lines = plan.lines) => buildTrack({ ...plan, lines }, { roads, houses, parking: [], zebras }, design).stations;
+const stationOf = (design: Design, houses: readonly House[] = [], lines = plan.lines, busStops = plan.busStops) => buildTrack({ ...plan, lines, busStops }, { roads, houses, parking: [], zebras }, design).stations;
 /** Buildings in the two corners in the north. */
 const corners = [house(-22, 26), house(22, 26)];
 
@@ -45,21 +46,35 @@ describe('a station', () => {
 
   it('has no stairs where a bus stands at its stop, on any side of the crossing', () => {
     const bus = (from: Point, to: Point): CityPlan['lines'][number] => ({ kind: 'bus', path: [from, middle, to, middle, from], stops: [middle, middle] });
+    /** 10 m behind the zebra crossing, on the pavement on the right. */
+    const stopsOf = (line: number, ends: readonly Point[]): CityPlan['busStops'] =>
+      ends.map((end, stop) => {
+        const [x, y] = [end.x / 150, end.y / 150];
+        const right = y === 0 ? wide : narrow;
+        return { x: x * 19 + y * right, y: y * 19 - x * right, angle: Math.atan2(y, x), calls: [{ line, stop }] };
+      });
     let moved = 0;
-    for (const line of [bus(west, east), bus(south, north), bus(west, north), bus(south, east)]) {
-      const bays = baysNear(middle, [line], roads);
+    for (const [from, to] of [[west, east], [south, north], [west, north], [south, east]] as const) {
+      const line = bus(from, to);
+      const bays = baysNear(middle, { lines: [line], busStops: stopsOf(0, [to, from]) }, roads);
       // 27 m on each of the two sides, over the kerb but not further than the middle of the pavement.
       expect(bays).toHaveLength(54);
       const gaps = bays.flatMap(({ corners }) => corners).map((p) => Math.min(...roads.map((road) => distanceTo(road, p) - road.reach)));
       expect(Math.max(...gaps)).toBeCloseTo(0.9);
       const touchBays = (station: Station): boolean => station.stairs.some((stair) => solidsOfStair(station, stair).some((part) => bays.some((bay) => touches(part, bay))));
       moved += Number(touchBays(stationOf('glass', corners)[0]!));
-      const [station] = stationOf('glass', corners, [...plan.lines, line]);
+      const [station] = stationOf('glass', corners, [...plan.lines, line], stopsOf(1, [to, from]));
       expect(station!.stairs.length).toBeGreaterThan(0);
       expect(touchBays(station!)).toBe(false);
     }
     // Without the bus, stairs would be there.
     expect(moved).toBeGreaterThan(0);
+  });
+
+  it('finds the bay of a bus that turned off into another street before it came back to its stop', () => {
+    const line = { kind: 'bus' as const, path: [west, middle, { x: 100, y: 90 }, middle, east, middle, west], stops: [middle] };
+    const bays = baysNear(middle, { lines: [line], busStops: [{ x: 20, y: -wide, angle: 0, calls: [{ line: 0, stop: 0 }] }] }, roads);
+    expect(bays.flatMap(({ corners }) => corners).every(({ x, y }) => x > 5 && y < 0)).toBe(true);
   });
 
   it.each(['glass', 'brick', 'garden'] as const)('is drawn in %s, on the ground and around its platforms, also with a bridge over the track', (design) => {

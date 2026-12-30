@@ -14,6 +14,7 @@ const map: CityMap = {
   lots: [],
   streets: [],
   crossings: [],
+  busStops: [],
 };
 /** Person 1 walks, 2 and 3 ride a bus, and 4 drives and takes 6 along. */
 const now: CityNow = {

@@ -6,7 +6,7 @@
 import { DAY, defineSchema, simTime, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import type { Drives } from './drive.js';
-import { armTo, pointBeside, type Junction } from './junctions.js';
+import { armTo, besideStop, type Junction } from './junctions.js';
 import { nodeAfter, type Line } from './lines.js';
 import { timed } from './moves.js';
 import { pointOnLine, type Point } from './route.js';
@@ -31,8 +31,8 @@ interface Stage {
   readonly stop: number | undefined;
   /** How long the way to the next one takes, without waiting. */
   readonly time: number;
-  /** At a stop behind a crossing: how long the way over the crossing takes, where the bus stands, and the same place in the middle of the street. */
-  readonly bay?: { readonly time: number; readonly stands: Point; readonly onStreet: Point };
+  /** At a stop behind a crossing: how long the way over the crossing takes, where the bus stands, the same place in the middle of the street, and the nodes on the way there. */
+  readonly bay?: { readonly time: number; readonly stands: Point; readonly onStreet: Point; readonly through: readonly Point[] };
 }
 
 export interface Vehicles {
@@ -74,9 +74,8 @@ export function createVehicles(
     const bayAt = (at: number, node: number): Stage['bay'] => {
       const { arms } = streets!.junctions[node]!;
       const arm = arms[armTo({ arms }, nodeAfter(world, line, at))]!;
-      const here = { x: world.nodeX(node), y: world.nodeY(node) };
       const time = Math.ceil(((arm.stopLine + arm.bay) * 3600) / streets!.speed[arm.main ? 'mainStreet' : 'otherStreets']);
-      return { time, stands: pointBeside(here, arm, arm.bay, 1 - arm.kerb), onStreet: pointBeside(here, arm, arm.bay, 0) };
+      return { time, stands: besideStop(arm, 1 - arm.kerb), onStreet: arm.stand.place, through: arm.stand.through };
     };
     const stopAt = Array.from({ length: world.linePointCount(line) }, (): number | undefined => undefined);
     stops.forEach((_, stop) => (stopAt[world.stopAt(line, stop)] = stop));
@@ -166,7 +165,12 @@ export function createVehicles(
     const before = get(vehicle, 'point') === 0 ? undefined : stageOf(vehicle, -1).node!;
     const way = streets!.traffic.way(before ?? from.node!, from.node!, to.node!);
     // From its stop, it drives on from there.
-    return from.bay === undefined ? way : [from.bay.onStreet, ...way.slice(before === undefined ? 1 : 2)];
+    if (from.bay === undefined) return way;
+    const { onStreet } = from.bay;
+    const [dx, dy] = [onStreet.x - world.nodeX(from.node!), onStreet.y - world.nodeY(from.node!)];
+    // Not back to a door between the crossing and the stop.
+    const rest = way.slice(before === undefined ? 1 : 2);
+    return [onStreet, ...rest.slice(rest.findIndex(({ x, y }) => (x - onStreet.x) * dx + (y - onStreet.y) * dy > 0))];
   };
 
   return {
@@ -198,7 +202,7 @@ export function createVehicles(
       if (from.crossing !== undefined && !opened && now() < leaves) return { waitsIn: streets!.traffic.lineAt(before!, from.node!), since: leaves };
       if (from.stop !== undefined && !opened) {
         if (from.bay === undefined || now() >= leaves + from.bay.time) return here;
-        return { way: [...streets!.traffic.way(before!, from.node!, from.node!), from.bay.onStreet], part: (now() - leaves) / from.bay.time };
+        return { way: [...streets!.traffic.way(before!, from.node!, from.node!), ...from.bay.through, from.bay.onStreet], part: (now() - leaves) / from.bay.time };
       }
       const [way, part] = [wayOn(vehicle), (now() - leaves) / (arrives - leaves)];
       if (from.crossing !== undefined) return { way, part, joins: streets!.traffic.lineAt(from.node!, stageOf(vehicle, 1).node!), at: arrives };
@@ -217,7 +221,7 @@ export function createVehicles(
         const after = point(1);
         return { x: 2 * here.x - after.x, y: 2 * here.y - after.y };
       };
-      const stand = (from: number, to: number): number[] => [behind().x, behind().y, from, ...timed([here, here], from, to)];
+      const stand = (from: number, to: number): number[] => [behind(), ...(bay?.through ?? [])].flatMap(({ x, y }) => [x, y, from]).concat(timed([here, here], from, to));
       if (arrives === 0) {
         const since = due(vehicle, stop!) + get(vehicle, 'late');
         return { from: since, line: stand(since, leaves) };
@@ -228,7 +232,7 @@ export function createVehicles(
       // Then it stands there with open doors.
       const stands = leaves + (bay?.time ?? 0);
       const closes = Math.max(get(vehicle, 'broken'), arrives + dwell);
-      return { from: leaves, line: bay === undefined ? stand(stands, closes) : [...timed([...streets!.traffic.way(before!, node!, node!), here], leaves, stands), here.x, here.y, closes], ...waits };
+      return { from: leaves, line: bay === undefined ? stand(stands, closes) : [...timed([...streets!.traffic.way(before!, node!, node!), ...bay.through, here], leaves, stands), here.x, here.y, closes], ...waits };
     },
   };
 }

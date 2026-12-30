@@ -31,6 +31,8 @@ export type CityMap = {
   readonly crossings: readonly { readonly streets: readonly { readonly zebra: readonly [MapPoint, MapPoint]; readonly direction: 0 | 1 }[] }[];
   /** The lines of public transport, the way there and back. */
   readonly lines: readonly { readonly kind: LineKind; readonly path: readonly MapPoint[]; readonly stops: readonly MapPoint[] }[];
+  /** Every place where buses stop: the middle of the pavement where people wait, and the direction in which the buses drive on. `calls`: which lines stop here, at which of their stops. Only a generated city has them. */
+  readonly busStops: readonly { readonly x: number; readonly y: number; readonly angle: number; readonly calls: readonly { readonly line: number; readonly stop: number }[] }[];
   /** The outlines of the building lots. The side between the first two points is the front, on a street. Only a generated city has them. */
   readonly lots: readonly (readonly MapPoint[])[];
   /** Only of a generated city. */
@@ -120,6 +122,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
         path: upTo(world.linePointCount(line)).map((i) => ({ x: world.lineX(line, i), y: world.lineY(line, i) })),
         stops: upTo(world.stopCount(line)).map((stop) => node(world.stopNode(line, stop))),
       })),
+      busStops: sim.readPorts<MobilityPorts['read']>('mobility').busStops(),
       lots: upTo(world.lotCount).map((lot) => upTo(world.lotPointCount(lot)).map((i) => ({ x: world.lotX(lot, i), y: world.lotY(lot, i) }))),
       ...(config.city === undefined ? {} : { measurements: measureCity(world, pack.sections.facilityTypes) }),
     };
