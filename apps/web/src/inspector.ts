@@ -1,6 +1,6 @@
 /** The texts about the city, and about what is selected on the map. */
 import type { Mover } from '@cityscape/presentation';
-import type { CityCitizen, CityMap, CityNow } from '@cityscape/sim-host';
+import type { CityCitizen, CityMap, CityNow, CityStop } from '@cityscape/sim-host';
 import { formatClock } from './clock-view.js';
 import { minutesLate, type Selection } from './map.js';
 
@@ -18,9 +18,26 @@ export function describeCity({ measurements }: CityMap): string {
 /** `Bus 2`, or `Train 4`: the lines of a city have numbers that count from 1. */
 const nameOf = ({ lines }: CityMap, line: number): string => `${lines[line]!.kind === 'train' ? 'Train' : 'Bus'} ${line + 1}`;
 
-/** `person` is the answer about the selected person; it is missing if there is nobody with that number. `hidden` says why their car is not in the picture. */
-export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen, hidden?: Mover['hidden']): string {
-  if (selection === undefined) return 'Click on a person, a building, a bus, a train or a car.';
+const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+
+/** `Bus 2 to the north-east: 14:35, 4 people wait`: the direction is that of the next stop. A line that ends here has nobody who gets on. */
+function describeStop(selected: number, map: CityMap, now: CityNow, next: CityStop['next'] | undefined): string {
+  const DAY = 24 * 3_600_000;
+  const rows = map.busStops[selected]!.calls.flatMap(({ line, stop }, i) => {
+    const { stops } = map.lines[line]!;
+    const [here, to] = [stops[stop]!, stops[stop + 1]];
+    if (to === undefined) return [];
+    const way = COMPASS[(Math.round(Math.atan2(to.y - here.y, to.x - here.x) / (Math.PI / 4)) + 8) % 8]!;
+    const [at, waiting] = [next?.[i], now.waiting[line]![stop]!];
+    const time = at === undefined ? '' : `: ${formatClock(at).slice(-8, -3)}${Math.floor(at / DAY) > Math.floor(now.now / DAY) ? ' tomorrow' : ''}`;
+    return [`${nameOf(map, line)} to the ${way}${time}, ${waiting === 1 ? '1 person waits' : `${waiting === 0 ? 'nobody waits' : `${waiting} people wait`}`}`];
+  });
+  return ['Bus stop, with the next buses by the timetable', ...(rows.length === 0 ? ['The bus ends here'] : rows)].join('\n');
+}
+
+/** `person` is the answer about the selected person; it is missing if there is nobody with that number. `hidden` says why their car is not in the picture, and `next` when the next buses come to the selected stop. */
+export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen, hidden?: Mover['hidden'], next?: CityStop['next']): string {
+  if (selection === undefined) return 'Click on a person, a building, a bus stop, a bus, a train or a car.';
   const building = (f: number): string => `building ${f} (${map.facilities[f]!.type})`;
 
   if (selection.kind === 'building') {
@@ -30,6 +47,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     if (spaces !== undefined) return [`Building ${selection.facility}: ${type}`, `Cars: ${cars} in ${spaces} spaces`, ...(owners.length === 0 ? [] : [`Of: ${owners.join(', ')}`])].join('\n');
     return [`Building ${selection.facility}: ${type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`, ...(waiting > 0 ? [`Waiting outside: ${waiting}`] : [])].join('\n');
   }
+  if (selection.kind === 'stop') return describeStop(selection.stop, map, now, next);
   /** `14:30` */
   const time = (t: number): string => formatClock(t).slice(-8, -3);
   if (selection.kind === 'vehicle') {

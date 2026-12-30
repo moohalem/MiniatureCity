@@ -53,6 +53,8 @@ export type MobilityPorts = {
     crossings(): readonly { readonly streets: readonly { readonly zebra: readonly [Position, Position]; readonly direction: 0 | 1 }[] }[];
     /** Every place where buses stop: the middle of the pavement where people wait, the direction in which the buses drive on, and which lines stop here at which of their stops. Empty in a world without streets. It never changes during a run. */
     busStops(): readonly { readonly x: number; readonly y: number; readonly angle: number; readonly calls: readonly { readonly line: number; readonly stop: number }[] }[];
+    /** When the next bus or train of the line should come to its stop by the timetable, in game time in ms. After the last one of a day, it is the first one of the next day. */
+    nextAt(line: number, stop: number): number;
     isRaining(): boolean;
     /** Half of the people have an umbrella, and those who come along are under that of the one who leads. Whoever has none hurries. */
     isUnderUmbrella(traveller: number): boolean;

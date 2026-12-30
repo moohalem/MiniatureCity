@@ -166,7 +166,7 @@ describe('in the worker', () => {
   };
 
   it('are named in `ready`, and answered while paused', () => {
-    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.moves', 'city.citizen'], paused: true });
+    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.moves', 'city.citizen', 'city.stop'], paused: true });
     const city = createDistrict(core);
     const retiree = PEOPLE.find((c) => stageOf(city, c) === 'retiree')!;
     const answer = query('city.citizen', { citizen: retiree });

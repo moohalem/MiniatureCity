@@ -17,7 +17,7 @@ The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module W
 - requested and achieved speed (`#requested`, `#achieved[data-speed]`), the lowest achieved speed since a speed was chosen with its city time (`#lowest`), and the run state (`#status[data-state]`:
   starting, running, paused, notice, failed).
 
-For each drawing, the page asks the worker `city.now`, and `city.citizen` if a person is selected. It asks again only
+For each drawing, the page asks the worker `city.now`, `city.citizen` if a person is selected, and `city.stop` if a bus stop is. It asks again only
 when the answers are drawn, so questions never pile up. Nothing on the page can change the simulation except the
 speed buttons and the button for rain.
 

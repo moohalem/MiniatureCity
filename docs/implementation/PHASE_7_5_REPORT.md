@@ -1,0 +1,97 @@
+# Phase 7.5 report: bus stops
+
+**Status:** all three steps are built. This report comes with step 3 and is the document for the audit of the phase. After the audit, the work stops until the owner gives a new signal.
+
+**In short**
+
+- Every bus stop has a sign, and about 95% (garden suburb) to 99.8% (grid city) of them have a shelter with a bench. People wait below it, and in the rain too.
+- Buses stand completely behind the zebra crossing, and two buses fit where several lines stop.
+- A click on a stop shows its lines, the next buses and who waits.
+- **Still open:** the speed in Safari (criterion 8) and the owner's look by day and at night (criterion 10). Both come in one run at the end of the phase, as the owner decided on 2026-12-30. The limits are the same as before.
+
+The details of each step are in §5.5 to §5.7 of the [plan](phase-7-5/PHASE_7_5_PLAN.md). "300 cities" are those with seeds 1 to 100 of each character, with 10,000 people each. "Container" is a shared cloud machine, whose times only inform.
+
+## 1. The architecture: approved and built
+
+Approved are §2 of the plan and ADR-046.
+
+| Approved | Built |
+| --- | --- |
+| One list of stops, calculated and not saved | As approved: `junctions.ts` in `mobility`, read through one port |
+| The simulation decides where buses and people stop, the picture where sign and shelter fit | As approved: one new file, `bus-stop.ts` in `presentation` |
+| Far-side stops only, one design of shelter, no limit on who waits | As approved |
+| The two distances are data in the `cities` pack | As approved: pack 0.10.0 |
+| No new package, dependency or transport system | None |
+
+## 2. The scope: planned and delivered
+
+| Step | Pull request | Delivered |
+| --- | --- | --- |
+| 1 Buses stand in the right place | #113 | As planned |
+| 2 Stops in 3D | #114 | As planned. The Safari run was moved to the end of the phase (the owner, 2026-12-30) |
+| 3 Information and report | this one | As planned |
+
+## 3. The acceptance criteria
+
+| # | Criterion, shortened | Result | State |
+| --- | --- | --- | --- |
+| 1, 2 | Every stop is behind its crossing and on its pavement, and no bus at a stop covers a zebra crossing | 300 cities, 12,742 stops: none wrong | Met |
+| 3 | Two buses fit where several lines stop, also at a slight bend | 807 of 807 shared stops. Bends of 1 to 5 degrees with two and three buses in `motion.test.ts` | Met |
+| 4 | The week with six seeds of each character, dry and with rain | 26 of 36 weeks pass. The other ten are the same as in Phase 7, for the same reasons: one child with one meal (8 weeks), and few late buses with rain in garden suburb 2 and 5 | Met, with the exceptions that the owner had accepted for these cities |
+| 5 | Nothing stands in a waiting bus | 300 cities: no lamp, tree, hedge, pillar or stairs | Met |
+| 6 | A sign at every stop, a shelter at 95%, and neither in the way | 300 cities: signs everywhere. Shelters: grid city 3,802 of 3,808 (99.8%), old town 4,086 of 4,155 (98.3%), garden suburb 4,544 of 4,779 (**95.1%**). None touches a building, door, drive, way into a car park, stairs or crossing | Met in the 300 cities that the criterion names. **With 60 other garden suburbs it is 94.1%** (§5) |
+| 7 | With 130 people at one stop, 1.25 m beside the road stay free | `bus-stop.test.ts` | Met |
+| 8 | The speed in Safari on the M1 Pro | §4 | **Open** |
+| 9 | The same state in Node and Chromium, with and without the picture, and after saving and loading | The tests of the earlier phases, with the new fixed hashes of step 1 | Met |
+| 10 | The owner likes the look by day and at night | | **Open** |
+| 11 | An older save is refused with both versions and the reason | `bus-stops.test.ts` | Met |
+| 12 | A click shows lines, next buses and who waits, and they agree with the simulation | `bus-stops.test.ts` waits for the next bus at each stop of a town at noon: each one stands there in the second after the time that is shown. Clicks in 3D and on the flat map in `bus-stop.test.ts`, `map.test.ts` and `app.spec.ts` | Met |
+| 13 | Steps 2 and 3 change nothing in the simulation | The state hash after each of seven days is the same after step 1 and after step 3, in all three cities (seed 1) | Met |
+
+## 4. The speed
+
+**In Safari: not measured yet.** One page opens the finished Phase 7 and the finished Phase 7.5 side by side and shows the nine scenes of the speed check in all three cities, the two versions one right after the other (§7 of the plan). Only the version that is shown computes and draws.
+
+**In the container,** the page's work for one picture is about 2% more: 6.2 instead of 6.1 ms in the old town, and 5.7 instead of 5.6 in the grid city. That is less than the times differ from run to run. No drawing call is added.
+
+## 5. What to know
+
+- **People inside each other: more, but within the limit of 1%.** 0.23 to 0.73% in six cities at 17:00, and 0.18 to 0.58% after step 1. The bench and the posts take some of the room of the people who wait.
+- **People and vehicles in contact: fewer.** In the same six windows of ten minutes, 168 contacts and 164 seconds, and 184 and 188 after step 1. In single cities, it is up to 4 more or 10 fewer. The goals of Phase 7 (1 in 100, none on zebra crossings) are still not met, as the owner accepted for Phase 7 only. This phase was not to repair them.
+- **In the garden suburb, about 1 stop in 20 has only a sign, and the share depends on the seeds.** With seeds 1 to 100 it is 95.1% with a shelter, with seeds 101 to 160 it is 94.1% (Reviewer, 2,718 of 2,889 stops), and with all 160 it is 94.7%. The search was not tuned further for this number.
+- **Old saves no longer load,** as planned.
+- **The counts of contacts are made with scripts by hand,** as in Phase 7. The 300 cities run with `CITIES=100`, and every test run looks at two cities of each character.
+
+## 6. Deviations from the plan
+
+| What | Why |
+| --- | --- |
+| The Safari run and the look come at the end of the phase, not before the merge of step 2 | The owner's decision of 2026-12-30 |
+| Pillars of the train keep clear of a waiting bus too | In 90 cities, 4 stood in it |
+| Nobody at a stop is pushed over the edge of the free strip | In a crowd, the first row was up to 0.33 m in it, already in Phase 7 |
+
+## 7. The tests
+
+| Check | Result |
+| --- | --- |
+| Build, lint, dependencies | Pass |
+| Unit tests | 1,257 pass |
+| `stops.test.ts` with 300 cities | Pass |
+| Week and browser tests in Chromium | Run by GitHub for each pull request. They passed for steps 1 and 2 |
+
+No test is skipped, and no limit of a test was lowered.
+
+## 8. What this means for later phases
+
+- **Phase 8** needs nothing of this phase. Its lorries take the place of a stop from the same function.
+- **A station for buses** (Level 3) stays out of 3.0.
+- **The picture has little time left,** as after Phase 7.
+
+## 9. The owner's rules for all phases
+
+| Rule | Evidence |
+| --- | --- |
+| Works offline | No new request to another computer, and no new dependency |
+| Safari on an M1 Pro with 16 GB | Open (§4) |
+| No unnecessary complexity | One new file and one new question to the simulation |
+| What worked still works | All tests of the phases before run |

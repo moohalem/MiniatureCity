@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSimulation, loadCity, simTime, type CityCitizen, type CityNow } from '@cityscape/sim-host';
+import { createSimulation, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { expect, test, type Page } from '@playwright/test';
+import { fitMap, toCanvas } from '../src/map.js';
 
 /**
  * The built page (apps/web/dist/app, from `pnpm build`). A0-5 (PHASE_0_PLAN §6.2 "Browser"): it
@@ -136,7 +137,7 @@ test('the map shows the district, and the inspector a person and a building', as
   const map = page.locator('#map');
   const inspector = page.locator('#inspector');
   const picture = (): Promise<string> => map.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-  await expect(inspector).toHaveText('Click on a person, a building, a bus, a train or a car.');
+  await expect(inspector).toHaveText('Click on a person, a building, a bus stop, a bus, a train or a car.');
   const colours = await map.evaluate((c) => {
     const { width, height } = c as HTMLCanvasElement;
     return new Set(new Uint32Array((c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height).data.buffer)).size;
@@ -212,6 +213,14 @@ test('the form opens a generated city, and the address keeps the choice', async 
     return [Math.min(...columns) < 60, Math.max(...columns) > width - 60];
   });
   expect(drawn).toEqual([true, true]);
+
+  // A bus stop tells which buses come.
+  const pack = (name: string): string => readFileSync(fileURLToPath(new URL(`../../../packs/${name}/pack.json`, import.meta.url)), 'utf8');
+  const { config, modules, simulation, queries } = loadCity(pack('core'), 7, { packText: pack('cities'), character: 'old-town', size: 'town' });
+  const city = queries['city.map'](createSimulation(config, modules(), simulation), {}) as CityMap;
+  const stop = city.busStops.find(({ calls }) => calls[0]!.stop === 1)!;
+  await page.locator('#map').click({ position: toCanvas(fitMap(city, await page.locator('#map').evaluate((c) => c.clientWidth)), stop) });
+  await expect(page.locator('#inspector')).toContainText(/^Bus stop, with the next buses by the timetable\nBus \d+ to the [a-z-]+: \d\d:\d\d, /);
   expect(problems).toEqual([]);
 });
 
@@ -336,7 +345,7 @@ test.describe('in 3D', () => {
     // The building is marked, until a click on the land around the city.
     await expect.poll(picture, { timeout: 20_000 }).not.toBe(start);
     await scene.click({ position: { x: 5, y: height / 2 } });
-    await expect(inspector).toHaveText('Click on a person, a building, a bus, a train or a car.');
+    await expect(inspector).toHaveText('Click on a person, a building, a bus stop, a bus, a train or a car.');
     // An empty lot is only decoration.
     for (let k = 0; k < 40 && !(await inspector.textContent())!.includes('only decoration'); k++) {
       await scene.click({ position: { x: width * (0.3 + 0.01 * k), y: height * 0.55 } });

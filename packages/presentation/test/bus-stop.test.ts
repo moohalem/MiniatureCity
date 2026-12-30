@@ -1,8 +1,9 @@
 /** People at a bus stop with its sign, shelter and bench (PHASE_7_5_PLAN.md §9, criterion 7): a street from west to east, 7 m wide, with pavements of 3 m. */
 import { expect, it } from 'vitest';
 import { BODY } from '../src/apart.js';
-import { placeStops, thingsOf } from '../src/bus-stop.js';
+import { placeStops, spotsOf, thingsOf } from '../src/bus-stop.js';
 import { besides } from '../src/geometry.js';
+import { nearestTo } from '../src/pick.js';
 import { Motion } from '../src/motion.js';
 import type { House, PlacedStop, State } from '../src/types.js';
 
@@ -64,4 +65,14 @@ it('the shelter moves up to 4 m for a door, and without room there is only the s
   expect(without.shelter).toBeUndefined();
   expect(thingsOf(without)).toHaveLength(2);
   expect(Math.min(...[92, 96, 100, 104, 108].map((x) => Math.abs(x - 100 - without.sign)))).toBeGreaterThan(0.9);
+});
+
+it('a click on the sign or the roof hits the stop, and one on somebody below the roof hits them', () => {
+  const placed = place();
+  const eye = { x: 100, y: 15, up: 12 };
+  const hit = (x: number, y: number, up: number): string | undefined => {
+    const people = [{ x: 101, y: -5.5, up: 0.9, radius: 1, what: 'person' }];
+    return nearestTo([...people, ...spotsOf(placed).map((spot) => ({ ...spot, what: 'stop' }))], (thing) => thing, eye, { x: x - eye.x, y: y - eye.y, up: up - eye.up })?.thing.what;
+  };
+  expect([hit(100 + placed.sign, -6.4, 2.3), hit(100, -5.5, 2.4), hit(98.5, -5.5, 2.4), hit(101, -5.5, 0.9), hit(100, 0, 0)]).toEqual(['stop', 'stop', 'stop', 'person', undefined]);
 });

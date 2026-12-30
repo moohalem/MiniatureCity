@@ -502,6 +502,11 @@ export function createMobility(): DomainModule {
             const { x, y } = places![stopPlace(calls[0]!.line, calls[0]!.stop)]!;
             return { x, y, angle: dmath.atan2(stand.y, stand.x), calls };
           }),
+    nextAt: (line, stop) => {
+      const { nextTrip, timeAt } = lines[line]!.timetable;
+      const trip = nextTrip(today(), stop, now());
+      return trip === undefined ? timeAt(today() + 1, 0, stop) : timeAt(today(), trip, stop);
+    },
     crossings: () => (lit?.nodes ?? []).map((node) => ({ streets: lit!.junctions[node]!.arms.map(({ left, right, phase }) => ({ zebra: [left, right] as const, direction: phase })) })),
     lights: () => (lit?.nodes ?? []).map((node) => lit!.at(node)),
     leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),

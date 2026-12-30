@@ -9,6 +9,7 @@ import { LAMP_PIXELS, Materials } from './materials.js';
 import { middleUp, sizeOf, type Drawn } from './life.js';
 import { LENGTH, Motion, type Mover } from './motion.js';
 import { TRACK_HEIGHT } from './track.js';
+import { spotsOf } from './bus-stop.js';
 import { doorsOf, houseAt, nearestTo } from './pick.js';
 import { CityScene, LAYER } from './scene.js';
 import { QUALITY, type Level, type Quality } from './quality.js';
@@ -38,9 +39,12 @@ const MIRROR = [280, 420] as const;
 const CLOSE = 45;
 
 /** What was clicked. */
-export type Picked = { readonly kind: 'building'; readonly facility: number } | { readonly kind: 'lot'; readonly use: Use } | { readonly kind: Kind; readonly id: number };
-/** Whom or what the camera marks and follows: a building, or somebody or something on the way. `inside` is the building where somebody is who is not on the way. */
-export type Target = { readonly kind: 'building'; readonly facility: number } | { readonly kind: Kind; readonly id: number; readonly inside?: number };
+export type Picked = { readonly kind: 'building'; readonly facility: number } | { readonly kind: 'lot'; readonly use: Use } | { readonly kind: 'stop'; readonly stop: number } | { readonly kind: Kind; readonly id: number };
+/** Whom or what the camera marks and follows: a building, a bus stop, or somebody or something on the way. `inside` is the building where somebody is who is not on the way. */
+export type Target = { readonly kind: 'building'; readonly facility: number } | { readonly kind: 'stop'; readonly stop: number } | { readonly kind: Kind; readonly id: number; readonly inside?: number };
+
+/** Does the target always stay where it is? */
+const isFixed = (target: Target): target is Extract<Target, { kind: 'building' | 'stop' }> => target.kind === 'building' || target.kind === 'stop';
 
 /** What Safari sends for two fingers on the trackpad, in place of the wheel. */
 interface GestureEvent extends UIEvent {
@@ -76,6 +80,8 @@ export class CityView {
   readonly #audiences = new Map<Park, readonly Place[]>();
   readonly #onPick: (picked: Picked | undefined) => void;
   readonly #motion: Motion;
+  /** Where a click hits each bus stop. The first place is its sign, which gets the mark. */
+  readonly #stops: readonly (Vector & { readonly stop: number; readonly radius: number })[];
   readonly #renderer: WebGLRenderer;
   readonly #camera = new PerspectiveCamera();
   readonly #materials = new Materials();
@@ -119,6 +125,7 @@ export class CityView {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#onPick = onPick;
+    this.#stops = layout.busStops.flatMap((it, stop) => spotsOf(it).map((spot) => ({ ...spot, stop })));
     this.#motion = new Motion(plan, doorsOf(layout.houses), layout.parking, layout.stations, layout.busStops);
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
     this.#renderer.autoClear = false;
@@ -198,13 +205,13 @@ export class CityView {
     if (JSON.stringify(a) === JSON.stringify(b)) return;
     this.#target = target;
     const isSame = a?.kind === b?.kind && (a as { id?: number } | undefined)?.id === (b as { id?: number } | undefined)?.id;
-    if (!isSame || b?.kind === 'building') this.#follows = false;
+    if (!isSame || (b !== undefined && isFixed(b))) this.#follows = false;
     this.#redraw();
   }
 
   /** The camera goes to the marked person or thing, and along with it until somebody moves the camera away. */
   follow(on = true): void {
-    this.#follows = on && this.#target !== undefined && this.#target.kind !== 'building';
+    this.#follows = on && this.#target !== undefined && !isFixed(this.#target);
     this.#before = undefined;
     if (this.#follows) this.#go({ ...this.#goal, distance: Math.min(this.#goal.distance, CLOSE), pitch: Math.min(this.#goal.pitch, 0.6) });
   }
@@ -216,7 +223,7 @@ export class CityView {
   /** Where the marked person or thing is in the picture. */
   get mover(): Mover | undefined {
     const target = this.#target;
-    return target === undefined || target.kind === 'building' ? undefined : this.#motion.get(target.kind, target.id);
+    return target === undefined || isFixed(target) ? undefined : this.#motion.get(target.kind, target.id);
   }
 
   /** The time of day, in hours from 0 to 24. */
@@ -322,10 +329,10 @@ export class CityView {
       if (moved > CLICK) return;
       const { eye, ray } = this.#ray(e.offsetX, e.offsetY);
       const seen = [...this.#motion.all()].filter(({ hidden, inside }) => hidden === undefined && inside === undefined);
-      const near = nearestTo(seen, ({ kind, up }) => ({ up: middleUp(kind) + up, radius: kind === 'train' ? 12 : Math.max(1, LENGTH[kind] / 3) }), eye, ray);
+      const near = nearestTo([...seen, ...this.#stops], (thing) => ('stop' in thing ? thing : { up: middleUp(thing.kind) + thing.up, radius: thing.kind === 'train' ? 12 : Math.max(1, LENGTH[thing.kind] / 3) }), eye, ray);
       const [house, at] = [houseAt(this.#layout.houses, eye, ray, near?.far), groundAt(eye, ray)];
       const lot = at && this.#layout.freeLots.find(({ outline }) => contains(outline, at));
-      this.#onPick(house !== undefined ? { kind: 'building', facility: house.facility } : near !== undefined ? { kind: near.thing.kind, id: near.thing.id } : lot && { kind: 'lot', use: lot.use });
+      this.#onPick(house !== undefined ? { kind: 'building', facility: house.facility } : near !== undefined ? ('stop' in near.thing ? { kind: 'stop', stop: near.thing.stop } : { kind: near.thing.kind, id: near.thing.id }) : lot && { kind: 'lot', use: lot.use });
     });
     // Two fingers on a trackpad: up and down is nearer and further, and to the side turns.
     listen<WheelEvent>('wheel', (e) => {
@@ -399,6 +406,10 @@ export class CityView {
   /** The mark goes along with whom it marks, and the camera too if it follows. */
   #goAlong(): void {
     const [target, mover] = [this.#target, this.mover];
+    if (target?.kind === 'stop') {
+      const sign = this.#stops.find(({ stop }) => stop === target.stop);
+      return this.#city.mark(sign && { ...sign, up: sign.up + 1.2 });
+    }
     if (target === undefined || target.kind === 'building') return this.#city.mark(target?.facility);
     // Whoever sits in a car or bus is where it is. Of somebody in a building, the building is marked.
     const inside = mover === undefined ? target.inside : undefined;

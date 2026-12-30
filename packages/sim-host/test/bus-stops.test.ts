@@ -1,7 +1,7 @@
 /** Where buses stop in a generated city (PHASE_7_5_PLAN.md §9, criteria 1 to 3 and 11). `CITIES=100` looks at so many cities of each character. */
 import { DAY, HOUR, simTime } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
-import { createSimulation, restoreSimulation, type CityMap, type MapPoint } from '../src/index.js';
+import { createSimulation, restoreSimulation, type CityMap, type CityNow, type CityStop, type MapPoint } from '../src/index.js';
 import { CITIES_TEXT, load, SLOW } from './town-support.js';
 
 const COUNT = Number(process.env['CITIES'] ?? 2);
@@ -53,6 +53,29 @@ it.each(['grid-city', 'old-town', 'garden-suburb'])('every bus stop of a %s is o
   // In a garden suburb, few stops have more than one line.
   if (character !== 'garden-suburb') expect(shared).toBeGreaterThan(0);
 }, SLOW * COUNT);
+
+it('`city.stop` says when the next buses come, and they come', () => {
+  const { config, modules, simulation, queries } = load(undefined, undefined, 'old-town', 1, 'town');
+  const sim = createSimulation(config, modules(), simulation);
+  const { busStops, lines } = queries['city.map'](sim, {}) as CityMap;
+  const next = (stop: number): readonly number[] => (queries['city.stop'](sim, { stop }) as CityStop).next;
+  // At noon, no bus is late. Nobody gets on where a line ends, and the bus is gone as soon as it is empty.
+  sim.advanceTo(simTime(12 * HOUR));
+  const expected = busStops.flatMap(({ x, y, calls }, stop) => next(stop).flatMap((at, i) => (calls[i]!.stop === lines[calls[i]!.line]!.stops.length - 1 ? [] : [{ at, line: calls[i]!.line, x, y }]))).sort((a, b) => a.at - b.at);
+  expect(expected.length).toBeGreaterThanOrEqual(4);
+  for (const { at, line, x, y } of expected) {
+    expect(at).toBeGreaterThan(12 * HOUR);
+    // The doors are open for some seconds. The bus is on the road beside the stop.
+    sim.advanceTo(simTime(at + 1000));
+    const { vehicles } = queries['city.now'](sim, {}) as CityNow;
+    expect(vehicles.some((bus) => bus.line === line && Math.hypot(bus.x - x, bus.y - y) < 10), `line ${line} at ${at / HOUR}`).toBe(true);
+  }
+  // After the last bus of the day, it is the first one of the next day.
+  sim.advanceTo(simTime(23.9 * HOUR));
+  expect(Math.min(...next(0))).toBeGreaterThan(DAY + 4 * HOUR);
+  expect(Math.max(...next(0))).toBeLessThan(DAY + 8 * HOUR);
+  for (const wrong of [{ stop: -1 }, { stop: busStops.length }, { stop: '0' }, {}, { stop: 0, line: 1 }]) expect(typeof queries['city.stop'](sim, wrong)).toBe('string');
+}, SLOW);
 
 it('refuses a save from before the stops moved, names both versions, and the running city stays as it is', async () => {
   const version = JSON.parse(CITIES_TEXT).manifest.version as string;

@@ -137,7 +137,7 @@ await client.query('host.minuteHashes', { from: 0 }); // QueryResponse
   (the last `minuteHistory` minute checkpoints, default 1440; a load clears them).
 - `WorkerHostOptions.queries` adds questions, by kind. `cityQueries(pack)` has those about the city (ADR-036):
   `city.map` (footways, buildings and how many people or cars they hold, lines with their stops, and the streets, lots and measurements of a generated city), `city.now` (open places, people inside and in the queue, travellers, how many wait at each stop, cars, which car is in which space of a car park,
-  buses and trains), `city.moves {since}` (what everybody and everything outside of the buildings does from which moment on, for the 3D view: all of it, or what became known since that time) and `city.citizen {citizen}`. They use the domains' read ports, which `Simulation.readPorts(domain)` gives.
+  buses and trains), `city.moves {since}` (what everybody and everything outside of the buildings does from which moment on, for the 3D view: all of it, or what became known since that time), `city.citizen {citizen}`, and `city.stop {stop}` (when the next buses come to a stop by the timetable). They use the domains' read ports, which `Simulation.readPorts(domain)` gives.
 - A throw while building or advancing stops the worker: `error {fatal: true}`; later commands get
   `stopped`; queries still answer. The client rejects pending commands and reports `onError`.
 - `shutdown` → `closed` (last message); the client then terminates the worker.
