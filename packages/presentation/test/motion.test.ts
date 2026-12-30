@@ -258,6 +258,35 @@ describe('a bus', () => {
       expect([...still]).toEqual([]);
     });
 
+    // The street goes straight on, or bends a little at a door 11 m behind the crossing.
+    it.each([0, 1, 2, 3, 4, 5, -5])('where several lines stop, two stand one behind the other, and a third one waits before the crossing, with a bend of %i degrees', (degrees) => {
+      const door = { x: 211, y: 0 };
+      const at = (far: number): { x: number; y: number } => ({ x: door.x + far * Math.cos((degrees * Math.PI) / 180), y: door.y + far * Math.sin((degrees * Math.PI) / 180) });
+      const motion = new Motion({ ...plan, streets: [plan.streets[0]!, { path: [middle, door, at(189)], main: false }, plan.streets[2]!] });
+      // 21 m behind the zebra crossing.
+      const stop = at(16);
+      const opens = (id: number, time: number, until: number): State => moves({ kind: 'bus', id }, 200, 0, time, door.x, door.y, time + 1600, stop.x, stop.y, time + 4000, stop.x, stop.y, until);
+      motion.hear({ now: 0, complete: true, states: [1, 2, 3].map((id) => comes(id, 5000 * (id - 1))) }, 0);
+      const rear = ({ x }: Mover): number => x - LENGTH.bus / 2;
+      run(motion, 24_000);
+      tell(motion, 24_000, opens(1, 24_000, 90_000));
+      run(motion, 28_000);
+      tell(motion, 28_000, opens(2, 28_000, 90_000));
+      run(motion, 32_000);
+      tell(motion, 32_000, opens(3, 32_000, 100_000));
+      run(motion, 60_000);
+      const buses = [1, 2, 3].map((id) => motion.get('bus', id)!) as [Mover, Mover, Mover];
+      expect(Math.hypot(buses[0].x - stop.x, buses[0].y - stop.y)).toBeCloseTo(3.1, 1);
+      expect(Math.hypot(buses[0].x - buses[1].x, buses[0].y - buses[1].y)).toBeCloseTo(LENGTH.bus + 1, 0);
+      expect(rear(buses[1])).toBeGreaterThan(207.15);
+      expect(buses[2].x + LENGTH.bus / 2).toBeLessThan(194);
+      // It comes when there is room.
+      const end = at(180);
+      for (const id of [1, 2]) tell(motion, 90_000, moves({ kind: 'bus', id }, stop.x, stop.y, 90_000, end.x, end.y, 107_000));
+      run(motion, 107_000);
+      expect(rear(buses[2])).toBeGreaterThan(207.15);
+    });
+
     it('one that is late does not stop on the crossing when its doors open in the simulation', () => {
       // Two cars before it hold it up.
       const motion = start(...line(2, 1), comes(1, 4000));

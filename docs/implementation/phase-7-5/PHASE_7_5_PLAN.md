@@ -1,7 +1,7 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the scope and the decisions in §10 are approved in principle by the owner (2026-12-29). This is the full plan ([REVIEW_PROCESS.md](../REVIEW_PROCESS.md)). ChatGPT's review of 2026-12-29 and the owner's guidance on it are worked in. **Nothing is built.**
-Building needs two things: Phase 7 is completed and accepted, and the owner explicitly authorises Phase 7.5. §12 lists what stays open until Phase 7 is finished. The decision record is ADR-046.
+**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. Step 1 is built (§5.5). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
+After step 3 and the audit of the phase, the work stops. The decision record is ADR-046.
 
 **In short**
 
@@ -196,6 +196,26 @@ How late a bus is, is shown at the bus, as today.
 
 The lines and the waiting people are already there. **The next buses are not:** the page does not know the timetable. So step 3 adds one small question, `city.stop`, in the way of `city.citizen`: the page asks it only while a stop is selected.
 
+### 5.5 How step 1 was built
+
+- **The place of a stop** is still calculated in one function (`junctions.ts`). The two distances are in the `cities` pack, now version 0.10.0: `"stops": {"behind": 10, "further": 11}`.
+- **Room behind a broken bus** (§12): Phase 7 moves the *broken* bus further on in the picture, by up to 26 m, and the next one stops behind it at the stop. Nothing of this changes. The broken bus now goes on from the new place of the stop.
+- **A slight bend at a door between the crossing and the stop** needed one more thing: the way of the bus that the picture hears has this door as a point. Without it, a test with a bend of 4 degrees had a bus jump to the end of the street.
+- **Walks:** whoever comes from the far side no longer goes to the door and back. 1,328 walks of a Monday turn round on the spot in the old town with seed 1, 3,433 in the garden suburb and none in the grid city, exactly as before the change.
+
+| Checked | Before | Now |
+| --- | --- | --- |
+| Stops in 300 cities (seeds 1 to 100) where a bus stands on a zebra crossing, of 12,742 | not counted | **0** (criteria 1 and 2) |
+| Stops with several lines where the second bus has no room, of 807 | all | **0** (criterion 3) |
+| Two buses at one stop, 16:00 to 17:00, six cities: the second one right behind the first | 0 of 16.6 min | 15.8 of 16.2 min |
+| Two buses inside each other there | 1.5 min | **0** |
+| Platforms with stairs in 24 cities, of 144 | 139 | 139 |
+| 36 weeks (six seeds of each character, dry and with rain): weeks that pass | 14 dry, 12 with rain | The same weeks |
+| The other ten, with every later check of the test run too | The child with one meal in grid city 3 and old town 2, 3 and 4, dry and with rain. In garden suburb 2 and 5, too few late buses with rain | The same children, 0.98% and 0.3% late buses, and nothing else |
+| Late buses of garden suburb 5 in the dry week, 17:00 to 18:00 (1% asked, accepted by the owner) | 0.6% | 0.6% |
+| People and vehicles in contact, 17:00 to 17:10 in one city of each character | 67 contacts, 63 s in all | 63 contacts, 61 s |
+| People inside each other there, limit 1% | 0.22 to 0.59% | 0.23 to 0.58% |
+
 ## 6. Dependencies
 
 | Phase | What matters |
@@ -306,14 +326,12 @@ Changes to these points, to §3 or to the limits of §7 go back to the owner.
 
 ## 12. What stays open until Phase 7 is finished
 
-| Open | What happens with it |
+| Was open | Now |
 | --- | --- |
-| How Phase 7 makes room behind a broken bus | Rules 2 to 4 of §5.2 are fitted to it. If this changes a decision of §10, it goes to the owner |
-| The final speed of Phase 7 | It fills the baseline of §7 |
-| The counts of §1.2 and §5.2 | They come from the code of Phase 7 step 4 and are taken again on the finished code |
-| The number of the version of the pack, and ADR-046 | The next free ones |
-
-These four are filled in **before the owner is asked to authorise the start.** Nothing else in this plan waits for Phase 7.
+| How Phase 7 makes room behind a broken bus | It moves the broken bus on in the picture (§5.5). Rules 2 to 4 of §5.2 fit to it, and no decision of §10 changes |
+| The final speed of Phase 7 | In Safari on the M1 Pro, 95% of the pictures come after at most 19 ms in all event scenes, and the page works at most 7 ms ([report](../PHASE_7_REPORT.md), §6). The comparison of §7 measures the finished Phase 7 again in the same run |
+| The counts of §1.2 and §5.2 | Taken again in §5.5 |
+| The version of the pack, and the decision record | 0.10.0 and ADR-046 |
 
 ## 13. How this was measured
 

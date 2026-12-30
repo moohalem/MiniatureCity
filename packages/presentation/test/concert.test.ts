@@ -12,6 +12,7 @@ const plan: CityPlan = {
   facilities: [{ type: 'park', footprint: [{ x: 45, y: 40 }, { x: 55, y: 40 }, { x: 55, y: 50 }, { x: 45, y: 50 }] }],
   lines: [],
   crossings: [],
+  busStops: [],
   lots: [[a, b, c, d]],
   streets: [{ path: [a, b], main: true }, { path: [b, c], main: false }, { path: [c, d], main: false }, { path: [d, a], main: false }],
 };

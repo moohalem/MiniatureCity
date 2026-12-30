@@ -8,10 +8,10 @@
 import { commandKinds, CORE_PACK_ID, DOMAIN_ORDER, eventKinds, messageKinds, type DomainModule, type DomainScheduler, type MessageSender } from '@cityscape/contracts';
 import type { CityEventsMessages, CityEventsPorts } from '@cityscape/cityevents/ports';
 import type { FacilitiesPorts } from '@cityscape/facilities/ports';
-import { DAY, defineSchema, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
+import { DAY, defineSchema, dmath, KernelError, MINUTE, requireRange, simTime, type Duration, type SimTime, type Table } from '@cityscape/kernel';
 import type { WorldView } from '@cityscape/world';
 import { createDrives, trafficSchema, type Drives, type TrafficData } from './drive.js';
-import { createJunctions, createLights, streetsSchema, type Junction } from './junctions.js';
+import { armTo, createJunctions, createLights, stopsByArm, streetsSchema, type Junction } from './junctions.js';
 import { busSchema, createLines, transportSchema, type Line, type TransportData } from './lines.js';
 import { atTime, createPavement, doorsOf, inFrontOfDoors, stopBeside, type Place, type Zebra } from './pavement.js';
 import { createRain, hasUmbrella, HURRIES, LOOKS_FOR_ROOF, metresAt, WALKS } from './rain.js';
@@ -494,6 +494,14 @@ export function createMobility(): DomainModule {
       return stops;
     },
     rescue: () => rescue()?.all() ?? [],
+    busStops: () =>
+      lit === undefined
+        ? []
+        : [...stopsByArm(world).values()].map(({ node, to, calls }) => {
+            const { stand } = lit!.junctions[node]!.arms[armTo(lit!.junctions[node]!, to)]!;
+            const { x, y } = places![stopPlace(calls[0]!.line, calls[0]!.stop)]!;
+            return { x, y, angle: dmath.atan2(stand.y, stand.x), calls };
+          }),
     crossings: () => (lit?.nodes ?? []).map((node) => ({ streets: lit!.junctions[node]!.arms.map(({ left, right, phase }) => ({ zebra: [left, right] as const, direction: phase })) })),
     lights: () => (lit?.nodes ?? []).map((node) => lit!.at(node)),
     leaderOf: (traveller) => (legOf(traveller) === ALONG ? get(traveller, 'leader') : undefined),

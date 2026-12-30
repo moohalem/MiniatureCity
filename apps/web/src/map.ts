@@ -144,12 +144,14 @@ export function drawGround(ctx: CanvasRenderingContext2D, view: MapView, map: Ci
   // Above the streets.
   const trains = map.lines.filter(({ kind }) => kind === 'train');
   for (const { path } of trains) line(path, TRAIN, 5);
-  for (const { kind, stops } of [...buses, ...trains]) {
+  const atStops = (stops: readonly MapPoint[], size: number, colour: string): void => {
     for (const stop of stops) {
-      dot(stop, kind === 'train' ? 9 : 6, kind === 'train' ? TRAIN : BUS);
-      dot(stop, kind === 'train' ? 6 : 4, '#fff');
+      dot(stop, size, colour);
+      dot(stop, size === 9 ? 6 : 4, '#fff');
     }
-  }
+  };
+  atStops(map.busStops.length > 0 ? map.busStops : buses.flatMap(({ stops }) => stops), 6, BUS);
+  atStops(trains.flatMap(({ stops }) => stops), 9, TRAIN);
 }
 
 /**
@@ -226,10 +228,12 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
     square(engine, 13, FIRE_ENGINE);
   }
 
-  // The way there and the way back have a stop at the same place, and so do several lines.
+  // The way there and the way back of a train have a stop at the same place, and so do several lines.
   const atStops = new Map<string, { stop: MapPoint; people: number }>();
+  const beside = new Map(map.busStops.flatMap((stop) => stop.calls.map((call) => [`${call.line},${call.stop}`, stop] as const)));
   map.lines.forEach(({ stops }, l) =>
-    stops.forEach((stop, s) => {
+    stops.forEach((node, s) => {
+      const stop = beside.get(`${l},${s}`) ?? node;
       const key = `${stop.x},${stop.y}`;
       atStops.set(key, { stop, people: (atStops.get(key)?.people ?? 0) + now.waiting[l]![s]! });
     }),

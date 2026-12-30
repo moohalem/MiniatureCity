@@ -2,11 +2,18 @@
 import type { Point, Rectangle } from './geometry.js';
 
 /** What the view needs to know about a city. The answer to `city.map` has all of it. */
+export interface BusStop extends Point {
+  readonly angle: number;
+  readonly calls: readonly { readonly line: number; readonly stop: number }[];
+}
+
 export interface CityPlan {
   readonly footways: readonly (readonly [Point, Point])[];
   /** A car park has `spaces`. The side between the first two points of its footprint is its front. */
   readonly facilities: readonly { readonly type: string; readonly spaces?: number; readonly footprint: readonly Point[] }[];
   readonly lines: readonly { readonly kind: string; readonly path: readonly Point[]; readonly stops: readonly Point[] }[];
+  /** Where people wait for a bus, and the direction in which it drives on. `calls`: which lines stop here, at which of their stops. */
+  readonly busStops: readonly BusStop[];
   /** The side between the first two points of a lot is its front. */
   readonly lots: readonly (readonly Point[])[];
   /** From crossing to crossing. */

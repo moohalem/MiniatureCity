@@ -4,7 +4,7 @@ import { createWorld } from '@cityscape/world';
 import { describe, expect, it } from 'vitest';
 import { createDrives } from '../src/drive.js';
 import { armTo, createJunctions, createLights, streetsSchema } from '../src/junctions.js';
-import { atTime, createPavement } from '../src/pavement.js';
+import { atTime, createPavement, stopBeside } from '../src/pavement.js';
 import { createTraffic, lineLength, onTheRight, placesOf, type Moving } from '../src/traffic.js';
 
 /**
@@ -28,6 +28,7 @@ const DATA = {
   lanes: { mainStreet: 2, otherStreets: 1 },
   gap: 2,
   lights: { cycle: 50, clear: 3, walk: 15 },
+  stops: { behind: 10, further: 11 },
   expected: { walk: 1.5, drive: 2, bus: 15, early: 60 },
 };
 const data = streetsSchema.parse(DATA);
@@ -51,6 +52,54 @@ describe('a crossing', () => {
     expect(arms.map(({ zebra, stopLine, phase }) => [zebra, stopLine, phase])).toEqual([[5, 6.5, 0], [8, 9.5, 1], [5, 6.5, 0], [8, 9.5, 1]].map((n) => n.map((v) => expect.closeTo(v, 9))));
     expect([arms[0]!.left, arms[0]!.right]).toEqual([{ x: 5, y: 8 }, { x: 5, y: -8 }].map(({ x, y }) => ({ x: expect.closeTo(x, 9), y: expect.closeTo(y, 9) })));
     expect(() => armTo(junctions[0]!, 5)).toThrow('no street to node 5');
+  });
+
+  /** A bus line from the west goes over the crossing, stops behind it and goes on to the end of a street that bends at a door `door` metres behind the crossing. */
+  const withStop = (door: number, degrees: number, lines = 1) => {
+    const at = (far: number): { x: number; y: number } => ({ x: door + far * Math.cos((degrees * Math.PI) / 180), y: far * Math.sin((degrees * Math.PI) / 180) });
+    const nodes = [{ x: -100, y: 0 }, { x: 0, y: 0 }, { x: door, y: 0 }, at(100), { x: 0, y: 100 }];
+    const path = [0, 1, 2, 3, 2, 1, 0].map((node) => ({ ...nodes[node]!, node }));
+    const bent = unwrap(
+      createWorld({
+        nodes,
+        edges: [[0, 1], [1, 2], [2, 3], [1, 4]].map(([a, b]) => ({ a: a!, b: b! })),
+        facilities: [],
+        streets: [[0, 1], [1, 2, 3], [1, 4]].map((nodes) => ({ nodes, main: false })),
+        lines: Array.from({ length: lines }, () => ({ kind: 'bus' as const, path, stops: [0, 1, 3].map((at) => ({ at, node: at })) })),
+      }),
+    );
+    const crossing = createJunctions(bent, data)[1]!;
+    return { bent, at, crossing, arm: crossing.arms[armTo(crossing, 2)]! };
+  };
+
+  it('has a stop 10 m behind the zebra crossing, also beyond a door, and 11 m further on for several lines', () => {
+    for (const [door, through] of [[11, [{ x: 11, y: 0 }]], [60, []]] as const) {
+      const { arm } = withStop(door, 0);
+      expect([arm.zebra, arm.bay, arm.stand]).toEqual([5, 15, { place: { x: 15, y: 0 }, x: 1, y: 0, through }]);
+      expect(withStop(door, 0, 2).arm.bay).toBe(26);
+    }
+  });
+
+  it.each([1, 2, 3, 4, 5, 10])('has a stop on the street behind a bend of %i degrees, and before a sharper one', (degrees) => {
+    const { arm, at } = withStop(11, degrees, 2);
+    const { x, y } = at(15);
+    expect(arm.bay).toBe(26);
+    expect(arm.stand.place).toEqual({ x: expect.closeTo(x, 9), y: expect.closeTo(y, 9) });
+    expect(withStop(11, 11, 2).arm.stand.place.x).toBeCloseTo(11, 9);
+  });
+
+  it('nobody walks to a door behind the stop and back', () => {
+    const { bent } = withStop(11, 0);
+    const all = createJunctions(bent, data);
+    const way = createPavement(bent, all, lights);
+    const stop = stopBeside(bent, all[1]!, 0, 1);
+    const east = { x: 111, y: -8 };
+    const xs = (points: readonly number[]): number[] => points.filter((_, i) => i % 3 === 0);
+    // From the end of the street to the stop, and from the stop there.
+    expect(xs(way([3, 2, 1], east, stop, 0)).every((x, i, all) => i === 0 || x <= all[i - 1]!)).toBe(true);
+    expect(xs(way([1, 2, 3], stop, east, 0)).every((x, i, all) => i === 0 || x >= all[i - 1]!)).toBe(true);
+    // To the door itself, they walk back.
+    expect(xs(way([1, 2], stop, { x: 11, y: -8 }, 0)).at(-1)).toBe(11);
   });
 
   it('has a fixed program: one direction, the other one, and then everybody on foot', () => {
