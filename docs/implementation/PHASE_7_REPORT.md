@@ -6,8 +6,8 @@
 
 - People and vehicles make room for each other, cars use real car parks, and each city has its own stations with stairs.
 - Buses break down, buildings have fire alarms with a fire engine, and parks have concerts with an audience. A switch turns random events off.
-- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. **Three small ones are open:** a few cars that are stuck in the picture (§5, A), contacts of fire engines (§5, C), and contacts at the end of a concert (§5, D).
-- All event scenes keep the speed limit in Safari, one of them only when its city was measured alone. The benchmark of the simulation on the owner's M1 Pro keeps all 45 limits (§6).
+- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. **Four small ones wait for the owner's decision:** a few cars that are stuck in the picture (§5, A), contacts of fire engines (§5, C), contacts at the end of a concert (§5, D), and one scene with 21 ms in the full run in Safari (§6).
+- All event scenes keep the speed limit in Safari, but one of them only when its city was measured alone. The benchmark of the simulation on the owner's M1 Pro keeps all 45 limits (§6).
 
 The details of steps 1 to 5 are in the [report on the first half](PHASE_7_FIRST_HALF_REPORT.md), and those of steps 6 to 9 in §5.4 of the [plan](phase-7/PHASE_7_PLAN.md). This report gives the results and does not repeat all of it.
 
@@ -71,7 +71,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | 10 | After a fire alarm, 90% of the workers are back 15 minutes after its end, and no small child is alone | 91 to 100% for alarms in the morning and at 14:00. **53 to 87% at 12:30 and 13:00,** because people are at lunch. No child was alone | Met outside lunch time. **At lunch time the owner decided** that whoever eats counts as present |
 | 11 | People come to a concert, and all get home | 212 to 372 planned to come, and all but one came. All were home at 22:30 | Met |
 | 11a | How often events happen, in 30 days | See below | Reported |
-| 12 | Criteria 1 to 3a and the speed in the four densest scenes | People inside each other: below 0.01% at an emptied office, at most 0.6% with a broken bus, and 0.53 to 0.73% at the end of a concert, all in the whole picture. Close to these places it is more: up to 1.3% and 2.4%. Contacts with fire engines: §5, C. Speed: §6 | Criterion 1 met. Speed met. **Not met:** contacts (§5, B to D), and the 120 m (§5, A) |
+| 12 | Criteria 1 to 3a and the speed in the four densest scenes | People inside each other: below 0.01% at an emptied office, at most 0.6% with a broken bus, and 0.53 to 0.73% at the end of a concert, all in the whole picture. Close to these places it is more: up to 1.3% and 2.4%. Contacts with fire engines: §5, C. Speed: §6 | Criterion 1 met. Speed: one scene of the full run is late (§6). **Not met:** contacts (§5, B to D), and the 120 m (§5, A) |
 
 **The events (EV-1 to EV-8):**
 
@@ -83,7 +83,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | EV-4 | The same events in Node, in Chromium and after loading | The Chromium check runs a day with events. In the 30 days, a run that was saved on day 16 at 14:00 and loaded ends in the same state, in each city | Met |
 | EV-5 | 30 days: the number fits the chances, and all end in time | See below. Every event ended within its limit. The rules for the state of the city were checked every hour | Met |
 | EV-6 | A new type needs only data | `cityevents.test.ts`, with a type that exists only there | Met |
-| EV-7 | At most 0.2 ms of CPU for each second of the city with 20 events | **M1 Pro:** 0.045 ms in the grid city and 0.046 in the garden suburb. In the old town 0.050, with 17 events active and not 20. A day with a concert takes as long as without one, measured in the container only | Met |
+| EV-7 | At most 0.2 ms of CPU for each second of the city with 20 events | With 20 events active all the time, in each city: 0.06 ms in the container. **The M1 Pro has measured only the first version of this bench** (0.045 to 0.050 ms, see §6). A day with a concert takes as long as without one, measured in the container | Met in the container. A short run on the M1 Pro is still to come |
 | EV-8 | With events off, everything is as before | Compared each hour, for two days in three cities (step 6) and one day in two cities (step 7). `cityevents.test.ts` keeps checking it | Met |
 
 **30 days with events** (large cities, seed 1, from Monday):
@@ -126,7 +126,7 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 
 - **Asked (criterion 12):** the same limits in the ten minutes after a concert.
 - **Measured** at 1×, three runs: 9 to 14 people in the whole city touch a vehicle. On zebra crossings, two cars do in one of the three runs, for 153 and 17 ms.
-- They are of the same kind as the contacts that the owner accepted at 08:00 and 17:00. We propose to accept them for Phase 7 only.
+- They are of the same kind as the contacts that the owner accepted at 08:00 and 17:00. We propose to accept them for Phase 7 only. The goal on zebra crossings stays none.
 
 ### E. Accepted earlier
 
@@ -151,9 +151,10 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 | The end of a concert in the rain | 19 | 19 | 18, alone 19 |
 
 - **In the full run (22:43 UTC), 14 of 15 scenes keep the limit.** The late one was in the last city. **Alone (23:40 UTC), all five scenes of that city keep it.** The broken bus is then exactly at both limits: 20 ms, and 8 ms for the page. So there is no time left in this scene. The first half had the same difference between a long run and one city alone.
+- **Open:** whether the 21 ms of the full run are accepted for Phase 7 only. We do not count the full run as passed.
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
-**The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold,** three of them new for EV-7.
+**The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold.** Three of them are new, for EV-7, and their bench has been corrected since (below).
 
 | For grid city / old town / garden suburb | Limit | Phase 6 | Now |
 | --- | --- | --- | --- |
@@ -161,9 +162,11 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 | One day | 10 s | 1.6 / 1.8 / 1.8 s | 1.7 / 1.9 / 1.9 s |
 | Memory after the week | 250 MB | 81 / 118 / 89 MB | 85 / 123 / 91 MB |
 | One wake-up with its decision, 95% of all | 0.04 ms | 0.026 / 0.030 / 0.027 ms | 0.026 / 0.030 / 0.027 ms |
-| New: 20 active events, for each second of the city | 0.2 ms | | 0.045 / 0.050 (17 events) / 0.046 ms |
+| New: events, first version of the bench, for each second of the city | 0.2 ms | | 0.045 / 0.050 / 0.046 ms |
 
 Apart from the last row, the benchmark runs without random events.
+
+**The bench for EV-7 was corrected after ChatGPT's audit.** The first version ran for 20 minutes, but the fire alarms end after about 18, and in the old town only 17 events were active. Now it measures 15 minutes, and it fails if not exactly 20 events are active at the beginning and at the end. Container: 0.057 / 0.059 / 0.058 ms. This needs a run of about a minute on the M1 Pro, and nothing else has to be repeated.
 
 **50,000 people, for information:** one day takes 617 s. That it is far too slow is not new, but Phase 7 made it about 14% slower:
 
@@ -238,4 +241,4 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 
 1. **§5, A, C and D:** a few stuck cars, the contacts of fire engines, and those at the end of a concert. We propose to accept them for Phase 7 only, and the Reviewer recommends the same.
 2. **The look of the events** (criterion 9).
-3. **The speed** (§6), with a broken bus that is exactly at the limit.
+3. **The speed** (§6): one scene of the full run in Safari has 21 ms, and alone it is exactly at the limit of 20.

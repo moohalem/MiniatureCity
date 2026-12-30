@@ -204,37 +204,39 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
 
 const OFFICE = (JSON.parse(packText('core')) as { sections: { facilityTypes: { id: string }[] } }).sections.facilityTypes.findIndex(({ id }) => id === 'office');
 
-/** What the events of a city cost: 20 minutes from 14:00, once without and once with ten fire alarms and ten broken buses. */
+/** What the events of a city cost: 15 minutes from 14:00, once without and once with ten fire alarms and ten broken buses. All 20 last longer than that. */
 export const eventsBench = (character: Character, size = 'city'): Bench<null> => ({
   name: `ev7-events-${character}`,
-  description: `a generated ${character} with 10,000 people, 14:00 to 14:20: how much longer it takes with 20 active events, for each second of the city`,
+  description: `a generated ${character} with 10,000 people, 14:00 to 14:15: how much longer it takes with 20 events that are active all the time, for each second of the city`,
   atMost: FEW,
   setup: () => null,
   sample(_s, t) {
-    let active = 0;
     const run = (events: boolean): number => {
       const { config, modules, simulation } = loadGenerated(character, size);
       const sim = createSimulation(config, modules(), simulation);
       sim.advanceTo(simTime(14 * HOUR));
       const world = sim.world!;
+      const active = (): number => sim.readPorts<{ list(): { begins: number; ends: number }[] }>('cityevents').list().filter((e) => e.begins <= sim.now && e.ends > sim.now).length;
       if (events) {
         const offices = Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => world.facilityType(f) === OFFICE);
         for (const facility of offices.slice(0, 10)) sim.submit({ k: 'startEvent', type: 'fire-alarm', facility });
-        const buses = Array.from({ length: world.lineCount }, (_, line) => line).filter((line) => world.lineKind(line) === 'bus');
-        const stops = buses.flatMap((line) => Array.from({ length: Math.max(0, world.stopCount(line) - 4) }, (_, i) => ({ line, stop: i + 2 })).filter((_, i) => i % 3 === 0));
-        for (const at of stops.slice(0, 10)) sim.submit({ k: 'startEvent', type: 'bus-breakdown', ...at });
+        // Some stops have no room for a broken bus, and there nothing happens.
+        for (let line = 0; line < world.lineCount; line++)
+          for (let stop = 2; world.lineKind(line) === 'bus' && stop < world.stopCount(line) - 2 && active() < 20; stop++) {
+            sim.submit({ k: 'startEvent', type: 'bus-breakdown', line, stop });
+            sim.advanceTo(simTime(sim.now + 1));
+          }
       }
-      const started = performance.now();
-      sim.advanceTo(simTime(14 * HOUR + 8 * MINUTE));
-      const pause = performance.now();
-      if (events) active = sim.readPorts<{ list(): { begins: number; ends: number }[] }>('cityevents').list().filter((e) => e.begins <= sim.now && e.ends > sim.now).length;
-      const resumed = performance.now();
-      sim.advanceTo(simTime(14 * HOUR + 20 * MINUTE));
-      return (performance.now() - resumed + pause - started) / 1200;
+      const before = active();
+      const [from, started] = [sim.now, performance.now()];
+      sim.advanceTo(simTime(14 * HOUR + 15 * MINUTE));
+      const took = performance.now() - started;
+      if (events && (before !== 20 || active() !== 20)) throw new Error(`ev7-events-${character}: ${before} events at the beginning and ${active()} at the end, not 20`);
+      return took / ((sim.now - from) / 1000);
     };
     const without = run(false);
     t.record('perSecond', Math.max(0, run(true) - without));
-    return { facts: { active } };
+    return { facts: { active: 20 } };
   },
 });
 
