@@ -71,7 +71,7 @@ Approved are §2 of the plan and ADR-046.
 - **In five scenes, both versions are over the limit,** all in the garden suburb, which was the last city of a long run.
 - **The single long pictures follow the order in which the cities were opened, not the version.** The slowest picture after the first 5 seconds took 40 to 129 ms in the city that was opened last, in all 27 scenes, and 20 to 39 ms in the one that was opened first. In the old town, that was Phase 7. So the 129 ms probably come from the test page. That is not proven.
 
-**After this run,** a needless search in every picture was removed. In the container, it was nearly all of the extra work since Phase 7. **A second run on the final code is open:** the garden suburb and the grid city, with Phase 7 opened last.
+**After this run,** a needless search in every picture was removed. In the container, it was nearly all of the extra work since Phase 7. **A second run on the final code is open:** the garden suburb first and then the grid city, with Phase 7 opened last. That order favours Phase 7.5 for single long pictures, so for those only both runs together say something. The second run does not replace the first, and there is no third one: what is over a limit then goes to the owner with both numbers.
 
 **In the container,** the page's work for one picture is about 2% more: 6.2 instead of 6.1 ms in the old town, and 5.7 instead of 5.6 in the grid city. That was before the last change. No drawing call is added.
 

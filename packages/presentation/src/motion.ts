@@ -181,7 +181,6 @@ interface Drive {
 const MIDDLE: Point = { x: 0, y: 0 };
 const ALONE: readonly Point[] = [MIDDLE];
 
-/** Somebody on foot, where the last picture had them, and how fast they go, in metres for each ms. */
 /** Where a queue is: the direction of the street, how far along it the ways into car parks are, and the bus stop there. `columns`: in which order they fill up. */
 interface Queueing {
   readonly angle: number;
@@ -191,6 +190,7 @@ interface Queueing {
   readonly columns?: readonly number[];
 }
 
+/** Somebody on foot, where the last picture had them, and how fast they go, in metres for each ms. */
 interface Body extends Point {
   readonly dx: number;
   readonly dy: number;
