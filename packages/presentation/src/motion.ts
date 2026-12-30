@@ -4,13 +4,14 @@
  */
 import { ASIDE_ROOM, Grid, isIn, keepApart, outOfWall, outOf, ROOM, seenFrom, type Vehicle, type Walker } from './apart.js';
 import { edgeOf, poseAt, WAITS_INSIDE, wayOf, type Pose, type Way } from './carpark.js';
+import { edgeFor, isBeside, isTaken, seenFromStop, wallAt } from './bus-stop.js';
 import { besideTrain, climbOf, pastStairs, platformFrom, spotOn, stepAt, type Climb, type Platform, type Step } from './climb.js';
 import { chance, type Point, type Strip } from './geometry.js';
 import { ON_LOT, type Door } from './pick.js';
 import { besideRoad, Roads, seenFromRoad, type Road } from './roads.js';
 import { onStair, RUN, TOP } from './station.js';
 import { BAY, PAVEMENT_WIDTH, ROAD_WIDTH } from './style.js';
-import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, Stair, State, Station } from './types.js';
+import type { CityPlan, Kind, Moves, ParkedCar, Parking, Place, PlacedStop, Stair, State, Station } from './types.js';
 
 /** The picture is this much behind the last answer, on the clock on the wall in ms, so that it knows what comes next. */
 export const BEHIND = 200;
@@ -230,6 +231,8 @@ class Thing implements Mover {
   row: { readonly key: string; readonly number: number; readonly goal: Point } | undefined;
   /** The piece of their line for which `walker.wall` is known. */
   wallOf: number | undefined;
+  /** The bus stop that they walk past on this piece of their way. */
+  passesStop: PlacedStop | undefined;
   /** Far from the camera: does it stay where it is in this picture? And when did it walk last? */
   rests = false;
   walkedAt = 0;
@@ -314,6 +317,7 @@ export class Motion {
   readonly #lanes: readonly Point[];
   readonly #stations: readonly Station[];
   readonly #stairs: readonly Stair[];
+  readonly #stops: readonly PlacedStop[];
   readonly #plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>;
   /** The platform for each place below where people wait for a train, and which places on it are taken. */
   readonly #platforms = new Map<string, Platform | undefined>();
@@ -330,9 +334,10 @@ export class Motion {
   #isNew = false;
 
   /** `doors` are the places in front of the houses where people stand under a roof. */
-  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = [], parking: Parking = [], stations: readonly Station[] = []) {
+  constructor(plan: Pick<CityPlan, 'streets' | 'lines' | 'crossings'>, doors: readonly Door[] = [], parking: Parking = [], stations: readonly Station[] = [], stops: readonly PlacedStop[] = []) {
     [this.#plan, this.#doors, this.#parking, this.#stations] = [plan, doors, parking, stations];
     this.#stairs = stations.flatMap(({ stairs }) => stairs);
+    this.#stops = stops;
     // Nobody waits for a bus where stairs are.
     this.#lanes = [...parking.flatMap(([place]) => place?.lane ?? []), ...this.#stairs.flatMap((stair) => [0, RUN / 3, (2 * RUN) / 3, RUN].map((far) => onStair(stair, far, 0)))];
     this.#roads = new Roads(plan);
@@ -819,6 +824,16 @@ export class Motion {
     if (who.wallOf !== i) {
       who.wallOf = i;
       walker.wall = j === 0 ? this.#wallAt(line[0]!, line[1]!) : i === line.length - 3 ? this.#wallAt(bx, by) : undefined;
+      const [west, east, south, north] = [Math.min(ax, bx) - 8, Math.max(ax, bx) + 8, Math.min(ay, by) - 8, Math.max(ay, by) + 8];
+      who.passesStop = this.#stops.find((stop) => {
+        if (stop.x < west || stop.x > east || stop.y < south || stop.y > north) return false;
+        const [a, b] = [seenFromStop(stop, { x: ax, y: ay }), seenFromStop(stop, { x: bx, y: by })];
+        return Math.abs(a.back) < 1 && Math.abs(b.back) < 1 && Math.min(a.far, b.far) < 6 && Math.max(a.far, b.far) > -6;
+      });
+    }
+    const stop = who.passesStop;
+    if (stop !== undefined && !isUnder && who.row === undefined && walker.wall === undefined && isBeside(stop, seenFromStop(stop, who).far)) {
+      [walker.wall, who.wallOf] = [wallAt(stop, wide), undefined];
     }
     const past = isUnder || who.row !== undefined ? undefined : pastStairs(this.#stairs, who, walker.heading);
     if (past !== undefined) {
@@ -1005,6 +1020,9 @@ export class Motion {
       }
       const { angle, kerb, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
       this.#directions.set(key, { angle, kerb, ways });
+      const stop = 'line' in at ? this.#stops.find((other) => Math.hypot(other.x - x, other.y - y) < 0.1) : undefined;
+      /** The bench, the posts and the sign are in the last row. */
+      const isOnBench = (place: number): boolean => stop !== undefined && (place % 3) + gapOf(Math.floor(place / 3)) > 1 && isTaken(stop, alongOf(Math.floor(place / 3)));
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       // In front of a building beside the pavement, they stand along its wall, so that others can pass.
       const toWall = 'facility' in at && kerb < PAVEMENT_WIDTH + 1.5 ? PAVEMENT_WIDTH - 0.4 - 2 * ROW - kerb : 0;
@@ -1016,7 +1034,7 @@ export class Motion {
           let place = 'facility' in at ? who.place : undefined;
           if (place === undefined) {
             // Nobody stands in the way into a car park.
-            while (taken.has(next) || (Math.floor(next / 3) < 4 * QUEUE && ways.some((way) => Math.abs(alongOf(Math.floor(next / 3)) - way) < WAY))) next += 1;
+            while (taken.has(next) || (Math.floor(next / 3) < 4 * QUEUE && (ways.some((way) => Math.abs(alongOf(Math.floor(next / 3)) - way) < WAY) || isOnBench(next)))) next += 1;
             place = who.place = next++;
           }
           const [row, column] = [place % 3, Math.floor(place / 3)];
@@ -1024,6 +1042,7 @@ export class Motion {
           // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
           const aside = (('facility' in at ? 2 - row : row) + gap) * ROW + toWall;
           who.up = 0;
+          [who.walker.wall, who.wallOf] = [stop && edgeFor(stop, row, along), undefined];
           moveUp(who, x + c * along + s * aside, y + s * along - c * aside, angle - Math.PI / 2 + ('facility' in at ? Math.PI : Math.PI / 2 + chance(who.id) * 2), passed);
         }
       }

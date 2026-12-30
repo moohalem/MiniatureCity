@@ -119,7 +119,7 @@ export class CityView {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#onPick = onPick;
-    this.#motion = new Motion(plan, doorsOf(layout.houses), layout.parking, layout.stations);
+    this.#motion = new Motion(plan, doorsOf(layout.houses), layout.parking, layout.stations, layout.busStops);
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;

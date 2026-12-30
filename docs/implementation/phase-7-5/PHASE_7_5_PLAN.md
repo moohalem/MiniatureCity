@@ -1,6 +1,6 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. Step 1 is built (§5.5). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
+**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. Steps 1 and 2 are built (§5.5 and §5.6). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
 After step 3 and the audit of the phase, the work stops. The decision record is ADR-046.
 
 **In short**
@@ -216,6 +216,26 @@ The lines and the waiting people are already there. **The next buses are not:** 
 | People and vehicles in contact, 17:00 to 17:10 in one city of each character | 67 contacts, 63 s in all | 63 contacts, 61 s |
 | People inside each other there, limit 1% | 0.22 to 0.59% | 0.23 to 0.58% |
 
+### 5.6 How step 2 was built
+
+- **One new file,** `bus-stop.ts` in `presentation`: where the sign and the shelter fit, their boxes, and the line that nobody crosses there. No new drawing call, no new type of model.
+- **Everything on the ground is in the back half of the pavement.** Only the roof reaches over the middle, 2.35 m high.
+- **What a shelter keeps clear of** is taken from where the paths and drives really cross the pavement, also when a house stands at a small angle or 45 m behind it.
+- **Pillars of the train** also keep clear of the place where a bus waits. In 90 cities, 4 stood in it.
+- **Below the roof, nobody stands in the last row,** so the bench stays free. The people who wait stand before it.
+- **People push each other.** In a crowd of 130, those in the first row were up to 0.33 m in the free strip, already in Phase 7. Now nobody at a bus stop is pushed over its edge, and the last ones are not pushed more than 10 cm off the pavement (0.35 m before).
+
+| Checked in 300 cities (seeds 1 to 100, `CITIES=100` in `stops.test.ts`) | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- |
+| Stops with a sign | all | all | all |
+| Stops with a shelter (95% asked) | 3,802 of 3,808 (99.8%) | 4,086 of 4,155 (98.3%) | 4,544 of 4,779 (95.1%) |
+| Lamps, trees, hedges, pillars or stairs in a waiting bus | 0 | 0 | 0 |
+| Shelters at a building, door, drive, way into a car park, stairs or zebra crossing | 0 | 0 | 0 |
+
+**The work for one picture,** measured in the container with the two versions in turns (17:06, everybody who is outside): 6.2 instead of 6.1 ms in the old town and 5.7 instead of 5.6 in the grid city. That is about 2% more, and less than the times differ from run to run. No drawing call is added. The Safari run at the end of the phase decides.
+
+**People and vehicles in contact,** 17:00 to 17:10 in two cities of each character: 168 contacts and 164 s in all, 184 and 188 s after step 1. In single cities it is up to 4 more or 10 fewer. People inside each other: 0.23 to 0.73%, 0.18 to 0.58% after step 1. The limit of 1% is kept, but there are more, because the bench and the posts take some of the room of the people who wait.
+
 ## 6. Dependencies
 
 | Phase | What matters |
@@ -240,7 +260,7 @@ The lines and the waiting people are already there. **The next buses are not:** 
 | Wake-up of a person | 0.04 ms | 0.026 to 0.030 ms. No new event, search or route |
 | A day with 10,000 people; memory after a week | 10 s; 250 MB | 1.7 to 1.9 s; 85 to 122 MB |
 
-**How the picture is measured:** the completed Phase 7 and step 2 take turns in one run in Safari at the level High. One run by the owner, before step 2 is merged.
+**How the picture is measured:** the completed Phase 7 and step 2 take turns in one run in Safari at the level High. One run by the owner **at the end of the phase,** after step 3. The owner asked for this on 2026-12-30. Until then, step 2 has the measurements of §5.6.
 
 - *Cities:* **all three large cities,** seed 1, as in the speed check of today.
 - *Scenes:* the nine of the speed check. Quiet street, middle of the city, whole city and 1,000 people, each by day and on a rainy night, and the middle of the city at 600× by day. In all three cities, the middle and the 1,000 people are at a crossing with a bus stop, so shelters are in the picture.
@@ -274,9 +294,9 @@ The lines and the waiting people are already there. **The next buses are not:** 
 | 5 | In the same 300 cities, no lamp, tree, hedge or station stairs stand in a waiting bus. *Today: a lamp at 70% of the stops* | 2 |
 | 6 | **Every stop has a sign.** Counted apart: at least 95% of the stops of each character have a shelter too. *Counted before: grid city 99%, old town 97%, garden suburb 97%.* No sign or shelter touches a building, a door, a drive, a way into a car park, stairs or a zebra crossing | 2 |
 | 7 | **The free strip.** With 130 people at one stop, the 1.25 m beside the road (§5.3) stay free of people who wait, posts, sign and bench | 2 |
-| 8 | The limits of §7 hold in Safari on the M1 Pro, in the scenes and cities listed there | 2 |
+| 8 | The limits of §7 hold in Safari on the M1 Pro, in the scenes and cities listed there | 3 |
 | 9 | The same seed gives the same state in Node and Chromium, with and without the picture, and after saving and loading with people at a stop and in a bus | 1 |
-| 10 | The owner likes the look, by day and at night | 2 |
+| 10 | The owner likes the look, by day and at night | 3 |
 | 11 | A save from before step 1 is refused with a message that names both versions and says why, and the running city does not change | 1 |
 | 12 | A click on a stop shows its lines, the next buses and the waiting people, and they agree with the simulation | 3 |
 | 13 | **Signs, shelters and clicks change nothing in the simulation:** the state hashes of the week are the same before and after steps 2 and 3. So stops, chosen ways and all movements stay as they are | 2, 3 |
@@ -319,8 +339,8 @@ Changes to these points, to §3 or to the limits of §7 go back to the owner.
 | Step | Changes | Done when |
 | --- | --- | --- |
 | **1 Buses stand in the right place** | §5.2, the list `busStops`, the two distances and the new version of the pack, the stairs that use the list, the flat map, new hashes | Criteria 1 to 4, 9 and 11 |
-| **2 Stops in 3D** | §5.3: `bus-stop.ts`, the clear surroundings, the lamps that move, the rows beside the bench | Criteria 5 to 8, 10 and 13. One run in Safari by the owner |
-| **3 Information and report** | §5.4, the measurements, the report of the phase | Criteria 12 and 13, and all others once more. **Then work stops for ChatGPT's audit and the owner's decision** |
+| **2 Stops in 3D** | §5.3: `bus-stop.ts`, the clear surroundings, the lamps that move, the rows beside the bench | Criteria 5 to 7 and 13 |
+| **3 Information and report** | §5.4, the measurements, the report of the phase | Criteria 8, 10, 12 and 13, and all others once more. One run in Safari and the look, both by the owner. **Then work stops for ChatGPT's audit and the owner's decision** |
 
 **The size:** step 1 is small, step 2 is medium, step 3 is small. All of it is much less than one half of Phase 7.
 

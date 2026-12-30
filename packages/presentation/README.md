@@ -30,6 +30,7 @@ view.quality('ultra'); // low, medium, high or ultra
 | `src/apart.ts` | How people keep out of each other's way and out of vehicles. Pure |
 | `src/roads.ts` | A point on a street, from how far along it and how far beside its middle it is. Pure |
 | `src/carpark.ts` | The way of a car between the street and its space |
+| `src/bus-stop.ts` | Where the sign and the shelter of a bus stop stand, and what stays free around them (PHASE_7_5_PLAN.md §5.6) |
 | `src/life.ts` | Draws people, cars, buses and trains, and the parked cars |
 | `src/models.ts`, `src/shape.ts` | The shapes of people, cars, buses and trains, after those of Version 1 |
 | `src/track.ts` | The track of the train on its pillars, and where its stations are. Pure |

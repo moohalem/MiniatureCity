@@ -41,6 +41,7 @@ const THINGS: Readonly<Record<Thing['kind'], readonly [readonly Colour[], number
   metal: [[[0.42, 0.44, 0.47]], LOOK.plain],
   stone: [[[0.62, 0.6, 0.56]], LOOK.concrete],
   toy: [TOYS, LOOK.plain],
+  sign: [[[0.1, 0.32, 0.66]], LOOK.plain],
 };
 const PAINT: Readonly<Record<Marking['pattern'], readonly [Colour, number]>> = {
   line: [[0.84, 0.84, 0.82], LOOK.marking],
