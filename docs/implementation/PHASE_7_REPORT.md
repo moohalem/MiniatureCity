@@ -152,7 +152,7 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 
 - **In the full run (22:43 UTC), 14 of 15 scenes keep the limit.** The late one was in the last city. **Alone (23:40 UTC), all five scenes of that city keep it.** The broken bus is then exactly at both limits: 20 ms, and 8 ms for the page. So there is no time left in this scene. The first half had the same difference between a long run and one city alone.
 - **The owner did not accept the 21 ms** (2026-12-30). So the page does less work for each picture now. In this scene, its own work was the highest of all scenes (7 to 8 ms), and moving people and cars is the largest part of it.
-  Lists that nearly always stay the same are no longer made again for every picture, and whoever is outside is looked up once and not twice. In the container, that is about 20% less work (mean of 12.1 to 13.4 ms before, 9.7 to 10.2 after).
+  Lists that nearly always stay the same are no longer made again for every picture, and whoever is outside is looked up once and not twice. In the container, that is about 10% less work: the Reviewer measured a mean of 7.8 ms before and 7.0 after, in six runs of each version in turns. The Builder had about 20% in only two runs.
   **The picture stays exactly the same:** in the garden suburb and the grid city, all places and everything that is drawn were compared for 8 seconds. **The full run in Safari is still to be repeated.**
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
