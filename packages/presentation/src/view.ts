@@ -88,6 +88,8 @@ export class CityView {
   #shadow: { readonly box: LightBox; readonly light: Light; readonly isSeen: boolean } | undefined;
   #lamps: LightBox | undefined;
   #chosen: { readonly at: CameraState; readonly aspect: number } | undefined;
+  /** Whom this picture and its shadows can show. */
+  #outside: readonly Drawn[] = [];
   /** Something moves, so its shadows do too. */
   #moving = false;
   /** More people than there are, for the speed check. */
@@ -435,7 +437,8 @@ export class CityView {
   #aim(): void {
     const [at, aspect] = [this.#at, this.#aspect];
     aim(this.#camera, at, aspect);
-    this.#city.life.pictureOf(this.#drawn(), sightOf(this.#camera), eyeOf(at), this.#quality.far);
+    this.#outside = this.#drawn();
+    this.#city.life.pictureOf(this.#outside, sightOf(this.#camera), eyeOf(at), this.#quality.far);
     // The whole city is far away, and must not be hidden in the haze.
     this.#materials.shine(inRain(this.#light, this.#rain), 0.7 / (at.distance + 2000) + this.#rain / (7 * at.distance + 850));
     this.#materials.pour(this.#rain, this.#wet, this.#rained / 1000, at);
@@ -447,9 +450,10 @@ export class CityView {
   }
 
   /** Everybody and everything that can be seen outside of the buildings. */
-  *#drawn(): IterableIterator<Drawn> {
-    for (const mover of this.#motion.all()) if (mover.hidden === undefined && mover.inside === undefined) yield mover;
-    yield* this.#crowd;
+  #drawn(): readonly Drawn[] {
+    const outside: Drawn[] = [];
+    for (const mover of this.#motion.all()) if (mover.hidden === undefined && mover.inside === undefined) outside.push(mover);
+    return this.#crowd.length === 0 ? outside : outside.concat(this.#crowd);
   }
 
   #paint(): void {
@@ -503,7 +507,7 @@ export class CityView {
     camera.updateMatrixWorld();
     if (kind === 'shadow') {
       if (!chosen) this.#city.shadowsFor(sightOf(camera), half);
-      this.#city.life.shadowsOf(this.#drawn(), { middle, half }, half >= STILL);
+      this.#city.life.shadowsOf(this.#outside, { middle, half }, half >= STILL);
       // The mirror shows the same things, so they are chosen also when nothing has a shadow.
       if (!this.#shadow!.isSeen) return;
     }

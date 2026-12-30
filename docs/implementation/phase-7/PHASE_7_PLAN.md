@@ -1,6 +1,6 @@
 # Phase 7 plan: order in the streets, and city events
 
-**State:** steps 1 to 5 are built. The owner accepted the first half on 2026-12-29 ([report](../PHASE_7_FIRST_HALF_REPORT.md)) and gave the go for steps 6 to 10; step 9 is asked again after step 8. Approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. The owner gave the signal to begin on 2026-12-28. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
+**State:** finished. The owner accepted Phase 7 on 2026-12-30 ([report](../PHASE_7_REPORT.md)). Step 9, the car bump, was left out. The owner accepted the first half on 2026-12-29 ([report](../PHASE_7_FIRST_HALF_REPORT.md)). Approved by the owner on 2026-12-27, with the seven points of §10 and the conditions of the review on #98, which are in this text. The owner accepted Phase 6 on the same day. The owner gave the signal to begin on 2026-12-28. The scope was decided on 2026-12-26 (ADR-043, and Phase 7 in
 [DEVELOPMENT_ROADMAP.md](../../architecture/DEVELOPMENT_ROADMAP.md)). This plan says how, in which order, and how we know that it works. **§10 lists what the owner decided.**
 
 **In short**
@@ -233,7 +233,7 @@ Together about two a day.
 - **The audience of a concert is drawn** in front of the stage, as many as are inside. Today, people in a park are not drawn.
 - **Built in step 8 (2026-12-29), the concert:**
   - *Who comes:* of 100 people who plan an outing, 12 choose the concert on a working day and 6 on a day off, if it is at most 30 minutes away. With an equal choice among all places, up to 1,370 would have planned
-    to come to a park with room for 400. In six runs in large cities (a Tuesday and a Saturday of each character), 278 to 372 people planned to come, and all but one of them came. Nobody had to wait, the park was empty at 21:06, and all
+    to come to a park with room for 400. In six runs in large cities (a Tuesday and a Saturday of each character), 278 to 372 people planned to come, and all but one of them came. With further seeds, the Reviewer had 212 to 344, and all came. Nobody had to wait, the park was empty at 21:06, and all
     were at home at 22:30 (criterion 11). A check every five minutes found no small child alone.
   - *A command* is for the next evening that people have not planned yet. After 03:00, that is tomorrow.
   - *In the picture,* the stage stands at the back of the park all day, where no tree grows, and it lights its audience. The audience looks at it, and four people play. In 0 to 8 of the 40 parks of a large city
@@ -241,11 +241,10 @@ Together about two a day.
   - *The end of a concert* (criterion 12, 21:00 to 21:10, seed 1 in the grid city and the garden suburb, seed 2 in the grid city): at 1×, 0.57 to 0.73% of the people in the whole picture are inside each other (limit 1%), and at 5× 0.53 to 0.66% in the three cities.
     The first minutes are denser: 1.4% in the grid city from 21:00 to 21:03, also without a concert, because the workers of a shop come out of one door together. Within 60 m of the park it is up to 2.4%.
     At 1×, 9 to 14 people touch a vehicle in these ten minutes, in the whole city. On zebra crossings, two cars do in one of the three runs, for 153 and 17 ms.
-  - ***Not met at this time:* the limit for cars and buses of criterion 3a.** At 21:00, 18 to 21% of those that drive are further than one car length from their place (limit 5%), and one was 128 m behind (limit 120). The concert is not the cause: in the grid city
-    it is 16% without one, and at the end of work at 17:00 14%. The 0.7 to 2.4% of the first half are the average of a whole day. The likely cause is that cars stand in lines in the picture, and the simulation has no lines.
-    This goes into the report of the phase.
+  - *The limit for cars and buses of criterion 3a:* at 17:00 and 21:00, with and without events, 1.1 to 4.0% of them are further than one car length from their place (limit 5%), and 0.5 to 1.4% because of people (limit 5%). **A few are further than 120 m,** and three were stuck for minutes. The owner decides about them with the [report of the phase](../PHASE_7_REPORT.md) (§5, A).
+    An earlier version of this text said 18 to 21%. That was a mistake of the count, which left out that the simulation itself puts waiting cars behind each other.
   - *The speed in Safari on the M1 Pro* (2026-12-29, 95% of the pictures, limit 20 ms): an emptied office 17 to 19 ms, a concert 18 to 19, a concert in the rain 17 to 19, its end in the rain 18 to 19, a full bus that breaks down 20, 20 and **21 in the garden suburb.**
-    So 14 of 15 scenes keep the limits. The late one came in the last city of the run. It is measured once more alone, as in the first half.
+    So 14 of 15 scenes keep the limits. The late one came in the last city of the run. Measured alone, all five scenes of the garden suburb keep them, and this one is at 20 ms.
   - *The speed of the simulation* does not change: the same day with and without a concert takes the same time.
 - **Step 9, the car bump, is left out.** On 2026-12-29 the owner said "Build it if it's easy". A trial of the slower street alone (gaps of cars three times as long for 30 minutes, on one main street from 17:00 on, seed 1) had up to 197 cars waiting
   on that street in the grid city instead of 17, and 75 half an hour after its beginning. One bus was 24 minutes late instead of 7. In the picture, such a line does not fit on the street, so criterion 3a would get worse. The two cars and the police car would also need new

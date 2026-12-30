@@ -36,8 +36,9 @@ export type Drawn = Pick<Mover, 'kind' | 'id' | 'x' | 'y' | 'angle' | 'way' | 's
 
 /** How large somebody is. */
 export const sizeOf = (id: number, isChild: boolean): number => (isChild ? CHILD : SMALLEST) + chance(id + 5) * (isChild ? 0.08 : MORE);
+const MIDDLES: Readonly<Record<Kind, number>> = { person: 1, car: 0.8, bus: 1.6, train: TRACK_HEIGHT + 1.7, rescue: 1.6 };
 /** The height of the middle of something above the ground of the city. */
-export const middleUp = (kind: Kind): number => ({ person: 1, car: 0.8, bus: 1.6, train: TRACK_HEIGHT + 1.7, rescue: 1.6 })[kind];
+export const middleUp = (kind: Kind): number => MIDDLES[kind];
 
 /** The same things for the picture and for the shadows. */
 interface Batches {
@@ -59,8 +60,8 @@ export class Life {
   readonly #shadows: Batches;
   readonly #parking: Parking;
   readonly #lines: number;
-  /** How many cars stand at each building, and the cars in the car parks by their drivers. */
-  #parked: readonly number[] = [];
+  /** The cars that stand beside the buildings, and those in the car parks by their drivers. */
+  #parked: readonly (readonly [Place, number])[] = [];
   #inSpaces: ReadonlyMap<number, Place> = new Map();
   /** Small children. */
   readonly #children = new Set<number>();
@@ -94,7 +95,12 @@ export class Life {
 
   /** How many cars stand at each building now, and which ones in the spaces of the car parks. */
   park(cars: readonly number[], inSpaces: ReadonlyMap<number, Place> = this.#inSpaces): void {
-    [this.#parked, this.#inSpaces] = [cars, inSpaces];
+    // Chosen here and not in every picture, because most buildings have no car.
+    this.#parked = cars.flatMap((count, facility) => {
+      const places = this.#parking[facility] ?? [];
+      return count === 0 || places[0]?.lane !== undefined ? [] : places.slice(0, count).map((place, i) => [place, facility * 17 + i] as const);
+    });
+    this.#inSpaces = inSpaces;
   }
 
   isChild(citizen: number): boolean {
@@ -114,7 +120,9 @@ export class Life {
     const distance = (x: number, y: number, up: number): number => Math.hypot(x - eye.x, y - eye.y, eye.up - up);
     const isSeen = ({ kind, x, y, up = 0 }: Pick<Drawn, 'kind' | 'x' | 'y' | 'up'>): boolean => {
       at.set(x, middleUp(kind) + up, -y);
-      return sight.planes.every((plane) => plane.distanceToPoint(at) > -(LENGTH[kind] / 2 + 1)) && distance(x, y, middleUp(kind) + up) < GONE[kind];
+      const room = -(LENGTH[kind] / 2 + 1);
+      for (const plane of sight.planes) if (plane.distanceToPoint(at) <= room) return false;
+      return distance(x, y, middleUp(kind) + up) < GONE[kind];
     };
     const draw = (thing: Drawn): void => {
       if (!isSeen(thing)) return;
@@ -159,11 +167,7 @@ export class Life {
 
   #eachParked(see: (place: Place, id: number) => void): void {
     this.#inSpaces.forEach(see);
-    this.#parked.forEach((cars, facility) => {
-      const places = this.#parking[facility] ?? [];
-      if (places[0]?.lane !== undefined) return;
-      for (let i = 0; i < cars && i < places.length; i++) see(places[i]!, facility * 17 + i);
-    });
+    for (const [place, id] of this.#parked) see(place, id);
   }
 
   #person(batch: Batch, umbrellas: Batch, { id, x, y, angle, way, pace, umbrella, up = 0 }: Drawn): void {

@@ -37,6 +37,7 @@ export const GATES: readonly Gate[] = [
       { id: 'G3-drive', ...city, metric: 'timings.driveP95.median', limit: 2, source: 'G3, MO-7: 95% of all questions for a drive ≤ 2 ms' },
       { id: 'G4-ride', ...city, metric: 'timings.rideP95.median', limit: 5, source: 'G4, MO-7: 95% of all questions for the best way by bus and train ≤ 5 ms' },
       { id: 'P6-rain', ...city, metric: 'timings.rainStarts.median', limit: 50, source: 'PHASE_6_PLAN §8: everybody on foot in the morning gets new times when the rain starts ≤ 50 ms' },
+      { id: 'EV-7', bench: `ev7-events-${character}`, unit: 'ms', metric: 'timings.perSecond.median', limit: 0.2, source: 'EV-7: 20 active events ≤ 0.2 ms of CPU for each second of the city' },
     ];
   }),
 ];

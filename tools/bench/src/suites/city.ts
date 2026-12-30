@@ -202,6 +202,44 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
   derive: (_m, f) => ({ perPerson: { value: f['kbPerPerson'] as number, unit: 'KB', better: 'lower' } }),
 });
 
+const OFFICE = (JSON.parse(packText('core')) as { sections: { facilityTypes: { id: string }[] } }).sections.facilityTypes.findIndex(({ id }) => id === 'office');
+
+/** What the events of a city cost: 15 minutes from 14:00, once without and once with ten fire alarms and ten broken buses. All 20 last longer than that. */
+export const eventsBench = (character: Character, size = 'city'): Bench<null> => ({
+  name: `ev7-events-${character}`,
+  description: `a generated ${character} with 10,000 people, 14:00 to 14:15: how much longer it takes with 20 events that are active all the time, for each second of the city`,
+  atMost: FEW,
+  setup: () => null,
+  sample(_s, t) {
+    const run = (events: boolean): number => {
+      const { config, modules, simulation } = loadGenerated(character, size);
+      const sim = createSimulation(config, modules(), simulation);
+      sim.advanceTo(simTime(14 * HOUR));
+      const world = sim.world!;
+      const active = (): number => sim.readPorts<{ list(): { begins: number; ends: number }[] }>('cityevents').list().filter((e) => e.begins <= sim.now && e.ends > sim.now).length;
+      if (events) {
+        const offices = Array.from({ length: world.facilityCount }, (_, f) => f).filter((f) => world.facilityType(f) === OFFICE);
+        for (const facility of offices.slice(0, 10)) sim.submit({ k: 'startEvent', type: 'fire-alarm', facility });
+        // Some stops have no room for a broken bus, and there nothing happens.
+        for (let line = 0; line < world.lineCount; line++)
+          for (let stop = 2; world.lineKind(line) === 'bus' && stop < world.stopCount(line) - 2 && active() < 20; stop++) {
+            sim.submit({ k: 'startEvent', type: 'bus-breakdown', line, stop });
+            sim.advanceTo(simTime(sim.now + 1));
+          }
+      }
+      const before = active();
+      const [from, started] = [sim.now, performance.now()];
+      sim.advanceTo(simTime(14 * HOUR + 15 * MINUTE));
+      const took = performance.now() - started;
+      if (events && (before !== 20 || active() !== 20)) throw new Error(`ev7-events-${character}: ${before} events at the beginning and ${active()} at the end, not 20`);
+      return took / ((sim.now - from) / 1000);
+    };
+    const without = run(false);
+    t.record('perSecond', Math.max(0, run(true) - without));
+    return { facts: { active: 20 } };
+  },
+});
+
 /** An old town with 50,000 people and the lines of a city. */
 export function loadLarge(): ReturnType<typeof loadCity> {
   type Row = { id?: string; size?: string; bus?: { weekday: string[]; weekend: string[] } };
@@ -235,4 +273,4 @@ const largeBench: Bench<null> = {
 };
 
 export const townBenches = CHARACTERS.map(townBench);
-export const generatedCityBenches = [...CHARACTERS.map((character) => generatedCityBench(character)), largeBench];
+export const generatedCityBenches = [...CHARACTERS.map((character) => generatedCityBench(character)), ...CHARACTERS.map((character) => eventsBench(character)), largeBench];
