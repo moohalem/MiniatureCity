@@ -240,6 +240,8 @@ The lines and the waiting people are already there. **The next buses are not:** 
 
 ### 5.7 How step 3 was built
 
+- **People fill the shelter first.** The owner saw them beside a nearly empty shelter: they lined up around the middle of the stop, but 15 to 24% of the shelters stand more than 1 m further along. Now the columns that are nearest to the shelter fill up first. The columns themselves stay where they were, so nobody stands nearer to a crossing. About 14 people fit below the roof. In ten minutes from 17:00 in three cities, 95 to 100% of these places are used when enough people wait, and 81 to 92% before.
+- **A needless search is gone.** For every group of people who wait, each picture looked through all bus stops again. Now the stop is found once.
 - **One small question,** `city.stop {stop}`: for each line that stops there, when its next bus should come by the timetable. After the last bus of a day, it is the first one of the next day. The page asks it only while a stop is selected.
 - **The panel** shows for each line the direction to its next stop, the time, and how many people wait: `Bus 2 to the north-east: 14:35, 4 people wait`. A line that ends there is left out, because nobody gets on.
 - **In 3D,** a click on the sign or the roof selects the stop, and one on somebody below the roof selects them.

@@ -40,6 +40,22 @@ it('130 people wait in rows, clear of the 1.25 m beside the road, of the posts, 
   for (const a of all) for (const b of all) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.4);
 });
 
+it('people wait below the roof first, also where the shelter had to move along the pavement', () => {
+  for (const x of [98.5, 101.5]) {
+    const placed = place([house(x, -14)]);
+    expect(Math.abs(placed.shelter!)).toBeGreaterThan(1);
+    const motion = new Motion(plan, [], [], [], [placed]);
+    motion.hear({ now: 0, complete: true, states: Array.from({ length: 30 }, (_, i) => waits(i)) }, 0);
+    for (let time = 0; time <= 20_000; time += 100) motion.moveTo(time);
+    const all = [...motion.all()].sort((a, b) => a.id - b.id);
+    const isBelow = (one: { readonly x: number }): boolean => Math.abs(one.x - (stop.x + placed.shelter!)) < 2.2;
+    expect(all.slice(0, 12).every(isBelow)).toBe(true);
+    // The others stand beside it, and nobody further away than without it.
+    expect(all.filter(isBelow).length).toBeLessThan(18);
+    for (const one of all) expect(Math.abs(one.x - stop.x)).toBeLessThan(9.6);
+  }
+});
+
 it('whoever walks past does not walk through the bench, the posts or the sign, also in a crowd', () => {
   const placed = place();
   const onGround = thingsOf(placed).filter(({ from }) => (from ?? 0) < 1.9);
