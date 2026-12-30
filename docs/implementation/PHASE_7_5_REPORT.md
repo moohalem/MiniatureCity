@@ -1,13 +1,13 @@
 # Phase 7.5 report: bus stops
 
-**Status:** all three steps are built. This report comes with step 3 and is the document for the audit of the phase. After the audit, the work stops until the owner gives a new signal.
+**Status:** all three steps are built. **The owner accepted Phase 7.5 with documented deviations on 2026-12-30** (§10). ChatGPT audits the phase after this report is merged. Until the owner gives a new signal, the work stops.
 
 **In short**
 
 - Every bus stop has a sign, and about 95% (garden suburb) to 99.8% (grid city) of them have a shelter with a bench. People wait below it, and in the rain too.
 - Buses stand completely behind the zebra crossing, and two buses fit where several lines stop.
 - A click on a stop shows its lines, the next buses and who waits.
-- **Still open:** the speed in Safari (criterion 8). In the second run, on the final code, 16 of 18 scenes are good, and the owner decides about the other two (§4). The owner likes the look. The limits are the same as before. The owner also judges the ten weeks of criterion 4 that fail as in Phase 7.
+- **Not everything is met.** Two of 18 scenes in Safari miss a limit, ten of 36 test weeks fail as in Phase 7, and with more cities than the criterion names, 94.7% of the stops in the garden suburb have a shelter and not 95%. The owner accepted these four deviations for Phase 7.5 only. All goals and limits stay as they are.
 
 The details of each step are in §5.5 to §5.7 of the [plan](phase-7-5/PHASE_7_5_PLAN.md). "300 cities" are those with seeds 1 to 100 of each character, with 10,000 people each. "Container" is a shared cloud machine, whose times only inform.
 
@@ -37,11 +37,11 @@ Approved are §2 of the plan and ADR-046.
 | --- | --- | --- | --- |
 | 1, 2 | Every stop is behind its crossing and on its pavement, and no bus at a stop covers a zebra crossing | 300 cities, 12,742 stops: none wrong | Met |
 | 3 | Two buses fit where several lines stop, also at a slight bend | 807 of 807 shared stops. Bends of 1 to 5 degrees with two and three buses in `motion.test.ts` | Met |
-| 4 | The week with six seeds of each character, dry and with rain | 26 of 36 weeks pass. The other ten are the same as in Phase 7, for the same reasons: one child with one meal (8 weeks), and too few late buses with rain in garden suburb 2 and 5 (0.98% and 0.3%, 1% asked). In the dry week, garden suburb 5 has 0.6%, as before | **Nothing got worse, but ten weeks still fail. The owner judges it** (§5) |
+| 4 | The week with six seeds of each character, dry and with rain | 26 of 36 weeks pass. The other ten are the same as in Phase 7, for the same reasons: one child with one meal (8 weeks), and too few late buses with rain in garden suburb 2 and 5 (0.98% and 0.3%, 1% asked). In the dry week, garden suburb 5 has 0.6%, as before | **Not met in ten weeks, inherited from Phase 7.** Accepted for Phase 7.5 only (§10) |
 | 5 | Nothing stands in a waiting bus | 300 cities: no lamp, tree, hedge, pillar or stairs | Met |
-| 6 | A sign at every stop, a shelter at 95%, and neither in the way | 300 cities: signs everywhere. Shelters: grid city 3,802 of 3,808 (99.8%), old town 4,086 of 4,155 (98.3%), garden suburb 4,544 of 4,779 (**95.1%**). None touches a building, door, drive, way into a car park, stairs or crossing | Met in the 300 cities that the criterion names. **With 60 other garden suburbs it is 94.1%** (§5) |
+| 6 | A sign at every stop, a shelter at 95%, and neither in the way | 300 cities: signs everywhere. Shelters: grid city 3,802 of 3,808 (99.8%), old town 4,086 of 4,155 (98.3%), garden suburb 4,544 of 4,779 (**95.1%**). None touches a building, door, drive, way into a car park, stairs or crossing | Met in the 300 cities that the criterion names. **With 60 other garden suburbs it is 94.1%, and 94.7% with all 160.** Accepted for Phase 7.5 only (§10) |
 | 7 | With 130 people at one stop, 1.25 m beside the road stay free | `bus-stop.test.ts` | Met |
-| 8 | The speed in Safari on the M1 Pro | First run: 19 of 27 scenes good. Second run, on the final code: 16 of 18. Never more than 1 ms slower than Phase 7 (§4) | **Not met in two scenes. The owner decides** |
+| 8 | The speed in Safari on the M1 Pro | First run: 19 of 27 scenes good. Second run, on the final code: 16 of 18. Never more than 1 ms slower than Phase 7 (§4) | **Not met in two scenes.** Accepted for Phase 7.5 only (§10) |
 | 9 | The same state in Node and Chromium, with and without the picture, and after saving and loading | The tests of the earlier phases, with the new fixed hashes of step 1 | Met |
 | 10 | The owner likes the look by day and at night | "Yes I like it! But people waiting outside of designated shelter area" (2026-12-30). They fill the shelter first now (§5.7 of the plan) | Met, with the repair that the owner asked for |
 | 11 | An older save is refused with both versions and the reason | `bus-stops.test.ts` | Met |
@@ -93,13 +93,13 @@ Approved are §2 of the plan and ADR-046.
 **The single long pictures (45 ms and more) come from the order of the test, most likely, and not from the version.** In all five runs of a city, nearly all of them are in the version that was shown second in the first scene: three times Phase 7.5 and twice Phase 7, with up to 87 ms. The order in which the cities were opened does not explain it: it was turned round for the second run, and the garden suburb still has them in Phase 7.5.
 What causes them is not known. The two pictures over 100 ms (129 and 112) were both in Phase 7.5, in two different scenes, and neither came again in the other run.
 
-**The owner decides** if the two scenes that are left are accepted (§7 of the plan). The limits do not move.
+**The owner accepted the two scenes that are left,** for Phase 7.5 only (§10). The limits do not move.
 
 **In the container,** the page's work for one picture is about 2% more: 6.2 instead of 6.1 ms in the old town, and 5.7 instead of 5.6 in the grid city. That was before the last change. No drawing call is added.
 
 ## 5. What to know
 
-- **Ten of 36 weeks fail exactly as in Phase 7 (criterion 4), and the owner has to judge it.** What the owner accepted in Phase 7 counts for Phase 7 only: garden suburb 5 with few late buses, dry and with rain, and garden suburb 2 with rain. For the one child with one meal on a Wednesday (grid city 3 and old town 2, 3 and 4, dry and with rain, known since Phase 3), we find no acceptance by name. This phase changes none of it.
+- **Ten of 36 weeks fail exactly as in Phase 7 (criterion 4).** The owner accepted that for Phase 7.5 too (§10). What the owner accepted in Phase 7 counts for Phase 7 only: garden suburb 5 with few late buses, dry and with rain, and garden suburb 2 with rain. For the one child with one meal on a Wednesday (grid city 3 and old town 2, 3 and 4, dry and with rain, known since Phase 3), there was no acceptance by name before. This phase changes none of it.
 - **The next bus is the one of the timetable.** If a bus is late and its time has passed, the panel shows the one after it, as planned.
 - **Some people still turn round on the spot on their way,** as before this phase: 1,328 walks of a Monday in the old town and 3,433 in the garden suburb (seed 1), and none in the grid city.
 - **People inside each other: more, but within the limit of 1%.** 0.23 to 0.76% in six cities at 17:00, and 0.18 to 0.58% after step 1. The bench and the posts take some of the room of the people who wait.
@@ -141,3 +141,18 @@ No test is skipped, and no limit of a test was lowered.
 | Safari on an M1 Pro with 16 GB | §4 |
 | No unnecessary complexity | One new file and one new question to the simulation |
 | What worked still works | All tests of the phases before run |
+
+## 10. The decision
+
+On 2026-12-30, the owner accepted Phase 7.5 with these documented deviations, after two runs in Safari and one round of improvements:
+
+| | Deviation | Target, which stays | How the owner accepted it |
+| --- | --- | --- | --- |
+| 1 | Quiet street of the garden suburb by day: 95% of the pictures after at most 21 ms (Phase 7: 20) | 20 ms | A specific exception for Phase 7.5 |
+| 2 | Middle of the garden suburb on a rainy night: one picture after 112 ms | 100 ms | A documented anomaly of the measurement. Interference by the test is suspected, but **not proven** |
+| 3 | Ten of 36 test weeks fail | All, with accepted exceptions only | A limitation inherited from Phase 7 |
+| 4 | 94.7% of the stops in 160 garden suburbs have a shelter | 95% | A minor deviation |
+
+- **The exceptions do not change the original targets, and they do not automatically carry forward to Phase 8.**
+- There is no third round of optimization.
+- ChatGPT audits the phase independently after the merge.

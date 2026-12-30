@@ -1,6 +1,6 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. All three steps are built (§5.5 to §5.7). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
+**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. All three steps are built (§5.5 to §5.7), and the owner accepted the phase that day with four documented deviations ([report](../PHASE_7_5_REPORT.md), §10). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
 After step 3 and the audit of the phase, the work stops. The decision record is ADR-046.
 
 **In short**
