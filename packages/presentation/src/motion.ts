@@ -443,7 +443,7 @@ export class Motion {
           }
           thing.states.shift();
         }
-        const [state] = thing.states;
+        const state = thing.states[0];
         if (state !== undefined && state !== thing.state && state.from <= time) this.#begin(thing, state);
         if (thing.state?.does === 'ends' && thing.states.length === 1) this.#things[kind].delete(thing.id);
       }
@@ -456,7 +456,7 @@ export class Motion {
     const crossings = new Map<string, Thing[]>();
     const engines = [...this.#things.rescue.values()].filter(({ drive, state }) => drive !== undefined && state.does === 'moves');
     for (const [road, { cars }] of this.#traffic) {
-      for (const car of [...cars, ...engines.filter(({ drive }) => drive!.road === road)]) {
+      for (const car of engines.length === 0 ? cars : [...cars, ...engines.filter(({ drive }) => drive!.road === road)]) {
         if (car.front === undefined || car.drive!.over === undefined || car.front > road.mouth + 2 * LENGTH[car.kind]) continue;
         const key = crossingOf(car.drive!);
         const mates = crossings.get(key);
@@ -635,7 +635,7 @@ export class Motion {
 
   #placePeople(time: number, passed: number): void {
     const people = this.#things.person;
-    for (const person of people.values()) person.company.length = 0;
+    for (const person of people.values()) if (person.company.length > 0) person.company.length = 0;
     for (const person of people.values()) {
       if (person.state?.does !== 'comes along') continue;
       const { kind, id } = person.state.with;
