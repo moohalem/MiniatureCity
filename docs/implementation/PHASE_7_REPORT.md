@@ -6,7 +6,7 @@
 
 - People and vehicles make room for each other, cars use real car parks, and each city has its own stations with stairs.
 - Buses break down, buildings have fire alarms with a fire engine, and parks have concerts with an audience. A switch turns random events off.
-- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. On 2026-12-30 they accepted three small ones more, for Phase 7 only (§5, A, C and D). **One is open:** a scene with 21 ms in the full run in Safari. The owner did not accept it, so the page was made faster, and the run is repeated (§6).
+- **Not everything is met.** §5 lists each miss. The owner has accepted most of them. On 2026-12-30 they accepted three small ones more, for Phase 7 only (§5, A, C and D). They did not accept 21 ms in one scene in Safari. The page was made faster, and that scene has 19 ms now. **One is open:** a single picture after 155 ms in another scene (§6).
 - All event scenes keep the speed limit in Safari, but one of them only when its city was measured alone. The benchmark of the simulation on the owner's M1 Pro keeps all 45 limits (§6).
 
 The details of steps 1 to 5 are in the [report on the first half](PHASE_7_FIRST_HALF_REPORT.md), and those of steps 6 to 9 in §5.4 of the [plan](phase-7/PHASE_7_PLAN.md). This report gives the results and does not repeat all of it.
@@ -153,7 +153,9 @@ The goal is none. In two hours of the three cities (seeds 1 and 2), 5 buses and 
 - **In the full run (22:43 UTC), 14 of 15 scenes keep the limit.** The late one was in the last city. **Alone (23:40 UTC), all five scenes of that city keep it.** The broken bus is then exactly at both limits: 20 ms, and 8 ms for the page. So there is no time left in this scene. The first half had the same difference between a long run and one city alone.
 - **The owner did not accept the 21 ms** (2026-12-30). So the page does less work for each picture now. In this scene, its own work was the highest of all scenes (7 to 8 ms), and moving people and cars is the largest part of it.
   Lists that nearly always stay the same are no longer made again for every picture, and whoever is outside is looked up once and not twice. In the container, that is about 10% less work: the Reviewer measured a mean of 7.8 ms before and 7.0 after, in six runs of each version in turns. The Builder had about 20% in only two runs.
-  **The picture stays exactly the same:** in the garden suburb and the grid city, all places and everything that is drawn were compared for 8 seconds. **The full run in Safari is still to be repeated.**
+  **The picture stays exactly the same:** in the garden suburb and the grid city, all places and everything that is drawn were compared for 8 seconds. 
+  **The full run was repeated on 2026-12-30** (328152d): in all 15 scenes, 95% of the pictures come after at most 19 ms, also with the broken bus (18, 18 and 19 ms; page 7 ms). But 14 of 15 scenes keep all limits: in the old town with the broken bus, **one single picture came after 155 ms** (limit 100 after the first 5 seconds).
+- **Open:** that one picture. In the container, the same scene ran three times in a browser that computes everything but does not draw, and no picture came later than 17 ms. So the page's own computing does not explain it. It can be the graphics or something else on the Mac. A new button of the speed check runs only this scene, three times, and tells how much of a late picture was the page's own work.
 - The 27 scenes without events were measured in the first half (§3 and §6, C there). The owner counts that speed as met. Steps 6 to 8 did not repeat these scenes.
 
 **The simulation on the M1 Pro:** the owner's run of 2026-12-30 at `306bcaa`, [`2026-12-30-306bcaa.json`](../../bench-results/reference-m1pro/2026-12-30-306bcaa.json). **All 45 limits hold.** Three of them are new, for EV-7, and their bench has been corrected and run again since (below).
@@ -241,5 +243,5 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 
 ## 13. What the owner and ChatGPT should judge
 
-1. **The speed** (§6): the full run of the event scenes in Safari, once it is repeated.
+1. **The speed** (§6): the one late picture in Safari, once the short run is done.
 2. **The look of the events** (criterion 9).

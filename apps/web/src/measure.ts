@@ -62,11 +62,18 @@ function scenesOf(layout: Layout, map: CityMap, aspect: number): Scene[] {
   return [...[DAY, NIGHT].flatMap((hour) => places.map((place) => ({ ...place, hour }))), { ...places[1]!, name: 'middle, 600×', hour: DAY, fast: true }];
 }
 
+/** Between two pictures: how long, how much of it the page worked on the first one, and how many seconds after the start of the scene. */
+interface Gap {
+  readonly gap: number;
+  readonly work: number;
+  readonly second: number;
+}
+
 /** Flies through a scene, and gives back all pictures and what the page did for each of them. */
-async function fly({ view, speed }: City, scene: Scene, seconds: number): Promise<{ gaps: number[]; work: number[]; last: Picture; sharpness: number; slowestLater: number }> {
+async function fly({ view, speed }: City, scene: Scene, seconds: number): Promise<{ gaps: number[]; work: number[]; last: Picture; sharpness: number; slowestLater: Gap }> {
   const [gaps, work]: [number[], number[]] = [[], []];
   await speed(scene.fast ? 600 : 1);
-  let [last, moving, slowestLater]: [Picture | undefined, number, number] = [undefined, 0, 0];
+  let [last, moving, slowestLater]: [Picture | undefined, number, Gap] = [undefined, 0, { gap: 0, work: 0, second: 0 }];
   const start = await picture();
   let [shown, sharpness] = [0, Infinity];
   view.onPicture = (p) => {
@@ -74,7 +81,7 @@ async function fly({ view, speed }: City, scene: Scene, seconds: number): Promis
     if (last !== undefined && p.at - start > Math.min(1000, seconds * 200)) {
       gaps.push(p.at - last.at);
       work.push(p.work + moving);
-      if (p.at - start > 5000) slowestLater = Math.max(slowestLater, p.at - last.at);
+      if (p.at - start > 5000 && p.at - last.at > slowestLater.gap) slowestLater = { gap: p.at - last.at, work: last.work, second: (p.at - start) / 1000 };
     }
     last = p;
     sharpness = Math.min(sharpness, p.sharpness);
@@ -205,13 +212,13 @@ async function open(character: string): Promise<City> {
 /** `level`: another one than High, for which there are no limits. */
 function writeScene(name: string, { gaps, work, last, sharpness, slowestLater }: Awaited<ReturnType<typeof fly>>, level?: Level): boolean {
   const [g, w] = [summary(gaps), summary(work)];
-  const good = gaps.length > 0 && g.p95 <= 20 && w.p95 <= 8 && sharpness >= Math.min(1.25, devicePixelRatio) && slowestLater <= 100;
-  write(`  ${level !== undefined ? '    ' : good ? 'ok  ' : 'LATE'} ${(level ?? name).padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles${slowestLater > 100 ? `, later one picture after ${ms(slowestLater).trim()}` : ''}`);
+  const good = gaps.length > 0 && g.p95 <= 20 && w.p95 <= 8 && sharpness >= Math.min(1.25, devicePixelRatio) && slowestLater.gap <= 100;
+  write(`  ${level !== undefined ? '    ' : good ? 'ok  ' : 'LATE'} ${(level ?? name).padEnd(28)} half ${ms(g.half)}  95% ${ms(g.p95)}  99% ${ms(g.p99)}  slowest ${ms(g.slowest)} | page 95% ${ms(w.p95)} | sharpness ${last.sharpness}, lowest ${sharpness} | ${last.calls} calls, ${(last.triangles / 1e6).toFixed(1)}M triangles${slowestLater.gap > 100 ? `, one picture after ${ms(slowestLater.gap).trim()}, page ${ms(slowestLater.work).trim()}, at second ${Math.round(slowestLater.second)}` : ''}`);
   return good;
 }
 
 async function run(what: () => Promise<void>): Promise<void> {
-  for (const id of ['all', 'garden', 'events', 'garden-events', 'long']) byId<HTMLButtonElement>(id).disabled = true;
+  for (const id of ['all', 'garden', 'events', 'garden-events', 'old-bus', 'long']) byId<HTMLButtonElement>(id).disabled = true;
   report.value = '';
   write(`Speed check, Phase 7 step 10, ${new Date().toISOString().slice(0, 16)}Z`);
   write(`${navigator.userAgent}; screen ${devicePixelRatio} pixels for each point`);
@@ -224,7 +231,7 @@ async function run(what: () => Promise<void>): Promise<void> {
     write(`STOPPED: ${e instanceof Error ? e.message : String(e)}`);
     say('It stopped. The report says why.');
   }
-  for (const id of ['all', 'garden', 'events', 'garden-events', 'long']) byId<HTMLButtonElement>(id).disabled = false;
+  for (const id of ['all', 'garden', 'events', 'garden-events', 'old-bus', 'long']) byId<HTMLButtonElement>(id).disabled = false;
   byId('copy').hidden = false;
 }
 
@@ -261,7 +268,7 @@ byId('all').addEventListener('click', check(CITIES));
 byId('garden').addEventListener('click', check(['garden-suburb']));
 
 /** The most crowded moments of the city events (PHASE_7_PLAN.md §9, criterion 12), at their own hour of one day. */
-const events = (characters: readonly string[]) => (): void => void run(async () => {
+const events = (characters: readonly string[], onlyBus = false) => (): void => void run(async () => {
   let [good, all] = [0, 0];
   for (const character of characters) {
     const city = await open(character);
@@ -271,7 +278,7 @@ const events = (characters: readonly string[]) => (): void => void run(async () 
       return { x: points.reduce((sum, { x }) => sum + x, 0) / points.length, y: points.reduce((sum, { y }) => sum + y, 0) / points.length };
     };
     const show = async (name: string, hour: number, { x, y }: { readonly x: number; readonly y: number }): Promise<void> => {
-      say(`${character}: ${name} (${++all} of ${5 * characters.length})`);
+      say(`${character}: ${name} (${++all} of ${(onlyBus ? 4 : 5) * characters.length})`);
       view.time(hour);
       if (writeScene(name, await fly(city, { name, hour, camera: (part) => ({ x, y, distance: 55, yaw: part * 3, pitch: 0.45 }) }, SECONDS))) good++;
     };
@@ -295,7 +302,11 @@ const events = (characters: readonly string[]) => (): void => void run(async () 
       const isIt = ({ line, start, broken }: CityNow['vehicles'][number]): boolean => line === full.line && start === full.start && broken === true;
       const bus = (await until(17.5, (now) => now.vehicles.some(isIt))).vehicles.find(isIt);
       if (bus === undefined) write(`       no bus broke down in time`);
-      else await show(`broken bus, ${full.riders.length} people`, 17.3, bus);
+      else for (let time = 0; time < (onlyBus ? 3 : 1); time++) await show(`broken bus, ${full.riders.length} people`, 17.3, bus);
+      if (onlyBus) {
+        city.close();
+        continue;
+      }
 
       const evening = await until(19.5);
       await show(`concert, ${evening.facilities[park]!.inside} people`, 19.5, middleOf(park));
@@ -310,6 +321,7 @@ const events = (characters: readonly string[]) => (): void => void run(async () 
 });
 byId('events').addEventListener('click', events(CITIES));
 byId('garden-events').addEventListener('click', events(['garden-suburb']));
+byId('old-bus').addEventListener('click', events(['old-town'], true));
 
 /** The size of the memory of the page, where the browser tells it (not in Safari). */
 const heap = (): number | undefined => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
