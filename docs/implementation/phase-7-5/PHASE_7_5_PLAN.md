@@ -1,6 +1,6 @@
 # Phase 7.5 plan: bus stops
 
-**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. Steps 1 and 2 are built (§5.5 and §5.6). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
+**State:** the owner accepted Phase 7 and gave the go to build Phase 7.5 on 2026-12-30. All three steps are built (§5.5 to §5.7), and the owner accepted the phase that day with four documented deviations ([report](../PHASE_7_5_REPORT.md), §10). The scope and the decisions in §10 were approved on 2026-12-29, and ChatGPT's review of that day and the owner's guidance on it are worked in.
 After step 3 and the audit of the phase, the work stops. The decision record is ADR-046.
 
 **In short**
@@ -232,9 +232,21 @@ The lines and the waiting people are already there. **The next buses are not:** 
 | Lamps, trees, hedges, pillars or stairs in a waiting bus | 0 | 0 | 0 |
 | Shelters at a building, door, drive, way into a car park, stairs or zebra crossing | 0 | 0 | 0 |
 
+**In the garden suburb, the share of shelters depends on the seeds.** The Reviewer counted 2,718 of 2,889 stops (94.1%) with seeds 101 to 160. Together with seeds 1 to 100, it is 94.7%. Criterion 6 names seeds 1 to 100, and the search was not tuned further.
+
 **The work for one picture,** measured in the container with the two versions in turns (17:06, everybody who is outside): 6.2 instead of 6.1 ms in the old town and 5.7 instead of 5.6 in the grid city. That is about 2% more, and less than the times differ from run to run. No drawing call is added. The Safari run at the end of the phase decides.
 
 **People and vehicles in contact,** 17:00 to 17:10 in two cities of each character: 168 contacts and 164 s in all, 184 and 188 s after step 1. In single cities it is up to 4 more or 10 fewer. People inside each other: 0.23 to 0.73%, 0.18 to 0.58% after step 1. The limit of 1% is kept, but there are more, because the bench and the posts take some of the room of the people who wait.
+
+### 5.7 How step 3 was built
+
+- **People fill the shelter first.** The owner saw them beside a nearly empty shelter: they lined up around the middle of the stop, but 15 to 24% of the shelters stand more than 1 m further along. Now the columns that are nearest to the shelter fill up first. The columns themselves stay where they were, so nobody stands nearer to a crossing. About 14 people fit below the roof. In ten minutes from 17:00 in three cities, 95 to 100% of these places are used when enough people wait, and 81 to 92% before.
+- **A needless search is gone.** For every group of people who wait, each picture looked through all bus stops again. Now the stop is found once.
+- **One small question,** `city.stop {stop}`: for each line that stops there, when its next bus should come by the timetable. After the last bus of a day, it is the first one of the next day. The page asks it only while a stop is selected.
+- **The panel** shows for each line the direction to its next stop, the time, and how many people wait: `Bus 2 to the north-east: 14:35, 4 people wait`. A line that ends there is left out, because nobody gets on.
+- **In 3D,** a click on the sign or the roof selects the stop, and one on somebody below the roof selects them.
+- **On the flat map,** a click on a stop selects the stop. Before, it selected one of the people who wait, because all of them share its point. In 3D, each of them can still be selected.
+- `bus-stops.test.ts` waits for the next bus at each stop of a town at noon. Each one stands there in the second after the time that the panel shows.
 
 ## 6. Dependencies
 

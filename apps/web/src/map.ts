@@ -8,7 +8,9 @@ import type { CityCitizen, CityMap, CityNow, MapPoint } from '@cityscape/sim-hos
 export type Selection =
   | { readonly kind: 'person'; readonly citizen: number }
   | { readonly kind: 'building'; readonly facility: number }
-  | { readonly kind: 'vehicle'; readonly line: number; readonly start: number };
+  | { readonly kind: 'vehicle'; readonly line: number; readonly start: number }
+  /** A place in the `busStops` of the map. */
+  | { readonly kind: 'stop'; readonly stop: number };
 
 /** Where the district is on a canvas, in CSS pixels. */
 export interface MapView {
@@ -47,9 +49,10 @@ function walkers({ travellers, vehicles, cars }: CityNow): CityNow['travellers']
   return travellers.filter((t) => !riding.has(t.citizen));
 }
 
-/** What is at a point of the canvas: the nearest person, bus or car close to it, otherwise the building around it. A car stands for its driver. */
+/** What is at a point of the canvas: the nearest bus stop, person, bus or car close to it, otherwise the building around it. A car stands for its driver, and a bus stop for those who wait there, because all of them share its point. */
 export function pick(view: MapView, map: CityMap, now: CityNow, at: MapPoint): Selection | undefined {
   const near: { distance: number; what: Selection }[] = [
+    ...map.busStops.map((point, stop) => ({ point, what: { kind: 'stop', stop } as const })),
     ...walkers(now).map((t) => ({ point: t, what: { kind: 'person', citizen: t.citizen } as const })),
     ...now.vehicles.map((v) => ({ point: v, what: { kind: 'vehicle', line: v.line, start: v.start } as const })),
     ...now.cars.map((c) => ({ point: c, what: { kind: 'person', citizen: c.people[0]! } as const })),
@@ -238,6 +241,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: MapView, map: CityM
       atStops.set(key, { stop, people: (atStops.get(key)?.people ?? 0) + now.waiting[l]![s]! });
     }),
   );
+  if (selection?.kind === 'stop') dot(map.busStops[selection.stop]!, 6, MARK);
   for (const { stop, people } of atStops.values()) {
     const { x, y } = toCanvas(view, stop);
     if (people > 0) text(people, { x: x + 12, y: y - 12 }, BUS);

@@ -339,7 +339,7 @@ one list of stops with corrected places; signs, shelters and benches in 3D; info
 
 **The plan is [PHASE_7_5_PLAN.md](../implementation/phase-7-5/PHASE_7_5_PLAN.md).** It holds the details, the limits, the effect on saves and what stays out.
 
-**Before it starts:** Phase 7 is accepted, and the owner has explicitly authorised Phase 7.5. Phase 7 itself solves the room for the bus behind a broken bus.
+**It is built** since 2026-12-30, with the owner's go of that day. The owner accepted it that day with four documented deviations, which count for Phase 7.5 only ([report](../implementation/PHASE_7_5_REPORT.md), §10). Phase 7 itself solves the room for the bus behind a broken bus.
 
 **Acceptance.** The criteria in §9 of the plan.
 

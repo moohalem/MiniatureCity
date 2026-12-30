@@ -202,7 +202,24 @@ describe('describeSelection', () => {
   it('describes somebody without work, and nobody', () => {
     expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0, family: [], friends: [], company: [] })[4]).toBe('Work: none');
     expect(text({ kind: 'person', citizen: 100 })).toEqual(['There is no person 100.']);
-    expect(text(undefined)).toEqual(['Click on a person, a building, a bus, a train or a car.']);
+    expect(text(undefined)).toEqual(['Click on a person, a building, a bus stop, a bus, a train or a car.']);
+  });
+
+  it('describes a bus stop with its lines, their directions, the next buses and who waits', () => {
+    const back = { kind: 'bus' as const, path: [{ x: 100, y: 0 }, { x: 0, y: 0 }], stops: [{ x: 100, y: 0 }, { x: 50, y: 50 }, { x: 0, y: 0 }] };
+    const city: CityMap = { ...map, lines: [...map.lines, back], busStops: [{ x: 10, y: -5, angle: 0, calls: [{ line: 0, stop: 0 }, { line: 1, stop: 2 }] }, { x: 90, y: 5, angle: 0, calls: [{ line: 1, stop: 0 }] }, { x: 95, y: 5, angle: 0, calls: [{ line: 0, stop: 1 }] }] };
+    const later: CityNow = { ...now, now: 22 * HOUR, waiting: [[3, 0], [1, 0, 0]] };
+    const at = (stop: number, next?: number[]): string[] => describeSelection({ kind: 'stop', stop }, city, later, undefined, undefined, next).split('\n');
+    const title = 'Bus stop, with the next buses by the timetable';
+    // Line 2 ends there.
+    expect(at(0, [22.25 * HOUR, 23 * HOUR])).toEqual([title, 'Bus 1 to the east: 22:15, 3 people wait']);
+    expect(at(1, [30 * HOUR])).toEqual([title, 'Bus 2 to the north-west: 06:00 tomorrow, 1 person waits']);
+    expect(at(1)).toEqual([title, 'Bus 2 to the north-west, 1 person waits']);
+    expect(at(2, [23 * HOUR])).toEqual([title, 'The bus ends here']);
+    // All who wait share the point of the stop, so a click there selects the stop.
+    const crowd = { ...now, travellers: [{ citizen: 1, x: 10, y: -5 }] };
+    expect(pick(view, city, crowd, toCanvas(view, { x: 10.2, y: -5 }))).toEqual({ kind: 'stop', stop: 0 });
+    expect(pick(view, city, crowd, toCanvas(view, { x: 40, y: -5 }))).toBeUndefined();
   });
 
   it('describes a building and a bus', () => {

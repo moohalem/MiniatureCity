@@ -181,6 +181,15 @@ interface Drive {
 const MIDDLE: Point = { x: 0, y: 0 };
 const ALONE: readonly Point[] = [MIDDLE];
 
+/** Where a queue is: the direction of the street, how far along it the ways into car parks are, and the bus stop there. `columns`: in which order they fill up. */
+interface Queueing {
+  readonly angle: number;
+  readonly kerb: number;
+  readonly ways: readonly number[];
+  readonly stop?: PlacedStop | undefined;
+  readonly columns?: readonly number[];
+}
+
 /** Somebody on foot, where the last picture had them, and how fast they go, in metres for each ms. */
 interface Body extends Point {
   readonly dx: number;
@@ -311,8 +320,7 @@ export class Motion {
   /** The rows that are taken at each zebra crossing. */
   readonly #rows = new Map<string, Set<number>>();
   #people = new Grid<Body>(8);
-  /** The direction of the street at each queue, and how far along it the ways into car parks are. */
-  readonly #directions = new Map<string, { readonly angle: number; readonly kerb: number; readonly ways: readonly number[] }>();
+  readonly #directions = new Map<string, Queueing>();
   /** Where the ways into the car parks begin. */
   readonly #lanes: readonly Point[];
   readonly #stations: readonly Station[];
@@ -998,6 +1006,15 @@ export class Motion {
     return { angle, kerb, ways: ways.map(({ along }) => along) };
   }
 
+  /** The bus stop there, and in which order its columns fill up: first those below the roof, which can be a little further along the pavement. */
+  #stopAt(p: Point): Partial<Queueing> {
+    const stop = this.#stops.find((other) => Math.hypot(other.x - p.x, other.y - p.y) < 0.1);
+    const { shelter } = stop ?? {};
+    if (stop === undefined || shelter === undefined) return { stop };
+    const from = (column: number): number => Math.abs(alongOf(column) - shelter);
+    return { stop, columns: Array.from({ length: 2 * QUEUE + 1 }, (_, column) => column).sort((a, b) => from(a) - from(b) || a - b) };
+  }
+
   #placeQueues(passed: number): void {
     for (const [key, queue] of this.#queues) {
       if (queue.length === 0) {
@@ -1018,11 +1035,12 @@ export class Motion {
         }
         continue;
       }
-      const { angle, kerb, ways } = this.#directions.get(key) ?? this.#streetAt({ x, y });
-      this.#directions.set(key, { angle, kerb, ways });
-      const stop = 'line' in at ? this.#stops.find((other) => Math.hypot(other.x - x, other.y - y) < 0.1) : undefined;
+      const here = this.#directions.get(key) ?? { ...this.#streetAt({ x, y }), ...('line' in at ? this.#stopAt({ x, y }) : {}) };
+      this.#directions.set(key, here);
+      const { angle, kerb, ways, stop, columns } = here;
+      const columnOf = (place: number): number => columns?.[Math.floor(place / 3)] ?? Math.floor(place / 3);
       /** The bench, the posts and the sign are in the last row. */
-      const isOnBench = (place: number): boolean => stop !== undefined && (place % 3) + gapOf(Math.floor(place / 3)) > 1 && isTaken(stop, alongOf(Math.floor(place / 3)));
+      const isOnBench = (place: number): boolean => stop !== undefined && (place % 3) + gapOf(columnOf(place)) > 1 && isTaken(stop, alongOf(columnOf(place)));
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       // In front of a building beside the pavement, they stand along its wall, so that others can pass.
       const toWall = 'facility' in at && kerb < PAVEMENT_WIDTH + 1.5 ? PAVEMENT_WIDTH - 0.4 - 2 * ROW - kerb : 0;
@@ -1034,10 +1052,10 @@ export class Motion {
           let place = 'facility' in at ? who.place : undefined;
           if (place === undefined) {
             // Nobody stands in the way into a car park.
-            while (taken.has(next) || (Math.floor(next / 3) < 4 * QUEUE && (ways.some((way) => Math.abs(alongOf(Math.floor(next / 3)) - way) < WAY) || isOnBench(next)))) next += 1;
+            while (taken.has(next) || (Math.floor(next / 3) < 4 * QUEUE && (ways.some((way) => Math.abs(alongOf(columnOf(next)) - way) < WAY) || isOnBench(next)))) next += 1;
             place = who.place = next++;
           }
-          const [row, column] = [place % 3, Math.floor(place / 3)];
+          const [row, column] = [place % 3, columnOf(place)];
           const [gap, along] = [gapOf(column), alongOf(column)];
           // From the middle of the pavement away from the street, because a bus in its bay reaches over the kerb. The first ones stand next to the door, or to the street.
           const aside = (('facility' in at ? 2 - row : row) + gap) * ROW + toWall;

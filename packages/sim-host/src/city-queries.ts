@@ -85,6 +85,12 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly company: readonly number[];
 };
 
+/** The answer to `city.stop {stop}`, with the place of the stop in the `busStops` of the map. */
+export type CityStop = {
+  /** For each of its `calls`: when the next bus should come by the timetable, in game time in ms. After the last one of a day, it is the first one of the next day. */
+  readonly next: readonly number[];
+};
+
 /** The answer to a question, or a text that says what is wrong with its arguments. */
 type Answer<T> = (sim: Simulation, args: QueryArgs) => T | string;
 
@@ -96,6 +102,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
   readonly 'city.now': Answer<CityNow>;
   readonly 'city.moves': Answer<CityMoves>;
   readonly 'city.citizen': Answer<CityCitizen>;
+  readonly 'city.stop': Answer<CityStop>;
 } {
   const map = (sim: Simulation): CityMap => {
     const { world, config } = sim;
@@ -207,5 +214,12 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       return sim.readPorts<MobilityPorts['read']>('mobility').moves(since);
     },
     'city.citizen': (sim, args) => unknownArguments(args, ['citizen']) ?? citizen(sim, args),
+    'city.stop': (sim, args) => {
+      const wrong = unknownArguments(args, ['stop']);
+      if (wrong !== undefined) return wrong;
+      const { busStops, nextAt } = sim.readPorts<MobilityPorts['read']>('mobility');
+      const calls = typeof args['stop'] === 'number' ? busStops()[args['stop']]?.calls : undefined;
+      return calls === undefined ? 'stop must be the place of a stop in the busStops of the map' : { next: calls.map(({ line, stop }) => nextAt(line, stop)) };
+    },
   };
 }

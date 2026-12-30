@@ -134,6 +134,12 @@ export function thingsOf(stop: PlacedStop): Thing[] {
   ];
 }
 
+/** Where a click hits the stop: the sign, and the roof of the shelter. */
+export function spotsOf(stop: PlacedStop): (Point & { readonly up: number; readonly radius: number })[] {
+  const middle = (ROOF[0] + ROOF[1]) / 2;
+  return [{ ...at(stop, stop.sign, POSTS), up: HIGH - 0.3, radius: 0.8 }, ...(stop.shelter === undefined ? [] : [{ ...at(stop, stop.shelter, middle), up: 2.4, radius: HALF }])];
+}
+
 /** The ground below the roof, for trees and hedges. */
 export const shelterOf = (stop: PlacedStop): Rectangle => (stop.shelter === undefined ? groundOf(stop, stop.sign, 0.25) : groundOf(stop, stop.shelter, HALF));
 
