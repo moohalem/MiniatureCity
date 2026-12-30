@@ -71,7 +71,7 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 | 10 | After a fire alarm, 90% of the workers are back 15 minutes after its end, and no small child is alone | 91 to 100% for alarms in the morning and at 14:00. **53 to 87% at 12:30 and 13:00,** because people are at lunch. No child was alone | Met outside lunch time. **At lunch time the owner decided** that whoever eats counts as present |
 | 11 | People come to a concert, and all get home | 212 to 372 planned to come, and all but one came. All were home at 22:30 | Met |
 | 11a | How often events happen, in 30 days | See below | Reported |
-| 12 | Criteria 1 to 3a and the speed in the four densest scenes | People inside each other: below 0.01% at an emptied office, at most 0.6% with a broken bus, and 0.53 to 0.73% at the end of a concert, all in the whole picture. Close to these places it is more: up to 1.3% and 2.4%. Contacts with fire engines: §5, C. Speed: §6 | Criterion 1 met. Speed: one scene of the full run is late (§6). **Not met:** contacts (§5, B to D), and the 120 m (§5, A) |
+| 12 | Criteria 1 to 3a and the speed in the four densest scenes | People inside each other: below 0.01% at an emptied office, at most 0.6% with a broken bus, and 0.53 to 0.73% at the end of a concert, all in the whole picture. Close to these places it is more: up to 1.3% and 2.4%. Contacts with fire engines: §5, C. Speed: §6 | Criterion 1 met. Speed met in every scene, one of them only when it was repeated (§6). **Not met:** contacts (§5, B to D), and the 120 m (§5, A) |
 
 **The events (EV-1 to EV-8):**
 
