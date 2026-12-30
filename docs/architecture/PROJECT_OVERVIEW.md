@@ -10,7 +10,7 @@ about *design*, `ARCHITECTURE.md` wins.
 
 ## 1. Vision
 
-Cityscape 3.0 is a **living, autonomous city**. A seed produces a city with terrain, streets,
+Cityscape 3.0 is a **living, autonomous city**. A seed produces a city with streets,
 rail lines, parcels and buildings that each have a purpose. The city is then populated by
 households of citizens who have homes, jobs or schools, money, friends, needs and plans. They wake
 up, travel, work, study, shop, eat out, meet friends, go to concerts and go home again. Buses and
@@ -45,7 +45,7 @@ Three sentences define success:
 ### 3.1 In scope
 
 **World**
-- Procedural terrain (gentle relief, a river or coast), generated road hierarchy (arterials,
+- Generated road hierarchy (arterials,
   collectors, local streets) on a general planar graph, sidewalks, crossings, paths and plazas.
 - Districts and zoning: residential (low/medium/high density), commercial, mixed-use, office,
   industrial, civic, parks.
@@ -78,8 +78,8 @@ Three sentences define success:
 - More kinds of events come after 3.0 (`EVENT_SYSTEM.md` §8).
 
 **Economy (foundations)**
-- Jobs and wages, household income and spending, prices, business revenue and costs, stock and
-  restocking via freight deliveries, consumer demand, facility capacity.
+- Jobs and wages, household income and spending, prices, business revenue and costs,
+  transit fares, consumer demand, facility capacity. Stock and freight deliveries come after 3.0.
 
 **Simulation management**
 - Pause, resume, time acceleration, deterministic runs, save and load, snapshots, event log,
@@ -92,6 +92,8 @@ Three sentences define success:
 ### 3.2 Out of scope for 3.0
 
 - City building by the player (placing roads or zones). The architecture must not prevent it.
+- Terrain with hills, a river or coast, and bridges (`DEVELOPMENT_ROADMAP.md`, "Not placed yet").
+- Stock in shops, freight deliveries, production and a labour market (Phase 10+).
 - Population growth and urban redevelopment (designed for, implemented after 3.0).
 - Multiplayer, networking, mods distributed by third parties.
 - Detailed indoor simulation (rooms, furniture). Indoors is abstracted to facility occupancy.

@@ -1,13 +1,15 @@
-# Phase 8 plan: the economy
+# Phase 8 plan: the economy, and who arrives late
 
-**State:** approved by the owner on 2026-12-29, with all seven points of §10, after the review by ChatGPT. **Nothing is built.** Building still needs two things: Phase 7 is accepted, and the plan is checked once more against the finished Phase 7.
+**State:** approved by the owner on 2026-12-29, after the reviews by ChatGPT: first the economy (points 1 to 7 of §10), then step 3, planned and actual arrival (point 8).
+**Nothing is built.** Building still needs three things: Phase 7 is accepted, the plan is checked once more against the finished Phase 7, and the owner gives the go.
 
 **In short**
 
 - **The city already has an economy core:** accounts, wages, prices and purchases, since Phase 1. But the money does not go round. Shops pile it up, and retired people run out of it.
 - **Phase 8 closes the circle** with a few fixed rules on payday, adds tickets for buses and trains, and shows the money of a family, a business and the city.
 - **Stock and lorries are not part of it.** ChatGPT recommends to build them after 3.0, and this plan now follows that (§10, point 3). The design is kept in §12.
-- **Three steps, no new package, no new dependency.** Nothing here needs Phase 7.5.
+- **The city learns who arrives late.** For every journey it knows when somebody should arrive and when they do, whatever the reason is. Nothing reacts to it yet, but every later part can use it (§5.7).
+- **Four steps, no new package, no new dependency.** Nothing here needs Phase 7.5.
 
 | Asked by the governance | Where |
 | --- | --- |
@@ -47,6 +49,8 @@ Measured on `331645b` with seed 1, in the three large cities (10,000 people) and
 | **The list of payments grows without end** | 68,000 to 81,000 rows a week. A save grows by about 2 MB each week, from 6.8 MB after the first one. After 90 days that is about 30 MB |
 | **Payday is one long event** | 77 to 119 ms in the container. For each business it looks at all jobs of the city |
 
+**And the city does not know who is late.** When people set off, they choose a way by its time, and then this time is forgotten. A bus knows how late it is, but its passengers do not. The architecture planned for this (`plannedArrival` in `MOBILITY_SYSTEM.md`), and it was never needed until now.
+
 Phase 3 reported the retired people and proposed to cure it here. Phase 9 needs an answer to the growing saves, because it runs 90 days.
 
 ### 1.3 What each step gives you
@@ -55,7 +59,8 @@ Phase 3 reported the retired people and proposed to cure it here. Phase 9 needs 
 | --- | --- |
 | 1 The money goes round | Nobody runs out of money for food any more. Families pay rent, retired people get a pension, businesses have costs. The flat map and the 3D city look the same |
 | 2 Tickets, and the money on the page | Rides cost something. A click on a person shows what the family earned and spent last week, a click on a shop shows what it earned, and the city has its own account |
-| 3 The whole | The measurements and the report of the phase |
+| 3 Planned and actual arrival | A click on a person on the way shows when they should arrive, and how late they are. Nobody behaves differently yet |
+| 4 The whole | The measurements and the report of the phase |
 
 ## 2. Architecture
 
@@ -64,26 +69,28 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 | Component | What is new |
 | --- | --- |
 | `economy` | The rules of payday (§5.1), the companies, the city account, and a summary of the last week for each account |
-| `mobility` | Says when somebody boards for the first time on a journey (§5.2) |
-| `citizens` | Pays the ticket for the household, because only `citizens` knows who belongs to which one. |
-| `sim-host`, `apps/web` | The summary in the answers to the page, and its texts |
+| `mobility` | Says when somebody boards for the first time on a journey (§5.2). Keeps the planned and the actual arrival of each journey (§5.7) |
+| `citizens` | Pays the ticket for the household, because only `citizens` knows who belongs to which one |
+| `sim-host`, `apps/web` | The summary and the arrival in the answers to the page, and their texts |
 | `facilities`, `world`, `worldgen`, `cityevents`, `presentation` | **None** |
 
-**Three principles**
+**Four principles**
 
 1. **Everything regular happens in one event, on payday.** No daily bills, no monthly calendar. So a rule costs nothing for the rest of the week.
 2. **Money never blocks a life.** Nobody is left at a stop, loses their home or goes without school because of money. §5.6 says for each bill what happens when the money is missing.
 3. **The numbers are data.** Wages, pensions, rents, costs and the ticket are in the `core` pack.
+4. **Journey times belong to the journey, not to the economy.** `mobility` measures them for everybody, and knows nothing of who uses them.
 
 ## 3. Scope
 
-**Essential for 3.0:** all three steps.
+**Essential for 3.0:** all four steps.
 
 **After 3.0.** Some of these are in the roadmap or in `ARCHITECTURE.md` §6.7 today, so leaving them out is the owner's decision (§10, point 5):
 
 | Left out | Why |
 | --- | --- |
 | **Stock, a warehouse and lorries** | The largest part, and the city works without it. It belongs to Phase 10+ of the roadmap, as its first piece of work on the economy (§12). Until then shops never run out of anything, as today |
+| What lateness does to people: less pay, a bad mood, a missed appointment, a record at work or school | The owner wants the foundation first. §5.7 says where each of them can be added |
 | Prices that change with demand (U6) | You would not see it, and it makes every balance harder to predict |
 | Factories, production, trade between businesses | The city has no factory. Goods come from outside |
 | Unemployment, looking for another job, wages by skill | Everybody has a job today. A change of jobs touches plans, school runs and traffic |
@@ -94,10 +101,11 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 
 **Out, by the owner's rules of 2026-12-29:**
 
+- **Traffic mitigation:** other routes around a blocked street, and help for vehicles that are stuck. It is a capability of its own, and its scope is looked at separately. The roadmap names it under "Not placed yet". Step 3 only measures, so it can show later how much such a thing helps.
 - Building and maintaining bus stops costs nothing here. No other part waits for it.
 - Bus stations are not in 3.0.
 - Nothing of Phase 7.5 is needed or built.
-- Phase 7 stays as it is: concerts and car parks are free.
+- Phase 7 stays as it is: concerts and car parks are free, and its events need no code for lateness.
 
 ## 4. Data and interfaces
 
@@ -114,10 +122,14 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 | `mobility`, message `boarded` | `{traveller, line}`, once for each person and journey | 2 |
 | `city.citizen` | The last week of the household | 2 |
 | New question `city.money` | The last week of one business, or of the city | 2 |
+| `mobility`, table `journey` | Three more columns: `began`, `plannedArrival` and `actualArrival`. They stay until the next journey of this person begins. The column `end` of today is not enough, because the fire alarm of Phase 7 (#109) also sets it when somebody only comes out of a building | 3 |
+| `mobility`, message `journeyArrived` | Also says when the journey began and when it should have ended. The time of the message is the actual arrival | 3 |
+| `mobility`, new port `timing(traveller)` | `{began, plannedArrival, actualArrival?}` of the journey they are on, or else of the last one | 3 |
+| `city.citizen` | The same three times | 3 |
 
 **Same result in every run.** All amounts are whole cents. Percentages are rounded once, down. Payday goes through households, businesses and companies in the order of their numbers. No rule here uses chance.
 
-**Saves.** Steps 1 and 2 both change what is saved, so older saves no longer load. The version of the `core` pack goes up each time, and the program then names the reason, as today: which pack has changed, and from which version to which. Criterion 13 tests this in both steps.
+**Saves.** Each of the steps 1 to 3 changes what is saved, so older saves no longer load. The version of the `core` pack goes up each time, and the program then names the reason, as today: which pack has changed, and from which version to which. Criterion 13 tests this in each of the three steps.
 There is no conversion of old saves, and the page still has no button for saving, so no city of yours gets lost. Because of the summary, a save stops growing after the first weeks.
 
 ## 5. The rules
@@ -228,6 +240,64 @@ The first week is different: it begins without customers of an earlier week, and
 
 **So the sum stays 0.** Only money that really moves is a payment. A forgiven amount is no payment and changes no balance: it is only added to the column of unpaid bills in `week`. Money from outside is a payment from account 0, which has a balance like all others.
 
+### 5.7 Planned and actual arrival (step 3)
+
+**The rule is one sentence: when somebody sets off, the city writes down when they should arrive, and when they arrive, everybody who is interested hears both times.**
+
+1. **The planned arrival** (`plannedArrival`) is the time that people already use when they choose between walking, the bus and the car: by the timetable, with an average wait at the lights, and with parking. It is not calculated in a new way.
+2. **It is set once,** when they leave a place, and never changes on this journey, whatever happens on the way. Whoever finds the bus full, changes lines, or has to get off a broken bus sets off again from a stop, and **keeps the first planned time.** Otherwise the delay would disappear just when it happens. The ticket of §5.2 needs the same rule.
+3. **The actual arrival** (`actualArrival`) is the moment when they stand at the door. It is empty until then. Whoever comes along with somebody, like a child with a parent, has the same times.
+4. **Coming out of a building is no journey.** After a fire alarm people stand in front of the door, and that changes none of the three times. If they then go somewhere else, a new journey begins.
+5. **Whoever is still on the way can be late already:** the planned time has passed, and they have not arrived. So people who are stuck are seen as well.
+6. **The reason does not matter.** Only the journey is measured. A bus breakdown, a closed street or an accident needs no code here, and neither does an event that nobody has thought of yet.
+7. **Nothing reacts to it in this phase.** The same people go to the same places at the same times as before (criterion 15).
+
+8. **A journey that is given up has no actual arrival,** and nobody hears that it arrived. Today nobody gives one up: whoever has set off arrives at the door, even if the place is closed by then, and that counts as arrived. But from a stop, `mobility` would let somebody go to another place. Then the old journey is given up, and a new one begins with its own planned time. A later part that lets people turn back follows the same rule.
+
+**Planned is not expected.** `MOBILITY_SYSTEM.md` names two times, and they stay two:
+
+| | What it says | Changes on the way? | In this phase |
+| --- | --- | --- | --- |
+| `plannedArrival` | When they thought they would arrive, at the moment of setting off | Never | Yes |
+| `expectedArrival` | When they will probably arrive, as things are now | Yes, with every delay and every new way | **Not built,** because nobody uses it yet. It may never overwrite `plannedArrival` |
+| `actualArrival` | When they did arrive | Set once, at the door | Yes |
+
+**How others use it**
+
+| Who | How |
+| --- | --- |
+| `citizens`, and everything above it | Hears the message or asks the port. It knows the family, the job and the appointment, so it can tell what the delay means |
+| `economy` | Through `citizens`, as for a ticket. For example, `citizens` could one day report that somebody missed an hour of work. `economy` still imports no other domain (ADR-029) |
+| Transport and its events | `mobility` has the times itself. `cityevents` stays without any import, and needs none, because of rule 6 |
+| The page | A person: *"Should arrive at 08:05, 12 minutes late"*. Below 10 minutes, it says nothing about being late. This limit is a number in the page, because no rule of the simulation uses it |
+| The tests | Count the delays of a day, with and without an event (criterion 17) |
+
+**Why no package for consequences?** Today there is one fact, the delay, and nobody who uses it. The message is already the general part: whoever wants a consequence listens to it. A package makes sense when several consequences exist that have something in common.
+
+**What it does not say**
+
+- **Not why somebody is late.** To see what an event did, the same city runs once with it and once without.
+- **Not whether somebody is late for work.** People leave with some time to spare, so 10 minutes on the way can still be in time. `citizens` knows the shift, and can compare the two when a consequence needs it.
+- **Not that an earlier delay is the cause.** A late journey and a late day are two different things, and this phase measures only the first. Each journey gets a new planned time. Whoever sets off late, because the journey before took too long, counts as in time on the next one. In the Reviewer's runs, this was so for 0 to 22 of 260 to 350 later arrivals. A consequence has to know this.
+
+**The trial.** Throwaway code on `9b905bc` (Phase 7 with step 6), three large cities with seed 1, two days each. Then the same cities with bus breakdowns at up to 15 stops at 07:42 on the second day.
+
+| | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- |
+| Journeys in two days | 81,903 | 82,883 | 79,253 |
+| More than 10 minutes late, on normal days | 280 | 35 | 111 |
+| The same with the breakdowns | 636 | 232 | 376 |
+| Journeys that took over 10 minutes longer because of the breakdowns | 360 | 183 | 283 |
+| **Of these, seen as more than 10 minutes late** | **350 (97%)** | **181 (99%)** | **268 (95%)** |
+
+- **Walks** end 1 to 2 minutes early on average, and never more than 2 minutes late in dry weather. **With a bus, a train or a car,** 95% arrive at most 4 to 8 minutes late. That is why "late" begins at 10 minutes: with 5 minutes, about 2% of all journeys in the grid city would be late on a normal day.
+- **Repeated by the Reviewer** with seeds 3 and 4 of all three cities: 97 to 100% are seen, and at most 0.18% of all journeys are late on normal days.
+- **The few that are not seen** had time to spare: they usually arrive earlier than planned.
+- **Cost:** under 0.001 ms for each journey in the container.
+- **Not tried:** saving and loading, the fire alarm and the concert of Phase 7, the closed street and the car accident (no such event exists), Safari. A run with rain had nobody on foot more than 5 minutes late.
+
+The scripts and the results are outside of the repository, with those of §5.5.
+
 ## 6. Dependencies
 
 | Phase | What matters |
@@ -236,7 +306,7 @@ The first week is different: it begins without customers of an earlier week, and
 | 3 Citizens and facilities | Its known flaw, retired people without money, ends here. Staff, shifts and opening hours do not change |
 | 4 Cars | Driving costs a fixed amount a week. Who drives does not change |
 | 5 Public transport | The moment of boarding, for the ticket |
-| **7 Order in the streets, and events** | **Phase 8 is built after Phase 7 is accepted.** A ticket stays valid after the bus breakdown of step 6. A fire alarm in a shop means fewer sales, and nothing more. No code of Phase 7 is needed |
+| **7 Order in the streets, and events** | **Phase 8 is built after Phase 7 is accepted.** A ticket and the planned arrival stay the same after the bus breakdown of step 6. Phase 7 gets no code for lateness. A fire alarm in a shop means fewer sales, and nothing more. No code of Phase 7 is needed |
 | **7.5 Bus stops** | **None, in both directions.** Tickets are paid in the bus, not at the stop, and no code of Phase 8 asks what a stop looks like or where it is. The two phases can be built in any order. If they are built at the same time, both change numbers of the tests, so their pull requests are merged one after the other. **Whichever phase is finished last runs criterion 14 with the final places of the stops** |
 | 9 Scale | The summary of the week makes the run of 90 days possible |
 | After 3.0 | Prices, jobs, taxes and the growth of cities can use the accounts and the last week |
@@ -247,7 +317,7 @@ The first week is different: it begins without customers of an earlier week, and
 
 | | Limit | What is known |
 | --- | --- | --- |
-| Wake-up of a person | 95% at most 0.04 ms | 0.026 to 0.030 ms today. Tickets are not part of it. The budget needs one more value |
+| Wake-up of a person | 95% at most 0.04 ms | 0.026 to 0.030 ms today. Tickets are not part of it. The budget needs one more value. Writing down the planned arrival takes under 0.001 ms |
 | One day, 10,000 people | 10 s | 1.69 to 1.87 s today. In the trial, two weeks took about as long with the rules as without |
 | Memory after a week | 250 MB | 85 to 122 MB today |
 | **Payday (new)** | At most 20 ms on the M1 Pro | **Not yet shown.** In the container, 2 to 9 ms for the rules and 7 to 15 ms for the summary, so up to 24 ms together. Step 1 measures the whole event (below) |
@@ -267,6 +337,8 @@ The picture has no time to spare (report of the first half of Phase 7, #105). Ph
 | **The rules change the daily life a little,** and so the traffic. Some criteria have little room, above all the late buses at 17:00 | Step 1 first runs the week with six seeds of each large city. A criterion that fails goes to the owner, and its number does not change silently. **The city to watch is the garden suburb with seed 5.** The owner accepted it with 0.6% late buses, and in a trial with the new rules it had 0.3%. The test of the week leaves it out, so step 1 reports its number, and a lower one than 0.6% goes to the owner. In all other cities of that trial (garden suburb and grid city, seeds 1 to 6), the limit held. Rainy weeks were not tried, and garden suburb 2 already misses the limit there with 0.98% (#105) |
 | **Some families run out of money in a city that nobody tried** | Criterion 3 counts it in many towns, over 26 weeks. The numbers are data, and rent follows the income |
 | The program is wrong and money appears or disappears | The sum of all accounts is checked every hour in the tests, and each balance against the last payday and the payments since then |
+| **The planned time is too optimistic or too careful,** so that normal days look late, or real delays are not seen | Criteria 16 and 17 measure both. The 10 minutes are one number |
+| **Lateness grows into a system of its own** before anybody uses it | Step 3 adds two columns, two values in a message and one port. A consequence needs a new decision |
 | **The scope grows towards a business game** | §3 says what stays out. Stock and lorries are already out |
 
 ## 9. Acceptance and tests
@@ -285,8 +357,12 @@ The picture has no time to spare (report of the first half of Phase 7, #105). Ph
 | 10 | The same seed gives the same result in Node and Chromium, and after saving and loading: just before and after a payday, and on a journey with a ticket | SD rules |
 | 11 | All criteria and limits of earlier phases hold, with six seeds of each large city | |
 | 12 | The limits of §7. For payday, the whole event on the M1 Pro, in both steps 1 and 2 | |
-| 13 | In both steps 1 and 2: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
+| 13 | In each of the steps 1 to 3: the version goes up, and a save of the version before is refused with a message that names the pack and both versions. A test loads such a save | SD rules |
 | 14 | One scene with everything at the same stop and crossing: buses, a bus that has broken down, people who cross and people who get on. Nobody touches a vehicle, no vehicle stands in another one, on a zebra crossing or in the place of the bus, and everybody gets on | new |
+| 15 | With step 3, everybody does the same as without it: same journeys, ways and times for a week, in all three cities | new |
+| 16 | Every journey has a planned arrival. Every completed journey has an actual arrival, set when the person stands at the door of the place. A journey that is still going on has none yet, and one that is given up has none and sends no message `journeyArrived`. This also holds with a change, a full bus, a broken bus, rain, a car and a companion. A fire alarm or the end of a concert changes none of these times for somebody who only comes out. After setting off again from a stop to the same place, the planned time is the first one. The times of the message, the port and the page are the same, also after saving and loading on the way | new |
+| 17 | The same city with and without bus breakdowns, in all three cities with three seeds: at least 90% of the journeys that take over 10 minutes longer are seen as more than 10 minutes late. On normal days, at most 1% of all journeys are. *Trial: 95 to 99%, and at most 0.35%* | new |
+| 18 | Somebody whose planned time has passed counts as late before they arrive | new |
 
 Criteria 7 and 8 were about deliveries and are in §12 now. The other numbers stay, so that older comments still fit. Criterion 14 has to hold with the final places of the stops before Phase 9 begins. So if Phase 7.5 is finished after Phase 8, it runs it again. The phase that brings the lorries adds them to this scene.
 
@@ -294,7 +370,7 @@ Criteria 7 and 8 were about deliveries and are in §12 now. The other numbers st
 
 ## 10. What the owner decided
 
-All seven points were approved on 2026-12-29 as they stand here. The alternatives were not chosen.
+**Points 1 to 7** were approved on 2026-12-29 as they stand here. Point 8 was approved later on the same day. The alternatives were not chosen.
 
 1. **The rules of payday** (§5.1): pension, child benefit, rent as a share of the income, a fixed cost for a car, and one percentage for the costs of a business. *Alternative:* only a pension and the summary of the week. It cures the hunger, but shops go on piling up money, and there is little to look at.
 2. **Shops of one kind are one company** (§5.1, criterion 2). The roadmap asks for 95% of the *businesses* to be solvent. In the trials, only 75 to 91% of the single shops, cafés and pools needed no help in a week. **So the 95% would fail if every single shop counted as a business. It stays in the roadmap, and this plan reads "business" as the company** (§5.6).
@@ -317,8 +393,16 @@ All seven points were approved on 2026-12-29 as they stand here. The alternative
 7. **Hills, a river or coast, and bridges.** They are in the scope of 3.0, but no phase has them. They do not belong to the economy, and this plan does not include them. *Recommended: after 3.0.* They change streets, buildings, stairs, car parks and the whole picture, which has no time to spare.
    *Alternative:* a phase of their own between Phases 8 and 9. This point can also wait. It holds up nothing in Phase 8.
 
-**After the approval,** the first pull request of step 1 records it: the ADR below, the scope and criteria in the roadmap, §5 (rule 2), §6.7 and U6 in `ARCHITECTURE.md`, scenario 7 in `ARCHITECTURE_VALIDATION.md`, §10 of `CITIZEN_SYSTEM.md` (monthly rent, taxes, costs for each kilometre), and points 3 and 7 in `PROJECT_OVERVIEW.md`. This plan leaves these files alone for now, because #106 changes the same part of the roadmap.
-The roadmap also asks for an `ECONOMY_SYSTEM.md`. This plan, the ADR and the README of the package take its place, so that nothing is written twice.
+8. **Planned and actual arrival** (§5.7, step 3, criteria 15 to 18). The owner has given the direction: in addition to the economy, usable by all systems, without social consequences, without traffic mitigation, and without more work in Phase 7.
+   **You should know:** you asked for a general consequences system that starts with tracking. This plan builds only the tracking. The system itself comes with the first real consequence, because until then it would be empty. This was approved:
+   - **It is a part of `mobility`,** with a message and a port, and not a package for consequences. *Alternative:* a package of its own now, with one fact to pass on.
+   - **"Late" begins at 10 minutes** on the page and in the criteria. Other systems get the exact times and can choose their own limit.
+   - **It does not say why somebody is late.** *Alternative:* each event marks the journeys that it touches. Then every new event needs code for it, and a delay that spreads through the traffic is still not found.
+   - **A third version of the saves,** as for the steps 1 and 2.
+
+**Already changed together with this plan:** the scope and the criteria in the roadmap, scenario 7 in `ARCHITECTURE_VALIDATION.md`, and points 3 and 7 in `PROJECT_OVERVIEW.md`. A8-3 is now a criterion of Phase 10+, and no condition for the release of 3.0.
+**The first pull request of step 1 records the rest:** the ADR below, §5 (rule 2), §6.7 and U6 in `ARCHITECTURE.md`, the labour market in the text of scenario 7, and §10 of `CITIZEN_SYSTEM.md` (monthly rent, taxes, costs for each kilometre). Step 3 adds its rule to `MOBILITY_SYSTEM.md`, and corrects §11.2 of `CITIZEN_SYSTEM.md`, which describes consequences of lateness that come later.
+There is no `ECONOMY_SYSTEM.md`. This plan, the ADR and the README of the package take its place, so that nothing is written twice.
 
 ### Draft of the decision record (the next free number, 047 today)
 
@@ -332,6 +416,7 @@ The roadmap also asks for an `ECONOMY_SYSTEM.md`. This plan, the ADR and the REA
 > 2. The city is an account of its own. It gets the tickets, and pays the school, pensions, child benefit and the lines.
 > 3. Shops of one type are one company with an account of its own. It helps its weak shops. The outside helps a company, never a single shop. Unpaid bills are forgiven and counted, and there is no debt. 4. Prices are fixed. 5. A ticket is for a whole journey and is paid when people board. Nobody is refused.
 > 6. Money never takes somebody's home, ride or school away. 7. Stock and deliveries come after 3.0.
+> 8. `mobility` keeps the planned and the actual arrival of each journey, and tells everybody. The planned one never changes, and a journey that is given up has no actual one. It does not know the reason, and nothing reacts to it yet.
 >
 > **Alternatives.** The economy of `ARCHITECTURE.md` §6.7 in full; bills on different days; every shop on its own; tickets that change who takes the bus.
 >
@@ -339,17 +424,18 @@ The roadmap also asks for an `ECONOMY_SYSTEM.md`. This plan, the ADR and the REA
 
 ## 11. The steps
 
-One pull request each. ChatGPT reviews this plan before anything is built, and audits the finished phase after step 3. The steps between are built, reviewed, tested and merged by Claude, without another approval. The owner approves the plan, decides about exceptions, and accepts the phase.
+One pull request each. ChatGPT reviews this plan before anything is built, and audits the finished phase after step 4. The steps between are built, reviewed, tested and merged by Claude, without another approval. The owner approves the plan, decides about exceptions, and accepts the phase.
 
 | Step | Changes | Done when |
 | --- | --- | --- |
 | **1 The money goes round** | §5.1, the summary of the week, the faster payday, the new numbers in the pack, and the ADR | First the week with six seeds. Then criteria 1 to 4, 10, 11 and 13, the save of 90 days, and **the whole payday in at most 20 ms on the M1 Pro** (§7) |
 | **2 Tickets, and the money on the page** | §5.2 and §5.4 | Criteria 5, 6, 9, 10 and 13, and payday again |
-| **3 The whole** | 90 days in each large city, the measuring runs, the report of the phase | All of §9. Then work stops for the review of the phase |
+| **3 Planned and actual arrival** | §5.7 | Criteria 10, 11, 13 and 15 to 18 |
+| **4 The whole** | 90 days in each large city, the measuring runs, the report of the phase | All of §9. Then work stops for the review of the phase |
 
-**The order.** Step 1 comes first, because tickets need families that can pay them. Step 2 changes nothing in the picture of the city. After each step, the city works.
+**The order.** Step 1 comes first, because tickets need families that can pay them. Step 2 changes nothing in the picture of the city. Step 3 needs neither money nor tickets. It comes after step 2 because both need to know where a journey begins, and it could also come first. After each step, the city works.
 
-**Size:** S, instead of the M in the roadmap. Step 1 has the most numbers to get right.
+**Size:** S, instead of the M in the roadmap. Step 1 has the most numbers to get right. Step 3 is the smallest one.
 
 ## 12. For later: stock and lorries
 
