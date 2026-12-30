@@ -104,11 +104,13 @@ Approved are §2 of the plan, ADR-043 (events) and ADR-045 (what the picture may
 
 - **Asked (criterion 3a):** no car or bus is more than 120 m from its place in the simulation because of people.
 - **Measured** in ten minutes each, seed 1: in the grid city at 21:00 with a concert, 3 cars stood at a crossing for one to four minutes, until the end of the count. The simulation had them up to 1,000 m further on. In the old town at 17:00 it was one vehicle (232 m, for 10 seconds), and in the garden suburb 8, for at most 20 seconds each. Not all of them had waited for people.
+- **The Reviewer measured other cities (seeds 3 and 4).** In three of four runs, one vehicle was more than 120 m behind for more than a minute, twice without any event: at 17:00 in grid city 3 (145 seconds, 311 m) and garden suburb 4 (80 seconds, 188 m), and at 21:00 with a concert in garden suburb 4 (110 seconds, 535 m). In garden suburb 4 at 17:00, more than 20 vehicles were too far behind, nearly all for 5 to 20 seconds.
 - **The cause:** the three cars stand at their line although their time to drive on has come. It looks like the car of §5, B: cars in a full junction that wait for each other. We have not followed it for these three.
 - **In practice:** a car that you follow can stand at a crossing for minutes. Nobody comes later in the simulation because of it.
 - **What we propose:** accept it for Phase 7 only. Step 6 tried two repairs for such cars, and both made something else worse.
 
-**A correction:** the plan and the first version of this report said that 14 to 21% of the cars and buses are too far behind in the evening. That was a mistake of our count. It compared each car with the end of its line, but the simulation itself puts waiting cars behind each other. Counted like in `life.test.ts`, the share is 1.1 to 4.0%.
+**A correction:** the plan and the first version of this report said that 14 to 21% of the cars and buses are too far behind in the evening. That was a mistake of our count. It compared each car with the end of its line, but the simulation itself puts waiting cars behind each other. Counted like in `life.test.ts`, the share is 1.1 to 4.0%, and 1.9 to 4.3% in the Reviewer's runs.
+Cars for which a street has no room are not drawn, and they are not in this share: up to 4.0% at 17:00. That is the approved rule of Phase 6.
 
 ### B. Contacts on zebra crossings: accepted for Phase 7 only
 
@@ -216,6 +218,6 @@ No test is skipped, and no limit of a test was lowered. Safari is not part of th
 
 ## 13. What the owner and ChatGPT should judge
 
-1. **§5, A, C and D:** a few stuck cars, the contacts of fire engines, and those at the end of a concert. We propose to accept them for Phase 7 only, and the Reviewer does too for the fire engines.
+1. **§5, A, C and D:** a few stuck cars, the contacts of fire engines, and those at the end of a concert. We propose to accept them for Phase 7 only, and the Reviewer recommends the same.
 2. **The look of the events** (criterion 9).
 3. **The speed** (§6), with a broken bus that is exactly at the limit.
