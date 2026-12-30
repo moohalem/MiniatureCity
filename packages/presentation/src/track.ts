@@ -1,4 +1,5 @@
 /** The track of the train, on pillars above the houses, and its stations (PHASE_6_PLAN.md §5.3). Pure functions. */
+import { busesAt } from './bus-stop.js';
 import { along, besides, cornersOf, distanceTo, lengthOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
 import { around, baysNear, bridgeOf, findStairs, HALF_LONG, pillarsOf, type Around } from './station.js';
 import type { CityPlan, Design, House, Station, Thing } from './types.js';
@@ -55,7 +56,7 @@ export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets' | 'busStops'
     const middle = (long - WAY_IN) / 2;
     return [{ x: lane.x + c * middle, y: lane.y + s * middle, angle: lane.angle, width: long + WAY_IN, depth: LANE_WIDTH }];
   });
-  const housesNear = nearby<Rectangle>([...houses.filter(({ floors, spaces }) => floors > 0 || spaces !== undefined), ...waysIn], cornersOf, 25);
+  const housesNear = nearby<Rectangle>([...houses.filter(({ floors, spaces }) => floors > 0 || spaces !== undefined), ...waysIn, ...plan.busStops.map(busesAt)], cornersOf, 25);
   for (const track of trackOf(plan)) {
     const { path } = track;
     const here = stationsOf(track).map((place) => ({ ...place, pillars: [] as { u: number; v: number }[] }));
@@ -71,7 +72,7 @@ export function buildTrack(plan: Pick<CityPlan, 'lines' | 'streets' | 'busStops'
         add({ ...beside(HALF), angle, width: long + 0.6, depth: 0.2 }, TRACK_HEIGHT - 0.9, 1.1);
       }
     }
-    // Pillars stand in no house and in no lane. Where the track is above a street, they stand in its middle.
+    // Pillars stand in no house, in no lane and in no waiting bus. Where the track is above a street, they stand in its middle.
     const isFree = (p: Point): boolean =>
       housesNear(p).every((house) => besides(house, p) > 0.8) &&
       roadsNear(p).every((road) => distanceTo(road, p) > road.reach + 0.8 || (distanceTo(road, p) < 0.1 && crossingsNear(p).every((at) => Math.hypot(p.x - at.x, p.y - at.y) > 14)));

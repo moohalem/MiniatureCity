@@ -15,10 +15,14 @@ interface Site extends Pick<Layout, 'houses' | 'paths'> {
   readonly grounds: readonly Ground[];
   readonly bounds: Pick<Layout, 'west' | 'east' | 'south' | 'north'>;
   readonly outside?: Block;
+  /** Where buses wait at their stops. */
+  readonly buses: readonly Rectangle[];
 }
 
 /** Metres between two lamps, which stand on the two sides in turn, and from the edge of the road to a lamp. */
 const [LAMP_GAP, BESIDE] = [27, 0.6];
+/** A lamp that would stand in a waiting bus moves so many metres at most. */
+const MOVES = 20;
 /** From the middle of a zebra crossing to the front of the first car that waits. The white line is right in front of it, and then come the stripes. */
 const STOP_LINE = 1.5;
 const [LINE_WIDTH, ZEBRA_WIDTH] = [0.3, 2.3];
@@ -29,7 +33,7 @@ export const TREE_ROOM = 2;
 /** The room for a parked car, and how many are shown at a building. In a full car park of an office, the others are inside. */
 const [CAR_PLACE, MOST_PARKED] = [[5, 2.3], 6] as const;
 /** So many of the places at a family house are paved. No more cars stand there. */
-const MOST_AT_HOME = 3;
+export const MOST_AT_HOME = 3;
 /** A space in a car park, and the lane between its two rows (the same as in `worldgen`). */
 const SPACE = { width: 2.5, depth: 4.8, lane: 6 };
 /** From the front of a car park to its first spaces. What is left behind the last ones is room to turn, for cars that come out. */
@@ -38,12 +42,12 @@ const BEFORE_SPACES = 2;
 const FOREST = 160;
 
 export function decorate(site: Site, style: Style): Decoration {
-  const { lamps, markings } = streetsOf(site);
   const { patches, things, trees, freeLots, parks, bays, parking, waysIn } = groundsOf(site, style);
-  return { lamps: lamps.filter((lamp) => waysIn.every((way) => besides(way, lamp) > 0.3)), markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parks, parking };
+  const { lamps, markings } = streetsOf(site, waysIn);
+  return { lamps, markings: [...markings, ...bays], patches, things, trees: [...trees, ...treesAround(site)], freeLots, parks, parking };
 }
 
-function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration, 'lamps' | 'markings'> {
+function streetsOf({ streets, crossings, roads, houses, buses }: Site, waysIn: readonly Rectangle[]): Pick<Decoration, 'lamps' | 'markings'> {
   const lamps: Lamp[] = [];
   const markings: Marking[] = [];
   const roadsNear = nearby(roads, ({ a, b }) => [a, b], 20);
@@ -62,6 +66,7 @@ function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration
   const zebras = crossings.flatMap((crossing) => crossing.streets.map(({ zebra: [a, b] }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x), width: Math.hypot(b.x - a.x, b.y - a.y) - PAVEMENT_WIDTH - 0.6, depth: ZEBRA_WIDTH, pattern: 'zebra' as const })));
   markings.push(...zebras);
   const zebrasNear = nearby(zebras, (p) => [p], 25);
+  const busesNear = nearby(buses, cornersOf, 1);
   /** How far along a way its first zebra crossing is, where people walk and cars stop. */
   const zebraOn = (path: readonly Point[]): number | undefined => {
     const [start] = path as [Point];
@@ -102,11 +107,26 @@ function streetsOf({ streets, crossings, roads, houses }: Site): Pick<Decoration
     const [length, reach] = [lengthOf(path), reachOf(path)];
     const count = Math.max(1, Math.round(length / LAMP_GAP));
     for (let i = 0; i < count; i++) {
-      const at = along(path, ((i + 0.5) * length) / count);
-      const angle = at.angle + (i % 2 === 0 ? 0 : Math.PI);
-      const lamp = { x: at.x + Math.sin(angle) * (reach + BESIDE), y: at.y - Math.cos(angle) * (reach + BESIDE), angle };
-      const free = roadsNear(lamp).every((road) => distanceTo(road, lamp) >= road.reach + BESIDE - 0.2) && housesNear(lamp).every((house) => besides(house, lamp) > 0.3);
-      if (free) lamps.push(lamp);
+      const lampAt = (far: number): Lamp => {
+        const at = along(path, far);
+        const angle = at.angle + (i % 2 === 0 ? 0 : Math.PI);
+        return { x: at.x + Math.sin(angle) * (reach + BESIDE), y: at.y - Math.cos(angle) * (reach + BESIDE), angle };
+      };
+      const isFree = (lamp: Lamp): boolean => roadsNear(lamp).every((road) => distanceTo(road, lamp) >= road.reach + BESIDE - 0.2) && housesNear(lamp).every((house) => besides(house, lamp) > 0.3) && waysIn.every((way) => besides(way, lamp) > 0.3);
+      const isAtStop = (lamp: Lamp): boolean => busesNear(lamp).some((bus) => besides(bus, lamp) <= 0);
+      const far = ((i + 0.5) * length) / count;
+      const lamp = lampAt(far);
+      if (!isAtStop(lamp)) {
+        if (isFree(lamp)) lamps.push(lamp);
+        continue;
+      }
+      // Beside a waiting bus. It moves along the pavement, so that the stop does not become darker.
+      for (let step = 1; step <= 2 * MOVES; step++) {
+        const moved = [step / 2, -step / 2].map((more) => far + more).filter((to) => to > 0 && to < length).map(lampAt).find((other) => !isAtStop(other) && isFree(other) && zebrasNear(other).every((zebra) => besides(zebra, other) > 1));
+        if (moved === undefined) continue;
+        lamps.push(moved);
+        break;
+      }
     }
   }
   return { lamps, markings };

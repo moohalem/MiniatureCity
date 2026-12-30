@@ -2,6 +2,7 @@
  * Where everything stands in the 3D city, from the answer to `city.map` (PHASE_6_PLAN.md §2). Pure functions, without
  * Three.js: the same city always gives the same layout. Everything is in metres, with `y` to the north.
  */
+import { busesAt, placeStops, shelterOf, thingsOf } from './bus-stop.js';
 import { decorate } from './decoration.js';
 import { areaOf, besides, chance, contains, cornersOf, cutAway, distanceTo, bestRectangle, least, middleOf, nearby, reaches, type Point, type Rectangle, type Strip } from './geometry.js';
 import { PAVEMENT_WIDTH, ROAD_WIDTH, styleOf, type Style } from './style.js';
@@ -26,11 +27,15 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
   const style = styleOf(character);
   const { houses, grounds } = housesOf(plan, roads, style, bounds);
   const paths = plan.streets.length > 0 ? [] : plan.footways.flatMap((path) => besideRoads(path, roads));
-  const decoration = decorate({ streets, crossings: plan.crossings, roads, grounds, houses, paths, bounds, ...outside }, style);
+  const decoration = decorate({ streets, crossings: plan.crossings, roads, grounds, houses, paths, bounds, buses: plan.busStops.map(busesAt), ...outside }, style);
   const isBelow = isAtTrack(plan);
   const zebras = plan.crossings.flatMap((crossing) => crossing.streets.flatMap(({ zebra }) => zebra));
   const track = buildTrack(plan, { roads, houses, parking: decoration.parking, zebras }, style.stations);
   const isFree = clearOfStations(track.stations);
+  const busStops = placeStops(plan.busStops, { roads: nearby(roads, ({ a, b }) => [a, b], 20), houses: nearby(houses, cornersOf, 45), parking: decoration.parking, zebras, stations: track.stations, pillars: track.things.filter(({ from }) => from === 0) });
+  const shelters = nearby(busStops.map(shelterOf), cornersOf, 4);
+  /** Is no shelter and no sign within `room` metres? */
+  const isClear = (p: Point, room: number): boolean => shelters(p).every((shelter) => besides(shelter, p) > room);
   return {
     ...bounds,
     blocks: faces.filter((face) => face !== around).map(blockIn),
@@ -40,10 +45,11 @@ export function layoutCity(plan: CityPlan, character: string): Layout {
     ground: style.ground,
     old: style.old ?? false,
     ...decoration,
-    trees: decoration.trees.filter((tree) => !isBelow(tree) && isFree(tree, 3.2)),
-    lamps: decoration.lamps.filter((lamp) => isFree(lamp, 1.6)),
-    things: [...decoration.things.filter((thing) => isFree(thing, 1.2)), ...track.things],
+    trees: decoration.trees.filter((tree) => !isBelow(tree) && isFree(tree, 3.2) && isClear(tree, 1)),
+    lamps: decoration.lamps.filter((lamp) => isFree(lamp, 1.6) && isClear(lamp, 0)),
+    things: [...decoration.things.filter((thing) => isFree(thing, 1.2) && (thing.kind !== 'hedge' || busStops.every((stop) => besides(thing, stop) > 6 || cornersOf(shelterOf(stop)).every((p) => besides(thing, p) > 0)))), ...track.things, ...busStops.flatMap(thingsOf)],
     stations: track.stations,
+    busStops,
   };
 }
 

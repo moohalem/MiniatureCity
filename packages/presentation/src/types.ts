@@ -7,6 +7,12 @@ export interface BusStop extends Point {
   readonly calls: readonly { readonly line: number; readonly stop: number }[];
 }
 
+/** A stop with its sign and, if there is room, its shelter. Both are so many metres further along the street than the middle of the place where people wait. */
+export interface PlacedStop extends BusStop {
+  readonly sign: number;
+  readonly shelter?: number;
+}
+
 export interface CityPlan {
   readonly footways: readonly (readonly [Point, Point])[];
   /** A car park has `spaces`. The side between the first two points of its footprint is its front. */
@@ -114,6 +120,7 @@ export interface Layout extends Decoration {
   /** With plastered walls and red roofs. */
   readonly old: boolean;
   readonly stations: readonly Station[];
+  readonly busStops: readonly PlacedStop[];
 }
 
 export type Surface = 'grass' | 'paving' | 'asphalt' | 'gravel' | 'sand' | 'soil' | 'water';
@@ -163,7 +170,7 @@ export interface Tree extends Point {
 
 /** A simple box that stands on the ground. */
 export interface Thing extends Rectangle {
-  readonly kind: 'hedge' | 'wood' | 'metal' | 'stone' | 'toy';
+  readonly kind: 'hedge' | 'wood' | 'metal' | 'stone' | 'toy' | 'sign';
   /** How far it goes up, and how far above the ground it begins. */
   readonly height: number;
   readonly from?: number;
