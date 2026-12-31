@@ -383,7 +383,7 @@ Before that, one test checks Phases 7, 7.5 and 8 together ([REVIEW_PROCESS.md](.
 - A9-3 All seven validation scenarios pass as executable tests in CI (scenarios 3 to 6 in their smaller form of ADR-043; scenario 4 only if the car bump is built).
 - A9-4 SD-1..SD-7.
 
-**All four are proven on the final code of Phase 9,** in full, with 15,000 people and 90 days. The early validation in Phase 8 does not count as proof.
+**All four are proven in full on the final code of Phase 9,** A9-1 with 15,000 people supported and A9-2 with 15,000 people over 90 days. The early validation in Phase 8 does not count as proof.
 
 ### Phase 10+ (post-3.0)
 
