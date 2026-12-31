@@ -1,6 +1,6 @@
 # Phase 8 report: the economy, and planned and actual arrival
 
-**Status:** All four steps are built. ChatGPT's first review of the phase ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8250581258)) had four findings. The repairs that came from it are built and counted (§6), and the last run in Safari follows (§4). This report is the document for ChatGPT's formal audit, which has not taken place yet. After it, the owner decides. No work on Phase 9 has begun.
+**Status:** All four steps are built. ChatGPT's first review of the phase ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8250581258)) had four findings. The repairs that came from it are built and counted (§6), and the final picture was measured in Safari (§4.1). This report is the document for ChatGPT's formal audit, which has not taken place yet. After it, the owner decides. No work on Phase 9 has begun.
 
 **In short**
 
@@ -10,7 +10,8 @@
 - Every journey has a planned and an actual arrival that all parts of the program can read. Nothing reacts to it yet.
 - **All 36 test weeks pass,** also the ten that failed in Phases 7 and 7.5. The owner decided not to accept these misses again.
 - **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. After the repairs, it is 4 pairs in 12 large cities and half an hour, and 148 before. Four other goals of Phase 7 are missed too, most of them by less than before (§6).
-- **The speed in Safari, with the picture before the repairs of §6:** in a new window, the garden suburb and payday (at most 13 ms, limit 20) keep all limits, one run each, and the grid city does in 8 of 9 scenes. **In the ninth, the picture is 2 ms slower than in Phase 7, and 1 is allowed.** In the second half of a long run, the grid city (the unchanged Phase 7 too) and payday (up to 31 ms) were over the limits. The cause is unknown (§4).
+- **The speed in Safari, final code, 27 scenes in one run of 48 minutes:** 25 are good. The page does not get slower over time, payday takes at most 15 ms (limit 20), and the scene that was 2 ms slower than Phase 7 is as fast now. **Two scenes miss:** one has 21 ms, as Phase 7 has, and in both, single pictures came after 106 to 1,196 ms (limit 100). Their cause is unknown (§4.1).
+- **Two runs before, with the picture before the repairs of §6:** in a new window, the garden suburb and payday (at most 13 ms, limit 20) keep all limits, one run each, and the grid city does in 8 of 9 scenes. **In the ninth, the picture is 2 ms slower than in Phase 7, and 1 is allowed.** In the second half of a long run, the grid city (the unchanged Phase 7 too) and payday (up to 31 ms) were over the limits. The cause is unknown (§4).
 
 The rules are in §5 of the [plan](phase-8/PHASE_8_PLAN.md). "Large city" is one with 10,000 people. "Container" is a shared cloud machine, whose times only inform. "Seed" is the number that a city is made from.
 
@@ -55,7 +56,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 | 9 | The page shows the same sums as the payments of the week | `city-queries.test.ts` adds them up for every person, business and the city | Met |
 | 10 | The same result in Node and Chromium, and after saving and loading, also around a payday and on a journey with a ticket | `citizens.test.ts`, `tickets.test.ts`, `arrival.test.ts`, and the browser tests on GitHub | Met |
 | 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,306 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
-| 12 | The limits of §7 of the plan | §4. All numbers from Safari so far are with the picture before the repairs of §6. The last run follows | **Not met in one scene:** 2 ms slower than Phase 7, 1 allowed (second run). In the first run, the grid city and payday were over the limits, and in the second they keep them. **Not measured with the final code:** the pictures of the old town in Safari, and a person's wake-up on the M1 Pro (§4.3) |
+| 12 | The limits of §7 of the plan | §4 | **Not met in two of 27 scenes** in the last run in Safari: 21 ms in one (20 allowed, and Phase 7 has 21 too), and three single pictures after more than 100 ms in both. All other limits of the picture and of payday are met. **Not measured yet with the final code:** a person's wake-up on the M1 Pro (§4.3) |
 | 13 | An older save is refused with a message that names the pack and both versions | `generated-city.test.ts`, with a real save of the version before in each of the steps 1 to 3 | Met |
 | 14 | One scene with everything at the same stop and crossing | `motion.test.ts`: buses, a broken bus, people who cross and people who get on. Nobody touches a vehicle, and no vehicle stands in another one or on the zebra crossing | Met |
 | 15 | With step 3, everybody does the same as without it | Compared in all three large cities: the same. A week before the repairs of §5, and three days after them | Met |
@@ -67,11 +68,34 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 
 ### 4.1 The picture in Safari on the M1 Pro
 
-**The last run follows,** with the final code after the repairs of §6. It flies all three cities, repeats a scene that misses, shows one scene from the start to the end to see if the page gets slower, and times paydays at the start and at the end. In the container, the repairs cost no measurable time for a picture. Until then, the two runs below count.
+**The last run has the final code** (`3a7242f`, the simulation and the picture of this report). Two older runs, further below, have the picture before the repairs of §6. The limits in all of them: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms (after the first 5 seconds), sharpness at least 1.25, and at most 1 ms slower than Phase 7.
 
-One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code (`0a4c41f`, the same simulation as this report, and the picture before the repairs of §6), in turns, nine scenes each. The limits: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms, sharpness at least 1.25, and at most 1 ms slower than Phase 7.
+**The last run (2026-12-31, 14:16 UTC, 48 minutes): 25 of 27 scenes are good.** Its rules were written into the page before: a scene that misses is flown four more times in turns with Phase 7, and the middle of the five counts. A picture after more than 100 ms in any flight stays a miss. 95% of the pictures, Phase 7 / Phase 8:
 
-**The run (2026-12-31, 05:53 UTC, 24 minutes): 9 of 18 scenes are good, all nine of the garden suburb and none of the grid city.** 95% of the pictures come at most so many ms after the one before, Phase 7 / Phase 8:
+| Scene | Garden suburb | Old town | Grid city |
+| --- | --- | --- | --- |
+| Quiet street, day | 20 / 20 | 19 / 19 | 18 / 18 |
+| Middle of the city, day | 20 / 20 | 18 / 19 | 19 / 19 (five pairs) |
+| Whole city, day | 19 / 19 | 18 / 18 | 20 / 18 |
+| 1,000 people, day | 20 / 20 | 18 / 19 | 21 / 19 |
+| Quiet street, rainy night | 19 / 19 | 19 / 19 | 21 / 19 |
+| Middle of the city, rainy night | 18 / 18 | 18 / 19 | 20 / 19 |
+| Whole city, rainy night | 18 / 19 | 20 / 20 | 18 / 18 (five pairs), **one picture after 1,196 ms and one after 106** |
+| 1,000 people, rainy night | 18 / 19 | **21 / 21** (five pairs), **one picture after 144 ms** | 18 / 18 |
+| Middle at 600×, day | 18 / 19 | 21 / 20 | 18 / 18 |
+
+- **The scene that was 2 ms slower than Phase 7 is not slower any more:** the middle of the grid city by day, 20 pairs of flights at four times. The middle of the differences is 0 ms each time. In no scene is Phase 8 more than 1 ms slower.
+- **The page does not get slower over time.** That same scene had 19 / 19 ms after 3 minutes, 18 / 18 after 15, 21 / 20 after 30 and 18 / 18 after 43. So the time goes up and down in both versions, and the small fixed sum does too (3 ms, and up to 6 between minutes 30 and 40). That points to the Mac, and not to Phase 8. In the container, the memory of the page stays the same over eight flights.
+- **Miss 1, the old town with 1,000 people on a rainy night:** 21 ms in the middle of five pairs, in both versions. The single flights have 20 or 21. One picture of Phase 8 came after 144 ms.
+- **Miss 2, the whole grid city on a rainy night:** 18 ms in both versions, but one picture of Phase 8 came after 1,196 ms, and one after 106.
+- **The cause of these three late pictures is unknown.** All three were with Phase 8, and none with Phase 7. What speaks against the code: the page works on 95% of the pictures in these flights for at most 7 ms. In the container, the longest work for one picture in these two scenes is 34 ms with Phase 8 and 31 with Phase 7 (four flights each). From the flight with 1,196 ms to the next one, the page's work and the fixed sum both got faster in both versions (sum 6 and then 3 ms), so something on the Mac changed at about that moment. The owner had `caffeinate`, which keeps the Mac awake, set for 40 minutes, and the run took 48. It may have ended then. That is a guess, and it does not explain the 144 ms.
+- **Payday** took 10 to 13 ms at the start and 11 to 15 at the end.
+
+**No limit was changed, and both misses are open. The owner decides about them after the audit.**
+
+**The two older runs.** One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code (`0a4c41f`, the same simulation as this report, and the picture before the repairs of §6), in turns, nine scenes each.
+
+**The first run (2026-12-31, 05:53 UTC, 24 minutes): 9 of 18 scenes are good, all nine of the garden suburb and none of the grid city.** 95% of the pictures come at most so many ms after the one before, Phase 7 / Phase 8:
 
 | Scene | Garden suburb (first) | Grid city (second, after 11 minutes) |
 | --- | --- | --- |
@@ -105,10 +129,10 @@ One page shows the garden suburb and the grid city as they were in the finished 
 | Middle at 600×, day | 20 / 19 |
 
 - **Every scene keeps the 20 ms, the 8 ms of the page's work (at most 7), the 100 ms and the sharpness.** One picture came after 125 ms, in the first 5 seconds of the first scene, which the limit leaves out.
-- **One miss:** the middle of the city by day is 2 ms slower than Phase 7, and 1 is allowed. In the first run, both versions had 21 ms in this scene. The page's work was 6 ms in both. Over all 27 pairs of both runs, Phase 8 is 0.04 ms slower on average. Chance is likely. A part may come from Phase 7.5, which added shelters and signs to the picture and had 1 ms more than Phase 7 in this same scene (17 / 18). Up to these two runs, Phase 8 had changed nothing in the package that draws (`presentation`). Neither reason is proven.
+- **One miss in that run, gone in the last one:** the middle of the city by day is 2 ms slower than Phase 7, and 1 is allowed. In the first run, both versions had 21 ms in this scene. The page's work was 6 ms in both. Over all 27 pairs of both runs, Phase 8 is 0.04 ms slower on average. Chance is likely. A part may come from Phase 7.5, which added shelters and signs to the picture and had 1 ms more than Phase 7 in this same scene (17 / 18). Up to these two runs, Phase 8 had changed nothing in the package that draws (`presentation`). Neither reason is proven.
   On 2026-12-31, the owner decided that it goes to the audit as a miss, without an exception, and decides about it after the audit.
 - **The small fixed sum took 2 to 3 ms from the start to the end** (whole milliseconds: mostly 2 during the paydays and nearly always 3 during the scenes). That rules out a large slowdown as in the first run, but not a small one. The first run did not have this sum.
-- **The slow second half is not new.** In the first run of Phase 7.5, the city that came last was over the limit in both versions in five scenes, and it kept the limits much better when it was measured first. So a long run of this page probably slows itself down. The cause is unknown.
+- **The slow second half is not new.** In the first run of Phase 7.5, the city that came last was over the limit in both versions in five scenes, and it kept the limits much better when it was measured first. The last run of 48 minutes did not get slower, so the page itself is probably not the reason. What it was is unknown.
 
 ### 4.2 Payday
 
@@ -118,6 +142,7 @@ The limit is new: the whole event in at most 20 ms on the M1 Pro, in weeks 2 to 
 | --- | --- | --- | --- |
 | Step 1 (`9cb480f`) | 9 to 10 ms | 5 ms | 9 to 12 ms |
 | Final code (`0a4c41f`, the same simulation as this report), at the end of the first run of §4.1 | **16 to 31 ms** | **12 to 29 ms** | **27 to 30 ms** |
+| Final code, at the start and at the end of the last run | **10 to 13 and 11 to 15 ms** | not measured | not measured |
 | Final code, at the start of the second run | 10 to 11 ms | 9 to 10 ms | 9 to 13 ms |
 
 **The final code keeps the limit in a new window, and missed it after 20 minutes of the first run.** The simulation was the same: the check numbers of the three cities agree. So the code of steps 2 and 3 alone is not the reason: the same code took 9 to 13 ms in the second run. In the container, no difference between step 1 and the final code can be seen, but the times there are rough (11 to 31 ms, with four runs at once). **Open:** the old town took 5 ms with step 1 and 9 to 10 ms with the final code. In the first run, saving took about twice as long too (88 to 94 ms, and 38 to 56 in the second).
@@ -215,7 +240,7 @@ The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first
 | The buses of the generated cities have a timetable for 26 km/h and not 25 (step 2) | The owner's decisions of 2026-12-31 (§5, §6) |
 | Two tests have a longer time limit, and tests that live until Friday count as slow | The first payday is on day 5, so these tests simulate more days. No limit of the simulation was changed |
 | One browser test may wait 150 instead of 60 seconds for its first 3D picture, as the tests beside it | It ran out of time twice on GitHub machines about half as fast as the others. It checks that a picture comes, not how fast. The Reviewer agreed |
-| Two runs in Safari instead of one | The first had results that the code could not explain (§4.1). Both are in this report |
+| Three runs in Safari instead of one | The first had results that the code could not explain, and the third one measures the repaired picture (§4.1). All are in this report |
 
 ## 8. What to know
 
