@@ -6,7 +6,7 @@ import { createSimulation, type Simulation } from '../src/index.js';
 import { loadCore } from './city-support.js';
 import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load } from './town-support.js';
 
-const { facilityTypes, traffic } = loadCore().sections;
+const { facilityTypes, traffic, bus } = loadCore().sections;
 export const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 export const average = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
 export const mobilityOf = (sim: Simulation) => sim.readPorts<MobilityPorts['read']>('mobility');
@@ -19,9 +19,9 @@ const { transport: [transport], streets: { lanes, gap, lights, expected } } = (J
 /** The nodes of a line from one of its stops, without it, to the next one. A crossing on it is where a street ends. */
 const nodesToNext = (world: WorldView, line: number, stop: number): number[] => upTo(world.stopAt(line, stop + 1) - world.stopAt(line, stop)).map((i) => world.lineNode(line, world.stopAt(line, stop) + i + 1)!);
 
-/** From the start of a trip in a city to each of the stops by the timetable, in ms. */
+/** From the start of a trip in a city to each of the stops by the timetable, in ms. A town has one line, and its bus is that of the `core` pack. */
 function offsetsOf(world: WorldView, line: number): number[] {
-  const { speed, dwell } = transport![world.lineKind(line)];
+  const { speed, dwell } = world.lineCount === 1 ? bus : transport![world.lineKind(line)];
   const crossings = new Set(crossingsOf(world).map(({ node }) => node));
   const offsets = [0];
   for (let s = 0; s + 1 < world.stopCount(line); s++) {
