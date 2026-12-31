@@ -160,7 +160,7 @@ The limit is new: the whole event in at most 20 ms on the M1 Pro, in weeks 2 to 
 | Saving | 1 s | 40, 40, 39 ms | 43, 43, 43 ms |
 | Loading | 2 s | 140, 170, 161 ms | 171, 202, 192 ms |
 
-The file is `bench-results/reference-m1pro/2026-12-31-cd113ba.json`. All 45 limits that count for the phases are met. The 27 for 15,000 people only inform, and three of them are missed (§10, T4). One day of a town with 50,000 people, which has no limit, took 12 minutes, and 10 at the end of Phase 7.
+The file is `bench-results/reference-m1pro/2026-12-31-cd113ba.json`. All 45 limits that count for the phases are met. The 27 for 15,000 people only inform, and three of them are missed (§10, T4). One day of a town with 50,000 people, which has no limit, took 12 minutes, and 10 at the end of Phase 7 (715 and 617 seconds: 16% longer, one run each, cause not known).
 
 The version before Phase 8 (`6c8a54a`) and the final code ran side by side in the container, before / after, for grid city, old town and garden suburb:
 
