@@ -1,0 +1,188 @@
+# Phase 8 report: the economy, and planned and actual arrival
+
+**Status:** DRAFT. All four steps are built. The owner's run in Safari on the final code is still missing (§4.1, §4.2). With it, this report is the document for ChatGPT's audit. After the audit, the owner decides. No work on Phase 9 has begun.
+
+**In short**
+
+- Money goes round. Once a week, on Friday at 12:00, all wages, pensions, rents and other bills are paid. The sum of all accounts is always 0.
+- Nobody goes hungry for lack of money in 26 weeks, and no bill stayed unpaid in the test cities. No single life is blocked by money.
+- A journey by bus or train costs one ticket of 1.50. The page shows the last week of a person's household, of a business and of the city.
+- Every journey has a planned and an actual arrival that all parts of the program can read. Nothing reacts to it yet.
+- **All 36 test weeks pass,** also the ten that failed in Phases 7 and 7.5. The owner decided not to accept these misses again.
+- **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. With the new bus timetable, it is more than before (§6).
+- **The speed in Safari on the final code is not measured yet.** Payday took at most 12 ms with step 1 (limit 20).
+
+The rules are in §5 of the [plan](phase-8/PHASE_8_PLAN.md). "Large city" is one with 10,000 people. "Container" is a shared cloud machine, whose times only inform. "Seed" is the number that a city is made from.
+
+## 1. The architecture: approved and built
+
+Approved are §2 and §4 of the plan and ADR-047.
+
+| Approved | Built |
+| --- | --- |
+| Everything regular in one event a week | As approved: `payday.ts` in `economy`, pure functions that decide who pays what |
+| Shops of one type are one company, and the city has an account | As approved: five more accounts, and no new kind of thing |
+| One row of sums for each account replaces the payments of the week | As approved, with one change: the summing up comes after the payments and not before (§7) |
+| A ticket is paid at the boarding that exists | As approved: `mobility` sends `boarded`, `citizens` finds the household, `economy` books the money. `mobility` knows nothing about money |
+| Planned and actual arrival belong to `mobility` | As approved: three columns, the message `journeyArrived` and the port `journeyTimes`. No package for consequences |
+| Numbers are data | In the `core` pack, now 0.22.0. `cities` is now 0.12.0 |
+| No new package or dependency | None |
+
+## 2. The scope: planned and delivered
+
+| Step | Pull request | Delivered |
+| --- | --- | --- |
+| The plan, and its change for the arrival | #107, #110 | Approved by the owner on 2026-12-29 |
+| 1 The money goes round | #116 | As planned, and the repair of three older misses, which the owner asked for (§5) |
+| 2 Tickets, and the money on the page | #117 | As planned |
+| 3 Planned and actual arrival | #118 | As planned |
+| 4 Measurements and report | this one | As planned |
+
+Stock, lorries, prices that change and consequences of lateness are not in this phase, as approved (§3 of the plan).
+
+## 3. The acceptance criteria
+
+Criteria 7 and 8 went out of the plan together with stock and lorries.
+
+| # | Criterion, shortened | Result | State |
+| --- | --- | --- | --- |
+| 1 | The sum of all accounts is 0 at every full hour, and each balance equals that of the last payday plus the payments since | The sum is 0 in every run of this table. The balances are checked by the invariants in all tests and weeks, by the Reviewer at every hour of eight long runs, and with random households and businesses in `payday.property.test.ts` | Met |
+| 2 | 18 large cities (six seeds of each character), 30 days, in each week after the first payday: all four companies are solvent, and at most 30% of the 150 single shops need help | With the final code: no company needs money, and at most 38 of 150 shops (25%) need help. By type: groceries at most 17, general stores 22, cafés 1, pools 1 | Met |
+| 3 | 18 towns, 26 weeks: nobody hungry for lack of money, at most 1% of the bills unpaid | Nobody, and 0.000%. The balances are between 182 and 3,420. The rule that takes away what is above six weeks of income takes at most 0.2% of the income | Met |
+| 4 | With half of all wages and pensions, visits to cafés fall by at least 30%, and the share of groceries rises | `living-day.test.ts` | Met |
+| 5 | Exactly one ticket for a journey, also with changes, full buses and broken buses, and nobody left behind for lack of money | `tickets.test.ts`: a Monday in a large garden suburb with small buses and broken buses. The rides that are seen equal the tickets that were paid | Met |
+| 6 | With a ticket of 0, the rides are the same as before step 2 | Compared in all three large cities: same people, lines and times. A week before the repairs of §5, and three days after them | Met |
+| 9 | The page shows the same sums as the payments of the week | `city-queries.test.ts` adds them up for every person, business and the city | Met |
+| 10 | The same result in Node and Chromium, and after saving and loading, also around a payday and on a journey with a ticket | `citizens.test.ts`, `tickets.test.ts`, `arrival.test.ts`, and the browser tests on GitHub | Met |
+| 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,301 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
+| 12 | The limits of §7 of the plan | §4 | Open until the run in Safari |
+| 13 | An older save is refused with a message that names the pack and both versions | `generated-city.test.ts`, with a real save of the version before in each of the steps 1 to 3 | Met |
+| 14 | One scene with everything at the same stop and crossing | `motion.test.ts`: buses, a broken bus, people who cross and people who get on. Nobody touches a vehicle, and no vehicle stands in another one or on the zebra crossing | Met |
+| 15 | With step 3, everybody does the same as without it | Compared in all three large cities: the same. A week before the repairs of §5, and three days after them | Met |
+| 16 | Every journey has a planned arrival, and an actual one when the person stands at the door | `arrival.test.ts`: every journey of a day in a large garden suburb, with full buses, broken buses, rain, a fire alarm, cars and companions | Met |
+| 17 | At least 90% of the journeys that an event makes over 10 minutes longer are seen as late, and on normal days at most 1% of all | Nine large cities, two days each, with and without broken buses: 97 to 100%, and 0.01 to 0.35%. The Reviewer with seed 4: 97 to 100%, and at most 0.18% | Met |
+| 18 | Somebody whose planned time has passed is late before they arrive | `arrival.test.ts` and `map.test.ts` | Met |
+
+## 4. The speed
+
+### 4.1 The picture in Safari on the M1 Pro
+
+**Still missing.** One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code, in turns, nine scenes each. The limits: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms, sharpness at least 1.25, and at most 1 ms slower than Phase 7.
+
+### 4.2 Payday
+
+The limit is new: the whole event in at most 20 ms on the M1 Pro, in weeks 2 to 5.
+
+| Safari on the M1 Pro, five paydays each | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- |
+| Step 1 (`9cb480f`) | 9 to 10 ms | 5 ms | 9 to 12 ms |
+| Final code (`0a4c41f`, the same simulation as this report) | Still missing | Still missing | Still missing |
+
+### 4.3 The simulation
+
+The version before Phase 8 (`6c8a54a`) and the final code ran side by side in the container, before / after, for grid city, old town and garden suburb:
+
+| 10,000 people | Limit on the M1 Pro | Container, before / after |
+| --- | --- | --- |
+| One wake-up with its decision, 95% of all | 0.04 ms | 0.062 / 0.063, 0.077 / 0.079, 0.071 / 0.072 ms |
+| Planning a day for one person, 95% | 0.05 ms | 0.034 / 0.034, 0.037 / 0.042, 0.043 / 0.041 ms |
+| One day | 10 s | 3.8 / 3.8, 4.2 / 4.3, 4.6 / 4.5 s |
+| Memory after a week | 250 MB | 87 / 87, 125 / 126, 93 / 93 MB |
+| Saving | 1 s | 96 / 102, 80 / 83, 74 / 91 ms |
+| Loading | 2 s | 295 / 415, 344 / 413, 321 / 381 ms |
+
+- **A wake-up takes 1 to 3% longer than before.** It is above the limit in this container in both versions, as in every phase, because its processor is about half as fast. The limit counts on the M1 Pro, where Phase 7 had 0.026 to 0.030 ms. So about 0.03 ms is expected there. The benchmark was not run on the M1 Pro in this phase.
+- **Loading takes 19 to 41% longer** and stays far below its limit.
+
+**A save stops growing.** With steps 1 to 3 and before the change of the timetable, over 90 days in each large city:
+
+| | After 14 days | After 90 days | Limit |
+| --- | --- | --- | --- |
+| The three cities | 8.73, 8.58, 8.69 MB | 8.77, 8.63, 8.74 MB (+0.5%) | +10% |
+
+## 5. The older misses that are repaired
+
+Phases 7 and 7.5 ended with ten of 36 weeks that failed, which the owner had accepted for these phases only. On 2026-12-31, the owner chose "Repair them first". Three misses are gone, and no target was changed:
+
+| Miss | Before | Repair | Now |
+| --- | --- | --- | --- |
+| One child with a single meal on a Wednesday (8 weeks, in four cities) | 1 meal | Families with a small child go shopping when fewer than 4 meals for each person are left, and not 3 | At least 2 meals |
+| Too few late buses from 17:00 to 18:00, 1% asked (garden suburbs 2 and 5) | 0.3 to 0.98% | 83 instead of 80 of 100 households in a garden suburb have a car, and the buses have a timetable for 26 instead of 25 km/h. The owner chose both | 2.0% and more in garden suburbs 1 to 6. The Reviewer with garden suburbs 7 to 10 and grid cities 7 and 8: 1.8% and more |
+| Groceries after 20:00 in the small district, at most 2 households allowed | 3 with seed 1 after the new prices, 27 of 160 with seeds 1 to 12 | The same as in the first row | 1 of 124 with seeds 1 to 12. The Reviewer with seeds 13 to 24: 0 of 140, and 11 of 167 before |
+
+The exception for garden suburb 5 is no longer in the test of the week.
+
+**The timetable was a second repair.** With tickets, a few people go other ways, and garden suburb 2 in the rain fell to 0.98% (3 of 306 stops). One car more for 100 households would only have moved the miss to garden suburb 8, which is not in the test.
+One hour has only about 300 stops, so this number jumps by a third of a percent with each bus. The tighter timetable lifts all cities and not single ones.
+
+## 6. What is still not met from earlier phases
+
+The owner accepted these misses for Phases 7 and 7.5 only. Phase 8 did not change the code that moves people and vehicles in the picture, so they are still there. **They are open, and the owner decides about them after the audit.**
+
+**Contacts on zebra crossings. The goal is none.** Counted at 5×, from 17:00 to 17:30, in 12 large cities (grid city and garden suburb, seeds 1 to 6):
+
+| | Different buses | Different cars | Pairs of a person and a vehicle | Seconds |
+| --- | --- | --- | --- | --- |
+| End of Phase 7.5 | 19 | 7 | 74 | 72 |
+| Phase 8 with the old timetable (25 km/h) | 16 | 6 | 62 | 78 |
+| **Phase 8, final code (26 km/h)** | **23** | **14** | **148** | **159** |
+
+- **The new timetable probably causes more contacts:** 37 vehicles instead of 22, so about 6 in an hour in each city instead of 4, and twice as many pairs and seconds. The difference of the vehicles is about two standard deviations, so it is probably real, but not certain.
+- Most of the new contacts are with cars that stand on the crossing in the jam just after 17:00. One such car in garden suburb 2 makes 21 of the 148 pairs and 30 of the 159 seconds. 93% of the contacts last less than two seconds, and the longest three.
+- At 08:00, there is no difference in the six grid cities.
+- **The owner decided on 2026-12-31 to keep the 26 km/h timetable,** knowing that it goes with more contacts. That is a choice between two misses. It does not accept the contacts, and the goal stays none.
+
+| Other goals of Phases 7 and 7.5 | State |
+| --- | --- |
+| At most 1 in 100 of all contacts near the camera is left | Not met in Phase 7 (6 to 7 in 100). Not counted again |
+| No vehicle is more than 120 m from its place because of people | Not met in Phase 7 (a few cars). Not counted again |
+| No contact with fire engines and at the end of a concert | Not met in Phase 7 (a few). Not counted again |
+| 95% of the stops have a shelter | Met with the 300 cities of the criterion. 94.7% with 160 garden suburbs, as in Phase 7.5, because the stops are in the same places |
+
+## 7. Deviations from the plan
+
+| What | Why |
+| --- | --- |
+| At payday, the payments of the week are summed up after the bills and not before | With the first order, one row had the sales of one week and the costs of the week before. The Reviewer found it. No balance changes. The plan says so now |
+| The repairs of §5 came with steps 1 and 2 | The owner's decisions of 2026-12-31 |
+| Numbers that the plan did not have: a line costs the city 2,000 a week, a company keeps up to 20,000, and a shop keeps 500 | The plan left them to the Builder |
+| `drivers.test.ts` looks at another parent | The one that it used was at lunch when the other one came back, because of the new way to shop. The test asks the same as before |
+| At GitHub, the week of 10,000 people is a job of its own | Together with the unit tests, it reached the limit of 30 minutes. Every check still runs |
+| The buses of the generated cities have a timetable for 26 km/h and not 25 (step 2) | The owner's decisions of 2026-12-31 (§5, §6) |
+| Two tests have a longer time limit, and tests that live until Friday count as slow | The first payday is on day 5, so these tests simulate more days. No limit of the simulation was changed |
+
+## 8. What to know
+
+- **On the first payday, three of the four companies need money from outside** (not the general stores), and 103 to 113 of 150 shops need help. The tills are still empty then, because a city begins without customers of an earlier week. Criterion 2 begins after this payday, as the plan says.
+- **Some margins are small.** 95.3% of the cars have a space in the tightest city (95% asked). With 85 instead of 83 cars for 100 households, one garden suburb would have a parking space for only 94.997% of its cars.
+- **The companies are never in danger.** They earn far more than their weak shops lose. The limit for single shops is the one that says something.
+- **Late is counted from 10 minutes on,** on the page and in the criteria only. The simulation keeps the exact times.
+- **Old saves no longer load,** as planned.
+- **Nobody reacts to prices, to money that is missing or to a delay,** except that people do not buy what they cannot pay.
+- **50,000 people** are still far too slow. No city of the data packs has that size, and its limit belongs to a later phase.
+
+## 9. The tests
+
+| Check | Result |
+| --- | --- |
+| Build, lint, dependencies | Pass |
+| Unit and property tests | 1,301 pass (1,258 after Phase 7.5) |
+| The 36 weeks with the final code | All 36 pass |
+| Browser tests in Chromium, and the week of each character | Run by GitHub for each pull request. They passed for all steps |
+
+No test is skipped, and no criterion of a test was lowered.
+
+## 10. What this means for later phases
+
+- **Consequences of lateness** can listen to `journeyArrived` or ask `journeyTimes`. `mobility` does not have to change for it.
+- **Stock and lorries** are described in §12 of the plan, for the time after 3.0.
+- **The picture still has little time left,** as after Phase 7.5.
+
+## 11. The owner's rules for all phases
+
+| Rule | Evidence |
+| --- | --- |
+| Works offline | No new request to another computer, and no new dependency |
+| Safari on an M1 Pro with 16 GB | §4 |
+| No unnecessary complexity | One new file in `economy`, one new question to the simulation, and no new package |
+| What worked still works | All tests of the phases before run, and all 36 weeks pass |
