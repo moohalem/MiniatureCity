@@ -45,7 +45,7 @@ function describeWeek(week: Week, names: Partial<Record<keyof Week, string>>): s
   return `Last week: ${items.length === 0 ? 'nothing' : items.join(', ')}`;
 }
 const HOUSEHOLD = { wage: 'wages', pension: 'pension', childBenefit: 'child benefit', rent: 'rent', car: 'car', purchase: 'shopping', outing: 'cafés and outings', fare: 'tickets', holiday: 'holiday outside the city', unpaid: 'not paid, and forgiven,' };
-const BUSINESS = { purchase: 'sales', outing: 'sales', costs: 'running costs', wage: 'wages', surplus: 'left over, for its company', support: 'help from its company' };
+const BUSINESS = { purchase: 'sales', outing: 'sales', funding: 'from the city or from outside', costs: 'running costs', wage: 'wages', surplus: 'left over, for its company', support: 'help from its company' };
 const CITY = { fare: 'tickets', grant: 'grant from outside', funding: 'school', pension: 'pensions', childBenefit: 'child benefit', line: 'buses and trains' };
 
 /** `person` is the answer about the selected person; it is missing if there is nobody with that number. `money` is that of the selected business, or of the city if nothing is selected. `hidden` says why their car is not in the picture, and `next` when the next buses come to the selected stop. */

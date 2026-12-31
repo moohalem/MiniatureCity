@@ -210,6 +210,7 @@ describe('describeSelection', () => {
   it('says what a business and the city got and paid last week', () => {
     const last = (selection: Selection | undefined, week: Partial<CityCitizen['week']>): string[] => describeSelection(selection, map, now, undefined, undefined, undefined, { money: 5_000_000, week: { ...nothing, ...week } }).split('\n').slice(-2);
     expect(last({ kind: 'building', facility: 0 }, { purchase: 200000, costs: -80000, wage: -100000, surplus: -20000 })).toEqual(['Money: 50,000.00', 'Last week: sales 2,000.00, running costs -800.00, wages -1,000.00, left over, for its company -200.00']);
+    expect(last({ kind: 'building', facility: 0 }, { funding: 100000, wage: -100000 })).toEqual(['Money: 50,000.00', 'Last week: from the city or from outside 1,000.00, wages -1,000.00']);
     expect(last({ kind: 'building', facility: 0 }, {})).toEqual(['Money: 50,000.00', 'Last week: no payday yet']);
     expect(last(undefined, { fare: 90000, grant: 10000, pension: -100000 })).toEqual(['The city has 50,000.00 in money', 'Last week: tickets 900.00, grant from outside 100.00, pensions -1,000.00']);
   });
