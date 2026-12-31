@@ -351,7 +351,8 @@ A step of its own, which belongs to `mobility` and not to the economy, keeps the
 
 **The plan is [PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md).** It holds the rules, the limits and all criteria. The plan and the README of the package take the place of an `ECONOMY_SYSTEM.md`.
 
-**All four steps are built** since 2026-12-31, with the owner's go of that day. The [report](../implementation/PHASE_8_REPORT.md) is ready for the audit. Then the owner decides.
+**All four steps are built** since 2026-12-31, with the owner's go of that day. The [report](../implementation/PHASE_8_REPORT.md) went through ChatGPT's formal audit.
+The owner then accepted eight missed goals **for Phase 8 only** (§13 of the report). The targets stay, and the planning of Phase 9 evaluates each of the eight and decides whether to repair it.
 
 **Not in Phase 8, and not in 3.0** (owner, 2026-12-29): stock, production, freight, prices that change (U6), a labour market. They are in Phase 10+.
 

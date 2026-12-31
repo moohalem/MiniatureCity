@@ -1,6 +1,6 @@
 # Phase 8 report: the economy, and planned and actual arrival
 
-**Status:** All four steps are built. ChatGPT's first review of the phase ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8250581258)) had four findings. The repairs that came from it are built and counted (§6), and the final picture was measured in Safari (§4.1). **ChatGPT's formal audit** ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8265815100), 2026-12-31) accepts the economy, the money, planned and actual arrival, and the tests. **Its verdict is "not ready for acceptance",** because criteria 11 and 12 are not met. Its corrections are in this report. The owner still has to decide about the misses. No work on Phase 9 has begun.
+**Status:** All four steps are built. ChatGPT's first review of the phase ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8250581258)) had four findings. The repairs that came from it are built and counted (§6), and the final picture was measured in Safari (§4.1). **ChatGPT's formal audit** ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8265815100), 2026-12-31) accepts the economy, the money, planned and actual arrival, and the tests. **Its verdict is "not ready for acceptance",** because criteria 11 and 12 are not met. Its corrections are in this report. **After it, the owner accepted these misses for Phase 8 only** (§13). No target was changed. No work on Phase 9 has begun.
 
 **In short**
 
@@ -91,7 +91,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 - **The cause of these three late pictures is unknown.** All three were with Phase 8, and none with Phase 7. **The run cannot rule out the code:** the page does not write down its longest work for one picture, and three out of three with Phase 8 happens by chance in 1 of 8 cases. What speaks against the code: in the container, the longest work for one picture in these two scenes is 34 ms with Phase 8 and 31 with Phase 7 (four flights each). From the flight with 1,196 ms to the next one, the page's work and the fixed sum both got faster in both versions (sum 6 and then 3 ms), so something on the Mac changed at about that moment. The owner had `caffeinate`, which keeps the Mac awake, set for 40 minutes, and the run took 48. It may have ended then. That is a guess, and it does not explain the 144 ms.
 - **Payday** took 10 to 13 ms at the start and 11 to 15 at the end.
 
-**No limit was changed, and both misses are open. The owner decides about them after the audit.**
+**No limit was changed. The owner accepted both misses for Phase 8 only** (§13).
 
 **The two older runs.** One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code (`0a4c41f`, the same simulation as this report, and the picture before the repairs of §6), in turns, nine scenes each.
 
@@ -130,7 +130,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 
 - **Every scene keeps the 20 ms, the 8 ms of the page's work (at most 7), the 100 ms and the sharpness.** One picture came after 125 ms, in the first 5 seconds of the first scene, which the limit leaves out.
 - **One miss in that run, gone in the last one:** the middle of the city by day is 2 ms slower than Phase 7, and 1 is allowed. In the first run, both versions had 21 ms in this scene. The page's work was 6 ms in both. Over all 27 pairs of both runs, Phase 8 is 0.04 ms slower on average. Chance is likely. A part may come from Phase 7.5, which added shelters and signs to the picture and had 1 ms more than Phase 7 in this same scene (17 / 18). Up to these two runs, Phase 8 had changed nothing in the package that draws (`presentation`). Neither reason is proven.
-  On 2026-12-31, the owner decided that it goes to the audit as a miss, without an exception, and decides about it after the audit.
+  On 2026-12-31, the owner decided that it goes to the audit as a miss, without an exception. The last run closed it.
 - **The small fixed sum took 2 to 3 ms from the start to the end** (whole milliseconds: mostly 2 during the paydays and nearly always 3 during the scenes). That rules out a large slowdown as in the first run, but not a small one. The first run did not have this sum.
 - **The slow second half is not new.** In the first run of Phase 7.5, the city that came last was over the limit in both versions in five scenes, and it kept the limits much better when it was measured first. The last run of 48 minutes did not get slower, so the page itself is probably not the reason. What it was is unknown.
 
@@ -199,7 +199,7 @@ One hour has only about 300 stops, so this number jumps by a third of a percent 
 
 ## 6. What is still not met from earlier phases
 
-The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first review, their causes were looked for, and the picture was repaired (`motion.ts` in `presentation`). The simulation did not change, so its check numbers and the 36 weeks stay valid. **What is left is open. No target was changed, and the owner decides about it after the audit.**
+The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first review, their causes were looked for, and the picture was repaired (`motion.ts` in `presentation`). The simulation did not change, so its check numbers and the 36 weeks stay valid. **What is left is not met. No target was changed. The owner accepted it for Phase 8 only** (§13).
 
 **What was wrong, and is repaired:**
 
@@ -285,7 +285,7 @@ The owner approved them on 2026-12-31 (§9.1 of the [plan](phase-8/PHASE_8_PLAN.
 | # | Objective | State on 2026-12-31 |
 | --- | --- | --- |
 | T1 | 90 days in the three large cities | No invariant is broken, saving on day 45 changes nothing, and every number is inside its limit (#122) |
-| T2 | Counting contacts every night | Built (#122). Its first count agrees with §6 within two pairs for each goal, and misses the same six goals. So this job is red until the goals are met or the owner decides |
+| T2 | Counting contacts every night | Built (#122). Its first count agrees with §6 within two pairs for each goal, and misses the same six goals. So this job is red. The owner accepted these misses for Phase 8 only (§13), and the goals stay |
 | T3 | A nightly run that can be trusted | Built (#121). None of the 8 red runs of the last 15 was a fault of the simulation |
 | T4 | 15,000 people on the M1 Pro | Built (#121) and run. Grid city and garden suburb meet all nine limits. **The old town misses three of nine:** a wake-up takes 0.353 ms (0.04), planning a day 0.365 ms (0.05), and the start of rain 122 ms (50). A day takes 9.9 s there and about 3 s in the other two. The cause is not looked into in this phase |
 
@@ -303,3 +303,22 @@ The owner approved them on 2026-12-31 (§9.1 of the [plan](phase-8/PHASE_8_PLAN.
 | Safari on an M1 Pro with 16 GB | §4 |
 | No unnecessary complexity | One new file in `economy`, one new question to the simulation, and no new package |
 | What worked still works | All tests of the phases before run, and all 36 weeks pass |
+
+## 13. The owner's decision
+
+On 2026-12-31, after the formal audit, the owner decided:
+
+> Accept the open misses for Phase 8 only. Keep all original numerical targets unchanged. Document the six contact goals and two Safari performance scenes as explicit Phase 8 exceptions. […] Phase 9 planning must independently evaluate every exception and decide whether to repair it. Do not carry any exception forward automatically, and do not treat this decision as evidence that the underlying targets have been met.
+
+| # | Exception for Phase 8 only | Target, unchanged | Result |
+| --- | --- | --- | --- |
+| 1 | Contacts on zebra crossings | None | 4 pairs in 12 large cities, 17:00 to 17:30 |
+| 2 | Contacts near the camera | At most 1 in 100 is left | 3.9 in 100 |
+| 3 | Vehicles far from their place because of people | None over 120 m | 7 in nine cities at 17:00 (up to 137 m) and 2 after three concerts (up to 219 m). In the Reviewer's cities, up to 215 m |
+| 4 | Contacts with fire engines | None | 9, 25 and 2 (garden suburb, grid city, old town) |
+| 5 | Contacts at the end of a concert | None | 37, 9 and 1 (the same cities) |
+| 6 | People far from their place | At most 1.5 m to the side and 3 m behind | Nine for a moment, up to 1.9 m and 9.2 m |
+| 7 | Safari: the old town with 1,000 people on a rainy night | 20 ms, and no picture after 100 ms | 21 ms, and one picture after 144 ms |
+| 8 | Safari: the whole grid city on a rainy night | No picture after 100 ms | One after 1,196 ms and one after 106 ms |
+
+Numbers 1 to 6 belong to criterion 11 (§6), and 7 and 8 to criterion 12 (§4.1). Both criteria stay "not met".
