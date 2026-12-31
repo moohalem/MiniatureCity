@@ -1,5 +1,5 @@
 /** Benchmark harness and the G0 suite (PHASE_0_PLAN T9.1, T9.2), with the benches of the city. */
-export { findBaseline, HELP, main, referencePreflight, runSuite, stabilityReport, summary, UsageError, type Io } from './cli.js';
+export { confirmed, findBaseline, HELP, main, referencePreflight, runSuite, stabilityReport, summary, UsageError, type Io } from './cli.js';
 export { bestOf, compareResults, DEFAULT_THRESHOLD, formatComparison, type Comparison, type CompareVerdict, type MetricDelta } from './compare.js';
 export { evaluateGates, GATES, metricValue, REFERENCE_MACHINE_ID, type Gate, type GateResult } from './gates.js';
 export { gcExposed, NondeterministicBench, runBench, type Bench, type BenchResult, type Derived, type Fact, type Facts, type Method, type Sample, type SampleTimer } from './harness.js';

@@ -79,7 +79,8 @@ among the compared metrics is still reported as a regression. Exit codes: 0 pass
 
 `against <checkout>` is the same gate without a stored time, for machines that change: it runs the benches of the other
 checkout and of this one in turns, in three rounds, and compares the best value of each metric. The best is used, because other work on a
-machine only makes a run slower. A bench with other facts is compared too, with a note: when the city does other things on
+machine only makes a run slower. Of a hundred metrics, a few are still more than 10% slower by chance, so the benches with a slower metric run
+twice more in the same way, and only a metric that is too slow each time fails. A bench with other facts is compared too, with a note: when the city does other things on
 the same day, that day must not take longer unnoticed. `g2-day-50000` is left out, because it takes longer than all others together.
 
 ## Reference run (§7.3)

@@ -52,6 +52,9 @@ export const GATES: readonly Gate[] = [
       { id: 'M15-memory', ...city, metric: 'derived.memory', limit: 250, unit: 'MB', source: 'the target for 10,000 people' },
       { id: 'M15-save', ...city, metric: 'timings.save.median', limit: 1000, source: 'the target for 10,000 people' },
       { id: 'M15-load', ...city, metric: 'timings.load.median', limit: 2000, source: 'the target for 10,000 people' },
+      { id: 'M15-wakeUp', ...city, metric: 'timings.wakeUpP95.median', limit: 0.04, source: 'the limit of G2 for 10,000 people' },
+      { id: 'M15-plan', ...city, metric: 'timings.planP95.median', limit: 0.05, source: 'the limit of G2 for 10,000 people' },
+      { id: 'M15-rain', ...city, metric: 'timings.rainStarts.median', limit: 50, source: 'the limit of P6-rain for 10,000 people' },
     ];
   }),
 ];

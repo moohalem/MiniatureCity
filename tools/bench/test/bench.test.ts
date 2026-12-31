@@ -13,6 +13,7 @@ import {
   toyBench,
   commitInfo,
   bestOf,
+  confirmed,
   comparableKey,
   compareResults,
   createChainDomain,
@@ -182,7 +183,7 @@ describe('gates and comparison', () => {
       ['G1s-day', null, null, true],
       ['G1s-week', null, null, true],
       ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan', 'G3-drive', 'G4-ride', 'P6-rain', 'EV-7'].map((id) => [id, null, null, true])).flat(),
-      ...Array.from({ length: 3 }, () => ['M15-create', 'M15-day', 'M15-hour', 'M15-memory', 'M15-save', 'M15-load'].map((id) => [id, null, null, false])).flat(),
+      ...Array.from({ length: 3 }, () => ['M15-create', 'M15-day', 'M15-hour', 'M15-memory', 'M15-save', 'M15-load', 'M15-wakeUp', 'M15-plan', 'M15-rain'].map((id) => [id, null, null, false])).flat(),
     ]);
     expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4, 6).map((x) => x.pass)).toEqual([false, true]);
     const city = result({ create: 10_001, day: 10_001, save: 1001, load: 2000, wakeUpP95: 0.041, planP95: 0.05, driveP95: 2.1, rideP95: 5, rainStarts: 51 }, { memory: { value: 250.1, better: 'lower' }, perPerson: { value: 0.81, better: 'lower' } });
@@ -199,7 +200,7 @@ describe('gates and comparison', () => {
       ['G4-ride', 'g2-city-old-town', true],
       ['P6-rain', 'g2-city-old-town', false],
     ]);
-    expect(GATES).toHaveLength(63);
+    expect(GATES).toHaveLength(72);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -262,6 +263,10 @@ describe('gates and comparison', () => {
     expect(compareResults(run(98, 60, 2), best, 0.1, true).verdict).toBe('pass');
     expect(compareResults(run(100, 60, 2), best, 0.1, true).verdict).toBe('regression');
     expect(compareResults(run(98, 60, 2), best).verdict).toBe('not-comparable');
+    // Too slow once by chance, and too slow each time.
+    const slower = compareResults(run(100, 50), best).deltas.filter((x) => x.regression);
+    expect(slower.map((x) => x.metric)).toEqual(['timings.t.median', 'derived.rate']);
+    expect(confirmed(slower, compareResults(run(100, 59), best)).map((x) => x.metric)).toEqual(['timings.t.median']);
   });
 
   it('a bench whose deterministic facts changed is not compared (review)', () => {

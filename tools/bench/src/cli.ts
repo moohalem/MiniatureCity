@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { bestOf, compareResults, DEFAULT_THRESHOLD, formatComparison, type Comparison } from './compare.js';
+import { bestOf, compareResults, DEFAULT_THRESHOLD, formatComparison, type Comparison, type MetricDelta } from './compare.js';
 import { evaluateGates, REFERENCE_MACHINE_ID } from './gates.js';
 import { gcExposed, runBench, type BenchResult, type Method } from './harness.js';
 import { commitInfo, comparableKey, machineInfo, type CommitInfo, type MachineInfo } from './machine.js';
@@ -49,7 +49,8 @@ Commands:
                     exit 3 if no baseline was recorded on a comparable machine
   against <checkout> [--suite g0|smoke] [--rounds 3] [--threshold 0.10] [--only <a,b>]
                     relative gate without a stored time: runs the built bench of that checkout and this one
-                    in turns, and compares the best value of each metric; exit codes as for compare
+                    in turns, and compares the best value of each metric. A bench that is too slow has to be too
+                    slow twice more; exit codes as for compare
   reference [--check-only]
                     the M1 Pro reference run (PHASE_0_PLAN §7.3): refuses unless macOS arm64,
                     on mains power, a clean git tree and node --expose-gc; writes exactly one file
@@ -232,6 +233,12 @@ function cmdCompare(args: string[], io: Io): number {
   return exitCode(c);
 }
 
+/** How often a slower bench has to be slower again. */
+const AGAIN = 2;
+
+/** The metrics of `slower` that are too slow in `next` as well. */
+export const confirmed = (slower: readonly MetricDelta[], next: Comparison): MetricDelta[] => slower.filter((x) => next.deltas.some((y) => y.regression && y.bench === x.bench && y.metric === x.metric));
+
 /** The gate against another checkout, for machines that differ from night to night: both run on this one. */
 function cmdAgainst(args: string[], io: Io): number {
   const { values: v, positionals } = parseArgs({ args, options: { suite: { type: 'string' }, rounds: { type: 'string' }, threshold: { type: 'string' }, only: { type: 'string' } }, allowPositionals: true, strict: true });
@@ -248,19 +255,32 @@ function cmdAgainst(args: string[], io: Io): number {
   const known = new Set(list.stdout.split('\n').map((line) => line.trim().split(' ')[0]));
   const theirs = mine.filter((name) => known.has(name));
   if (theirs.length === 0) throw new UsageError('the other checkout has none of these benches');
-  const runs = new Map<string, BenchFile[]>([[there, []], [here, []]]);
-  return withTemporary((dir) => {
+  /** The best of all rounds with these benches, compared. The two checkouts take turns in being first. */
+  const measure = (dir: string, names: readonly string[]): { c: Comparison; baseline: BenchFile; current: BenchFile } => {
+    const runs = new Map<string, BenchFile[]>([[there, []], [here, []]]);
     for (let i = 0; i < rounds; i++)
-      for (const [root, files] of runs) {
+      for (const root of i % 2 === 0 ? [there, here] : [here, there]) {
         io.err(`against: round ${i + 1}/${rounds}, ${root === here ? 'this checkout' : 'the baseline'}\n`);
-        const r = runApart(io, dir, s, ['--expose-gc'], ['--only', (root === here ? mine : theirs).join(',')], root);
+        const r = runApart(io, dir, s, ['--expose-gc'], ['--only', names.filter((n) => root === here || known.has(n)).join(',')], root);
         if (r === null || typeof r === 'number') throw new Error(`the bench of ${root} failed (exit ${String(r)})`);
-        files.push(r);
+        runs.get(root)!.push(r);
       }
     const [baseline, current] = [bestOf(runs.get(there)!), bestOf(runs.get(here)!)];
-    const c = compareResults(current, baseline, threshold, true);
+    return { c: compareResults(current, baseline, threshold, true), baseline, current };
+  };
+  return withTemporary((dir) => {
+    const { c, baseline, current } = measure(dir, mine);
     io.out(`baseline: ${baseline.commit.sha.slice(0, 7)}, current: ${current.commit.sha.slice(0, 7)}, best of ${rounds} on ${comparableKey(current.machine)}\n${formatComparison(c)}`);
-    return exitCode(c);
+    // Of a hundred metrics, a few are slower by chance. A slowdown is slower each time.
+    let slower = c.deltas.filter((x) => x.regression);
+    for (let again = 1; again <= AGAIN && slower.length > 0; again++) {
+      const next = measure(dir, [...new Set(slower.map((x) => x.bench))]).c;
+      io.out(`the slower benches once more (${again} of ${AGAIN}):\n${formatComparison(next)}`);
+      slower = confirmed(slower, next);
+    }
+    if (slower.length === 0) return c.missing.length > 0 || c.deltas.length === 0 ? 3 : 0;
+    io.out(`SLOWER EACH TIME: ${slower.map((x) => `${x.bench} ${x.metric}`).join(', ')}\n`);
+    return 1;
   });
 }
 
