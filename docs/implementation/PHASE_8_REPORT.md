@@ -104,6 +104,7 @@ One page shows the garden suburb and the grid city as they were in the finished 
 
 - **Every scene keeps the 20 ms, the 8 ms of the page's work (at most 7), the 100 ms and the sharpness.** One picture came after 125 ms, in the first 5 seconds of the first scene, which the limit leaves out.
 - **One miss:** the middle of the city by day is 2 ms slower than Phase 7, and 1 is allowed. In the first run, both versions had 21 ms in this scene. The page's work was 6 ms in both. Over all 27 pairs of both runs, Phase 8 is 0.04 ms slower on average. Phase 8 changed nothing in the package that draws (`presentation`). So chance is the most likely reason, but that is not proven.
+  On 2026-12-31, the owner decided that it goes to the audit as a miss, without an exception, and decides about it after the audit.
 - **The small fixed sum took 2 to 3 ms from the start to the end,** so the page ran equally fast all the time. The first run did not have this sum, so what slowed its second half down stays unknown.
 
 ### 4.2 Payday
