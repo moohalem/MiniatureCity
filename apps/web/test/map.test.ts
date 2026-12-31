@@ -173,7 +173,8 @@ it('describeEvent says when something happens, what it is, and whether it is ove
 
 describe('describeSelection', () => {
   const text = (selection: Selection | undefined, person?: CityCitizen): string[] => describeSelection(selection, map, now, person).split('\n');
-  const student: CityCitizen = { stage: 'student', activity: 'walk', goal: 'study', hunger: 63.6, home: 1, duty: 0, portions: 7, money: 12345, family: [2, 5], friends: [], company: [2] };
+  const nothing = { savings: 0, funding: 0, wage: 0, purchase: 0, pension: 0, childBenefit: 0, costs: 0, surplus: 0, support: 0, profit: 0, rent: 0, car: 0, holiday: 0, line: 0, grant: 0, fare: 0, outing: 0, unpaid: 0 };
+  const student: CityCitizen = { stage: 'student', activity: 'walk', goal: 'study', hunger: 63.6, home: 1, duty: 0, portions: 7, money: 1234500, week: { ...nothing, wage: 27000, rent: -9450, purchase: -5000, outing: -1200, fare: -450, unpaid: 150 }, family: [2, 5], friends: [], company: [2] };
 
   it('describes a person on foot, in a bus and inside', () => {
     expect(text({ kind: 'person', citizen: 1 }, student)).toEqual([
@@ -182,7 +183,8 @@ describe('describeSelection', () => {
       'Full: 64% (100% means not hungry)',
       'Home: building 1 (house)',
       'School: building 0 (school)',
-      'Household: 7 meals and 123.45 in money',
+      'Household: 7 meals and 12,345.00 in money',
+      'Last week: wages 270.00, rent -94.50, shopping -50.00, cafés and outings -12.00, tickets -4.50, not paid, and forgiven, 1.50',
       'Outing today: none',
     ]);
     const outing = { activity: 'swim', place: 0, start: 14.5 * HOUR, end: 16 * HOUR, with: [5] };
@@ -200,9 +202,16 @@ describe('describeSelection', () => {
   });
 
   it('describes somebody without work, and nobody', () => {
-    expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0, family: [], friends: [], company: [] })[4]).toBe('Work: none');
+    expect(text({ kind: 'person', citizen: 5 }, { stage: 'retiree', activity: 'relax', hunger: 100, home: 1, place: 1, portions: 0, money: 0, week: nothing, family: [], friends: [], company: [] })[4]).toBe('Work: none');
     expect(text({ kind: 'person', citizen: 100 })).toEqual(['There is no person 100.']);
     expect(text(undefined)).toEqual(['Click on a person, a building, a bus stop, a bus, a train or a car.']);
+  });
+
+  it('says what a business and the city got and paid last week', () => {
+    const last = (selection: Selection | undefined, week: Partial<CityCitizen['week']>): string[] => describeSelection(selection, map, now, undefined, undefined, undefined, { money: 5_000_000, week: { ...nothing, ...week } }).split('\n').slice(-2);
+    expect(last({ kind: 'building', facility: 0 }, { purchase: 200000, costs: -80000, wage: -100000, surplus: -20000 })).toEqual(['Money: 50,000.00', 'Last week: sales 2,000.00, running costs -800.00, wages -1,000.00, left over, for its company -200.00']);
+    expect(last({ kind: 'building', facility: 0 }, {})).toEqual(['Money: 50,000.00', 'Last week: no payday yet']);
+    expect(last(undefined, { fare: 90000, grant: 10000, pension: -100000 })).toEqual(['The city has 50,000.00 in money', 'Last week: tickets 900.00, grant from outside 100.00, pensions -1,000.00']);
   });
 
   it('describes a bus stop with its lines, their directions, the next buses and who waits', () => {

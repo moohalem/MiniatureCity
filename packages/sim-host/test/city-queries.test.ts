@@ -1,10 +1,11 @@
 /** What a page can ask about the city (Phase 1 PR 12), on the real district. */
-import { MINUTE, simTime } from '@cityscape/kernel';
+import { POSTING_REASONS } from '@cityscape/economy';
+import { DAY, MINUTE, simTime } from '@cityscape/kernel';
 import type { MobilityPorts } from '@cityscape/mobility';
 import { PROTOCOL_VERSION } from '@cityscape/protocol';
 import { describe, expect, it } from 'vitest';
 import { cityQueries, loadCity, startWorker, WORKER_QUERY_KINDS, type CityCitizen, type CityMap, type CityNow } from '../src/index.js';
-import { clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, type City } from './city-support.js';
+import { accountsOf, clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, type City } from './city-support.js';
 import { cell, dutyOf, homeOf, legOf, PEOPLE, stageOf } from './people-support.js';
 import { citizensOf, facilitiesOf, start } from './town-support.js';
 import { ManualTimers, ManualWall, RecordingScope } from './worker.js';
@@ -135,7 +136,7 @@ it('`city.citizen` tells how somebody is doing: asleep, on the way and at work',
   // Friends work at the same place.
   expect(friends.length).toBeGreaterThan(0);
   expect(friends.filter((f) => dutyOf(core, city, f)?.place !== duty)).toEqual([]);
-  expect(asleep).toEqual({ ...same, activity: 'sleep', place: home, money: money() });
+  expect(asleep).toEqual({ ...same, activity: 'sleep', place: home, money: money(), week: city.economy.read.lastWeek(household) });
   expect(portions).toBe(core.sections.portions.start * PEOPLE.filter((c) => cell(city, c, 'household') === household).length);
   expect(atStart).toBe(core.sections.needs.hunger.start);
 
@@ -155,6 +156,38 @@ it('`city.citizen` tells how somebody is doing: asleep, on the way and at work',
   expect(citizen(city, worker).hunger).toBeLessThan(working.hunger);
 }, SLOW);
 
+it('`city.citizen` and `city.money` say what a household, a business and the city got and paid after the first payday, with the payments of the second one', () => {
+  const city = createDistrict(core, { audit: 'off' });
+  const accounts = accountsOf(core);
+  const money = (args: Parameters<(typeof ask)['city.money']>[1]): unknown => ask['city.money'](city.sim, args);
+  const nothing = Object.fromEntries([...POSTING_REASONS, 'unpaid'].map((reason) => [reason, 0]));
+  expect(money({})).toEqual({ money: city.balances()[accounts.city], week: nothing });
+
+  // On Friday at noon. Its payments belong to the week before it.
+  const payday = clock(4, 12);
+  city.sim.advanceTo(simTime(payday + 7 * DAY));
+  const week = (account: number): unknown => {
+    const sums: Record<string, number> = { ...nothing };
+    for (const { time, from, to, amount, reason } of city.postings()) {
+      if (time <= payday || time > payday + 7 * DAY) continue;
+      if (from === account) sums[reason]! -= amount;
+      if (to === account) sums[reason]! += amount;
+    }
+    return sums;
+  };
+  const balance = (account: number): number => city.balances()[account]!;
+  expect(money({})).toEqual({ money: balance(accounts.city), week: week(accounts.city) });
+  const businesses = core.sections.district.facilities.flatMap(({ type }, f) => (core.sections.facilityTypes.find((t) => t.id === type)!.capacity.staff > 0 ? [f] : []));
+  expect(businesses.length).toBeGreaterThan(3);
+  for (const facility of businesses) expect(money({ facility })).toEqual({ money: balance(accounts.business(facility)), week: week(accounts.business(facility)) });
+  for (const c of PEOPLE) {
+    const account = accounts.household(cell(city, c, 'household'));
+    expect(citizen(city, c)).toMatchObject({ money: balance(account), week: week(account) });
+  }
+  const home = core.sections.district.facilities.findIndex(({ type }) => type === 'house');
+  for (const facility of [home, -1, 0.5, '1', core.sections.district.facilities.length]) expect(typeof money({ facility })).toBe('string');
+}, SLOW);
+
 describe('in the worker', () => {
   const v = PROTOCOL_VERSION;
   const scope = new RecordingScope();
@@ -166,7 +199,7 @@ describe('in the worker', () => {
   };
 
   it('are named in `ready`, and answered while paused', () => {
-    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.moves', 'city.citizen', 'city.stop'], paused: true });
+    expect(scope.of('ready')[0]).toMatchObject({ queryKinds: [...WORKER_QUERY_KINDS, 'city.map', 'city.now', 'city.moves', 'city.citizen', 'city.money', 'city.stop'], paused: true });
     const city = createDistrict(core);
     const retiree = PEOPLE.find((c) => stageOf(city, c) === 'retiree')!;
     const answer = query('city.citizen', { citizen: retiree });

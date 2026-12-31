@@ -12,12 +12,12 @@ The page (PHASE_1_ARCHITECTURE.md §12.2, ADR-036). It runs a city in a module W
 - a flat map behind a button. It also shows by itself where the browser has no WebGL. It has building lots, footways, the lines of the buses and the train with their stops, buildings with the number of people inside (paler when closed),
   people on foot or at a stop as dots, buses and trains with their number of riders (and how late they are, from three minutes on), how many people wait at a stop (in red beside it), and cars as small squares, which are red while they wait at a crossing. In the rain, it is darker, and people with an umbrella are larger dots in orange;
 - the measurements of a generated city under the map (`#city`): size, length of the streets, blocks, lots, junctions and buildings;
-- an inspector: a click selects a person, a building, a bus, a train or a car (its driver), and the text says how they are doing, and how many wait in front of a building. For a driver, it also says where the car is. Below it, the family, the friends and the company of a person are buttons that select them. People inside a
+- an inspector: a click selects a person, a building, a bus, a train or a car (its driver), and the text says how they are doing, and how many wait in front of a building. For a driver, it also says where the car is. A person, a business and, if nothing is selected, the city also show what they got and paid last week. Below it, the family, the friends and the company of a person are buttons that select them. People inside a
   building are selected by their number. The map marks what is selected until something else is;
 - requested and achieved speed (`#requested`, `#achieved[data-speed]`), the lowest achieved speed since a speed was chosen with its city time (`#lowest`), and the run state (`#status[data-state]`:
   starting, running, paused, notice, failed).
 
-For each drawing, the page asks the worker `city.now`, `city.citizen` if a person is selected, and `city.stop` if a bus stop is. It asks again only
+For each drawing, the page asks the worker `city.now`, `city.citizen` if a person is selected, `city.stop` if a bus stop is, and `city.money` if a business or nothing is. It asks again only
 when the answers are drawn, so questions never pile up. Nothing on the page can change the simulation except the
 speed buttons and the button for rain.
 

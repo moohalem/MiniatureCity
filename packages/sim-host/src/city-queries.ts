@@ -5,7 +5,7 @@
  */
 import type { CitizensPorts, CitizenState } from '@cityscape/citizens';
 import type { CityEventsPorts } from '@cityscape/cityevents';
-import type { EconomyPorts } from '@cityscape/economy';
+import type { EconomyPorts, LastWeek } from '@cityscape/economy';
 import type { FacilitiesPorts } from '@cityscape/facilities';
 import { DAY, KernelError } from '@cityscape/kernel';
 import type { Light, MobilityPorts, Moves, StreetsData } from '@cityscape/mobility';
@@ -81,9 +81,14 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly line?: number;
   /** What the household has, in cents. */
   readonly money: number;
+  /** What the household got and paid in the last full week, from payday to payday, in cents. */
+  readonly week: LastWeek;
   /** Who of the family is on the way with them. */
   readonly company: readonly number[];
 };
+
+/** The answer to `city.money`, about the city itself, or with `{facility}` about a business: what it has, and its last full week, in cents. */
+export type CityMoney = { readonly money: number; readonly week: LastWeek };
 
 /** The answer to `city.stop {stop}`, with the place of the stop in the `busStops` of the map. */
 export type CityStop = {
@@ -102,6 +107,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
   readonly 'city.now': Answer<CityNow>;
   readonly 'city.moves': Answer<CityMoves>;
   readonly 'city.citizen': Answer<CityCitizen>;
+  readonly 'city.money': Answer<CityMoney>;
   readonly 'city.stop': Answer<CityStop>;
 } {
   const map = (sim: Simulation): CityMap => {
@@ -197,10 +203,18 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     const { household, ...state } = citizens.describe(c);
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
     const { leaderOf, carOf, carStands, lineOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+    const { balance, lastWeek } = sim.readPorts<EconomyPorts['read']>('economy');
     const leader = leaderOf(c) ?? c;
     const company = state.family.filter((m) => m === leader || leaderOf(m) === leader);
     const [place, waitsAt, car, line] = [facilities.placeOf(c), facilities.waitsAt(c), carStands(c)?.facility ?? carOf(c), lineOf(c)];
-    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), ...(line === undefined ? {} : { line }), money: sim.readPorts<EconomyPorts['read']>('economy').balance(household), company };
+    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), ...(line === undefined ? {} : { line }), money: balance(household), week: lastWeek(household), company };
+  };
+
+  const money = (sim: Simulation, { facility }: QueryArgs): CityMoney | string => {
+    const world = sim.world!;
+    if (facility !== undefined && !(typeof facility === 'number' && Number.isInteger(facility) && facility >= 0 && facility < world.facilityCount && world.capacity(facility, 'staff') > 0)) return 'facility must be the number of a building where people work';
+    const { balance, week } = sim.readPorts<EconomyPorts['read']>('economy').accountOf(facility === undefined ? 'city' : { business: facility });
+    return { money: balance, week };
   };
 
   return {
@@ -214,6 +228,7 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
       return sim.readPorts<MobilityPorts['read']>('mobility').moves(since);
     },
     'city.citizen': (sim, args) => unknownArguments(args, ['citizen']) ?? citizen(sim, args),
+    'city.money': (sim, args) => unknownArguments(args, ['facility']) ?? money(sim, args),
     'city.stop': (sim, args) => {
       const wrong = unknownArguments(args, ['stop']);
       if (wrong !== undefined) return wrong;

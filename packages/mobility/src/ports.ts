@@ -92,4 +92,6 @@ export type MobilityMessages = {
    * place in the queue, or set off again with `start`. After the last one of the day, they must set off.
    */
   boardingDenied: { readonly traveller: number; readonly facility: number };
+  /** The traveller gets into a bus or a train for the first time on this journey. Companions hear it too, each for themselves. */
+  boarded: { readonly traveller: number; readonly line: number };
 };

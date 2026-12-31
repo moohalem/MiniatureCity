@@ -8,6 +8,8 @@ const economy = ctx.portsOf<EconomyPorts>('economy');   // with requires: ['econ
 economy.request.openHousehold(0, 40_000, { people: 2, retired: 0, children: 0, rent: 35, car: true }); // savings, in cents
 economy.request.hire(citizen, 0, facility);             // 'hired' | 'noVacancy'
 economy.request.purchase(0, facility, 'eat');           // 'paid' | 'insufficientFunds'
+economy.request.payFare(0);                             // one ticket, to the city
+economy.read.lastWeek(0);                               // { wage: 27000, rent: -9450, …, unpaid: 0 }
 ```
 
 | File | Contents |
@@ -29,9 +31,10 @@ Things to know:
 - **Payday** is Friday at 12:00, in this order: the city, offices and schools, each company with its shops, the bills of the households.
 - **Who pays wages:** all places of a type with `costs` are one company, which helps those that sold too little. The types in `cityPays` are paid by
   the city, and all others by the world outside. The outside also gives a company or the city what they are short.
-- **There is no debt.** A household pays what it has. The rest is forgiven, and `unpaid` counts it.
+- **There is no debt.** A household pays what it has. The rest is forgiven, and `unpaid` counts it. A ticket is paid whole or not at all.
 - **The ledger holds only the payments since the last payday.** Right after payday, they and those of payday itself become one row for each
   account in the table `week`, above 0 for what it got and below 0 for what it paid. So the costs in a row belong to the sales in it.
+  `lastWeek` and `accountOf` give such a row, and the page shows it.
 - **What `economy` knows of a household** is what `openHousehold` says once: people, pensions, children, rent and car.
 - **A price of 0** means free: there is nothing to purchase.
 - **The reserve,** an amount for each person and the bills of a week, limits only `discretionaryBudget`. A purchase may use the whole balance.

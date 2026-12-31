@@ -3,7 +3,7 @@ import { economySchema } from '../src/index.js';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const good = {
-  reserve: 0, prices: { shop: 1 }, wages: { 'general-store': MAX, school: 1 }, pension: 0, childBenefit: 0, line: 0, car: 0,
+  reserve: 0, prices: { shop: 1 }, wages: { 'general-store': MAX, school: 1 }, pension: 0, childBenefit: 0, line: 0, fare: 0, car: 0,
   costs: { 'general-store': 25 }, cityPays: ['school'], till: 0, companyReserve: 0, weeksToKeep: 6,
 };
 

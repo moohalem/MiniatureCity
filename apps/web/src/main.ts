@@ -4,7 +4,7 @@
  * simulation runs in the worker.
  */
 import { CityView, layoutCity, QUALITY, type Level, type Picked, type Target } from '@cityscape/presentation';
-import { WorkerClient, type CityCitizen, type CityMap, type CityMoves, type CityNow, type CityStop } from '@cityscape/sim-host';
+import { WorkerClient, type CityCitizen, type CityMap, type CityMoney, type CityMoves, type CityNow, type CityStop } from '@cityscape/sim-host';
 import { buildingsOf } from './buildings.js';
 import { readChoice } from './choice.js';
 import { ClockView, SHELL_SPEEDS, type ButtonElement, type ShellSpeed, type TextElement } from './clock-view.js';
@@ -217,16 +217,19 @@ async function showMap(): Promise<void> {
       if (frame - askedNow < BUILDINGS && selected === shownFor) continue;
     }
     [askedNow, shownFor] = [frame, selected];
-    const [latest, answer, atStop] = await Promise.all([
+    const [latest, answer, atStop, account] = await Promise.all([
       ask<CityNow>('city.now'),
       selected?.kind === 'person' ? client.query('city.citizen', { citizen: selected.citizen }) : undefined,
       selected?.kind === 'stop' ? ask<CityStop>('city.stop', { stop: selected.stop }) : undefined,
+      selected === undefined || selected.kind === 'building' ? client.query('city.money', selected && { facility: selected.facility }) : undefined,
     ]);
     now = latest;
     holiday.hidden = !now.holiday;
     showEvents();
     // Without an answer, there is nobody with that number.
     const person = answer?.ok === true ? (answer.result as unknown as CityCitizen) : undefined;
+    // Without an answer, nobody works in that building.
+    const money = account?.ok === true ? (account.result as unknown as CityMoney) : undefined;
 
     view3d?.city(buildingsOf(map, now));
     view3d?.mark(targetOf(selected, person, map.lines));
@@ -249,7 +252,7 @@ async function showMap(): Promise<void> {
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
       drawMap(ctx, view, map, now, selected, person, ground);
     }
-    inspector.textContent = selected === undefined && freeLot !== undefined && !city3d.hidden ? `A ${freeLot}. It is only decoration: nobody in the city goes there.` : describeSelection(selected, map, now, person, city3d.hidden ? undefined : (view3d?.mover?.inside ?? view3d?.mover)?.hidden, atStop?.next);
+    inspector.textContent = selected === undefined && freeLot !== undefined && !city3d.hidden ? `A ${freeLot}. It is only decoration: nobody in the city goes there.` : describeSelection(selected, map, now, person, city3d.hidden ? undefined : (view3d?.mover?.inside ?? view3d?.mover)?.hidden, atStop?.next, money);
     showPeople(person);
   }
 }

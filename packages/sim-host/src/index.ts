@@ -8,7 +8,7 @@ export type { DomainModule, DomainPorts, DomainScheduler, ExtraChunk, InitContex
 export { CORE_PACK_ID, type MicroParticipant } from '@cityscape/contracts';
 export { citiesPackSchema, corePackSchema } from './world.js';
 export { createCityModules, loadCity, type CityChoice } from './city.js';
-export { cityQueries, type CityCitizen, type CityMap, type CityMoves, type CityNow, type CityStop, type MapPoint } from './city-queries.js';
+export { cityQueries, type CityCitizen, type CityMap, type CityMoves, type CityNow, type CityMoney, type CityStop, type MapPoint } from './city-queries.js';
 export {
   createSimulation,
   EXTRA_CHUNK_BASE,

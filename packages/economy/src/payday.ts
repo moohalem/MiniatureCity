@@ -4,9 +4,9 @@
  */
 import type { EconomyData } from './money.js';
 
-/** Why money moves. The number of a reason is its place in this list, so new ones go to the end. */
+/** Why money moves. The number of a reason is its place in this list, so new ones go to the end. `purchase` is what people buy in shops, and `outing` a visit to a café, a pool and the like. */
 export const POSTING_REASONS = Object.freeze([
-  'savings', 'funding', 'wage', 'purchase', 'pension', 'childBenefit', 'costs', 'surplus', 'support', 'profit', 'rent', 'car', 'holiday', 'line', 'grant',
+  'savings', 'funding', 'wage', 'purchase', 'pension', 'childBenefit', 'costs', 'surplus', 'support', 'profit', 'rent', 'car', 'holiday', 'line', 'grant', 'fare', 'outing',
 ] as const);
 export type PostingReason = (typeof POSTING_REASONS)[number];
 

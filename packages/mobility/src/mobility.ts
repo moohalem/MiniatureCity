@@ -44,11 +44,13 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG, TO_CAR, DRIVE] = [0, 1, 2, 3, 4, 
  * A drive goes from `fromNode` to `toNode`, one piece of a street after the other. The car leaves at `start`, after getting in or
  * waiting at the crossing, and is there at `end`, on the last piece with the time for parking. It came to `fromNode`
  * from `cameFrom`.
+ *
+ * `ticket` is 1 from the first boarding on, also for a companion. It is for the whole journey, so it stays when somebody sets off again from a stop to the same place.
  */
 const JOURNEY = defineSchema({
   name: 'journey',
-  version: 7,
-  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8' },
+  version: 8,
+  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8', ticket: 'u8' },
 } as const);
 
 const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
@@ -71,7 +73,7 @@ const COMMANDS = commandKinds(NAME, ['setRain']);
 /** `carComes`: the traveller `target` reaches the next point of their drive. Then come those of `VehicleEvent`. `rescueComes`: the fire engine `target` reaches the next point of its way. */
 const EVENTS = eventKinds(NAME, { walkEnds: 6001, carComes: 6003, start: 6002, comes: 6004, opens: 6005, leaves: 6006, rescueComes: 6007 });
 const VEHICLE_EVENTS: readonly VehicleEvent[] = ['start', 'comes', 'opens', 'leaves'];
-const MESSAGES = messageKinds<MobilityMessages>()(NAME, ['journeyArrived', 'boardingDenied']);
+const MESSAGES = messageKinds<MobilityMessages>()(NAME, ['journeyArrived', 'boardingDenied', 'boarded']);
 
 export function createMobility(): DomainModule {
   let world!: WorldView;
@@ -435,6 +437,11 @@ export function createMobility(): DomainModule {
         room -= seats([t]);
         journeys.col('leg')[t] = RIDE;
         journeys.col('vehicle')[t] = vehicle;
+        for (const rider of [t, ...companionsOf(t)]) {
+          if (get(rider, 'ticket') === 1) continue;
+          journeys.col('ticket')[rider] = 1;
+          messages.send('boarded', { traveller: rider, line });
+        }
         tell(t);
       } else messages.send('boardingDenied', { traveller: t, facility: get(t, 'facility') });
     });
@@ -545,6 +552,7 @@ export function createMobility(): DomainModule {
         if (facilities.read.placeOf(t) !== undefined) facilities.request.leave(t);
         while (journeys.count <= t) journeys.alloc();
       }
+      const goesOn = get(traveller, 'leg') === WAIT && get(traveller, 'facility') === to;
       // From a stop, the companions stay the same.
       if (get(traveller, 'leg') !== WAIT) {
         let last = traveller;
@@ -556,6 +564,7 @@ export function createMobility(): DomainModule {
         }
         journeys.col('next')[last] = 0;
       }
+      if (!goesOn) for (const t of [traveller, ...companionsOf(traveller)]) journeys.col('ticket')[t] = 0;
       journeys.col('facility')[traveller] = to;
       if (car === undefined) walkFor(traveller, starts, origin, to, ride);
       else {

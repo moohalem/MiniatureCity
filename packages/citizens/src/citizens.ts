@@ -387,6 +387,10 @@ export function createCitizens(): DomainModule {
       });
       // The bus was full. They wait for the next one if that still saves enough, and walk otherwise.
       ctx.subscribe<MobilityMessages, 'boardingDenied'>('boardingDenied', ({ payload: { traveller, facility } }) => setOff(traveller, facility));
+      ctx.subscribe<MobilityMessages, 'boarded'>('boarded', ({ payload: { traveller } }) => {
+        // Small children ride for free.
+        if (stageOf(traveller) !== 'child') economy.request.payFare(get(traveller, 'household'));
+      });
       ctx.subscribe<FacilitiesMessages, 'facilityAlarm'>('facilityAlarm', ({ payload: { facility } }) => {
         for (let c = 0; c < citizens.count; c++) {
           if (facilities.read.waitsAt(c) === facility) decide(c, facility);
