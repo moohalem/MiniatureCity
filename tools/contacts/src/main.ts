@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { countOf, judge, type Count, type Exception, type Finding } from './judge.js';
+import { countOf, judge, MEASURES, type Count, type Exception, type Finding, type Measure } from './judge.js';
 import { SCENES } from './scenes.js';
 import { watch } from './watch.js';
 
@@ -41,7 +41,7 @@ else {
     const { failures, lines } = judge(count, last.count, read('exceptions.json') as Exception[]);
     console.log([`Contacts at ${commit}. The last count is of ${last.date}, ${last.commit}.`, ...lines].join('\n'));
     if (process.env['GITHUB_ACTIONS'] !== undefined) for (const failure of failures) console.log(`::error::${failure}`);
-    if (args.includes('--save')) writeFileSync(file('last.json'), `${JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10), count }, null, 2)}\n`);
+    if (args.includes('--save')) writeFileSync(file('last.json'), `${JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10), count: Object.fromEntries(Object.entries(count).filter(([measure]) => !MEASURES[measure as Measure].isShare)) }, null, 2)}\n`);
     process.exitCode = failures.length > 0 ? 1 : 0;
   }
 }

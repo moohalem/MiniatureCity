@@ -29,7 +29,7 @@ user or host names, or environment variables.
   night to night (three kinds in seven runs), and one of them is up to a quarter faster than another. So the nightly job
   `bench-baseline` builds that commit and the current one, and runs both on the same machine (`cityscape-bench against`).
   It fails when a metric is more than 10% worse, and is so again in two repetitions. Slowdowns add up against the same commit, so many small ones are found too.
-  **Set a new commit only with a reason,** in the file and in the pull request: which metric changed, by how much, and why that is accepted.
+  **Set a new commit only with a reason,** in the file and in the pull request: which metric changed, by how much, and why that is accepted. A change of a bench itself needs a new commit too, because both sides must measure in the same way.
 - **Comparing:** `node tools/bench/dist/src/main.js compare <result> --baseline-dir bench-results/<dir>`
   picks the newest baseline recorded on a comparable machine (same CPU model, cores, OS,
   architecture, Node major) and fails when a median or derived metric is more than 10% worse.

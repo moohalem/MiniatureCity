@@ -113,7 +113,7 @@ export function watch(scene: Scene): Finding[] {
       go(step);
       for (const [vehicle, person] of pairsOf(outside())) {
         const zebra = onZebra(person);
-        const where = zebra ? ' on a zebra crossing' : vehicle.isInCarPark ? ' in a car park' : '';
+        const where = vehicle.isInCarPark ? ' in a car park' : '';
         note(`${vehicle.kind} ${vehicle.id} and person ${person.id}`, zebra ? [...always, 'zebra crossings'] : always, `${vehicle.kind}, person ${person.state.does}${where}`, person, step);
       }
     }
