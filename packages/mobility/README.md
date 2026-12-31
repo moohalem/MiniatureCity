@@ -54,6 +54,9 @@ Things to know:
   from there: they change, or walk if that is sooner now.
 - **A ticket** is for a whole journey. `boarded` says that somebody gets in for the first time on their journey, for each companion too, and `citizens`
   lets the household pay. `ticket` stays 1 when they change, or set off again from a stop to the same place.
+- **Planned and actual arrival:** `start` writes down when they should arrive, as `options` says at that moment. The time does not change on the way, whatever happens there.
+  The actual arrival is the moment at the door. `journeyArrived` and `journeyTimes` give both, for companions too. Whoever has a planned time that has passed, and no actual one, is late already.
+  Coming out of a building (`goOutside`) is no journey and changes neither. Nothing in the simulation reacts to a delay yet.
 - **A full bus or train** sends `boardingDenied` to everybody left behind. They keep their place in the queue, or `start`
   anew from the stop. After the last bus they must do so: nobody may wait for something that does not come.
 - **Rain** (`PHASE_6_PLAN.md` §5.4) starts and stops with the command `{ k: 'setRain', raining }`. Half of the people have an umbrella and do not notice it.

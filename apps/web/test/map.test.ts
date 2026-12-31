@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createSimulation, HOUR, loadCity, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
+import { createSimulation, HOUR, loadCity, MINUTE, simTime, type CityCitizen, type CityMap, type CityNow } from '@cityscape/sim-host';
 import { describe, expect, it } from 'vitest';
 import { readChoice } from '../src/choice.js';
 import { describeCity, describeEvent, describeSelection, peopleAround } from '../src/inspector.js';
@@ -199,6 +199,16 @@ describe('describeSelection', () => {
     const { goal: _, ...inside } = student;
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'study', place: 0 })[1]).toBe('Now: studying in building 0 (school)');
     expect(text({ kind: 'person', citizen: 5 }, { ...inside, activity: 'sleep', place: 1 })[1]).toBe('Now: sleeping at home');
+  });
+
+  it('says when somebody should arrive, or has arrived, and from ten minutes on how late they are', () => {
+    const at = (time: number, times: Partial<CityCitizen>): string => describeSelection({ kind: 'person', citizen: 1 }, map, { ...now, now: time }, { ...student, ...times }).split('\n')[2]!;
+    const plannedArrival = 8 * HOUR + 5 * MINUTE;
+    expect(at(8 * HOUR, { plannedArrival })).toBe('Should arrive at 08:05');
+    expect(at(plannedArrival + 10 * MINUTE - 1, { plannedArrival })).toBe('Should arrive at 08:05');
+    expect(at(plannedArrival + 12 * MINUTE, { plannedArrival })).toBe('Should arrive at 08:05, 12 minutes late');
+    expect(at(9 * HOUR, { plannedArrival, actualArrival: plannedArrival - MINUTE })).toBe('Arrived at 08:04');
+    expect(at(9 * HOUR, { plannedArrival, actualArrival: plannedArrival + 12 * MINUTE })).toBe('Arrived at 08:17, 12 minutes late');
   });
 
   it('describes somebody without work, and nobody', () => {

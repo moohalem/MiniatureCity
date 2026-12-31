@@ -36,6 +36,11 @@ export type MobilityPorts = {
     positionOf(traveller: number): { readonly x: number; readonly y: number } | undefined;
     /** The facility at whose entrance the traveller has arrived, if they have not gone in. */
     standsAt(traveller: number): number | undefined;
+    /**
+     * The times of their journey, or of the last one: when they thought they would arrive, as `options` said when they left the place, and when they stood at the entrance.
+     * Whoever has no `actualArrival` yet and should be there by now is late. `undefined` before their first journey.
+     */
+    journeyTimes(traveller: number): { readonly plannedArrival: number; readonly actualArrival?: number } | undefined;
     /** With whom they travel, if somebody took them along with `start`. Until they arrive. */
     leaderOf(traveller: number): number | undefined;
     /**
@@ -84,9 +89,9 @@ export type MobilityPorts = {
 export type MobilityMessages = {
   /**
    * The traveller stands at an entrance of the facility. They go in with `enter`, or set off again. Companions hear it
-   * one after the other, and whoever took them along comes last.
+   * one after the other, and whoever took them along comes last. The times are those of `journeyTimes`.
    */
-  journeyArrived: { readonly traveller: number; readonly facility: number };
+  journeyArrived: { readonly traveller: number; readonly facility: number; readonly plannedArrival: number; readonly actualArrival: number };
   /**
    * The bus or train was full, or none comes any more today because the rain made them late or the last one broke down. The traveller on the way to `facility` still waits at the stop. They keep their
    * place in the queue, or set off again with `start`. After the last one of the day, they must set off.

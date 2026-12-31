@@ -83,6 +83,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   return [
     `Person ${selection.citizen}: ${stage}`,
     `Now: ${DOING[activity] ?? activity}${heading}${where}${riding}`,
+    ...describeJourney(person, now.now),
     `Full: ${Math.round(hunger)}% (100% means not hungry)`,
     `Home: ${building(home)}`,
     `${stage === 'student' || stage === 'child' ? 'School' : 'Work'}: ${duty === undefined ? 'none' : building(duty)}`,
@@ -91,6 +92,16 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     describeWeek(week, HOUSEHOLD),
     `Outing today: ${outing === undefined ? 'none' : `${DOING[outing.activity] ?? outing.activity} in ${building(outing.place)}, from ${time(outing.start)} to ${time(outing.end)}`}`,
   ].join('\n');
+}
+
+/** From this delay on, in ms, the page says that somebody is late. Nothing in the simulation knows this number. */
+const LATE = 10 * 60_000;
+/** `Should arrive at 08:05, 12 minutes late`, and `Arrived at 08:17, 12 minutes late` as soon as they are there. */
+function describeJourney({ plannedArrival: planned, actualArrival: arrived }: CityCitizen, now: number): string[] {
+  if (planned === undefined) return [];
+  const late = (arrived ?? now) - planned;
+  const text = arrived === undefined ? `Should arrive at ${formatClock(planned).slice(-8, -3)}` : `Arrived at ${formatClock(arrived).slice(-8, -3)}`;
+  return [`${text}${late < LATE ? '' : `, ${minutesLate(late)} minutes late`}`];
 }
 
 const EVENTS: Readonly<Record<string, string>> = { 'bus-breakdown': 'A bus broke down', 'fire-alarm': 'Fire alarm in a building', 'park-concert': 'Concert in a park' };
