@@ -1,6 +1,6 @@
 # Phase 8 report: the economy, and planned and actual arrival
 
-**Status:** All four steps are built, and the owner measured the final code twice in Safari (§4.1, §4.2). This report is the document for ChatGPT's audit. After the audit, the owner decides. No work on Phase 9 has begun.
+**Status:** All four steps are built. ChatGPT's first review of the phase ([comment](https://github.com/moohalem/MiniatureCity/pull/119#issuecomment-8250581258)) had four findings. The repairs that came from it are built and counted (§6), and the last run in Safari follows (§4). This report is the document for ChatGPT's formal audit, which has not taken place yet. After it, the owner decides. No work on Phase 9 has begun.
 
 **In short**
 
@@ -9,7 +9,7 @@
 - A journey by bus or train costs one ticket of 1.50. The page shows the last week of a person's household, of a business and of the city.
 - Every journey has a planned and an actual arrival that all parts of the program can read. Nothing reacts to it yet.
 - **All 36 test weeks pass,** also the ten that failed in Phases 7 and 7.5. The owner decided not to accept these misses again.
-- **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. With the new bus timetable, it is more than before (§6).
+- **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. After the repairs, it is 4 pairs in 12 large cities and half an hour, and 148 before. Four other goals of Phase 7 are missed too, most of them by less than before (§6).
 - **The speed in Safari:** in a new window, the garden suburb and payday (at most 13 ms, limit 20) keep all limits, one run each, and the grid city does in 8 of 9 scenes. **In the ninth, the picture is 2 ms slower than in Phase 7, and 1 is allowed.** In the second half of a long run, the grid city (the unchanged Phase 7 too) and payday (up to 31 ms) were over the limits. The cause is unknown (§4).
 
 The rules are in §5 of the [plan](phase-8/PHASE_8_PLAN.md). "Large city" is one with 10,000 people. "Container" is a shared cloud machine, whose times only inform. "Seed" is the number that a city is made from.
@@ -54,7 +54,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 | 6 | With a ticket of 0, the rides are the same as before step 2 | Compared in all three large cities: same people, lines and times. A week before the repairs of §5, and three days after them | Met |
 | 9 | The page shows the same sums as the payments of the week | `city-queries.test.ts` adds them up for every person, business and the city | Met |
 | 10 | The same result in Node and Chromium, and after saving and loading, also around a payday and on a journey with a ticket | `citizens.test.ts`, `tickets.test.ts`, `arrival.test.ts`, and the browser tests on GitHub | Met |
-| 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,301 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
+| 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,305 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
 | 12 | The limits of §7 of the plan | §4 | **Not met in one scene:** 2 ms slower than Phase 7, 1 allowed (second run). In the first run, the grid city and payday were over the limits, and in the second they keep them. **Not measured with the final code:** the pictures of the old town in Safari, and a person's wake-up on the M1 Pro (§4.3) |
 | 13 | An older save is refused with a message that names the pack and both versions | `generated-city.test.ts`, with a real save of the version before in each of the steps 1 to 3 | Met |
 | 14 | One scene with everything at the same stop and crossing | `motion.test.ts`: buses, a broken bus, people who cross and people who get on. Nobody touches a vehicle, and no vehicle stands in another one or on the zebra crossing | Met |
@@ -67,7 +67,9 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 
 ### 4.1 The picture in Safari on the M1 Pro
 
-One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code (`0a4c41f`, the same simulation and picture as this report), in turns, nine scenes each. The limits: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms, sharpness at least 1.25, and at most 1 ms slower than Phase 7.
+**The last run follows,** with the final code after the repairs of §6. It flies all three cities, repeats a scene that misses, shows one scene from the start to the end to see if the page gets slower, and times paydays at the start and at the end. In the container, the repairs cost no measurable time for a picture. Until then, the two runs below count.
+
+One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code (`0a4c41f`, the same simulation as this report, and the picture before the repairs of §6), in turns, nine scenes each. The limits: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms, sharpness at least 1.25, and at most 1 ms slower than Phase 7.
 
 **The run (2026-12-31, 05:53 UTC, 24 minutes): 9 of 18 scenes are good, all nine of the garden suburb and none of the grid city.** 95% of the pictures come at most so many ms after the one before, Phase 7 / Phase 8:
 
@@ -159,7 +161,18 @@ One hour has only about 300 stops, so this number jumps by a third of a percent 
 
 ## 6. What is still not met from earlier phases
 
-The owner accepted these misses for Phases 7 and 7.5 only. Phase 8 did not change the code that moves people and vehicles in the picture, so they are still there. **They are open, and the owner decides about them after the audit.**
+The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first review, their causes were looked for, and the picture was repaired (`motion.ts` in `presentation`). The simulation did not change, so its check numbers and the 36 weeks stay valid. **What is left is open. No target was changed, and the owner decides about it after the audit.**
+
+**What was wrong, and is repaired:**
+
+| Cause | Repair |
+| --- | --- |
+| The picture lined up the cars of a street in the order of the simulation, and not as they really stand. So some waited for each other, with one of them on a zebra crossing until people got green | Cars in a lane keep the order in which they stand |
+| A car drove onto a crossing although others stood right behind it | It stays at its line |
+| A bus that had left its stop in the simulation, but was still before the crossing in the picture, drove over it without looking for people | It looks for them as at every crossing |
+| A bus that turns round at the end of its line swung over those who wait at the stop | It goes further into the crossing. In the test, it touches somebody for less than half a second, and for 1.45 seconds before |
+| A car that left its car park so late that a whole drive was over drove straight through the houses | It leaves the picture and comes back at its place |
+| Cars that stand made no room for a fire engine | They go up to 0.6 m to the side |
 
 **Contacts on zebra crossings. The goal is none.** Counted at 5×, from 17:00 to 17:30, in 12 large cities (grid city and garden suburb, seeds 1 to 6):
 
@@ -167,19 +180,26 @@ The owner accepted these misses for Phases 7 and 7.5 only. Phase 8 did not chang
 | --- | --- | --- | --- | --- |
 | End of Phase 7.5 | 19 | 7 | 74 | 72 |
 | Phase 8 with the old timetable (25 km/h) | 16 | 6 | 62 | 78 |
-| **Phase 8, final code (26 km/h)** | **23** | **14** | **148** | **159** |
+| Phase 8 with 26 km/h, before the repairs | 23 | 14 | 148 | 159 |
+| **Phase 8, final code** | **2** | **2** | **4** | **3** |
 
-- **The new timetable probably causes more contacts:** 37 vehicles instead of 22, so about 6 in an hour in each city instead of 4, and twice as many pairs and seconds. The difference of the vehicles is about two standard deviations, so it is probably real, but not certain.
-- Most of the new contacts are with cars that stand on the crossing in the jam just after 17:00. One such car in garden suburb 2 makes 21 of the 148 pairs and 30 of the 159 seconds. 93% of the contacts last less than two seconds, and the longest three.
-- At 08:00, there is no difference in the six grid cities.
-- **The owner decided on 2026-12-31 to keep the 26 km/h timetable,** knowing that it goes with more contacts. That is a choice between two misses. It does not accept the contacts, and the goal stays none.
+- The four that are left last 0.7 to 1.0 seconds each. In all of them, somebody had waited their longest time for a vehicle (1.9 seconds) and then walked on. Each vehicle stood, or had just begun to drive slowly after its own longest time.
+- In the old town with seed 1, there is one more from 17:00 to 17:10 (1.3 seconds). From 08:00 to 08:10, there is none in the three cities with seed 1 (2 before).
+- At normal speed, garden suburb 6 and grid city 5 have none from 17:00 to 17:10.
+- The cars do not stand inside each other more than before: 0.04 to 0.29% of them touch another one (limit 0.5%).
+- **The owner decided on 2026-12-31 to keep the 26 km/h timetable.** That did not accept the contacts, and the goal stays none.
 
-| Other goals of Phases 7 and 7.5 | State |
-| --- | --- |
-| At most 1 in 100 of all contacts near the camera is left | Not met in Phase 7 (6 to 7 in 100). Not counted again |
-| No vehicle is more than 120 m from its place because of people | Not met in Phase 7 (a few cars). Not counted again |
-| No contact with fire engines and at the end of a concert | Not met in Phase 7 (a few). Not counted again |
-| 95% of the stops have a shelter | Met with the 300 cities of the criterion. 94.7% with 160 garden suburbs, as in Phase 7.5, because the stops are in the same places |
+| Other goals of Phases 7 and 7.5 | Before the repairs | Final code | State |
+| --- | --- | --- | --- |
+| At most 1 in 100 of the contacts near the camera is left. That is about 30 of 3,014 pairs, in the three cities with seed 1, ten minutes at 08:00 and at 17:00, at 5× | 195 pairs (6.5 in 100) | 118 pairs (3.9 in 100) | **Not met** |
+| No vehicle is more than 120 m from its place because of people. Seeds 1, 3 and 4 of each character, 17:00 to 17:10 | Garden suburb 3: five cars; grid city 3: two cars. The others were not counted before | Garden suburbs 1, 3 and 4: seven cars for 5 to 30 seconds, at most 137 m (two of them in garden suburb 3). Grid cities and old towns: none. In three concerts at 21:00: two cars, one of them 219 m away for 35 seconds | **Not met** |
+| No contact with fire engines. Four engines in each city with seed 1 | Garden suburb 17 cars; grid city 19 cars, 4 buses and 3 people; old town 4 cars and 1 bus | Garden suburb 9 cars; grid city 19 cars, 2 buses and 4 people; old town 1 car and 1 bus | **Not met** |
+| No contact at the end of a concert. The whole city from 21:00 to 21:10, seed 1, at 1× | Garden suburb 40, grid city 12, old town 8. None on a zebra crossing | 37, 9 and 1. None on a zebra crossing | **Not met** |
+| People are at most 1.5 m to the side and 3 m behind their place | Up to 2.5 m and 8 m in Phase 7 | Three cities, 17:00 to 17:10: nine people are over it for a moment, at most 1.9 m to the side and 9.2 m behind. After a concert: up to 1.9 and 3.2 m | **Not met, rarely** |
+| 95% of the stops have a shelter | | Met with the 300 cities that criterion 6 of the Phase 7.5 plan names. A wider sample of 160 garden suburbs has 94.7% | Met |
+
+- **Vehicles far from their place for other reasons** are not in that goal. In four of the nine runs at 17:00, one or two of them stood in a full junction for up to four minutes, as in Phase 7. In all runs, 1.6 to 3.9% of the cars and buses are more than one car length away (limit 5%).
+- **Two more repairs were tried and left out.** Letting people walk around a standing car and wait longer brought about a quarter fewer contacts with vehicles, but none fewer on zebra crossings, and it broke the limits of 1.5 and 3 m. Letting people come out of a building beside the road belongs to a correction that the owner keeps in Phase 9.
 
 ## 7. Deviations from the plan
 
@@ -190,6 +210,7 @@ The owner accepted these misses for Phases 7 and 7.5 only. Phase 8 did not chang
 | Numbers that the plan did not have: a line costs the city 2,000 a week, a company keeps up to 20,000, and a shop keeps 500 | The plan left them to the Builder |
 | `drivers.test.ts` looks at another parent | The one that it used was at lunch when the other one came back, because of the new way to shop. The test asks the same as before |
 | At GitHub, the week of 10,000 people is a job of its own | Together with the unit tests, it reached the limit of 30 minutes. Every check still runs |
+| The picture of moving cars and buses was repaired after ChatGPT's first review (§6) | The goals of Phase 7 count for Phase 8 too. The simulation did not change |
 | The buses of the generated cities have a timetable for 26 km/h and not 25 (step 2) | The owner's decisions of 2026-12-31 (§5, §6) |
 | Two tests have a longer time limit, and tests that live until Friday count as slow | The first payday is on day 5, so these tests simulate more days. No limit of the simulation was changed |
 | One browser test may wait 150 instead of 60 seconds for its first 3D picture, as the tests beside it | It ran out of time twice on GitHub machines about half as fast as the others. It checks that a picture comes, not how fast. The Reviewer agreed |
@@ -210,7 +231,7 @@ The owner accepted these misses for Phases 7 and 7.5 only. Phase 8 did not chang
 | Check | Result |
 | --- | --- |
 | Build, lint, dependencies | Pass |
-| Unit and property tests | 1,301 pass (1,258 after Phase 7.5) |
+| Unit and property tests | 1,305 pass (1,258 after Phase 7.5) |
 | The 36 weeks with the final code | All 36 pass |
 | Browser tests in Chromium, and the week of each character | Run by GitHub for each pull request. They passed for all steps, after two runs that failed on the waiting time of §7 |
 
