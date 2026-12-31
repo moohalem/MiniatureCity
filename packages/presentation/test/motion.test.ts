@@ -109,13 +109,16 @@ describe('cars', () => {
   });
 
   it('do not drive onto a crossing while the street behind it is full', () => {
-    // The cars before it stand from the end of the short street back to the crossing.
+    // Two cars fill the short street, and the next two are held back out of sight. The last one comes when nothing moves there any more.
     const short: Pick<CityPlan, 'streets' | 'lines' | 'crossings'> = { ...plan, streets: [plan.streets[0]!, { path: [middle, { x: 225, y: 0 }], main: false }, plan.streets[2]!] };
     const motion = new Motion(short);
     const over = (id: number): State => moves(car(id), 200, 0, 21_500 + 2000 * id, 224, 0, 23_900 + 2000 * id);
-    motion.hear({ now: 0, complete: true, states: [...line(4), ...[0, 1, 2, 3].map(over)] }, 0);
-    run(motion, 60_000);
-    for (const { x, kind, hidden } of motion.all()) if (kind === 'car' && hidden === undefined) expect(x + LENGTH.car / 2 < 194 || x - LENGTH.car / 2 > 206, `a car at ${x}`).toBe(true);
+    motion.hear({ now: 0, complete: true, states: [...line(5), ...[0, 1, 2, 3, 4].map(over)] }, 0);
+    run(motion, 30_000);
+    expect(motion.get('car', 1)!.x + LENGTH.car / 2).toBeCloseTo(216.5, 0);
+    const last = motion.get('car', 4)!;
+    expect(last.hidden).toBeUndefined();
+    expect(last.x + LENGTH.car / 2).toBeCloseTo(LINE, 0);
   });
 
   it('do not drive straight across the city when a whole drive is over between two pictures', () => {
@@ -569,6 +572,19 @@ describe('people and vehicles', () => {
       last = motion.get('car', 1)!.x;
     });
     expect(last).toBeGreaterThan(300);
+  });
+
+  it('a bus that still waits before the crossing when it has left its stop behind it in the simulation lets everybody cross first', () => {
+    const motion = new Motion({ ...plan, lines: [{ kind: 'bus', path: plan.lines[0]!.path, stops: [{ x: 100, y: 0 }, { x: 222, y: 0 }] }] });
+    const people = Array.from({ length: 40 }, (_, i) => crosses(i, 0, 20_000 + 700 * i));
+    motion.hear({ now: 0, complete: true, states: [...people, moves(bus, 0, 0, 0, LINE, 0, 19_200), moves(bus, 200, 0, 21_500, 222, 0, 23_700, 222, 0, 34_000), moves(bus, 222, 0, 34_000, 392, 0, 51_000)] }, 0);
+    run(motion, 34_000);
+    expect(motion.get('bus', 7)!.x + LENGTH.bus / 2).toBeCloseTo(LINE, 0);
+    for (let time = 34_000; time <= 75_000; time += 50) {
+      motion.moveTo(time);
+      expect(inside(motion), `at ${time}`).toBe(0);
+    }
+    expect(motion.get('bus', 7)!.x).toBeGreaterThan(350);
   });
 
   it('several cars that wait for people stay behind each other', () => {
