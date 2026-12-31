@@ -144,7 +144,7 @@ jobs:
     # GitHub gives a different processor from night to night, so no stored time can be compared. The stored baseline is a
     # commit (bench-results/ci-ubuntu-latest/baseline.json), and both versions run here in turns.
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150 # 70 with the cities of 15,000 people, and more if several benches repeat
     steps:
       - uses: actions/checkout@v7
         with:
