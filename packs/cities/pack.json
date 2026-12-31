@@ -1,5 +1,5 @@
 {
-  "manifest": { "format": 1, "id": "cities", "version": "0.11.0", "title": "Generated cities" },
+  "manifest": { "format": 1, "id": "cities", "version": "0.12.0", "title": "Generated cities" },
   "sections": {
     "characters": [
       {"id": "grid-city", "pattern": "grid", "block": [100, 100], "fourWay": 90, "apartments": 80, "mainStreet": 60, "cars": 65, "carParks": 18},
@@ -35,7 +35,7 @@
         "size": "city",
         "mustSave": 5,
         "stairs": 60,
-        "bus": {"weekday": ["05:30", "22:30"], "weekend": ["06:00", "22:30"], "headway": 10, "capacity": 60, "speed": 25, "dwell": 20},
+        "bus": {"weekday": ["05:30", "22:30"], "weekend": ["06:00", "22:30"], "headway": 10, "capacity": 60, "speed": 26, "dwell": 20},
         "train": {"weekday": ["05:30", "22:30"], "weekend": ["06:00", "22:30"], "headway": 10, "capacity": 200, "speed": 60, "dwell": 30}
       }
     ],

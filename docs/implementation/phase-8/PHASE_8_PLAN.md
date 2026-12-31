@@ -163,6 +163,9 @@ The idea is not new: by `ARCHITECTURE.md` §6.7, one business may have several f
 4. **Nobody is refused.** If the household has less than the price, the person rides without paying, and the page counts it.
 5. **The price does not change who takes the bus.** People still decide by time. *Trial: with tickets, the number of rides in the second week differs by at most 0.5% from today.*
 
+**The buses got a slightly tighter timetable with step 2,** for 26 km/h instead of 25 in the `cities` pack. *(Added while step 2 was built. Chosen by the owner on 2026-12-31.)* With tickets, a few households have less money for cafés, so a few people go other ways,
+and garden suburb 2 had only 0.98% late buses at 17:00 in the rain (3 of 306 stops), where at least 1% is asked. Now the lowest of the garden suburbs with seeds 1 to 6 is 2.0%. A car more for 100 households would only have moved the miss to garden suburb 8.
+
 How it goes: `mobility` sends `boarded`, `citizens` finds the household, and `economy` books the money. `ARCHITECTURE.md` §6.7 lets `mobility` pay directly, but `mobility` does not know households, and does not need to.
 
 ### 5.3 Stock and lorries
