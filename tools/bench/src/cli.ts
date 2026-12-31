@@ -3,6 +3,7 @@
  *
  *   run        run a suite, write a result file, print a summary
  *   compare    compare a result with a baseline (relative gate, default +10%)
+ *   against    compare with another checkout, both run here in turns (the nightly gate)
  *   reference  the owner's M1 Pro reference run (`pnpm bench:reference`)
  *   stability  run a suite in n separate processes and check medians agree within ±5%
  *   list       list suites and benches
@@ -15,11 +16,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { compareResults, DEFAULT_THRESHOLD, formatComparison } from './compare.js';
+import { bestOf, compareResults, DEFAULT_THRESHOLD, formatComparison, type Comparison } from './compare.js';
 import { evaluateGates, REFERENCE_MACHINE_ID } from './gates.js';
 import { gcExposed, runBench, type BenchResult, type Method } from './harness.js';
 import { commitInfo, comparableKey, machineInfo, type CommitInfo, type MachineInfo } from './machine.js';
 import { parseBenchFile, RESULT_FORMAT, RESULT_KIND, resultFileName, type BenchFile } from './result.js';
+import { LARGE } from './suites/city.js';
 import { suite, SUITE_NAMES, type SuiteName } from './suites/g0.js';
 
 export class UsageError extends Error {}
@@ -45,6 +47,9 @@ Commands:
   compare <result> (<baseline> | --baseline-dir <dir>) [--threshold 0.10]
                     relative gate: exit 1 if any metric is more than the threshold worse;
                     exit 3 if no baseline was recorded on a comparable machine
+  against <checkout> [--suite g0|smoke] [--rounds 3] [--threshold 0.10] [--only <a,b>]
+                    relative gate without a stored time: runs the built bench of that checkout and this one
+                    in turns, and compares the best value of each metric; exit codes as for compare
   reference [--check-only]
                     the M1 Pro reference run (PHASE_0_PLAN §7.3): refuses unless macOS arm64,
                     on mains power, a clean git tree and node --expose-gc; writes exactly one file
@@ -95,11 +100,11 @@ function onlyOpt(raw: string | undefined, s: SuiteName): string[] | undefined {
 const defaultMethod = (s: SuiteName): Method => (s === 'g0' ? { warmup: 3, iterations: 10 } : { warmup: 1, iterations: 3 });
 
 /** Runs `run` in a new process, and gives its result, or its exit code if it fails. */
-function runApart(io: Io, dir: string, s: SuiteName, node: string[], extra: string[]): BenchFile | number | null {
-  const main = join(repoRoot(io.cwd), 'tools/bench/dist/src/main.js');
+function runApart(io: Io, dir: string, s: SuiteName, node: string[], extra: string[], root = repoRoot(io.cwd)): BenchFile | number | null {
+  const main = join(root, 'tools/bench/dist/src/main.js');
   if (!existsSync(main)) throw new UsageError(`${main} is missing: run pnpm build first`);
   const out = join(dir, 'result.json');
-  const r = spawnSync(process.execPath, [...node, main, 'run', '--suite', s, '--machine-id', 'apart', '--out', out, ...extra], { cwd: io.cwd, stdio: ['ignore', 'ignore', 'inherit'] });
+  const r = spawnSync(process.execPath, [...node, main, 'run', '--suite', s, '--machine-id', 'apart', '--out', out, ...extra], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   return r.status === 0 ? parseBenchFile(readFileSync(out, 'utf8'), out) : r.status;
 }
 
@@ -159,7 +164,7 @@ export function summary(f: BenchFile): string {
   }
   if (f.gates.length === 0) lines.push('gates: not evaluated (smoke sizes)');
   else lines.push('gates [T]' + (f.gates.some((g) => g.decisive) ? ' (decisive: reference machine)' : ' (informational: not the reference machine)') + ':');
-  for (const g of f.gates) lines.push(`  ${g.pass === null ? 'n/a ' : g.pass ? 'PASS' : 'FAIL'} ${g.id.padEnd(11)} ${g.bench} ${g.metric} = ${g.value === null ? '—' : fmt(g.value)} ${g.unit} (limit ${g.limit} ${g.unit})`);
+  for (const g of f.gates) lines.push(`  ${g.pass === null ? 'n/a ' : g.pass ? 'PASS' : 'FAIL'} ${g.id.padEnd(11)} ${g.bench} ${g.metric} = ${g.value === null ? '—' : fmt(g.value)} ${g.unit} (limit ${g.limit} ${g.unit}${g.id.startsWith('M15') ? ', for comparison only' : ''})`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -205,6 +210,8 @@ export function findBaseline(dir: string, current: BenchFile): string | undefine
   return undefined;
 }
 
+const exitCode = (c: Comparison): number => (c.verdict === 'pass' ? 0 : c.verdict === 'regression' ? 1 : 3);
+
 function cmdCompare(args: string[], io: Io): number {
   const { values: v, positionals } = parseArgs({ args, options: { threshold: { type: 'string' }, 'baseline-dir': { type: 'string' }, json: { type: 'boolean' } }, allowPositionals: true, strict: true });
   const threshold = numOpt(v.threshold, 'threshold', DEFAULT_THRESHOLD);
@@ -222,7 +229,39 @@ function cmdCompare(args: string[], io: Io): number {
   }
   const c = compareResults(current, parseBenchFile(readFileSync(baseFile, 'utf8'), baseFile), threshold);
   io.out(v.json === true ? `${JSON.stringify({ baseline: baseFile, ...c }, null, 2)}\n` : `baseline: ${baseFile}\n${formatComparison(c)}`);
-  return c.verdict === 'pass' ? 0 : c.verdict === 'regression' ? 1 : 3;
+  return exitCode(c);
+}
+
+/** The gate against another checkout, for machines that differ from night to night: both run on this one. */
+function cmdAgainst(args: string[], io: Io): number {
+  const { values: v, positionals } = parseArgs({ args, options: { suite: { type: 'string' }, rounds: { type: 'string' }, threshold: { type: 'string' }, only: { type: 'string' } }, allowPositionals: true, strict: true });
+  const [other, extra] = positionals;
+  if (other === undefined || extra !== undefined) throw new UsageError('against <checkout>');
+  const s = suiteOpt(v.suite, 'g0');
+  const rounds = intOpt(v.rounds, 'rounds', 3, 1, 20);
+  const threshold = numOpt(v.threshold, 'threshold', DEFAULT_THRESHOLD);
+  // The city with 50,000 people takes longer than all others together, and is for information only.
+  const mine = onlyOpt(v.only, s) ?? suite(s).map((b) => b.name).filter((name) => name !== LARGE);
+  const [here, there] = [repoRoot(io.cwd), repoRoot(resolve(io.cwd, other))];
+  const list = spawnSync(process.execPath, [join(there, 'tools/bench/dist/src/main.js'), 'list'], { encoding: 'utf8' });
+  if (list.status !== 0) throw new UsageError(`the bench of ${there} does not run: build it first`);
+  const known = new Set(list.stdout.split('\n').map((line) => line.trim().split(' ')[0]));
+  const theirs = mine.filter((name) => known.has(name));
+  if (theirs.length === 0) throw new UsageError('the other checkout has none of these benches');
+  const runs = new Map<string, BenchFile[]>([[there, []], [here, []]]);
+  return withTemporary((dir) => {
+    for (let i = 0; i < rounds; i++)
+      for (const [root, files] of runs) {
+        io.err(`against: round ${i + 1}/${rounds}, ${root === here ? 'this checkout' : 'the baseline'}\n`);
+        const r = runApart(io, dir, s, ['--expose-gc'], ['--only', (root === here ? mine : theirs).join(',')], root);
+        if (r === null || typeof r === 'number') throw new Error(`the bench of ${root} failed (exit ${String(r)})`);
+        files.push(r);
+      }
+    const [baseline, current] = [bestOf(runs.get(there)!), bestOf(runs.get(here)!)];
+    const c = compareResults(current, baseline, threshold, true);
+    io.out(`baseline: ${baseline.commit.sha.slice(0, 7)}, current: ${current.commit.sha.slice(0, 7)}, best of ${rounds} on ${comparableKey(current.machine)}\n${formatComparison(c)}`);
+    return exitCode(c);
+  });
 }
 
 /** Preflight of the reference run (§7.3). Returns the reasons to refuse (empty: go). */
@@ -325,6 +364,8 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
         return await cmdRun(rest, io);
       case 'compare':
         return cmdCompare(rest, io);
+      case 'against':
+        return cmdAgainst(rest, io);
       case 'reference':
         return await cmdReference(rest, io);
       case 'stability':

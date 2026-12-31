@@ -13,6 +13,8 @@
  * A derived metric counts as compared only when its `unit` and `better` direction match the
  * baseline's exactly; otherwise it is incompatible, which is a gap like a missing metric.
  * Benches or metrics that only the current run has are noted and do not affect the verdict.
+ * With `changedToo` a bench with other facts is compared all the same: over months the city does other things on
+ * the same day, and the time for that day must not grow unnoticed.
  */
 import type { BenchFile } from './result.js';
 import { comparableKey } from './machine.js';
@@ -40,7 +42,7 @@ export interface Comparison {
 
 export const DEFAULT_THRESHOLD = 0.1;
 
-export function compareResults(current: BenchFile, baseline: BenchFile, threshold = DEFAULT_THRESHOLD): Comparison {
+export function compareResults(current: BenchFile, baseline: BenchFile, threshold = DEFAULT_THRESHOLD, changedToo = false): Comparison {
   if (!(threshold > 0 && threshold < 10)) throw new RangeError('threshold must be in (0, 10)');
   const notes: string[] = [];
   if (current.suite !== baseline.suite) return { verdict: 'not-comparable', threshold, deltas: [], missing: [], notes: [`suites differ: ${current.suite} vs baseline ${baseline.suite}`] };
@@ -58,7 +60,9 @@ export function compareResults(current: BenchFile, baseline: BenchFile, threshol
       for (const k of Object.keys(base.derived)) missing.push(`${name} derived.${k}`);
       continue;
     }
-    if (JSON.stringify(cur.facts) !== JSON.stringify(base.facts)) {
+    const changed = JSON.stringify(cur.facts) !== JSON.stringify(base.facts);
+    if (changed && changedToo) notes.push(`${name}: the workload differs from the baseline's, and is compared all the same`);
+    else if (changed) {
       // Different facts mean a different workload was timed: none of this bench's metrics compare.
       notes.push(`${name}: deterministic facts changed since the baseline (the workload differs; not compared)`);
       for (const label of Object.keys(base.timings)) missing.push(`${name} timings.${label}.median`);
@@ -102,4 +106,24 @@ export function formatComparison(c: Comparison): string {
   }
   for (const n of c.notes) lines.push(`  note: ${n}`);
   return `${lines.join('\n')}\n`;
+}
+
+/** The best value of each metric in several runs of one suite on one machine. Whatever else a hired machine does only makes a run slower. */
+export function bestOf(runs: readonly BenchFile[]): BenchFile {
+  const [first, ...others] = runs;
+  if (first === undefined) throw new RangeError('bestOf: no runs');
+  const benches = Object.fromEntries(
+    Object.entries(first.benches).map(([name, bench]) => {
+      const all = [bench, ...others.map((f) => f.benches[name]).filter((b) => b !== undefined)];
+      const timings = Object.fromEntries(Object.entries(bench.timings).map(([k, t]) => [k, { ...t, median: Math.min(...all.map((b) => b.timings[k]?.median ?? Infinity)) }]));
+      const derived = Object.fromEntries(
+        Object.entries(bench.derived).map(([k, d]) => {
+          const values = all.map((b) => b.derived[k]?.value).filter((v) => v !== undefined);
+          return [k, { ...d, value: d.better === 'higher' ? Math.max(...values) : Math.min(...values) }];
+        }),
+      );
+      return [name, { ...bench, timings, derived }];
+    }),
+  );
+  return { ...first, benches };
 }

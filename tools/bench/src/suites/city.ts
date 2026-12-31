@@ -92,7 +92,18 @@ export const cityBenches = [daysBench('g1s-day-100', 1), daysBench('g1s-week-100
 
 export const CHARACTERS = ['grid-city', 'old-town', 'garden-suburb'] as const;
 type Character = (typeof CHARACTERS)[number];
-const loadGenerated = (character: Character, size: string, cities = packText('cities')) => loadCity(packText('core'), 1, { packText: cities, character, size });
+/** For the bench only: a city with 15,000 people and as many homes and workplaces for each of them. The release has to run it (PERFORMANCE_STRATEGY §10.2). */
+export const MEDIUM = 'medium';
+function withMedium(): string {
+  type Row = { id?: string; size?: string };
+  const pack = JSON.parse(packText('cities')) as { sections: { sizes: Row[]; transport: Row[] } };
+  const { sizes, transport } = pack.sections;
+  sizes.push({ ...sizes.find(({ id }) => id === 'city'), ...{ id: MEDIUM, width: 2450, people: 15_000 } });
+  transport.push({ ...transport.find(({ size }) => size === 'city'), size: MEDIUM });
+  return JSON.stringify(pack);
+}
+const loadGenerated = (character: Character, size: string, cities = size === MEDIUM ? withMedium() : packText('cities')) => loadCity(packText('core'), 1, { packText: cities, character, size });
+export const loadMedium = (character: Character) => loadGenerated(character, MEDIUM);
 /** A day of a city takes long, and the owner waits for it. */
 const FEW = { warmup: 1, iterations: 3 };
 
@@ -137,9 +148,9 @@ function perPerson(sim: Simulation): number {
 const ONCE = { warmup: 0, iterations: 1 };
 
 /** `size` and `days` are smaller in the tests. */
-export const generatedCityBench = (character: Character, size = 'city', days = 7): Bench<null> => ({
-  name: `g2-city-${character}`,
-  description: `a generated ${character} with 10,000 people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, how long it takes to ask for a drive and for the best way by bus and train, and the moment when the rain starts on the next morning`,
+export const generatedCityBench = (character: Character, size = 'city', days = 7, name = `g2-city-${character}`): Bench<null> => ({
+  name,
+  description: `a generated ${character} with ${size === MEDIUM ? '15,000' : '10,000'} people: creating the run (\`world\` is the part for streets and buildings), a game week with the average \`day\` and the \`slowestHour\`, every wake-up of a citizen (planning the day apart), the memory after it, save and load, how long it takes to ask for a drive and for the best way by bus and train, and the moment when the rain starts on the next morning`,
   atMost: ONCE,
   fresh: true,
   setup: () => null,
@@ -156,8 +167,14 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
     });
     t.record('world', worldIsThere - before);
     const started = performance.now();
-    sim.advanceTo(simTime(days * DAY));
-    t.record('day', (performance.now() - started) / days);
+    let [slowest, last] = [0, started];
+    for (let hour = 1; hour <= days * 24; hour++) {
+      sim.advanceTo(simTime(hour * HOUR));
+      const now = performance.now();
+      [slowest, last] = [Math.max(slowest, now - last), now];
+    }
+    t.record('day', (last - started) / days);
+    t.record('slowestHour', slowest);
     for (const [label, times] of [['plan', plans!], ['wakeUp', wakeUps!]] as const) {
       times.sort((a, b) => a - b);
       t.record(`${label}P50`, quantile(times, 0.5));
@@ -169,8 +186,8 @@ export const generatedCityBench = (character: Character, size = 'city', days = 7
     const bytes = await t.timeAsync('save', () => sim.save());
     const { config, modules, simulation } = loadGenerated(character, size);
     const loaded = await t.timeAsync('load', () => restoreSimulation(bytes, config, modules(), simulation));
-    if (!loaded.ok) throw new Error(`g2-city-${character}: restore failed: ${loaded.error.message}`);
-    if (loaded.value.stateHash().global !== sim.stateHash().global) throw new Error(`g2-city-${character}: restored state hash differs`);
+    if (!loaded.ok) throw new Error(`${name}: restore failed: ${loaded.error.message}`);
+    if (loaded.value.stateHash().global !== sim.stateHash().global) throw new Error(`${name}: restored state hash differs`);
     // The loaded run remembers no way yet, so this is the slow case.
     const { driveTime, options } = loaded.value.readPorts<{ driveTime(from: number, to: number): number; options(who: number, to: number): unknown }>('mobility');
     const { placeOf } = loaded.value.readPorts<{ placeOf(who: number): number | undefined }>('facilities');
@@ -255,9 +272,12 @@ export function loadLarge(): ReturnType<typeof loadCity> {
   return loadGenerated('old-town', 'large', JSON.stringify(pack));
 }
 
+/** The bench of the city with 50,000 people. */
+export const LARGE = 'g2-day-50000';
+
 /** For information only: no city of the data packs has 50,000 people, and their limit is that of gate G8. */
 const largeBench: Bench<null> = {
-  name: 'g2-day-50000',
+  name: LARGE,
   description: 'a generated old town with 50,000 people, which no data pack has: creating the run, and one game day',
   atMost: ONCE,
   fresh: true,
@@ -273,4 +293,4 @@ const largeBench: Bench<null> = {
 };
 
 export const townBenches = CHARACTERS.map(townBench);
-export const generatedCityBenches = [...CHARACTERS.map((character) => generatedCityBench(character)), ...CHARACTERS.map((character) => eventsBench(character)), largeBench];
+export const generatedCityBenches = [...CHARACTERS.map((character) => generatedCityBench(character)), ...CHARACTERS.map((character) => generatedCityBench(character, MEDIUM, 7, `m15-city-${character}`)), ...CHARACTERS.map((character) => eventsBench(character)), largeBench];

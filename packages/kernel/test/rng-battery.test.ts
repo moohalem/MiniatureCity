@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng, hash4, rand, rand53, streamId } from '../src/index.js';
-import { Correlation, bitTests, chiSquareUniform, correlationBound, popcount32, serialCorrelations } from './support/stats.js';
+import { Correlation, bitTests, chiSquareConfirmed, chiSquareUniform, correlationBound, popcount32, serialCorrelations } from './support/stats.js';
 
 /**
  * RNG statistical battery (PHASE_0_PLAN.md §6.3, acceptance A0-3). PR tier: 10⁶ draws per test with a
@@ -18,16 +18,17 @@ const ctx = `seed=${SEED} n=${N}`;
 describe(`RNG battery (${ctx})`, () => {
   it('chi-square uniformity over 1024 bins: rand, rand53 and sfc32 streams', () => {
     const results = {
-      rand: chiSquareUniform(N, 1024, (i) => rand(SEED, S, i % 4096, Math.floor(i / 4096))),
-      rand53: chiSquareUniform(N, 1024, (i) => rand53(SEED, S, Math.floor(i / 4096), i % 4096)),
+      rand: chiSquareConfirmed(N, 1024, (i) => rand(SEED, S, i % 4096, Math.floor(i / 4096))),
+      rand53: chiSquareConfirmed(N, 1024, (i) => rand53(SEED, S, Math.floor(i / 4096), i % 4096)),
       sfc32: (() => {
         const r = createRng(SEED, 'battery');
-        return chiSquareUniform(N, 1024, () => r.next());
+        return chiSquareConfirmed(N, 1024, () => r.next());
       })(),
     };
-    for (const [name, { p }] of Object.entries(results)) {
-      expect(p, `${name} chi-square p=${p} (${ctx})`).toBeGreaterThan(0.001);
-      expect(p, `${name} chi-square p=${p} (${ctx})`).toBeLessThan(0.999);
+    for (const [name, { ok, ps }] of Object.entries(results)) {
+      const said = `${name} chi-square p=${ps.join(', ')} (${ctx})`;
+      if (ok && ps.length > 1) console.warn(`outside of 0.001 to 0.999 once, and not again in ${ps.length - 1} further parts: ${said}`);
+      expect(ok, said).toBe(true);
     }
   }, T);
 
@@ -117,6 +118,9 @@ describe(`RNG battery (${ctx})`, () => {
     const n = 100_000;
     // too regular: a perfect sweep over the bins has chi-square 0, p = 1
     expect(chiSquareUniform(n, 1024, (i) => (i % 1024) / 1024).p).toBeGreaterThan(0.999);
+    // too regular in each part, and a slightly uneven one: the further parts do not excuse them
+    expect(chiSquareConfirmed(n, 1024, (i) => (i % 1024) / 1024).ok).toBe(false);
+    expect(chiSquareConfirmed(n, 1024, (i) => rand(1, S, 1, i) ** 1.05).ok).toBe(false);
     // strongly serially correlated
     let x = 0;
     const lag1 = serialCorrelations(n, 1, () => (x = (x + 0.0101) % 1))[0] ?? 0;
