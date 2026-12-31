@@ -7,7 +7,7 @@ The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and m
 | T1 | An early run of 90 days | Built. The first run on GitHub meets every number |
 | T2 | Counting contacts every night | Built. The first count misses six goals, and the owner decides about them |
 | T3 | A nightly run that can be trusted | Built. The repetition for a missing machine has not been needed yet |
-| T4 | 15,000 people on the M1 Pro | Built. The run on the M1 Pro is open |
+| T4 | 15,000 people on the M1 Pro | Built and measured. The one target for 15,000 people holds. The old town misses three limits that count for 10,000 people |
 
 ## T1. 90 days
 
@@ -94,6 +94,22 @@ Nothing was made smaller or left out: the same tests, sizes and numbers of runs 
 
 `pnpm bench:reference` has three more benches, `m15-city-<character>`, measured like those with 10,000 people: seed 1, one week, each city in a fresh process. The size is only in the benchmark. No city of the data packs changes.
 
+**On the owner's M1 Pro** (2026-12-31, commit cd113ba, on mains power, `bench-results/reference-m1pro/2026-12-31-cd113ba.json`, which comes with PR 119):
+
+| | Beside | Grid city | Old town | Garden suburb |
+| --- | --- | --- | --- | --- |
+| Creating the city | 10 s | 1.2 s | 1.2 s | 1.2 s |
+| One day | 30 s | 3.0 s | 9.9 s | 3.2 s |
+| Slowest hour | 6 s | 0.6 s | 2.7 s | 0.6 s |
+| Memory after a week | 250 MB | 146 MB | 165 MB | 150 MB |
+| Saving | 1 s | 0.06 s | 0.06 s | 0.06 s |
+| Loading | 2 s | 0.26 s | 0.31 s | 0.27 s |
+| A wake-up (95%) | 0.04 ms | 0.031 ms | **0.35 ms** | 0.032 ms |
+| Planning a day (95%) | 0.05 ms | 0.017 ms | **0.37 ms** | 0.018 ms |
+| The rain starts | 50 ms | 28 ms | **122 ms** | 26 ms |
+
+All limits for 10,000 people hold in the same run, in all three cities.
+
 **On a machine of GitHub** (AMD EPYC 7763, 2026-12-31), for information:
 
 | | Beside | Grid city | Old town | Garden suburb |
@@ -110,4 +126,4 @@ Nothing was made smaller or left out: the same tests, sizes and numbers of runs 
 
 Only creating the city has a target for 15,000 people. The others are the targets for 10,000 people, and for the slowest hour what 600× allows.
 
-**The old town is the slow one.** It has more places than the memory for walking distances can hold (64 MiB), so it calculates many of them again and again. All larger limits hold. The wake-ups, the planning and the start of the rain are far above the limits for 10,000 people. Nothing was optimised. The run on the M1 Pro decides whether this needs the owner's decision.
+**The old town is the slow one.** It has more places than the memory for walking distances can hold (64 MiB), so it calculates many of them again and again. All larger limits hold. The wake-ups, the planning and the start of the rain are far above the limits for 10,000 people. On the M1 Pro it is the same. **What it means:** the old town with 15,000 people still runs at 600×, because its slowest hour takes less than half of what 600× allows. The start of the rain would hold the simulation up for about an eighth of a second. No city that can be chosen has this size. Nothing was optimised, and whether this is repaired is the owner's decision.
