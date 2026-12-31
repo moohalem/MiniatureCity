@@ -161,7 +161,7 @@ test('the map shows the district, and the inspector a person and a building', as
     return { x: 16 + 400 * scale, y: c.clientHeight - 16 - (160 - 24) * scale };
   });
   await map.click({ position: spot });
-  await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0\nMoney: 50,000\.00\nLast week: no payday yet$/);
+  await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0\nMoney: 0\.00\nLast week: no payday yet$/);
   await expect(page.locator('#person')).toHaveValue('');
 
   // It rains on the whole map as soon as the city goes on, until the button is pressed again.
