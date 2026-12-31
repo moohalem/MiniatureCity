@@ -376,6 +376,22 @@ Criteria 7 and 8 were about deliveries and are in §12 now. The other numbers st
 
 **Tests:** the rules of payday are pure functions with property tests: random households and businesses, no cent lost, never below 0. Small scenes for tickets: a change, a full bus, a family with a small child, no money. The long runs of criteria 2 and 3 run at night, as the week does.
 
+### 9.1 Four objectives beside the criteria: early validation
+
+Approved by the owner on 2026-12-31. They only test and measure, **and they are not criteria of Phase 8:** the 16 criteria above and their limits stay as they are, and none of these four can replace a missed one.
+
+| # | Objective | Done when |
+| --- | --- | --- |
+| T1 | **An early run of 90 days** in each of the three large cities with 10,000 people, with random events and all invariants checked every hour | No invariant is broken. Saving on day 45, loading and going on gives the same state hash and the same numbers on day 90 as the run without a break. A second run gives the same hash. A failure names the city, the time and the broken rule, and for two runs that differ, the first minute where they do. The numbers of scenario 7 are reported against its limits |
+| T2 | **Counting contacts every night,** with the scripts, cities, times and rules of the final count of this phase | The goals of Phase 7 stay (its criteria 3 and 3a). A contact over the goal fails, also when it is old and known. An exception needs the owner's decision, with a name, a number and a phase, and the list starts empty. More contacts than in the last count fail too. The last count is never a goal |
+| T3 | **A nightly run that can be trusted** | Each red run of the last 15 has a cause and a repair, or a named open point. A job that never started counts as "not run", not as passed, and is repeated. The statistical test is explained without a wider limit. A stored speed baseline finds a slowdown built in on purpose, with the limit of 10% as today. No test gets smaller or is left out |
+| T4 | **15,000 people on the M1 Pro,** as one more size in the benchmark only, measured like 10,000 | Time for a day, slowest hour, memory after a week, saving, loading and creating are reported for all three cities. Nothing is made faster without the owner's decision |
+
+- **They prove nothing for the release.** Phase 9 proves A9-1 to A9-4 again, in full and on the final code.
+- **They do not hold up the phase.** The repairs, counts and measurements of step 4 come first. What is not ready when the report goes to the internal review goes back to Phase 9 by name, with what is known so far.
+- **If one of them finds a fault:** a broken criterion of Phase 8 is repaired in Phase 8. For anything else, the owner decides.
+- **Building them needs a separate go by the owner.** They are one pull request with tests and measurements only, and get their own section in the report.
+
 ## 10. What the owner decided
 
 **Points 1 to 7** were approved on 2026-12-29 as they stand here. Point 8 was approved later on the same day. The alternatives were not chosen.
