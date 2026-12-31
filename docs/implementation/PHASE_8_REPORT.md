@@ -1,6 +1,6 @@
 # Phase 8 report: the economy, and planned and actual arrival
 
-**Status:** DRAFT. All four steps are built. The owner's run in Safari on the final code is still missing (§4.1, §4.2). With it, this report is the document for ChatGPT's audit. After the audit, the owner decides. No work on Phase 9 has begun.
+**Status:** DRAFT. All four steps are built. The first run in Safari on the final code is in it, and a short second one is still missing (§4.1, §4.2). With that, this report is the document for ChatGPT's audit. After the audit, the owner decides. No work on Phase 9 has begun.
 
 **In short**
 
@@ -10,7 +10,7 @@
 - Every journey has a planned and an actual arrival that all parts of the program can read. Nothing reacts to it yet.
 - **All 36 test weeks pass,** also the ten that failed in Phases 7 and 7.5. The owner decided not to accept these misses again.
 - **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. With the new bus timetable, it is more than before (§6).
-- **The speed in Safari on the final code is not measured yet.** Payday took at most 12 ms with step 1 (limit 20).
+- **The speed in Safari is met in the garden suburb, and not in the grid city and at payday,** in the second half of one long run. The unchanged Phase 7 was too slow there too. A short second run is open (§4).
 
 The rules are in §5 of the [plan](phase-8/PHASE_8_PLAN.md). "Large city" is one with 10,000 people. "Container" is a shared cloud machine, whose times only inform. "Seed" is the number that a city is made from.
 
@@ -55,7 +55,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 | 9 | The page shows the same sums as the payments of the week | `city-queries.test.ts` adds them up for every person, business and the city | Met |
 | 10 | The same result in Node and Chromium, and after saving and loading, also around a payday and on a journey with a ticket | `citizens.test.ts`, `tickets.test.ts`, `arrival.test.ts`, and the browser tests on GitHub | Met |
 | 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,301 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
-| 12 | The limits of §7 of the plan | §4 | Open until the run in Safari |
+| 12 | The limits of §7 of the plan | §4 | **Not met in the first run** (grid city and payday). Open until the short second run |
 | 13 | An older save is refused with a message that names the pack and both versions | `generated-city.test.ts`, with a real save of the version before in each of the steps 1 to 3 | Met |
 | 14 | One scene with everything at the same stop and crossing | `motion.test.ts`: buses, a broken bus, people who cross and people who get on. Nobody touches a vehicle, and no vehicle stands in another one or on the zebra crossing | Met |
 | 15 | With step 3, everybody does the same as without it | Compared in all three large cities: the same. A week before the repairs of §5, and three days after them | Met |
@@ -67,7 +67,28 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 
 ### 4.1 The picture in Safari on the M1 Pro
 
-**Still missing.** One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code, in turns, nine scenes each. The limits: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms, sharpness at least 1.25, and at most 1 ms slower than Phase 7.
+One page shows the garden suburb and the grid city as they were in the finished Phase 7 (`4a01d74`) and with the final code (`0a4c41f`, the same simulation and picture as this report), in turns, nine scenes each. The limits: 95% of the pictures after at most 20 ms (the quiet street of the garden suburb on a rainy night 25), the page's work at most 8 ms, no picture after 100 ms, sharpness at least 1.25, and at most 1 ms slower than Phase 7.
+
+**The run (2026-12-31, 05:53 UTC, 24 minutes): 9 of 18 scenes are good, all nine of the garden suburb and none of the grid city.** 95% of the pictures come at most so many ms after the one before, Phase 7 / Phase 8:
+
+| Scene | Garden suburb (first) | Grid city (second, after 11 minutes) |
+| --- | --- | --- |
+| Quiet street, day | 20 / 20 | **21 / 21** |
+| Middle of the city, day | 20 / 19 | **21 / 21** |
+| Whole city, day | 19 / 19 | 20 / **21** |
+| 1,000 people, day | 19 / 19 | **22 / 21** |
+| Quiet street, rainy night | 20 / 19 | **21 / 21** |
+| Middle of the city, rainy night | 19 / 18 | **21 / 22** |
+| Whole city, rainy night | 20 / 19 | **23 / 22** |
+| 1,000 people, rainy night | 19 / 19 | **22 / 23** |
+| Middle at 600×, day | 20 / 20 | **22 / 23** |
+
+- **Never more than 1 ms slower than Phase 7.** No picture came after 100 ms (the slowest after 86 ms in the garden suburb and 98 in the grid city, both in Phase 7), and the sharpness is 1.25 everywhere.
+- **The garden suburb with 83 of 100 households with a car keeps every limit,** also those that Phase 7.5 missed.
+- **The grid city misses the 20 ms in all nine scenes with Phase 8, and in eight with Phase 7.** The page's work is over 8 ms in two scenes with Phase 8 (9 ms with 1,000 people by day and at 600×) and in one with Phase 7 (9 ms, whole city on a rainy night).
+- **The same Phase 7 code had 17 to 20 ms in the grid city in both runs of Phase 7.5.** So something probably slowed the page down in the second half of this run. What it was is not known: the Mac was plugged in, not hot, and did nothing else.
+
+**Still missing:** a short second run with the paydays first and then only the grid city. It also times a small fixed sum, which shows how fast the page runs at that moment. It does not replace this run.
 
 ### 4.2 Payday
 
@@ -76,7 +97,9 @@ The limit is new: the whole event in at most 20 ms on the M1 Pro, in weeks 2 to 
 | Safari on the M1 Pro, five paydays each | Grid city | Old town | Garden suburb |
 | --- | --- | --- | --- |
 | Step 1 (`9cb480f`) | 9 to 10 ms | 5 ms | 9 to 12 ms |
-| Final code (`0a4c41f`, the same simulation as this report) | Still missing | Still missing | Still missing |
+| Final code (`0a4c41f`, the same simulation as this report), at the end of the run of §4.1 | **16 to 31 ms** | **12 to 29 ms** | **27 to 30 ms** |
+
+**The final code misses the limit in this run.** The code is probably not the reason: in the container, one after the other in a fresh page of Chromium, the final code takes 10 to 16 ms, and side by side in Node with four runs at once, step 1 takes 11 to 31 ms and the final code 11 to 30 ms. The short second run measures it again.
 
 ### 4.3 The simulation
 
