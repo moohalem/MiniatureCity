@@ -69,7 +69,9 @@ export function judge(count: Count, last: Count, exceptions: readonly Exception[
     const why: string[] = [];
     if (total - excused > limit) why.push('OVER THE GOAL');
     if (!isShare) {
-      if (total > was) why.push(`MORE than in the last count (${was})`);
+      // Each kind on its own, so that fewer of one do not hide more of another.
+      const more = Object.entries(now).filter(([kind, number]) => kind in before && number > before[kind]!);
+      if (more.length > 0) why.push(`MORE than in the last count: ${more.map(([kind, number]) => `${kind} (${number} after ${before[kind]!})`).join('; ')}`);
       const fresh = Object.keys(now).filter((kind) => !(kind in before));
       if (fresh.length > 0) why.push(`NEW: ${fresh.join('; ')}`);
     }

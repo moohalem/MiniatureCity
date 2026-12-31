@@ -22,7 +22,8 @@ describe('the verdict', () => {
   it('fails for more than in the last count and for a new kind, also below the goal', () => {
     const window = (kind: string, n: number) => Array.from({ length: n }, () => pair(kind, 'six windows'));
     expect(failuresOf(window('car', 5), { 'six windows': { car: 5 } })).toEqual([]);
-    expect(failuresOf(window('car', 6), { 'six windows': { car: 5 } })).toEqual(['six windows: 6, MORE than in the last count (5)']);
+    expect(failuresOf(window('car', 6), { 'six windows': { car: 5 } })).toEqual(['six windows: 6, MORE than in the last count: car (6 after 5)']);
+    expect(failuresOf([...window('car', 1), ...window('bus', 9)], { 'six windows': { car: 9, bus: 1 } })).toEqual(['six windows: 10, MORE than in the last count: bus (9 after 1)']);
     expect(failuresOf(window('bus', 1), { 'six windows': { car: 5 } })).toEqual(['six windows: 1, NEW: bus']);
   });
 
@@ -31,7 +32,7 @@ describe('the verdict', () => {
     const last = { 'fire engines': { car: 9, bus: 1 } };
     expect(failuresOf(cars(9), last, [exception])).toEqual([]);
     expect(failuresOf([...cars(8), pair('bus')], last, [exception])).toEqual(['fire engines: 9, OVER THE GOAL']);
-    expect(failuresOf(cars(10), last, [exception])).toEqual(['fire engines: 10, OVER THE GOAL']);
+    expect(failuresOf(cars(10), last, [exception])).toEqual(['fire engines: 10, OVER THE GOAL; MORE than in the last count: car (10 after 9)']);
     expect(judge({}, {}, [exception]).lines.at(-1)).toContain('fire engines, car: at most 9, until Phase 9 (a decision)');
     expect(judge({}, {}, []).lines.at(-1)).toBe('Exceptions accepted by the owner: none.');
   });
