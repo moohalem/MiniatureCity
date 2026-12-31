@@ -100,6 +100,33 @@ describe('cars', () => {
     expect([27, 28, 29].map((id) => motion.get('car', id)!.hidden)).toEqual([undefined, undefined, undefined]);
   });
 
+  it('keep their order behind a crossing, also when the simulation sends the one behind on first', () => {
+    const motion = start(...line(2), ...[0, 1].map((id) => moves(car(id), 200, 0, 21_500 + 2000 * id, 390, 0, 40_500 + 2000 * id)), moves(car(1), 400, 0, 60_000, 210, 0, 79_000), moves(car(0), 400, 0, 65_000, 210, 0, 84_000));
+    run(motion, 58_000);
+    const [first, second] = [motion.get('car', 0)!, motion.get('car', 1)!];
+    expect(first.x + LENGTH.car / 2).toBeCloseTo(390, 0);
+    expect(first.x - second.x).toBeCloseTo(7.5, 0);
+  });
+
+  it('do not drive onto a crossing while the street behind it is full', () => {
+    // The cars before it stand from the end of the short street back to the crossing.
+    const short: Pick<CityPlan, 'streets' | 'lines' | 'crossings'> = { ...plan, streets: [plan.streets[0]!, { path: [middle, { x: 225, y: 0 }], main: false }, plan.streets[2]!] };
+    const motion = new Motion(short);
+    const over = (id: number): State => moves(car(id), 200, 0, 21_500 + 2000 * id, 224, 0, 23_900 + 2000 * id);
+    motion.hear({ now: 0, complete: true, states: [...line(4), ...[0, 1, 2, 3].map(over)] }, 0);
+    run(motion, 60_000);
+    for (const { x, kind, hidden } of motion.all()) if (kind === 'car' && hidden === undefined) expect(x + LENGTH.car / 2 < 194 || x - LENGTH.car / 2 > 206, `a car at ${x}`).toBe(true);
+  });
+
+  it('do not drive straight across the city when a whole drive is over between two pictures', () => {
+    const motion = start(drives(car(1), 0, LINE, 0), moves(car(1), 200, 0, 20_010, 390, 0, 20_020), moves(car(1), 400, 0, 20_030, 210, 0, 39_030));
+    for (let time = 0; time <= 30_000; time += 50) {
+      motion.moveTo(time);
+      const { x, hidden } = motion.get('car', 1)!;
+      if (hidden === undefined) expect(x < 195 || x > 290, `x ${x} at ${time}`).toBe(true);
+    }
+  });
+
   it('come from a building beside the street, and vanish at another one', () => {
     // 1.5 s for getting in, and 1.5 s for parking.
     const motion = start(moves(car(1), 40, 0, 0, 40, 0, 1500, 150, 0, 12_500, 150, 0, 14_000));
@@ -181,6 +208,19 @@ describe('a bus', () => {
     run(motion, 55_000);
     for (const { x, y } of people) expect(Math.hypot(x - 76, y + 5)).toBeLessThan(1.7);
     for (const a of people) for (const b of people) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(BODY);
+  });
+
+  it('turns round on the crossing at the end of its line, and not over those who wait at the stop beside it', () => {
+    const people = Array.from({ length: 6 }, (_, i): State => ({ ...person(i), from: 0, does: 'waits', x: 183, y: 5, at: { line: 0, stop: 0 } }) as State);
+    const motion = start(...people, moves(bus, 0, 0, 0, LINE, 0, 19_200), moves(bus, 200, 0, 25_000, 183, 0, 26_700, 183, 0, 60_000));
+    let touched = 0;
+    for (let time = 0; time <= 50_000; time += 50) {
+      motion.moveTo(time);
+      const turns = motion.get('bus', 7)!;
+      for (const one of motion.all()) if (one.kind === 'person' && touch(turns, one)) touched += 50;
+    }
+    expect(touched).toBeLessThan(500);
+    expect(Math.cos(motion.get('bus', 7)!.angle)).toBeCloseTo(-1, 2);
   });
 
   it('stands behind another one that is in the bay already', () => {
