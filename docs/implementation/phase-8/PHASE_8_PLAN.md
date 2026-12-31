@@ -1,7 +1,7 @@
 # Phase 8 plan: the economy, and who arrives late
 
 **State:** approved by the owner on 2026-12-29, after the reviews by ChatGPT: first the economy (points 1 to 7 of §10), then step 3, planned and actual arrival (point 8).
-**Nothing is built.** Building still needs three things: Phase 7 is accepted, the plan is checked once more against the finished Phase 7, and the owner gives the go.
+**Being built** since the owner's go of 2026-12-31. Phases 7 and 7.5 are accepted, and the plan was checked against both: nothing in it had to change. Their accepted deviations do not count here.
 
 **In short**
 

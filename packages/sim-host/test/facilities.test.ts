@@ -209,6 +209,7 @@ describe('places for an activity', () => {
   it('come from the data alone: a new type needs no code (AR6)', () => {
     const pack = editedCore(({ facilityTypes, economy, dayTemplates, district }) => {
       economy.wages['bakery'] = 12000;
+      economy.costs['bakery'] = 35;
       dayTemplates.work['bakery'] = [{ days: 'weekday', hours: ['04:00', '12:00'] }];
       facilityTypes.push({ id: 'bakery', hours: { weekday: ['22:00', '13:00'], weekend: null }, activities: { shop: 'visitor', work: 'staff' }, capacity: { staff: 2, visitor: 6, resident: 0, student: 0 } });
       district.facilities.push({ id: 'corner-bakery', type: 'bakery', footprint: [[400, 210], [410, 210], [410, 220]], entrances: ['main-3'] });

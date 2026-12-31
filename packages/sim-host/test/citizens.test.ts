@@ -2,7 +2,7 @@
 import { LIFE_STAGES, type LifeStage } from '@cityscape/citizens';
 import { simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, editedCore, loadCore, restoreDistrict, type City, type CorePack } from './city-support.js';
+import { accountsOf, clock, createDistrict, editedCore, loadCore, restoreDistrict, type City, type CorePack } from './city-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
@@ -78,7 +78,7 @@ describe('the people of the district', () => {
 function small(facilities: [id: string, type: string, node: string][], households: LifeStage[][], students = 40): CorePack {
   return editedCore((sections) => {
     sections.district.facilities = facilities.map(([id, type, node]) => ({ id, type, footprint: [[0, 0], [10, 0], [10, 10]], entrances: [node] }));
-    sections.households = households.map((members, i) => ({ id: `kind-${i}`, count: 1, members, savings: 0 }));
+    sections.households = households.map((members, i) => ({ id: `kind-${i}`, count: 1, members, savings: 0, rent: 0 }));
     for (const t of sections.facilityTypes) if (t['id'] === 'school') (t['capacity'] as Record<string, number>)['student'] = students;
   });
 }
@@ -131,17 +131,17 @@ describe('a week', () => {
     city.sim.advanceTo(simTime(clock(7, 0)));
     const wages = city.postings().filter((p) => p.reason === 'wage');
     expect(wages.map((p) => p.time)).toEqual(Array<number>(60).fill(PAYDAY));
-    const firstHousehold = 1 + core.sections.district.facilities.length;
+    const firstHousehold = accountsOf(core).household(0);
     const earners = wages.map((p) => p.to - firstHousehold).sort((a, b) => a - b);
     expect(earners).toEqual(people(city).filter((p) => p.stage === 'adult').map((p) => p.household));
   }, SLOW);
 
-  it('continues after a save and load exactly like an uninterrupted run', async () => {
+  it.each([['before', -1234], ['after', 1]])('continues after a save just %s payday exactly like an uninterrupted run', async (_, offset) => {
     const until = simTime(PAYDAY + 30 * 60_000);
     const whole = start();
     whole.sim.advanceTo(until);
     const first = start();
-    first.sim.advanceTo(simTime(PAYDAY - 1234));
+    first.sim.advanceTo(simTime(PAYDAY + offset));
     const rest = await restoreDistrict(await first.sim.save(), core);
     expect(people(rest)).toEqual(people(first));
     rest.sim.advanceTo(until);

@@ -223,7 +223,8 @@ flowchart TB
    Domains *not* connected by an arrow communicate only via messages and impositions (§7).
    Notably `cityevents` imports no other domain: the other domains read from it which effects
    (impositions) are active (ADR-043). `economy` imports no other
-   domain: freight is handed to mobility by message (`FreightOrderCreated`), and the subscribing
+   domain: `citizens` hears from `mobility` who boards, and pays the ticket for the household (ADR-047).
+   Freight, after 3.0, is handed to mobility by message (`FreightOrderCreated`), and the subscribing
    domain owns the resulting journey. Message and imposition types live in `contracts`, so a
    subscriber never imports the emitter.
 3. `presentation` and `ui` may import `world` (immutable definition types and static geometry
@@ -376,8 +377,11 @@ and the household side of the economy (budget decisions). Specified in `CITIZEN_
 
 ### 6.7 `economy` (domain contract)
 
-The economy's implementation is a Phase 7 deliverable (`ECONOMY_SYSTEM.md` will refine it), but
-its contract is fixed here because jobs, budgets, purchases and freight are used from Phase 2 on.
+> **3.0 builds a smaller economy (ADR-047, Phase 8).** Its rules are in [PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md) §5 and in the README of the package.
+> There is one payday a week for wages, pensions, rent and all other bills. A `Business` is all shops of one type. Instead of `LedgerDay`, there is one row of sums for the last week of each account.
+> There is no stock, production, freight, lease, labour market or change of prices or opening hours, and `mobility` does not pay fares itself, because it does not know households.
+> The rest of this section is the design for what may come after 3.0.
+
 The economy is **event-driven**: postings happen when something completes (a purchase at checkout,
 wages on payday, rent monthly), never per step.
 
@@ -664,5 +668,5 @@ Each choice has an ADR with alternatives. Summary:
 | U3 | WebGPU migration timing. | Evaluate in Phase 5; WebGL2 until then. |
 | U4 | Rail: grade-separated only, or level crossings too? | Grade-separated in 3.0; level crossings designed, implemented later. |
 | U5 | Taxis as a separate fleet or citizens' jobs? | Open until after 3.0, which has no taxis (ADR-043). |
-| U6 | Depth of business simulation in 3.0 (fixed prices vs. dynamic). | Fixed catalogue prices with small demand-based adjustments. |
+| U6 | Depth of business simulation in 3.0 (fixed prices vs. dynamic). | **Decided (2026-12-29, ADR-047):** fixed prices in 3.0. |
 | U7 | Maximum supported city size. | 50,000 citizens, 4 × 4 km. |

@@ -40,7 +40,7 @@ export function settle(people: People, setWake: (citizen: number) => void): void
   let turn = 0;
   /** Families with small children choose first, because not every two jobs suit the parents. */
   const lists = Array.from({ length: householdLists }, () => kinds).flat().sort((a, b) => Number(b.members.includes('child')) - Number(a.members.includes('child')));
-  for (const { id, count, members, savings } of lists) {
+  for (const { id, count, members, savings, rent } of lists) {
     for (let n = 0; n < count; n++) {
       const household = households.count;
       const fail = (what: string): never => {
@@ -53,9 +53,10 @@ export function settle(people: People, setWake: (citizen: number) => void): void
       households.alloc();
       households.col('home')[household] = home;
       households.col('portions')[household] = portions.start * members.length;
-      economy.request.openHousehold(household, savings);
-
       const pupils = members.filter((stage) => stage === 'student' || stage === 'child').length;
+      const retired = members.filter((stage) => stage === 'retiree').length;
+      economy.request.openHousehold(household, savings, { people: members.length, retired, children: pupils, rent, car: hasCar(household) });
+
       /** The job of the first adult. */
       let partner: ReturnType<typeof dutyOf>;
       let school: number | undefined;

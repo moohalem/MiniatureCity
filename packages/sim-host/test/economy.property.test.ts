@@ -2,7 +2,7 @@
 import { MINUTE, simTime } from '@cityscape/kernel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { clock, createCity, editedCore, placeIn } from './city-support.js';
+import { ALONE, clock, createCity, editedCore, placeIn } from './city-support.js';
 
 /** Every business has room for at most 2 staff, so that places fill up. */
 const pack = editedCore(({ facilityTypes }) => {
@@ -11,8 +11,8 @@ const pack = editedCore(({ facilityTypes }) => {
     capacity['staff'] = Math.min(capacity['staff']!, 2);
   }
 });
-const { prices, wages, reserve } = pack.sections.economy;
-/** What is free is not bought. */
+const { prices, wages, reserve, costs, till, companyReserve, weeksToKeep } = pack.sections.economy;
+/** What is free is not bought, and a school sells nothing. */
 const PAID = Object.keys(prices).filter((activity) => prices[activity]! > 0);
 const FACILITIES = pack.sections.district.facilities;
 const BUSINESSES = ['school', 'grocery-a', 'cafe'].map((id) => placeIn(pack, id));
@@ -24,13 +24,16 @@ const at = fc.constantFrom(...BUSINESSES);
 const op: fc.Arbitrary<Op> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ k: fc.constant('open' as const), savings: fc.nat({ max: 20_000 }) }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('hire' as const), citizen: fc.nat({ max: CITIZENS - 1 }), household, at }) },
-  { weight: 5, arbitrary: fc.record({ k: fc.constant('buy' as const), household, at, activity: fc.constantFrom(...PAID) }) },
+  { weight: 5, arbitrary: fc.record({ k: fc.constant('buy' as const), household, at: fc.constantFrom(...BUSINESSES.slice(1)), activity: fc.constantFrom(...PAID) }) },
 );
 
 /** The rules again, on plain arrays. */
 class Model {
   external = 0;
   readonly business = FACILITIES.map(() => 0);
+  readonly sales = FACILITIES.map(() => 0);
+  /** Grocery, general store, café and pool, in the order of the pack. */
+  readonly companies = pack.sections.facilityTypes.map(({ id }) => id).filter((id) => id in costs).map((type) => ({ type, balance: 0 }));
   readonly households: number[] = [];
   readonly jobs: ({ at: number; household: number } | undefined)[] = Array.from({ length: CITIZENS }, () => undefined);
 
@@ -44,17 +47,26 @@ class Model {
     if (this.households[household]! < price) return 'insufficientFunds';
     this.households[household]! -= price;
     this.business[at]! += price;
+    this.sales[at]! += price;
     return 'paid';
   }
   payday(): void {
-    for (const at of BUSINESSES) {
-      const staff = this.jobs.filter((j) => j?.at === at);
-      const wage = wages[FACILITIES[at]!.type]!;
-      const missing = Math.max(0, staff.length * wage - this.business[at]!);
-      this.external -= missing;
-      this.business[at]! += missing - staff.length * wage;
-      for (const j of staff) this.households[j!.household]! += wage;
+    const income = this.households.map(() => 0);
+    for (const j of this.jobs) if (j) income[j.household]! += wages[FACILITIES[j.at]!.type]!;
+    for (const company of this.companies) {
+      // All shops of a company end with the same till. What is over or missing is the company's, up to its reserve.
+      for (const [f, { type }] of FACILITIES.entries()) {
+        if (type !== company.type) continue;
+        const staff = this.jobs.filter((j) => j?.at === f).length;
+        company.balance += this.business[f]! - Math.floor((this.sales[f]! * costs[type]!) / 100) - staff * wages[type]! - till;
+        this.business[f] = till;
+        this.sales[f] = 0;
+      }
+      company.balance = Math.min(companyReserve, Math.max(0, company.balance));
     }
+    // Nobody here has a rent or a car, but whoever has no job spends everything outside.
+    income.forEach((cents, h) => (this.households[h] = Math.min(this.households[h]! + cents, weeksToKeep * cents)));
+    this.external = -[...this.business, ...this.companies.map(({ balance }) => balance), ...this.households].reduce((a, b) => a + b, 0);
   }
 }
 
@@ -71,7 +83,7 @@ describe('the ledger', () => {
             time,
             () => {
               if (op.k === 'open') {
-                e.request.openHousehold(model.households.length, op.savings);
+                e.request.openHousehold(model.households.length, op.savings, ALONE);
                 model.external -= op.savings;
                 model.households.push(op.savings);
                 return;
@@ -99,7 +111,7 @@ describe('the ledger', () => {
           // The economy runs before the script when both act at the same instant.
           for (; payday <= time; payday += clock(7, 0)) model.payday();
           sim.advanceTo(simTime(time));
-          expect(balances()).toEqual([model.external, ...model.business, ...model.households]);
+          expect(balances()).toEqual([model.external, ...model.business, 0, ...model.companies.map(({ balance }) => balance), ...model.households]);
           expect(balances().reduce((a, b) => a + b, 0)).toBe(0);
           expect(model.households.map((_, h) => economy.read.discretionaryBudget(h))).toEqual(model.households.map((b) => Math.max(0, b - reserve)));
           expect(sim.checkInvariants()).toEqual([]);

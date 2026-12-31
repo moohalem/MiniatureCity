@@ -2,17 +2,16 @@
 import type { EconomyPorts } from '@cityscape/economy';
 import { simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, type City } from './city-support.js';
+import { accountsOf, ALONE, clock, createCity, editedCore, errorCode, loadCore, placeIn, restoreCity, type City } from './city-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
 const SLOW = 60_000;
 const MAX = Number.MAX_SAFE_INTEGER;
 const core = loadCore();
 const { facilities } = core.sections.district;
-const { prices, wages, reserve } = core.sections.economy;
-const [cafe, school, grocery, shop, home] = ['cafe', 'school', 'grocery-a', 'general-store', 'north-house'].map((id) => placeIn(core, id)) as [number, number, number, number, number];
-const business = (facility: number): number => 1 + facility;
-const household = (h: number): number => 1 + facilities.length + h;
+const { prices, wages, reserve, till } = core.sections.economy;
+const [cafe, office, school, grocery, shop, home] = ['cafe', 'west-office', 'school', 'grocery-a', 'general-store', 'north-house'].map((id) => placeIn(core, id)) as [number, number, number, number, number, number];
+const { business, city: theCity, company, household } = accountsOf(core);
 const PAYDAY = clock(4, 12);
 const START = clock(0, 9);
 
@@ -28,8 +27,8 @@ describe('households and purchases', () => {
   it('start with savings from outside the city, and pay the business', () => {
     const results: string[] = [];
     const { economy, postings, balances } = after((e) => {
-      e.request.openHousehold(0, 20_000);
-      e.request.openHousehold(1, 0);
+      e.request.openHousehold(0, 20_000, ALONE);
+      e.request.openHousehold(1, 0, ALONE);
       results.push(e.request.purchase(0, grocery, 'shop'), e.request.purchase(0, cafe, 'eat'));
     });
     expect(results).toEqual(['paid', 'paid']);
@@ -47,8 +46,8 @@ describe('households and purchases', () => {
   it('may spend the last cent, but not one more', () => {
     const results: string[] = [];
     const { economy, postings } = after((e) => {
-      e.request.openHousehold(0, 1400);
-      e.request.openHousehold(1, 1399);
+      e.request.openHousehold(0, 1400, ALONE);
+      e.request.openHousehold(1, 1399, ALONE);
       results.push(e.request.purchase(0, cafe, 'eat'), e.request.purchase(1, cafe, 'eat'));
     });
     expect(results).toEqual(['paid', 'insufficientFunds']);
@@ -57,7 +56,7 @@ describe('households and purchases', () => {
   });
 
   it('can spend freely what is above the reserve', () => {
-    const { economy } = after((e) => [reserve + 1, reserve, reserve - 1, 0].forEach((savings, h) => e.request.openHousehold(h, savings)));
+    const { economy } = after((e) => [reserve + 1, reserve, reserve - 1, 0].forEach((savings, h) => e.request.openHousehold(h, savings, ALONE)));
     expect([0, 1, 2, 3].map((h) => economy.read.discretionaryBudget(h))).toEqual([1, 0, 0, 0]);
   });
 });
@@ -66,7 +65,7 @@ describe('jobs', () => {
   it('fill the staff places of a facility, one citizen each', () => {
     const results: string[] = [];
     const { economy } = after((e) => {
-      e.request.openHousehold(0, 0);
+      e.request.openHousehold(0, 0, ALONE);
       // The general store has 3 staff places.
       for (const citizen of [7, 1, 9, 2]) results.push(e.request.hire(citizen, 0, shop));
       results.push(e.request.hire(2, 0, cafe));
@@ -81,7 +80,7 @@ describe('jobs', () => {
     // Six of eight jobs, and four shifts.
     const pack = editedCore(({ facilityTypes }) => ((facilityTypes.find((t) => t['id'] === 'grocery')!['capacity'] as Record<string, number>)['staff'] = 8));
     const { economy } = after((e) => {
-      e.request.openHousehold(0, 0);
+      e.request.openHousehold(0, 0, ALONE);
       for (let citizen = 0; citizen < 6; citizen++) e.request.hire(citizen, 0, grocery);
     }, pack);
     expect([0, 1, 2, 3, 4, 5].map((citizen) => economy.read.positionOf(citizen)!.shift)).toEqual([0, 1, 2, 3, 0, 1]);
@@ -90,7 +89,7 @@ describe('jobs', () => {
   it('are given only for the shifts that somebody wants', () => {
     const results: string[] = [];
     const { economy } = after((e) => {
-      e.request.openHousehold(0, 0);
+      e.request.openHousehold(0, 0, ALONE);
       // The general store has one job for each of its three shifts.
       for (const [citizen, shifts] of [[0, [1, 2]], [1, [1]], [2, [0, 1, 2]], [3, []]] as const) results.push(e.request.hire(citizen, 0, shop, shifts));
     });
@@ -104,7 +103,7 @@ describe('jobs', () => {
     const codes: string[] = [];
     const play: Parameters<typeof restoreCity>[2] = (_, e) => [
       [START, () => {
-        e.request.openHousehold(0, 0);
+        e.request.openHousehold(0, 0, ALONE);
         for (const [citizen, facility] of staff) e.request.hire(citizen, 0, facility);
       }],
       [later, () => {
@@ -126,14 +125,14 @@ describe('a wrong caller', () => {
   it('gets an error, and nothing changes', () => {
     const codes: string[] = [];
     const { postings, balances, economy } = after((e) => {
-      e.request.openHousehold(0, 50_000);
+      e.request.openHousehold(0, 50_000, ALONE);
       e.request.hire(0, 0, cafe);
       const { openHousehold, hire, purchase } = e.request;
       for (const attempt of [
-        () => openHousehold(2, 100),
-        () => openHousehold(0, 100),
-        () => openHousehold(1, -1),
-        () => openHousehold(1, 0.5),
+        () => openHousehold(2, 100, ALONE),
+        () => openHousehold(0, 100, ALONE),
+        () => openHousehold(1, -1, ALONE),
+        () => openHousehold(1, 0.5, ALONE),
         () => hire(-1, 0, cafe),
         () => hire(1, 1, cafe),
         () => hire(1, 0, home),
@@ -155,16 +154,17 @@ describe('a wrong caller', () => {
 });
 
 describe('payday', () => {
-  it('pays every filled position, and funds only what a business is short', () => {
-    const { sim, postings, balances } = createCity(core, (_, e) => [
+  it('pays the city, then offices and schools, then each company, and then sends the bills', () => {
+    const { sim, postings, balances, economy, stores } = createCity(core, (_, e) => [
       [START, () => {
-        e.request.openHousehold(0, 0);
-        e.request.openHousehold(1, 100_000);
+        e.request.openHousehold(0, 0, ALONE);
+        e.request.openHousehold(1, 500_000, { people: 4, retired: 1, children: 2, rent: 20, car: true });
+        e.request.openHousehold(2, 1000, { ...ALONE, rent: 50, car: true });
         e.request.hire(0, 0, school);
         e.request.hire(1, 0, grocery); // the second earner of household 0
         e.request.hire(2, 1, cafe);
-        e.request.purchase(1, grocery, 'shop'); // 60.00 of the 140.00 it needs
-        for (let i = 0; i < 10; i++) e.request.purchase(1, cafe, 'eat'); // 140.00, and it needs 130.00
+        e.request.purchase(1, grocery, 'shop'); // 60.00, and it needs 21.00 for its costs, 200.00 for a wage and its till
+        for (let i = 0; i < 100; i++) e.request.purchase(1, cafe, 'eat'); // 1400.00, and it needs 980.00, 190.00 and its till
       }],
     ]);
     sim.advanceTo(simTime(PAYDAY - 1));
@@ -172,17 +172,46 @@ describe('payday', () => {
     sim.advanceTo(simTime(PAYDAY));
     const pay = (from: number, to: number, amount: number, reason: string) => ({ time: PAYDAY, from, to, amount, reason });
     expect(postings().slice(before)).toEqual([
-      pay(0, business(school), 18_000, 'funding'),
-      pay(business(school), household(0), 18_000, 'wage'),
-      pay(0, business(grocery), 8000, 'funding'),
-      pay(business(grocery), household(0), 14_000, 'wage'),
-      pay(business(cafe), household(1), 13_000, 'wage'),
+      pay(0, theCity, 25_000 + 18_000 + 6000 + 200_000, 'grant'),
+      pay(theCity, household(1), 18_000, 'pension'),
+      pay(theCity, household(1), 6000, 'childBenefit'),
+      pay(theCity, 0, 200_000, 'line'),
+      pay(theCity, business(school), 25_000, 'funding'),
+      pay(business(school), household(0), 25_000, 'wage'),
+      // The two groceries together lack this much, and their company has nothing yet.
+      pay(0, company('grocery'), 16_100 + 2 * till, 'funding'),
+      pay(company('grocery'), business(grocery), 16_100 - 1000 + 1000 + till, 'support'),
+      pay(business(grocery), 0, 2100, 'costs'),
+      pay(business(grocery), household(0), 20_000, 'wage'),
+      pay(company('grocery'), business(placeIn(core, 'grocery-b')), till, 'support'),
+      pay(0, company('general-store'), till, 'funding'),
+      pay(company('general-store'), business(shop), till, 'support'),
+      pay(0, company('cafe'), till - 23_000, 'funding'),
+      pay(company('cafe'), business(cafe), till - 23_000, 'support'),
+      pay(business(cafe), 0, 98_000, 'costs'),
+      pay(business(cafe), household(1), 19_000, 'wage'),
+      // 20% of 430.00, and the car. Then this household has more than six weeks of income.
+      pay(household(1), 0, 8600, 'rent'),
+      pay(household(1), 0, 2500, 'car'),
+      pay(household(1), 0, 500_000 - 6000 - 140_000 + 43_000 - 11_100 - 6 * 43_000, 'holiday'),
+      // Without an income there is no rent. It pays the car with all it has, and the rest is forgiven.
+      pay(household(2), 0, 1000, 'car'),
     ]);
-    expect([balances()[business(grocery)], balances()[business(cafe)]]).toEqual([0, 1000]);
-  });
+    expect([grocery, shop, cafe].map((f) => balances()[business(f)])).toEqual([till, till, till]);
+    expect([0, 1, 2].map((h) => economy.read.balance(h))).toEqual([45_000, 6 * 43_000, 0]);
+    expect(sum(balances())).toBe(0);
+    const cell = (table: string, column: string, row: number): number => stores.table(table).col(column as never).get(row);
+    expect(cell('account', 'unpaid', household(2))).toBe(1500);
+
+    // What was paid until now is the last week, and a week later what was paid today and since then.
+    const week = (account: number): Record<string, number> => Object.fromEntries(['savings', 'purchase', 'wage', 'costs', 'support', 'car', 'unpaid'].flatMap((column) => (cell('week', column, account) === 0 ? [] : [[column, cell('week', column, account)]])));
+    expect([week(household(1)), week(business(cafe)), week(household(2))]).toEqual([{ savings: 500_000, purchase: -146_000 }, { purchase: 140_000 }, { savings: 1000 }]);
+    sim.advanceTo(simTime(PAYDAY + clock(7, 0)));
+    expect([week(household(1)), week(business(cafe)), week(household(2))]).toEqual([{ wage: 19_000, car: -2500 }, { wage: -19_000, costs: -98_000, support: till - 23_000 }, { car: -1000, unpaid: 1500 }]);
+  }, SLOW);
 
   it.each([[0, 4], [3, 1], [4, 0], [5, 6]])('is on Friday at noon, every week, when day 0 is weekday %i', (startDayOfWeek, day) => {
-    const { sim, postings } = createCity(core, (_, e) => [[0, () => (e.request.openHousehold(0, 0), e.request.hire(0, 0, school))]], {}, startDayOfWeek);
+    const { sim, postings } = createCity(core, (_, e) => [[0, () => (e.request.openHousehold(0, 0, ALONE), e.request.hire(0, 0, school))]], {}, startDayOfWeek);
     sim.advanceTo(simTime(clock(day + 7, 12)));
     expect(postings().filter((p) => p.reason === 'wage').map((p) => p.time)).toEqual([clock(day, 12), clock(day + 7, 12)]);
   }, SLOW);
@@ -192,11 +221,11 @@ describe('exact cents', () => {
   it('allows savings up to the largest exact integer, and refuses more without opening an account', () => {
     const codes: string[] = [];
     const { economy, postings, balances } = after((e) => {
-      codes.push(errorCode(() => e.request.openHousehold(0, MAX + 1)));
-      e.request.openHousehold(0, MAX);
+      codes.push(errorCode(() => e.request.openHousehold(0, MAX + 1, ALONE)));
+      e.request.openHousehold(0, MAX, ALONE);
       // The external account now stands at the limit.
-      codes.push(errorCode(() => e.request.openHousehold(1, 1)));
-      e.request.openHousehold(1, 0);
+      codes.push(errorCode(() => e.request.openHousehold(1, 1, ALONE)));
+      e.request.openHousehold(1, 0, ALONE);
       e.request.purchase(0, cafe, 'eat');
     });
     expect(codes).toEqual(['range', 'overflow']);
@@ -206,32 +235,33 @@ describe('exact cents', () => {
     expect(postings()).toHaveLength(2);
   });
 
+  /** With room for the tills and the line, which the outside pays on the same day. */
+  const HIGH = MAX - 10_000_000;
   const hired = (count: number) => {
-    const pack = editedCore(({ economy }) => (economy.wages['school'] = MAX));
+    const pack = editedCore(({ economy }) => (economy.wages['office'] = HIGH));
     return createCity(pack, (_, e) => [
       [START, () => {
         for (let i = 0; i < count; i++) {
-          e.request.openHousehold(i, 0);
-          e.request.hire(i, i, school);
+          e.request.openHousehold(i, 0, ALONE);
+          e.request.hire(i, i, office);
         }
       }],
     ]);
   };
 
   it('pays a wage at the limit, and stops when the next one would pass it', () => {
-    const { sim, postings, balances } = hired(1);
+    const { sim, balances } = hired(1);
     sim.advanceTo(simTime(PAYDAY));
-    const paid = { postings: postings(), balances: balances() };
-    expect(paid.balances[household(0)]).toBe(MAX);
+    expect(balances()[household(0)]).toBe(HIGH);
     expect(errorCode(() => sim.advanceTo(simTime(PAYDAY + clock(7, 0))))).toBe('overflow');
-    expect({ postings: postings(), balances: balances() }).toEqual(paid);
+    expect(balances()[household(0)]).toBe(HIGH);
   }, SLOW);
 
   it('stops before paying anybody when the wages of a business add up to too much', () => {
     const { sim, postings, balances } = hired(2);
     expect(errorCode(() => sim.advanceTo(simTime(PAYDAY)))).toBe('overflow');
-    expect(postings()).toEqual([]);
-    expect(balances().every((b) => b === 0)).toBe(true);
+    expect(postings().filter(({ reason }) => reason === 'wage')).toEqual([]);
+    expect(balances().slice(household(0))).toEqual([0, 0]);
   });
 });
 
@@ -247,8 +277,8 @@ describe('the data', () => {
   });
 
   it('must have a wage for every type with staff', () => {
-    const pack = editedCore(({ economy }) => delete economy.wages['cafe']);
-    expect(() => createCity(pack)).toThrow("the facility type 'cafe' has staff, but no wage");
+    const pack = editedCore(({ economy }) => delete economy.wages['office']);
+    expect(() => createCity(pack)).toThrow("the facility type 'office' has staff, but no wage");
   });
 });
 
@@ -257,7 +287,7 @@ describe('the district', () => {
   /** Every staff place is filled at the start. Each day, every household shops, and every third one eats out. */
   const week = (_: unknown, e: EconomyPorts): [number, () => void][] => [
     [0, () => {
-      for (let h = 0; h < HOUSEHOLDS; h++) e.request.openHousehold(h, 40_000);
+      for (let h = 0; h < HOUSEHOLDS; h++) e.request.openHousehold(h, 40_000, ALONE);
       let citizen = 0;
       facilities.forEach(({ type }, f) => {
         const staff = core.sections.facilityTypes.find((t) => t.id === type)!.capacity.staff;
@@ -278,7 +308,7 @@ describe('the district', () => {
     sim.advanceTo(simTime(clock(7, 0)));
     const paid = postings().filter((p) => p.reason === 'wage');
     expect(paid.map((p) => p.time)).toEqual(Array<number>(62).fill(PAYDAY));
-    expect(sum(paid.map((p) => p.amount))).toBe(1_123_000);
+    expect(sum(paid.map((p) => p.amount))).toBe(1_541_000);
     expect(sum(balances())).toBe(0);
     expect(Math.min(...balances().slice(1))).toBeGreaterThanOrEqual(0);
   }, SLOW);
@@ -292,6 +322,7 @@ describe('the district', () => {
     const rest = await restoreCity(await first.sim.save(), core, week);
     rest.sim.advanceTo(until);
     expect(rest.minutes).toEqual(whole.minutes.slice(-rest.minutes.length));
+    // The restored run does not know what was paid before the save any more.
     expect(rest.postings()).toEqual(whole.postings());
     expect(rest.postings().some((p) => p.reason === 'wage')).toBe(true);
   }, SLOW);

@@ -7,7 +7,7 @@ import type { Activity, CitizensPorts } from '@cityscape/citizens';
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
 import { createSimulation, loadCity } from '../src/index.js';
-import { clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, restoreDistrict, walkTimes, type City } from './city-support.js';
+import { accountsOf, clock, CORE_TEXT, createDistrict, editedCore, loadCore, placeIn, restoreDistrict, walkTimes, type City } from './city-support.js';
 import { activityOf, cell, dutyOf, follow, homeOf, legOf, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes a day several times slower. */
@@ -111,7 +111,7 @@ describe.each([1, 2, 3])('a working Monday, seed %i', (seed) => {
   it('has one payment for every visit, by the household of the visitor (E9)', () => {
     const { prices } = core.sections.economy;
     const visits = done.flatMap((life, c) => life.filter(({ visitor }) => visitor).map(({ since, activity, place }) => [since, cell(city, c, 'household'), place, prices[activity]].join()));
-    const paid = purchases(city, 'cafe', ...SHOPS).map(({ time, from, to, amount }) => [time, from - 1 - FACILITIES.length, to - 1, amount].join());
+    const paid = purchases(city, 'cafe', ...SHOPS).map(({ time, from, to, amount }) => [time, from - accountsOf(core).household(0), to - 1, amount].join());
     expect(paid.length).toBeGreaterThan(10);
     expect(visits.filter((v) => !paid.includes(v))).toEqual([]);
     // `follow` misses only visits that a closing place ended within a minute.
@@ -214,8 +214,9 @@ it('with half the money, people eat out less, but buy as much food', () => {
     city.sim.advanceTo(simTime(7 * DAY));
     return [purchases(city, 'cafe').length, purchases(city, ...SHOPS).length];
   };
-  const poor = editedCore(({ economy: { wages }, households }) => {
-    for (const type of Object.keys(wages)) wages[type]! /= 2;
+  const poor = editedCore(({ economy, households }) => {
+    for (const type of Object.keys(economy.wages)) economy.wages[type]! /= 2;
+    economy.pension /= 2;
     for (const h of households) h['savings'] = (h['savings'] as number) / 2;
   });
   const [[cafeVisits, groceries], [fewer, same]] = [visits(core), visits(poor)] as [[number, number], [number, number]];
@@ -272,5 +273,5 @@ it('keeps to the ownership rules for a whole Monday, and ends it in the state th
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
   expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
-  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('449c4a89');
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('d78d2d6a');
 }, SLOW);
