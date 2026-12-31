@@ -1,7 +1,8 @@
+import type { Mover } from '@cityscape/presentation';
 import { describe, expect, it } from 'vitest';
 import { countOf, judge, type Count, type Exception, type Finding } from '../src/judge.js';
 import { sceneOf, SCENES } from '../src/scenes.js';
-import { watch } from '../src/watch.js';
+import { pairsOf, watch, zebrasOf } from '../src/watch.js';
 
 const pair = (kind: string, measure: Finding['measure'] = 'fire engines'): Finding => ({ measure, kind, value: 1, scene: 'a scene', detail: 'somebody' });
 const cars = (n: number): Finding[] => Array.from({ length: n }, () => pair('car'));
@@ -52,5 +53,16 @@ it('watches a town: the same twice, with vehicles near their places', { timeout:
   const found = watch(places);
   expect(found.filter(({ measure }) => measure === 'vehicles off their place, in %')[0]!.value).toBeLessThan(5);
   expect(watch(places)).toEqual(found);
-  for (const look of ['street', 'engines', 'people places'] as const) expect(watch(sceneOf(look, 'old-town', 1, 17, 2, 100, { size: 'town' }))).toBeInstanceOf(Array);
+  expect(watch(sceneOf('engines', 'old-town', 1, 17, 2, 100, { size: 'town' }))).toEqual([]);
+  expect(watch(sceneOf('people places', 'old-town', 1, 17, 2, 100, { size: 'town' }))).toEqual([]);
+  expect(watch(sceneOf('street', 'garden-suburb', 1, 21, 1, 100, { size: 'town', concert: true }))).toBeInstanceOf(Array);
+});
+
+it('finds who touches a vehicle, and who is on a zebra crossing', () => {
+  const at = (kind: Mover['kind'], id: number, x: number, y: number) => ({ kind, id, x, y, angle: 0 }) as Mover;
+  // The squares of the search have 9 m, and a bus 12: this one reaches into the next square.
+  const all = [at('bus', 1, 8, 5), at('car', 2, 50, 50), at('person', 3, 13.5, 5), at('person', 4, 15, 5), at('person', 5, 50, 53)];
+  expect(pairsOf(all).map(([vehicle, person]) => [vehicle.id, person.id])).toEqual([[1, 3]]);
+  const onZebra = zebrasOf({ crossings: [{ streets: [{ zebra: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }] }] });
+  expect([{ x: 5, y: 1 }, { x: 1, y: 0 }, { x: 9, y: 0 }, { x: 5, y: 2.5 }].map(onZebra)).toEqual([true, false, false, false]);
 });

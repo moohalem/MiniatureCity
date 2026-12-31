@@ -48,7 +48,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts'],
+      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts', 'tools/contacts/src/**/*.ts'],
       // Browser-only parts (worker and page scripts, and the view that needs WebGL) are covered by the Playwright tests.
       exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'packages/presentation/src/view.ts', 'apps/web/src/measure.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/worker.ts'],
       reporter: ['text-summary', 'json-summary'],
@@ -74,6 +74,7 @@ export default defineConfig({
         'apps/web/src/**/*.ts': { lines: 90 },
         'tools/chrome-determinism/src/**/*.ts': { lines: 90 },
         'tools/bench/src/**/*.ts': { lines: 90 },
+        'tools/contacts/src/**/*.ts': { lines: 90 },
       },
     },
   },

@@ -44,8 +44,8 @@ class Squares<T extends Point> {
 }
 
 /** Is somebody on a zebra crossing, and not at its ends? */
-function zebrasOf(map: CityMap): (p: Point) => boolean {
-  const zebras = map.crossings.flatMap(({ streets }) => streets.map(({ zebra: [a, b] }) => ({ a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })));
+export function zebrasOf({ crossings }: { readonly crossings: readonly { readonly streets: readonly { readonly zebra: readonly [Point, Point] }[] }[] }): (p: Point) => boolean {
+  const zebras = crossings.flatMap(({ streets }) => streets.map(({ zebra: [a, b] }) => ({ a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })));
   const squares = new Squares(20, zebras);
   return (p) =>
     squares.near(p).some(({ a, b }) => {
@@ -54,6 +54,12 @@ function zebrasOf(map: CityMap): (p: Point) => boolean {
       const along = (p.x - a.x) * dx + (p.y - a.y) * dy;
       return along > 1.5 && along < long - 1.5 && Math.abs((p.y - a.y) * dx - (p.x - a.x) * dy) < 2;
     });
+}
+
+/** Every vehicle with everybody whom it touches. */
+export function pairsOf(all: readonly Mover[]): (readonly [vehicle: Mover, person: Mover])[] {
+  const people = new Squares(9, all.filter(({ kind }) => kind === 'person'));
+  return all.filter(({ kind }) => kind !== 'person').flatMap((vehicle) => people.near(vehicle).filter((person) => touch(vehicle, person)).map((person) => [vehicle, person] as const));
 }
 
 export function watch(scene: Scene): Finding[] {
@@ -105,16 +111,10 @@ export function watch(scene: Scene): Finding[] {
     const always: Measure[] = [...(scene.isWindow ? (['six windows'] as const) : []), ...(concert ? (['end of a concert'] as const) : [])];
     while (sim.now < until) {
       go(step);
-      const all = outside();
-      const people = new Squares(9, all.filter(({ kind }) => kind === 'person'));
-      for (const vehicle of all) {
-        if (vehicle.kind === 'person') continue;
-        for (const person of people.near(vehicle)) {
-          if (!touch(vehicle, person)) continue;
-          const zebra = onZebra(person);
-          const where = zebra ? ' on a zebra crossing' : vehicle.isInCarPark ? ' in a car park' : '';
-          note(`${vehicle.kind} ${vehicle.id} and person ${person.id}`, zebra ? [...always, 'zebra crossings'] : always, `${vehicle.kind}, person ${person.state.does}${where}`, person, step);
-        }
+      for (const [vehicle, person] of pairsOf(outside())) {
+        const zebra = onZebra(person);
+        const where = zebra ? ' on a zebra crossing' : vehicle.isInCarPark ? ' in a car park' : '';
+        note(`${vehicle.kind} ${vehicle.id} and person ${person.id}`, zebra ? [...always, 'zebra crossings'] : always, `${vehicle.kind}, person ${person.state.does}${where}`, person, step);
       }
     }
   } else if (look === 'engines') {
