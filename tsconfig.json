@@ -102,6 +102,9 @@
     },
     {
       "path": "tools/bench"
+    },
+    {
+      "path": "tools/contacts"
     }
   ]
 }

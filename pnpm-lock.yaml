@@ -492,6 +492,19 @@ importers:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.5)
 
+  tools/contacts:
+    dependencies:
+      '@cityscape/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
+      '@cityscape/sim-host':
+        specifier: workspace:*
+        version: link:../../packages/sim-host
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+
   tools/determinism-diff:
     dependencies:
       '@cityscape/sim-host':
