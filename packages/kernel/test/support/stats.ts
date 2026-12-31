@@ -1,7 +1,8 @@
 /**
  * Statistics for the RNG battery (PHASE_0_PLAN.md §6.3). Test-only; may use Math.* freely.
  * Thresholds are set at ~4.5 standard deviations so a correct generator fails far less than
- * 1 in 1,000 runs even across the whole battery.
+ * 1 in 1,000 runs even across the whole battery. Only the limits for the chi-square test are narrower
+ * (0.001 to 0.999): each of its three generators is outside in 1 of 500 runs by chance, see `chiSquareConfirmed`.
  */
 
 /** Standard normal CDF via erf (Abramowitz & Stegun 7.1.26, |error| < 1.5e-7). */
@@ -28,6 +29,21 @@ export function chiSquareUniform(n: number, bins: number, draw: (i: number) => n
   let stat = 0;
   for (const c of counts) stat += ((c - e) * (c - e)) / e;
   return { stat, p: chiSquarePValue(stat, bins - 1) };
+}
+
+const outside = (p: number): boolean => !(p > 0.001 && p < 0.999);
+
+/**
+ * The chi-square test, and if its p-value is outside of 0.001 to 0.999, the same test on `again` further parts of the
+ * same numbers, each of `n` draws. Chance does not repeat, a fault of the generator does. Gives all p-values, and `ok` is
+ * false if one of the further parts is outside too. `draw` gets the number of the draw, over all parts.
+ */
+export function chiSquareConfirmed(n: number, bins: number, draw: (i: number) => number, again = 10): { ok: boolean; ps: number[] } {
+  const part = (k: number): number => chiSquareUniform(n, bins, (i) => draw(k * n + i)).p;
+  const ps = [part(0)];
+  if (!outside(ps[0]!)) return { ok: true, ps };
+  for (let k = 1; k <= again; k++) ps.push(part(k));
+  return { ok: !ps.slice(1).some(outside), ps };
 }
 
 /** Streaming Pearson correlation (constant memory, so nightly can run 10^8 draws). */

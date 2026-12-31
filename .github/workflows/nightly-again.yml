@@ -1,0 +1,36 @@
+# GitHub sometimes has no free macOS machine. Then the job never starts, and is cancelled after 15 minutes. Such a job did
+# not run: this says so, and starts it again, three times at most. A job that did start is never repeated here.
+# It looks when the nightly run ends, and then at fixed times, because GitHub starts no workflow after a repetition that
+# another workflow began. Only the scheduled run counts: in others, somebody may have cancelled the job.
+name: nightly, jobs that never started
+
+on:
+  workflow_run:
+    workflows: [nightly]
+    types: [completed]
+  schedule:
+    - cron: '0 2,4,6 * * *'
+
+permissions:
+  actions: write
+
+jobs:
+  again:
+    if: github.event_name == 'schedule' || github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: repos/${{ github.repository }}
+        run: |
+          set -o pipefail
+          say() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          read -r id status attempt < <(gh api "$REPO/actions/workflows/nightly.yml/runs?event=schedule&per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.status) \(.run_attempt)"')
+          if [ "$status" != completed ]; then say "Run $id is not finished yet."; exit 0; fi
+          gh api "$REPO/actions/runs/$id/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0) | "\(.id) \(.name)"' > never
+          if [ ! -s never ]; then say "Run $id: every job got a machine."; exit 0; fi
+          while read -r _ name; do say "NOT RUN, GitHub had no machine (run $id, attempt $attempt): $name"; done < never
+          if [ "$attempt" -ge 4 ]; then say "Not repeated any more: these tests did not run."; exit 1; fi
+          # GitHub repeats one job of a run at a time. Another one that never started is in the next attempt.
+          gh api -X POST "$REPO/actions/jobs/$(head -1 never | cut -d' ' -f1)/rerun"
