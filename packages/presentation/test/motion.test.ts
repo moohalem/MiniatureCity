@@ -259,6 +259,48 @@ describe('a bus', () => {
     });
 
     // The street goes straight on, or bends a little at a door 11 m behind the crossing.
+    it('all at once: a broken bus, two more, cars, people who cross on both sides of the crossing, and people who get on (criterion 14 of Phase 8)', () => {
+      /** Over the zebra crossing at `x` when it is green, and then along the pavement, as far as the stop or on. */
+      const crosses = (id: number, x: number, green: number, to: number): State => moves(person(id), x - 14, 5, green - 20_000, x, 5, green - 9_000, x, 5, green, x, -5, green + 7400, to, -5, green + 7400 + Math.abs(to - x) / 0.00135);
+      const waiting = Array.from({ length: 12 }, (_, i): State => waits(100 + i, NEAR, 10 * i));
+      const early = Array.from({ length: 8 }, (_, i) => [crosses(i, 194, 30_000, 150), crosses(20 + i, 206, 30_000, 260)]).flat();
+      const late = Array.from({ length: 8 }, (_, i) => [crosses(40 + i, 194, 80_000, 150), crosses(60 + i, 206, 80_000, 260)]).flat();
+      const motion = start(...[1, 2, 3].map((id) => comes(id, 25_000 * (id - 1))), drives(car(9), 0, LINE, 60_000), ...waiting, ...early, ...late);
+      const last = new Map<string, number>();
+      let crossing = 0;
+      const see = (time: number): void => {
+        const all = [...motion.all()].filter(({ hidden, inside }) => hidden === undefined && inside === undefined);
+        const people = all.filter(({ kind }) => kind === 'person');
+        crossing += people.filter(({ x, y }) => Math.abs(y) < 3 && (Math.abs(x - 194) < 2 || Math.abs(x - 206) < 2)).length;
+        // `run` looks at the vehicles among each other.
+        for (const vehicle of all.filter(({ kind }) => kind !== 'person')) {
+          for (const one of people) if (touch(vehicle, one)) throw new Error(`${vehicle.kind} ${vehicle.id} touches person ${one.id} at ${time}`);
+          const half = LENGTH[vehicle.kind as 'bus' | 'car'] / 2;
+          if (vehicle.x === last.get(vehicle.kind + vehicle.id) && [194, 206].some((zebra) => Math.abs(vehicle.x - zebra) < half)) throw new Error(`${vehicle.kind} ${vehicle.id} stands on a zebra crossing at ${time}`);
+          last.set(vehicle.kind + vehicle.id, vehicle.x);
+        }
+      };
+      const aboard = (bus: number): number => waiting.filter(({ id }) => motion.get('person', id)!.inside === motion.get('bus', bus)).length;
+      const getOn = (bus: number, ids: number[], time: number): State[] => ids.map((id) => ({ ...person(id), from: time, does: 'comes along', with: { kind: 'bus', id: bus } }) as State);
+      run(motion, 22_000, see);
+      tell(motion, 22_000, { ...over(1, 22_000, 400_000), broken: true } as State);
+      run(motion, 47_000, see);
+      tell(motion, 47_000, over(2, 47_000, 110_000));
+      run(motion, 72_000, see);
+      // There is room for seven of them.
+      tell(motion, 72_000, over(3, 72_000, 130_000), ...getOn(2, [100, 101, 102, 103, 104, 105, 106], 72_000));
+      run(motion, 109_950, see);
+      expect([motion.get('bus', 2)!.x - LENGTH.bus / 2 > 207, motion.get('bus', 3)!.x + LENGTH.bus / 2 < 194]).toEqual([true, true]);
+      expect(aboard(2)).toBe(7);
+      tell(motion, 110_000, moves({ kind: 'bus', id: 2 }, NEAR, 0, 110_000, 392, 0, 128_000));
+      run(motion, 128_000, see);
+      tell(motion, 128_000, ...getOn(3, [107, 108, 109, 110, 111], 128_000), moves({ kind: 'bus', id: 3 }, NEAR, 0, 130_000, 392, 0, 148_000), moves(car(9), 200, 0, 132_000, 390, 0, 151_000));
+      run(motion, 145_000, see);
+      expect(aboard(3)).toBe(5);
+      expect(motion.get('bus', 3)!.x).toBeGreaterThan(motion.get('bus', 1)!.x + LENGTH.bus);
+      expect(crossing).toBeGreaterThan(1000);
+    });
+
     it.each([0, 1, 2, 3, 4, 5, -5])('where several lines stop, two stand one behind the other, and a third one waits before the crossing, with a bend of %i degrees', (degrees) => {
       const door = { x: 211, y: 0 };
       const at = (far: number): { x: number; y: number } => ({ x: door.x + far * Math.cos((degrees * Math.PI) / 180), y: door.y + far * Math.sin((degrees * Math.PI) / 180) });
