@@ -367,6 +367,9 @@ Bus stations stay out of 3.0. Phase 8 can be built after Phase 7 without Phase 7
   raises grocery share.
 - A8-5 Planned and actual arrival: criteria 15 to 18 of the plan.
 
+**Early validation beside the criteria** (owner, 2026-12-31): a first run of 90 days, nightly counts of contacts, a nightly run that can be trusted, and a measurement with 15,000 people
+([PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md) §9.1). They change no criterion. What is not ready before the internal review of the report goes back to Phase 9.
+
 ### Phase 9 — Scale, stability and 3.0 release
 
 **Scope.** Performance work to targets (`PERFORMANCE_STRATEGY.md` §10 initial targets), governor
@@ -379,6 +382,8 @@ Before that, one test checks Phases 7, 7.5 and 8 together ([REVIEW_PROCESS.md](.
 - A9-2 Scenario 7 (90 days) passes with zero invariant violations and stable KPIs.
 - A9-3 All seven validation scenarios pass as executable tests in CI (scenarios 3 to 6 in their smaller form of ADR-043; scenario 4 only if the car bump is built).
 - A9-4 SD-1..SD-7.
+
+**All four are proven in full on the final code of Phase 9,** A9-1 with 15,000 people supported and A9-2 with 15,000 people over 90 days. The early validation in Phase 8 does not count as proof.
 
 ### Phase 10+ (post-3.0)
 
