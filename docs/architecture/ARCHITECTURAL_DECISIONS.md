@@ -672,6 +672,7 @@ In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met insi
 3. **Car parks become real, in all three cities:** about one in five empty lots. Family houses keep their own drive.
    *Built in step 2:* 18% of the empty lots in the grid city, 12% in the old town and 26% in the garden suburb. People walk to their car park, so some leave the car at home, and the jam at 17:00 became too small.
    So the owner decided on 2026-12-28 that more households have a car: 65 of 100 in the grid city (ADR-040: 50) and 80 in the garden suburb (70). The old town keeps its 40.
+   Since step 1 of Phase 8, it is 83 in the garden suburb (the owner, 2026-12-31): with 80, two of six had too few late buses at 17:00.
 4. **People wait for the train on the platform.** On the stairs and on the platform, they can be up to about 40 m from their place in the simulation, which stays below at the crossing.
 5. **Houses beside a station have at most two floors.**
 6. **After a fire alarm, workers go back in on the same day.**

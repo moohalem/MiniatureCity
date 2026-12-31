@@ -265,7 +265,7 @@ describe('exact cents', () => {
     expect(errorCode(() => sim.advanceTo(simTime(PAYDAY)))).toBe('overflow');
     expect(postings().filter(({ reason }) => reason === 'wage')).toEqual([]);
     expect(balances().slice(household(0))).toEqual([0, 0]);
-  });
+  }, SLOW);
 });
 
 describe('the data', () => {

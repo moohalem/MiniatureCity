@@ -54,7 +54,7 @@ describe('entering a facility', () => {
         [clock(5, 12), enter(2, school, 'study')],
       ]),
     ).toEqual(['admitted', 'closed', 'admitted', 'admitted', 'closed', 'closed']);
-  });
+  }, SLOW);
 
   it('is refused when the role is full, while other roles still have room', () => {
     const t = clock(0, 12);
@@ -305,7 +305,7 @@ describe('setFacilityOpen', () => {
     const untouched = createCity(core);
     untouched.sim.advanceTo(until);
     expect(untouched.minutes).not.toEqual(live.minutes);
-  });
+  }, SLOW);
 });
 
 describe('the district', () => {

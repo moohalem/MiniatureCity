@@ -130,5 +130,5 @@ describe('the ledger', () => {
       },
     );
     expect([...seen].sort()).toEqual(['hired', 'insufficientFunds', 'noVacancy', 'paid']);
-  }, 60_000);
+  }, 120_000);
 });

@@ -273,5 +273,5 @@ it('keeps to the ownership rules for a whole Monday, and ends it in the state th
   expect(sim.telemetry().auditedCalls).toBeGreaterThan(2000);
   expect(sim.world!.computeHash()).toBe(sim.world!.hash);
   // This number changes with the behaviour of the city or the columns of its stores. A PR that changes it on purpose says so.
-  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('c1f76ad2');
+  expect(sim.stateHash().global.toString(16).padStart(8, '0')).toBe('e8d0d636');
 }, SLOW);

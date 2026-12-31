@@ -21,7 +21,7 @@ const ACCOUNT = defineSchema({ name: 'account', version: 2, columns: { balance: 
 const OUTSIDE = 0;
 /** One row per movement of money since the last payday, in the order of time. `reason` is an index into `POSTING_REASONS`. */
 const POSTING = defineSchema({ name: 'posting', version: 2, columns: { time: 'f64', from: 'u32', to: 'u32', amount: 'f64', reason: 'u8' } } as const);
-/** One row for each account: what it got (above 0) and paid (below 0) for each reason in the last full week, from payday to payday. */
+/** One row for each account: what it got (above 0) and paid (below 0) for each reason in the last full week, from payday to payday. Accounts that opened since then have no row yet. */
 const WEEK_SUMS = defineSchema({
   name: 'week',
   version: 1,
@@ -149,6 +149,7 @@ export function createEconomy(): DomainModule {
   };
   /** Right after payday, adds up its payments and those of the week before it, and makes room for the next week. */
   const closeWeek = (): void => {
+    while (weeks.count < accounts.count) weeks.alloc();
     const sums = POSTING_REASONS.map((reason) => weeks.col(reason).fill(0));
     const [from, to, amount, reason] = [postings.col('from'), postings.col('to'), postings.col('amount'), postings.col('reason')];
     const rows: Handle<'posting'>[] = [];
@@ -169,10 +170,7 @@ export function createEconomy(): DomainModule {
     return { facility: view.col('facility'), wage: view.col('wage'), citizen: view.col('citizen'), household: view.col('household') };
   };
 
-  const openAccount = (): void => {
-    accounts.alloc();
-    weeks.alloc();
-  };
+  const openAccount = (): void => void accounts.alloc();
 
   const read: EconomyPorts['read'] = {
     price,

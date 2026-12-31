@@ -328,7 +328,7 @@ The scripts and the results are outside of the repository, with those of §5.5.
 | **Payday (new)** | At most 20 ms on the M1 Pro | **Not yet shown.** In the container, 2 to 9 ms for the rules and 7 to 15 ms for the summary, so up to 24 ms together. Step 1 measures the whole event (below) |
 | **Save after 90 days (new)** | At most 10% larger than after two weeks | Without the summary, about three and a half times as large |
 | Save, load | 1 s, 2 s | |
-| Picture in Safari, level High | The limits of Phase 7, and at most 1 ms slower than the completed Phase 7 | This phase draws nothing new in the city |
+| Picture in Safari, level High | The limits of Phase 7, and at most 1 ms slower than the completed Phase 7 | This phase draws no new kind of thing. The garden suburb has 83 instead of 80 cars for 100 households (§5.1), so step 4 measures it again |
 
 **The measurement of payday.** One time for the whole event, from its start to its end: summing up, freeing the rows, the city, businesses, companies and households. In each of the three cities with 10,000 people, on the paydays of weeks 2 to 5, on the M1 Pro, and the slowest one counts. Step 1 is not merged above 20 ms. Step 2 measures it again, because tickets add payments.
 If it is too slow, the payments are summed up every night instead of once a week, so that payday has only one day to add up. The limit stays.
