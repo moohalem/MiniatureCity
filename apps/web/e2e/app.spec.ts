@@ -323,7 +323,6 @@ test.describe('in 3D', () => {
     test.setTimeout(240_000);
     const problems = await open(page, { search: '?character=old-town', in3d: true });
     await page.locator('#pause').click();
-    await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
     const scene = page.locator('#scene');
     const picture = async (): Promise<string> => (await scene.screenshot()).toString('base64');
     /** The picture when the camera has stopped. */
@@ -332,7 +331,10 @@ test.describe('in 3D', () => {
       while (before !== now) [before, now] = [now, await picture()];
       return now;
     };
-    await expect.poll(() => coloursIn3d(page), { timeout: 60_000 }).toBeGreaterThan(20);
+    // As long as in the tests above: this picture is larger, and a slow test machine needs about a minute for the first one.
+    await expect.poll(() => coloursIn3d(page), { timeout: 150_000 }).toBeGreaterThan(20);
+    // Not before: while the page draws its first picture, it cannot show that the city has stopped.
+    await expect(page.locator('#status')).toHaveAttribute('data-state', 'paused');
     const start = await still();
 
     const { width, height } = (await scene.boundingBox())!;
