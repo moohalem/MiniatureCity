@@ -5,7 +5,7 @@ The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and m
 | # | Objective | State |
 | --- | --- | --- |
 | T1 | An early run of 90 days | Built. The first run on GitHub meets every number |
-| T2 | Counting contacts every night | Built. The first count misses six goals, and the owner decides about them |
+| T2 | Counting contacts every night | Built. The first count misses six goals. The owner accepted these misses for Phase 8 only, and the goals stay |
 | T3 | A nightly run that can be trusted | Built. The repetition for a missing machine has not been needed yet |
 | T4 | 15,000 people on the M1 Pro | Built and measured. The one target for 15,000 people holds. The old town misses three limits that count for 10,000 people |
 
@@ -41,7 +41,7 @@ The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and m
 - **More than in the last count, or a new kind of contact, fails too.** The last count is stored with its commit and is never a goal.
 - **Exceptions need the owner's decision,** with a number and a phase. The list is empty, and each run says so.
 
-**So this job is red until the goals are met or the owner decides.** That is intended.
+**The job stays red, and that is intended.** On 2026-12-31 the owner accepted the six misses for Phase 8 only ([PHASE_8_REPORT.md](../PHASE_8_REPORT.md) §13): the goals are unchanged, nothing is carried forward, and Phase 9 planning decides about each one. So the list of exceptions stays empty. An entry would hide them in the nights after Phase 8.
 
 **The first count** (2026-12-31, the final code of step 4, 3a7242f). It is `last.json`. The numbers of the report ([PHASE_8_REPORT.md](../PHASE_8_REPORT.md) §6, PR 119) are beside it:
 
@@ -94,7 +94,7 @@ Nothing was made smaller or left out: the same tests, sizes and numbers of runs 
 
 `pnpm bench:reference` has three more benches, `m15-city-<character>`, measured like those with 10,000 people: seed 1, one week, each city in a fresh process. The size is only in the benchmark. No city of the data packs changes.
 
-**On the owner's M1 Pro** (2026-12-31, commit cd113ba, on mains power, `bench-results/reference-m1pro/2026-12-31-cd113ba.json`, which comes with PR 119):
+**On the owner's M1 Pro** (2026-12-31, commit cd113ba, on mains power, `bench-results/reference-m1pro/2026-12-31-cd113ba.json`):
 
 | | Beside | Grid city | Old town | Garden suburb |
 | --- | --- | --- | --- | --- |

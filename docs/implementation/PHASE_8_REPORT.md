@@ -312,7 +312,7 @@ On 2026-12-31, after the formal audit, the owner decided:
 
 | # | Exception for Phase 8 only | Target, unchanged | Result |
 | --- | --- | --- | --- |
-| 1 | Contacts on zebra crossings | None | 4 pairs in 12 large cities, 17:00 to 17:30 |
+| 1 | Contacts on zebra crossings | None | 4 pairs in 12 large cities, 17:00 to 17:30. Outside this count, one more in old town 1 and four in garden suburb 7 (§6) |
 | 2 | Contacts near the camera | At most 1 in 100 is left | 3.9 in 100 |
 | 3 | Vehicles far from their place because of people | None over 120 m | 7 in nine cities at 17:00 (up to 137 m) and 2 after three concerts (up to 219 m). In the Reviewer's cities, up to 215 m |
 | 4 | Contacts with fire engines | None | 9, 25 and 2 (garden suburb, grid city, old town) |
