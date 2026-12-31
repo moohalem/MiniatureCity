@@ -107,8 +107,9 @@ export function createEconomy(): DomainModule {
   const post = (from: number, to: number, amount: number, reason: PostingReason): void => {
     requireRange(Number.isInteger(amount) && amount > 0, `not an amount in cents: ${amount}`);
     exact(amount);
-    const less = exact(balanceOf(from) - amount);
-    const more = exact(balanceOf(to) + amount);
+    const balance = accounts.col('balance');
+    const less = exact(balance[from]! - amount);
+    const more = exact(balance[to]! + amount);
     const row = postings.count;
     postings.alloc();
     postings.col('time')[row] = now();
@@ -116,8 +117,8 @@ export function createEconomy(): DomainModule {
     postings.col('to')[row] = to;
     postings.col('amount')[row] = amount;
     postings.col('reason')[row] = POSTING_REASONS.indexOf(reason);
-    accounts.col('balance')[from] = less;
-    accounts.col('balance')[to] = more;
+    balance[from] = less;
+    balance[to] = more;
   };
 
   const townNow = (): Town => {
