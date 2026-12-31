@@ -12,14 +12,18 @@ import {
   snapshotBench,
   toyBench,
   commitInfo,
+  bestOf,
+  confirmed,
   comparableKey,
   compareResults,
   createChainDomain,
   createWideDomain,
+  CHARACTERS,
   cityBenches,
   eventsBench,
   generatedCityBench,
   loadLarge,
+  loadMedium,
   townBenches,
   evaluateGates,
   findBaseline,
@@ -179,6 +183,7 @@ describe('gates and comparison', () => {
       ['G1s-day', null, null, true],
       ['G1s-week', null, null, true],
       ...Array.from({ length: 3 }, () => ['A2-town-day', 'G2-create', 'G2-day', 'G2-save', 'G2-load', 'G2-memory', 'G2-person', 'G2-wakeUp', 'G2-plan', 'G3-drive', 'G4-ride', 'P6-rain', 'EV-7'].map((id) => [id, null, null, true])).flat(),
+      ...Array.from({ length: 3 }, () => ['M15-create', 'M15-day', 'M15-hour', 'M15-memory', 'M15-save', 'M15-load', 'M15-wakeUp', 'M15-plan', 'M15-rain'].map((id) => [id, null, null, false])).flat(),
     ]);
     expect(evaluateGates({ 'g1s-day-100': result({ advance: 501 }), 'g1s-week-100': result({ advance: 3000 }) }, true).slice(4, 6).map((x) => x.pass)).toEqual([false, true]);
     const city = result({ create: 10_001, day: 10_001, save: 1001, load: 2000, wakeUpP95: 0.041, planP95: 0.05, driveP95: 2.1, rideP95: 5, rainStarts: 51 }, { memory: { value: 250.1, better: 'lower' }, perPerson: { value: 0.81, better: 'lower' } });
@@ -195,7 +200,7 @@ describe('gates and comparison', () => {
       ['G4-ride', 'g2-city-old-town', true],
       ['P6-rain', 'g2-city-old-town', false],
     ]);
-    expect(GATES).toHaveLength(45);
+    expect(GATES).toHaveLength(72);
     expect(metricValue(undefined, 'timings.total.median')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'nonsense')).toBeUndefined();
     expect(metricValue(result({ total: 1 }), 'timings.total.p95')).toBe(1);
@@ -249,6 +254,19 @@ describe('gates and comparison', () => {
     const regressedPartial = compareResults(file({ a: result({ t: 200 }) }), base);
     expect(regressedPartial.verdict).toBe('regression');
     expect(formatComparison(disjoint)).toContain('NOT-COMPARABLE');
+  });
+
+  it('compares the best of several runs, and with `changedToo` also a city that does other things', () => {
+    const run = (t: number, rate: number, x = 1): BenchFile => file({ a: result({ t }, { rate: { value: rate, better: 'higher' } }, { x }) });
+    const best = bestOf([run(100, 50), run(90, 40), run(120, 60)]);
+    expect([best.benches['a']!.timings['t']!.median, best.benches['a']!.derived['rate']!.value]).toEqual([90, 60]);
+    expect(compareResults(run(98, 60, 2), best, 0.1, true).verdict).toBe('pass');
+    expect(compareResults(run(100, 60, 2), best, 0.1, true).verdict).toBe('regression');
+    expect(compareResults(run(98, 60, 2), best).verdict).toBe('not-comparable');
+    // Too slow once by chance, and too slow each time.
+    const slower = compareResults(run(100, 50), best).deltas.filter((x) => x.regression);
+    expect(slower.map((x) => x.metric)).toEqual(['timings.t.median', 'derived.rate']);
+    expect(confirmed(slower, compareResults(run(100, 59), best)).map((x) => x.metric)).toEqual(['timings.t.median']);
   });
 
   it('a bench whose deterministic facts changed is not compared (review)', () => {
@@ -420,10 +438,19 @@ describe('fixtures and suites', () => {
     expect(() => createSimulation(config, modules(), simulation)).not.toThrow();
   }, 180_000);
 
+  it('the city with 15,000 people is there in all three characters', () => {
+    for (const character of CHARACTERS) {
+      const { config, modules, simulation } = loadMedium(character);
+      const sim = createSimulation(config, modules(), simulation);
+      expect(sim.stores.table('citizen').count).toBeGreaterThan(14_900);
+      expect(sim.world!.lineCount).toBeGreaterThan(2);
+    }
+  }, 180_000);
+
   it('defines the G0 and smoke suites with the same benches, and the large cities in G0 only', () => {
     const smoke = ['sched-1e6', 'advance-sparse', 'advance-equivalence-cost', 'snapshot-50k', 'hash-50k', 'rng-throughput', 'toy-day', 'g1s-day-100', 'g1s-week-100', 'g1s-snapshot-100', 'g1s-decision', 'a2-town-grid-city', 'a2-town-old-town', 'a2-town-garden-suburb'];
     expect(suite('smoke').map((b) => b.name)).toEqual(smoke);
-    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'g2-city-grid-city', 'g2-city-old-town', 'g2-city-garden-suburb', 'ev7-events-grid-city', 'ev7-events-old-town', 'ev7-events-garden-suburb', 'g2-day-50000']);
+    expect(suite('g0').map((b) => b.name)).toEqual([...smoke, 'g2-city-grid-city', 'g2-city-old-town', 'g2-city-garden-suburb', 'm15-city-grid-city', 'm15-city-old-town', 'm15-city-garden-suburb', 'ev7-events-grid-city', 'ev7-events-old-town', 'ev7-events-garden-suburb', 'g2-day-50000']);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeGreaterThan(25);
     expect(wideRawBytes(50_000) / 2 ** 20).toBeLessThan(30);
     expect(() => createChainDomain(0, 1)).toThrow(RangeError);

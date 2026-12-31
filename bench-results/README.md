@@ -7,7 +7,7 @@ had uncommitted changes).
 | Directory | Machine | Committed | Used for |
 | --- | --- | --- | --- |
 | `reference-m1pro/` | The owner's Apple M1 Pro 16 GB, mains power, other apps closed | yes | Gate pass/fail (G0 and later gates); [E] → [M] values in `PERFORMANCE_STRATEGY.md` |
-| `ci-ubuntu-latest/` | GitHub-hosted `ubuntu-latest` runners | yes (baselines) | The nightly relative gate (+10%) |
+| `ci-ubuntu-latest/` | GitHub-hosted `ubuntu-latest` runners | `baseline.json`: a commit, not a time | The nightly relative gate (+10%) |
 | `local/` | Anything else (default machine id) | no (git-ignored) | Your own runs |
 
 ## What a file holds
@@ -25,10 +25,11 @@ user or host names, or environment variables.
 - **Reference (M1 Pro):** `pnpm bench:reference` in a fresh clone at the commit to measure (see
   `docs/implementation/PHASE_0_PLAN.md` §7.3). It refuses on battery, with uncommitted changes or
   off macOS arm64, and writes exactly one file into `reference-m1pro/`.
-- **CI runner baseline:** the nightly `bench-g0` job uploads its result as an artifact. When no
-  baseline for that runner's CPU model exists, the job passes with a "not comparable" notice;
-  commit the uploaded file into `ci-ubuntu-latest/` to start gating. Replace it when a deliberate
-  change moves performance (say so in the PR).
+- **CI runner baseline:** `ci-ubuntu-latest/baseline.json` names a commit. GitHub gives a machine with a different processor from
+  night to night (three kinds in seven runs), and one of them is up to a quarter faster than another. So the nightly job
+  `bench-baseline` builds that commit and the current one, and runs both on the same machine (`cityscape-bench against`).
+  It fails when a metric is more than 10% worse, and is so again in two repetitions. Slowdowns add up against the same commit, so many small ones are found too.
+  **Set a new commit only with a reason,** in the file and in the pull request: which metric changed, by how much, and why that is accepted.
 - **Comparing:** `node tools/bench/dist/src/main.js compare <result> --baseline-dir bench-results/<dir>`
   picks the newest baseline recorded on a comparable machine (same CPU model, cores, OS,
   architecture, Node major) and fails when a median or derived metric is more than 10% worse.

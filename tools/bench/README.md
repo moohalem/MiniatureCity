@@ -7,6 +7,7 @@ Benchmark harness and the G0 suite (PHASE_0_PLAN T9.1, T9.2, §7; PERFORMANCE_ST
 pnpm bench run --suite g0              # full G0 suite → bench-results/local/<date>-<sha>.json
 pnpm bench:smoke                        # small sizes, what PR CI runs (no gate)
 pnpm bench compare a.json b.json        # relative gate: exit 1 if a metric is > 10% worse
+pnpm bench against ../other            # the same gate, with another built checkout, both run here in turns
 pnpm bench stability --runs 5           # T9.1: medians agree within ±5% across 5 processes
 pnpm bench:reference                    # the owner's M1 Pro reference run (§7.3)
 ```
@@ -46,8 +47,8 @@ the same in the smoke suite.
 | `g1s-snapshot-100` | Saving and loading on Monday at 08:10:23.456, with people on the bus | reported |
 | `g1s-decision` | Every wake-up of a citizen in a week, with all that it causes at once: `p50` and `p95` in ms | reported; target for `p95` 0.04 ms |
 
-Three benches run a town of 1,000 people (A2-5 of the roadmap), and three a city of 10,000 (gate G2, PHASE_3_PLAN §7), with seed 1. One
-runs 50,000. Each of them has a process of its own, without `--expose-gc`: after other benches in the same process, a city takes two to three times as long. A
+Three benches run a town of 1,000 people (A2-5 of the roadmap), and three a city of 10,000 (gate G2, PHASE_3_PLAN §7), with seed 1. Three
+run 15,000, and one runs 50,000. Each of them has a process of its own, without `--expose-gc`: after other benches in the same process, a city takes two to three times as long. A
 town has at most 1 warm-up and 3 samples, and the others run once. The smoke suite has only the towns.
 
 | Bench | Measures | Gate [T] |
@@ -57,6 +58,8 @@ town has at most 1 warm-up and 3 samples, and the others run once. The smoke sui
 | | Every wake-up of a citizen in the week, as in `g1s-decision`, with the planning at 03:00 apart | `wakeUpP95` ≤ 0.04 ms, `planP95` ≤ 0.05 ms |
 | | `memory`: the heap and all array buffers after the week, once the garbage is collected. `perPerson`: one person in all tables | ≤ 250 MB, ≤ 0.8 KB |
 | | `rainStarts`: the moment on the next morning at 07:50 when the rain starts and everybody on foot without an umbrella gets new times (PHASE_6_PLAN §8) | ≤ 50 ms |
+| | `slowestHour`: the hour of the week that took longest | reported |
+| `m15-city-<character>` | The same with 15,000 people, a size that only the bench has (PHASE_8_PLAN §9.1, T4) | none decides: `create` has the target of the release, and the others stand beside the targets for 10,000 people |
 | `g2-day-50000` | Creating an old town with 50,000 people, and one game day. It takes minutes | reported (gate G8 has the limit) |
 
 Gates are evaluated in every G0 result file and are **decisive only on the reference machine**
@@ -73,6 +76,12 @@ direction differs from the baseline's, or a bench's deterministic facts changed 
 workload; none of its metrics are compared), the result is not comparable. A regression
 among the compared metrics is still reported as a regression. Exit codes: 0 pass, 1 regression,
 2 usage, 3 not comparable. See `bench-results/README.md`.
+
+`against <checkout>` is the same gate without a stored time, for machines that change: it runs the benches of the other
+checkout and of this one in turns, in three rounds, and compares the best value of each metric. The best is used, because other work on a
+machine only makes a run slower. Of a hundred metrics, a few are still more than 10% slower by chance, so the benches with a slower metric run
+twice more in the same way, and only a metric that is too slow each time fails. A bench with other facts is compared too, with a note: when the city does other things on
+the same day, that day must not take longer unnoticed. `g2-day-50000` is left out, because it takes longer than all others together, and so is a bench that the other checkout does not have.
 
 ## Reference run (§7.3)
 
