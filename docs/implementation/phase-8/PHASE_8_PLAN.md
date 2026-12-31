@@ -138,7 +138,7 @@ There is no conversion of old saves, and the page still has no button for saving
 
 Every Friday at 12:00, in this order:
 
-1. **The last week is summed up.** The payments since the last payday go into `week`, and their rows become free.
+1. **Each business looks at what it sold** since the last payday. The payments are summed up at the end, after point 6: those of the week and those of this payday go into `week`, and their rows become free. *(Changed while step 1 was built. Before, the summing up came first, and the costs in a row did not belong to the sales in it.)*
 2. **The city pays** pensions and child benefit.
 3. **Businesses pay** their running costs (goods, energy and rent for the shop, as one percentage of the sales) and then the wages. Offices sell to customers outside the city, so the outside pays their wages, as today. The city pays those of the school.
 4. **Companies.** All groceries are one company, and so are the general stores, the cafés and the pools. A shop that earned too little gets the missing money from its company, before it pays its wages. What a shop has too much goes to its company, and what the company has too much goes to its owners outside. §5.6 has the details.

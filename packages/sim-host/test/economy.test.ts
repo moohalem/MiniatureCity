@@ -201,13 +201,16 @@ describe('payday', () => {
     expect([0, 1, 2].map((h) => economy.read.balance(h))).toEqual([45_000, 6 * 43_000, 0]);
     expect(sum(balances())).toBe(0);
     const cell = (table: string, column: string, row: number): number => stores.table(table).col(column as never).get(row);
-    expect(cell('account', 'unpaid', household(2))).toBe(1500);
-
-    // What was paid until now is the last week, and a week later what was paid today and since then.
+    // Now all of it is the last week: what was sold and bought before, and the bills of today for it. A week later, it is what came since then.
     const week = (account: number): Record<string, number> => Object.fromEntries(['savings', 'purchase', 'wage', 'costs', 'support', 'car', 'unpaid'].flatMap((column) => (cell('week', column, account) === 0 ? [] : [[column, cell('week', column, account)]])));
-    expect([week(household(1)), week(business(cafe)), week(household(2))]).toEqual([{ savings: 500_000, purchase: -146_000 }, { purchase: 140_000 }, { savings: 1000 }]);
+    expect([week(household(1)), week(business(cafe)), week(household(2))]).toEqual([
+      { savings: 500_000, purchase: -146_000, wage: 19_000, car: -2500 },
+      { purchase: 140_000, wage: -19_000, costs: -98_000, support: till - 23_000 },
+      { savings: 1000, car: -1000, unpaid: 1500 },
+    ]);
+    expect([stores.table('posting').count, cell('account', 'unpaid', household(2))]).toEqual([0, 0]);
     sim.advanceTo(simTime(PAYDAY + clock(7, 0)));
-    expect([week(household(1)), week(business(cafe)), week(household(2))]).toEqual([{ wage: 19_000, car: -2500 }, { wage: -19_000, costs: -98_000, support: till - 23_000 }, { car: -1000, unpaid: 1500 }]);
+    expect([week(business(cafe)), week(household(2))]).toEqual([{ wage: -19_000, support: 19_000 }, { unpaid: 2500 }]);
   }, SLOW);
 
   it.each([[0, 4], [3, 1], [4, 0], [5, 6]])('is on Friday at noon, every week, when day 0 is weekday %i', (startDayOfWeek, day) => {

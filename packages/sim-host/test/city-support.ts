@@ -178,28 +178,37 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     invariants: { everyMinutes: 1, onViolation: 'throw' },
     onMinute: (m: MinuteRecord) => minutes.push(m.hash),
   };
-  /** Payday clears the payments of the week before, so they are copied just before it. */
+  /** Payday clears its payments and those of the week before it, so each of them is copied as it goes. The last one goes first. */
   const cleared: Posting[] = [];
+  const going: Posting[] = [];
   const copying = domains.map((module): DomainModule => module.name !== 'economy' ? module : {
     ...module,
     register: (ctx) => {
-      const events = (kinds: Parameters<typeof ctx.events>[0], handler: Parameters<typeof ctx.events>[1]): void =>
+      const events: typeof ctx.events = (kinds, handler) =>
         ctx.events(kinds, (event) => {
-          cleared.push(...sinceLastPayday());
           handler(event);
+          cleared.push(...going.splice(0).reverse());
         });
-      module.register(Object.create(ctx, { events: { value: events } }) as typeof ctx);
+      const createTable: typeof ctx.createTable = (schema) => {
+        const table = ctx.createTable(schema);
+        if (schema.name !== 'posting') return table;
+        const free = table.free.bind(table);
+        table.free = (row) => {
+          going.push(postingAt(table.count - 1));
+          free(row);
+        };
+        return table;
+      };
+      module.register(Object.create(ctx, { events: { value: events }, createTable: { value: createTable } }) as typeof ctx);
     },
   });
   const sim = start([...copying, script], opts);
   /** Its rows are always the first ones, in the order of time. */
-  const sinceLastPayday = (): Posting[] => {
-    const t = stores.table('posting');
-    const at = (column: string, i: number): number => t.col(column as never).get(i);
-    return Array.from({ length: t.count }, (_, i) => ({
-      time: at('time', i), from: at('from', i), to: at('to', i), amount: at('amount', i), reason: POSTING_REASONS[at('reason', i)]!,
-    }));
+  const postingAt = (i: number): Posting => {
+    const at = (column: string): number => stores.table('posting').col(column as never).get(i);
+    return { time: at('time'), from: at('from'), to: at('to'), amount: at('amount'), reason: POSTING_REASONS[at('reason')]! };
   };
+  const sinceLastPayday = (): Posting[] => Array.from({ length: stores.table('posting').count }, (_, i) => postingAt(i));
   const postings = (): Posting[] => [...cleared, ...sinceLastPayday()];
   const balances = (): number[] => {
     const t = stores.table('account');

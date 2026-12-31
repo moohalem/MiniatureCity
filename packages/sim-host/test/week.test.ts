@@ -30,7 +30,7 @@ const RAIN = process.env['RAIN'] === undefined ? [] : [0, 1440].flatMap((day) =>
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-const CITIES = [['grid-city', '89f8edc1', '1f4c9f77', 750, 950], ['old-town', '8c112dc3', '924b70fb', 300, 700], ['garden-suburb', '8e0e429d', '45f24e82', 800, 1500]] as const;
+const CITIES = [['grid-city', '89f8edc1', 'b8611371', 750, 950], ['old-town', '8c112dc3', '347a48e5', 300, 700], ['garden-suburb', '8e0e429d', '49e8f6f1', 800, 1500]] as const;
 it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))('10,000 people live a week in a %s (%s, %s, %d to %d cars, seed %d)', (character, monday, sunday, atLeast, atMost, seed) => {
   const { sim, passes, doors } = startWithCrossings(undefined, undefined, character, seed, 'city');
   const traffic = watchCars(sim, passes);

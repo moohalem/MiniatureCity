@@ -147,7 +147,7 @@ export function createEconomy(): DomainModule {
     }
     return town;
   };
-  /** Adds up the payments since the last payday, and makes room for those of the next week. */
+  /** Right after payday, adds up its payments and those of the week before it, and makes room for the next week. */
   const closeWeek = (): void => {
     const sums = POSTING_REASONS.map((reason) => weeks.col(reason).fill(0));
     const [from, to, amount, reason] = [postings.col('from'), postings.col('to'), postings.col('amount'), postings.col('reason')];
@@ -272,10 +272,12 @@ export function createEconomy(): DomainModule {
       weeks = ctx.createTable(WEEK_SUMS);
       terms = ctx.createTable(TERMS);
       ctx.events(EVENTS, () => {
-        closeWeek();
-        const sold = weeks.view().col('purchase');
+        // Before payday, a workplace has got money only by selling. It began the week with what it had then.
+        const [balance, opening] = [accounts.view().col('balance'), accounts.view().col('opening')];
+        const sold = Array.from({ length: firstHousehold() }, (_, account) => balance.get(account) - opening.get(account));
         const forgive = (account: number, amount: number): void => void (accounts.col('unpaid')[account]! += amount);
-        payday(townNow(), data, (account) => sold.get(account), { balance: balanceOf, pay: post, forgive });
+        payday(townNow(), data, (account) => sold[account]!, { balance: balanceOf, pay: post, forgive });
+        closeWeek();
       });
       ctx.exposePorts<EconomyPorts['read'], EconomyPorts['request']>({ read, request });
       start = () => {

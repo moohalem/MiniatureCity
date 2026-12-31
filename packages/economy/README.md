@@ -30,8 +30,8 @@ Things to know:
 - **Who pays wages:** all places of a type with `costs` are one company, which helps those that sold too little. The types in `cityPays` are paid by
   the city, and all others by the world outside. The outside also gives a company or the city what they are short.
 - **There is no debt.** A household pays what it has. The rest is forgiven, and `unpaid` counts it.
-- **The ledger holds only the payments since the last payday.** Then they become one row for each account in the table `week`, above 0 for
-  what it got and below 0 for what it paid. So a wage of this payday is in the row of the next one.
+- **The ledger holds only the payments since the last payday.** Right after payday, they and those of payday itself become one row for each
+  account in the table `week`, above 0 for what it got and below 0 for what it paid. So the costs in a row belong to the sales in it.
 - **What `economy` knows of a household** is what `openHousehold` says once: people, pensions, children, rent and car.
 - **A price of 0** means free: there is nothing to purchase.
 - **The reserve,** an amount for each person and the bills of a week, limits only `discretionaryBudget`. A purchase may use the whole balance.
