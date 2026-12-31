@@ -9,7 +9,7 @@
 - A journey by bus or train costs one ticket of 1.50. The page shows the last week of a person's household, of a business and of the city.
 - Every journey has a planned and an actual arrival that all parts of the program can read. Nothing reacts to it yet.
 - **All 36 test weeks pass,** also the ten that failed in Phases 7 and 7.5. The owner decided not to accept these misses again.
-- **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. After the repairs, it is 4 pairs in 12 large cities and half an hour, and 148 before. Four other goals of Phase 7 are missed too, most of them by less than before (§6).
+- **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. After the repairs, it is 4 pairs in 12 large cities and half an hour, and 148 before. Five other goals of Phase 7 are missed too, most of them by less than before (§6).
 - **The speed in Safari, final code, 27 scenes in one run of 48 minutes:** 25 are good. The page does not get slower over time, payday takes at most 15 ms (limit 20), and the scene that was 2 ms slower than Phase 7 is as fast now. **Two scenes miss:** one has 21 ms, as Phase 7 has, and in both, single pictures came after 106 to 1,196 ms (limit 100). Their cause is unknown (§4.1).
 - **Two runs before, with the picture before the repairs of §6:** in a new window, the garden suburb and payday (at most 13 ms, limit 20) keep all limits, one run each, and the grid city does in 8 of 9 scenes. **In the ninth, the picture is 2 ms slower than in Phase 7, and 1 is allowed.** In the second half of a long run, the grid city (the unchanged Phase 7 too) and payday (up to 31 ms) were over the limits. The cause is unknown (§4).
 
@@ -55,7 +55,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 | 6 | With a ticket of 0, the rides are the same as before step 2 | Compared in all three large cities: same people, lines and times. A week before the repairs of §5, and three days after them | Met |
 | 9 | The page shows the same sums as the payments of the week | `city-queries.test.ts` adds them up for every person, business and the city | Met |
 | 10 | The same result in Node and Chromium, and after saving and loading, also around a payday and on a journey with a ticket | `citizens.test.ts`, `tickets.test.ts`, `arrival.test.ts`, and the browser tests on GitHub | Met |
-| 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,306 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
+| 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,308 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
 | 12 | The limits of §7 of the plan | §4 | **Not met in two of 27 scenes** in the last run in Safari: 21 ms in one (20 allowed, and Phase 7 has 21 too), and three single pictures after more than 100 ms in both. All other limits of the picture and of payday are met. **Not measured yet with the final code:** a person's wake-up on the M1 Pro (§4.3) |
 | 13 | An older save is refused with a message that names the pack and both versions | `generated-city.test.ts`, with a real save of the version before in each of the steps 1 to 3 | Met |
 | 14 | One scene with everything at the same stop and crossing | `motion.test.ts`: buses, a broken bus, people who cross and people who get on. Nobody touches a vehicle, and no vehicle stands in another one or on the zebra crossing | Met |
@@ -88,7 +88,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 - **The page does not get slower over time.** That same scene had 19 / 19 ms after 3 minutes, 18 / 18 after 15, 21 / 20 after 30 and 18 / 18 after 43. So the time goes up and down in both versions, and the small fixed sum does too (3 ms, and up to 6 between minutes 30 and 40). That points to the Mac, and not to Phase 8. In the container, the memory of the page stays the same over eight flights.
 - **Miss 1, the old town with 1,000 people on a rainy night:** 21 ms in the middle of five pairs, in both versions. The single flights have 20 or 21. One picture of Phase 8 came after 144 ms.
 - **Miss 2, the whole grid city on a rainy night:** 18 ms in both versions, but one picture of Phase 8 came after 1,196 ms, and one after 106.
-- **The cause of these three late pictures is unknown.** All three were with Phase 8, and none with Phase 7. What speaks against the code: the page works on 95% of the pictures in these flights for at most 7 ms. In the container, the longest work for one picture in these two scenes is 34 ms with Phase 8 and 31 with Phase 7 (four flights each). From the flight with 1,196 ms to the next one, the page's work and the fixed sum both got faster in both versions (sum 6 and then 3 ms), so something on the Mac changed at about that moment. The owner had `caffeinate`, which keeps the Mac awake, set for 40 minutes, and the run took 48. It may have ended then. That is a guess, and it does not explain the 144 ms.
+- **The cause of these three late pictures is unknown.** All three were with Phase 8, and none with Phase 7. **The run cannot rule out the code:** the page does not write down its longest work for one picture, and three out of three with Phase 8 happens by chance in 1 of 8 cases. What speaks against the code: in the container, the longest work for one picture in these two scenes is 34 ms with Phase 8 and 31 with Phase 7 (four flights each). From the flight with 1,196 ms to the next one, the page's work and the fixed sum both got faster in both versions (sum 6 and then 3 ms), so something on the Mac changed at about that moment. The owner had `caffeinate`, which keeps the Mac awake, set for 40 minutes, and the run took 48. It may have ended then. That is a guess, and it does not explain the 144 ms.
 - **Payday** took 10 to 13 ms at the start and 11 to 15 at the end.
 
 **No limit was changed, and both misses are open. The owner decides about them after the audit.**
@@ -225,6 +225,7 @@ The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first
 | 95% of the stops have a shelter | | Met with the 300 cities that criterion 6 of the Phase 7.5 plan names. A wider sample of 160 garden suburbs has 94.7% | Met |
 
 - **Vehicles far from their place for other reasons** are not in that goal. In four of the nine runs at 17:00, one or two of them stood in a full junction for up to four minutes, as in Phase 7, and up to 681 m from their place. The Reviewer found one in garden suburb 8 that was up to 598 m away and over 120 m for 255 seconds. It is the same before and after the repairs. In all runs, 1.6 to 3.9% of the cars and buses are more than one car length away (limit 5%).
+- **Known:** a bus that catches up over a crossing can move up to 1.17 m in 50 ms for a moment (23 m/s, and 14 is meant), because the picture counts longer metres on a crossing than there are.
 - **Two more repairs were tried and left out.** Letting people walk around a standing car and wait longer brought about a quarter fewer contacts with vehicles, but none fewer on zebra crossings, and it broke the limits of 1.5 and 3 m. Letting people come out of a building beside the road belongs to a correction that the owner keeps in Phase 9.
 
 ## 7. Deviations from the plan
@@ -257,7 +258,7 @@ The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first
 | Check | Result |
 | --- | --- |
 | Build, lint, dependencies | Pass |
-| Unit and property tests | 1,306 pass (1,258 after Phase 7.5) |
+| Unit and property tests | 1,308 pass (1,258 after Phase 7.5) |
 | The 36 weeks with the final code | All 36 pass |
 | Browser tests in Chromium, and the week of each character | Run by GitHub for each pull request. They passed for all steps, after two runs that failed on the waiting time of §7 |
 
