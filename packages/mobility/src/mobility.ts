@@ -45,13 +45,13 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG, TO_CAR, DRIVE] = [0, 1, 2, 3, 4, 
  * waiting at the crossing, and is there at `end`, on the last piece with the time for parking. It came to `fromNode`
  * from `cameFrom`.
  *
- * `ticket` is 1 from the first boarding on, also for a companion. `planned` is when they thought they would arrive as they set off, and `arrived` when they did, 0 until then.
- * All three are for the whole journey, so they stay when somebody sets off again from a stop to the same place. Before the first journey, `planned` is 0.
+ * `ticket` is 1 from the first boarding on, also for a companion. `began` is when they set off, `planned` when they thought then that they would arrive, and `arrived` when they did, 0 until then.
+ * All four are for the whole journey, so they stay when somebody sets off again from a stop to the same place. Before the first journey, `planned` is 0.
  */
 const JOURNEY = defineSchema({
   name: 'journey',
   version: 9,
-  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8', ticket: 'u8', planned: 'f64', arrived: 'f64' },
+  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8', ticket: 'u8', began: 'f64', planned: 'f64', arrived: 'f64' },
 } as const);
 
 const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
@@ -191,7 +191,7 @@ export function createMobility(): DomainModule {
       journeys.col('next')[t] = 0;
       journeys.col('arrived')[t] = now();
       if (diary.isOpen()) diary.write(statesOf(t));
-      messages.send('journeyArrived', { traveller: t, facility, plannedArrival: get(t, 'planned'), actualArrival: now() });
+      messages.send('journeyArrived', { traveller: t, facility, began: get(t, 'began'), plannedArrival: get(t, 'planned'), actualArrival: now() });
     }
   };
 
@@ -496,7 +496,7 @@ export function createMobility(): DomainModule {
     journeyTimes: (traveller) => {
       const planned = traveller < journeys.count ? get(traveller, 'planned') : 0;
       const arrived = planned === 0 ? 0 : get(traveller, 'arrived');
-      return planned === 0 ? undefined : { plannedArrival: planned, ...(arrived === 0 ? {} : { actualArrival: arrived }) };
+      return planned === 0 ? undefined : { began: get(traveller, 'began'), plannedArrival: planned, ...(arrived === 0 ? {} : { actualArrival: arrived }) };
     },
     lineOf: (traveller) => {
       const leader = legOf(traveller) === ALONG ? get(traveller, 'leader') : traveller;
@@ -576,6 +576,7 @@ export function createMobility(): DomainModule {
       if (!goesOn) {
         for (const t of [traveller, ...companionsOf(traveller)]) {
           journeys.col('ticket')[t] = 0;
+          journeys.col('began')[t] = now();
           journeys.col('planned')[t] = now() + expected;
           journeys.col('arrived')[t] = 0;
         }

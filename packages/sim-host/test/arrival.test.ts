@@ -21,8 +21,8 @@ describe('10,000 people for a day', () => {
     const cities = CITIES_TEXT.replace('"headway": 10, "capacity": 60', '"headway": 10, "capacity": 20').replace('"headway": 10, "capacity": 200', '"headway": 10, "capacity": 60');
     expect(cities).not.toBe(CITIES_TEXT);
     const { config, modules, simulation, queries } = load(CORE_TEXT, cities, 'garden-suburb', 1, 'city');
-    /** For everybody on the way: when they should arrive, as `options` said, and with what they set off. Whoever drives on at once has two of them until their arrival is heard here. */
-    const planned = new Map<number, { at: number; by: string }[]>();
+    /** For everybody on the way: when they set off and should arrive, as `options` said, and with what they set off. Whoever drives on at once has two of them until their arrival is heard here. */
+    const planned = new Map<number, { began: number; at: number; by: string }[]>();
     /** What everybody heard when they arrived the last time. */
     const last = new Map<number, Times>();
     const [problems, came]: [string[], Record<string, number>] = [[], { walk: 0, ride: 0, drive: 0, companion: 0 }];
@@ -38,7 +38,7 @@ describe('10,000 people for a day', () => {
             const at = ctx.clock.now + read.options(who, to)[by]!;
             if (goesOn) again += 1;
             request.start(who, to, by, companions);
-            if (!goesOn) for (const c of [who, ...companions]) planned.set(c, [...(planned.get(c) ?? []), { at, by: c === who ? by : 'companion' }]);
+            if (!goesOn) for (const c of [who, ...companions]) planned.set(c, [...(planned.get(c) ?? []), { began: ctx.clock.now, at, by: c === who ? by : 'companion' }]);
           };
           const goOutside: typeof request.goOutside = (who) => {
             const before = read.journeyTimes(who);
@@ -52,12 +52,12 @@ describe('10,000 people for a day', () => {
       },
     }));
     const listener = createScript(['mobility'], (ctx) => {
-      ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, plannedArrival, actualArrival } }) => {
+      ctx.subscribe<MobilityMessages, 'journeyArrived'>('journeyArrived', ({ payload: { traveller, began, plannedArrival, actualArrival } }) => {
         const [plan, ...next] = planned.get(traveller) ?? [];
         planned.set(traveller, next);
-        if (plan?.at !== plannedArrival || actualArrival !== ctx.clock.now) problems.push(`${traveller} should arrive at ${plan?.at}, and hears ${plannedArrival} and ${actualArrival} at ${ctx.clock.now}`);
+        if (plan?.at !== plannedArrival || plan.began !== began || actualArrival !== ctx.clock.now) problems.push(`${traveller} should arrive at ${plan?.at}, and hears ${plannedArrival} and ${actualArrival} at ${ctx.clock.now}`);
         else came[plan.by]! += 1;
-        last.set(traveller, { plannedArrival, actualArrival });
+        last.set(traveller, { began, plannedArrival, actualArrival });
       });
     });
     const options = { ...simulation, audit: 'off', invariants: { everyMinutes: 60, onViolation: 'throw' } } as const;
@@ -66,8 +66,8 @@ describe('10,000 people for a day', () => {
     const timesOf = (of: Simulation, who: number): Times => mobilityOf(of).journeyTimes(who);
     const people = upTo(citizensOf(sim).count());
     const onPage = (who: number): Times => {
-      const { plannedArrival, actualArrival } = queries['city.citizen'](sim, { citizen: who }) as CityCitizen;
-      return plannedArrival === undefined ? undefined : { plannedArrival, ...(actualArrival === undefined ? {} : { actualArrival }) };
+      const { began, plannedArrival, actualArrival } = queries['city.citizen'](sim, { citizen: who }) as CityCitizen;
+      return began === undefined || plannedArrival === undefined ? undefined : { began, plannedArrival, ...(actualArrival === undefined ? {} : { actualArrival }) };
     };
     /** The fullest office has an alarm. */
     const alarm = (): void => {
@@ -90,7 +90,7 @@ describe('10,000 people for a day', () => {
         const times = timesOf(sim, c);
         const plan = planned.get(c)?.[0];
         // Whoever is on the way has no arrival yet, and whoever is not has the times that they heard.
-        if (plan ? times?.plannedArrival !== plan.at || times.actualArrival !== undefined : JSON.stringify(times) !== JSON.stringify(last.get(c))) problems.push(`${c} has ${JSON.stringify(times)} at ${time}, and planned ${plan?.at}`);
+        if (plan ? times?.plannedArrival !== plan.at || times.began !== plan.began || times.actualArrival !== undefined : JSON.stringify(times) !== JSON.stringify(last.get(c))) problems.push(`${c} has ${JSON.stringify(times)} at ${time}, and planned ${plan?.at}`);
         if ((plan !== undefined) !== ![NONE, ARRIVED].includes(legOf(c))) problems.push(`${c} is on leg ${legOf(c)} at ${time}`);
         if (plan && plan.at < time) seen.late += 1;
         if (plan && legOf(c) === RIDE) seen.riding += 1;
@@ -132,7 +132,7 @@ describe('one traveller of the district', () => {
     expect(mobility.read.journeyTimes(0)).toBeUndefined();
     sim.advanceTo(simTime(NOON + 2 * MINUTE));
     const times = mobility.read.journeyTimes(0)!;
-    expect(times).toEqual({ plannedArrival: expected });
+    expect(times).toEqual({ began: NOON + MINUTE + 1, plannedArrival: expected });
     // The bus of 12:10 has one seat. They walk, and are not there when they thought they would be.
     sim.advanceTo(simTime(expected + MINUTE));
     expect(arrivals.map(([who]) => who)).toEqual([1]);
@@ -151,18 +151,19 @@ describe('one traveller of the district', () => {
         [NOON + MINUTE + 1, () => m.request.start(0, office, 'ride')],
       ],
       onDenied: (who) => {
-        expected = sim.now + m.read.options(who, grocery).walk;
+        began = sim.now;
+        expected = began + m.read.options(who, grocery).walk;
         m.request.start(who, grocery, 'walk');
       },
       onArrived: (who, place) => who === 0 && arrivals.push(place),
     }));
-    let expected = 0;
+    let [began, expected] = [0, 0];
     sim.advanceTo(simTime(NOON + 11 * MINUTE));
     const { plannedArrival } = mobility.read.journeyTimes(0)!;
     expect(expected).toBeGreaterThan(0);
-    expect(mobility.read.journeyTimes(0)).toEqual({ plannedArrival: expected });
+    expect(mobility.read.journeyTimes(0)).toEqual({ began, plannedArrival: expected });
     sim.advanceTo(simTime(NOON + 60 * MINUTE));
     expect(arrivals).toEqual([grocery]);
-    expect(mobility.read.journeyTimes(0)).toEqual({ plannedArrival, actualArrival: plannedArrival });
+    expect(mobility.read.journeyTimes(0)).toEqual({ began, plannedArrival, actualArrival: plannedArrival });
   });
 });

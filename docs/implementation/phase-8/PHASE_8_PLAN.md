@@ -122,9 +122,9 @@ No new engine, package or dependency. `economy` still imports no other domain (A
 | `mobility`, message `boarded` | `{traveller, line}`, once for each person and journey | 2 |
 | `city.citizen` | The last week of the household | 2 |
 | New question `city.money` | The last week of one business, or of the city | 2 |
-| `mobility`, table `journey` | Three more columns: `began`, `plannedArrival` and `actualArrival`. They stay until the next journey of this person begins. The column `end` of today is not enough, because the fire alarm of Phase 7 (#109) also sets it when somebody only comes out of a building | 3 |
-| `mobility`, message `journeyArrived` | Also says when the journey began and when it should have ended. The time of the message is the actual arrival | 3 |
-| `mobility`, new port `timing(traveller)` | `{began, plannedArrival, actualArrival?}` of the journey they are on, or else of the last one | 3 |
+| `mobility`, table `journey` | Three more columns: `began`, `planned` and `arrived`. They stay until the next journey of this person begins. The column `end` of today is not enough, because the fire alarm of Phase 7 (#109) also sets it when somebody only comes out of a building | 3 |
+| `mobility`, message `journeyArrived` | Also says when the journey began and when it should have ended. It also has the actual arrival, which is the time of the message | 3 |
+| `mobility`, new port `journeyTimes(traveller)` | `{began, plannedArrival, actualArrival?}` of the journey they are on, or else of the last one | 3 |
 | `city.citizen` | The same three times | 3 |
 
 **Same result in every run.** All amounts are whole cents. Percentages are rounded once, down. Payday goes through households, businesses and companies in the order of their numbers. No rule here uses chance.

@@ -196,7 +196,18 @@ stateDiagram-v2
   arrived --> [*]
 ```
 
-### 4.3 Reverse indexes (for disruption propagation)
+### 4.3 Planned and actual arrival (ADR-047, built in Phase 8)
+
+Every journey has three times: when it began, when the traveller thought then that they would arrive, and when they stood at the entrance.
+
+- The planned arrival is what `options()` said when they left the place. It never changes on the way. Whoever sets off again from a stop to the same place, for example because a bus was full, keeps it. Going to another place from there is a new journey.
+- The actual arrival is missing until they are there. Somebody without one, whose planned arrival has passed, is late already. A journey that is given up never gets one. Coming out of a building in a fire alarm is no journey and changes nothing.
+- The times stay until the next journey of this person begins. Companions have their own.
+- `JourneyArrived` carries them, and the port `journeyTimes(traveller)` answers with them at any time.
+
+`mobility` does not say why somebody is late or from when on a delay counts, and nothing reacts to it yet. The page of the city calls 10 minutes late.
+
+### 4.4 Reverse indexes (for disruption propagation)
 
 JourneyManager maintains, incrementally:
 - `byTrip[TripId] → journeys with a future wait/ride leg on that trip`
@@ -389,8 +400,9 @@ chaining trips with layover ≥ 4 min.
 
 ### 7.4 Fares
 
-Flat fare per boarding with free transfers within 60 min, or a monthly pass (household decision).
-Revenue posts to the transit operator account (economy).
+One ticket is for a whole journey, with all its changes, and is paid at the first boarding (ADR-047). Small children travel free,
+and nobody is refused. `mobility` says who boards (`boarded`), and `citizens` pays for the household. The money goes to the city, which
+pays for the lines. Passes and other tariffs are not in 3.0.
 
 ### 7.5 Operations: ownership, scope and extension points
 
@@ -411,7 +423,7 @@ is a city event, and passengers take the next bus or another way.
 | **Station / platform crowd capacity** | facilities (`TransitStation` capability: concourse and platform areas, capacities); mobility (queues, access edges) | Capacity = usable area × max density (data pack, e.g. 2 persons/m²). When a platform is full, its access edge from the concourse is gated (FIFO queue at the gate); when the concourse is full, the station entrance queues | ✓ Gated access + crowding level exposed to planner (crowding term in utility) | Crowd-flow dynamics on stairs/escalators, fare gates throughput, station closures for overcrowding |
 | **Missed connections** | JourneyManager | On each real-time delay update, for journeys with a later `wait` leg: if expected arrival at the transfer stop + transfer walk > planned departure, the connection is at risk | ✓ Automatic rebooking to the next trip of the same pattern if the delay is ≤ 1 headway (message `ConnectionRebooked`, no decision needed); otherwise `JourneyDisrupted{cause:'missedConnection', options}` | Timed-transfer protection (holding the connecting vehicle up to N minutes) |
 | **Demand-responsive frequency** | TransitOps (planning component) | Timetables are fixed within a day | ✓ Event-driven extra trips from venue bookings; replacement trips | Weekly timetable adjustment by observed load factor; on-demand microtransit as a new leg kind |
-| **Fares and revenue** | economy (accounts); TransitOps (fare events) | Fare posting at boarding or monthly pass | ✓ | Zonal fares, concessions |
+| **Fares and revenue** | economy (accounts); TransitOps (fare events) | One ticket for each journey, paid at the first boarding (ADR-047) | ✓ | Zonal fares, concessions |
 | **Real-time information** | TransitOps → TravelTimeModel, JourneyManager | Trip delay estimates, cancellations, detours | ✓ | Passenger information displays in presentation |
 
 **Extension points.**

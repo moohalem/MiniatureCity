@@ -79,6 +79,8 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly car?: number | 'road';
   /** The line that they ride on, wait for or walk to. */
   readonly line?: number;
+  /** When they set off, for the journey they are on or the last one. Missing before the first one. */
+  readonly began?: number;
   /** When they thought they would arrive, for the journey they are on or the last one. Missing before the first one. */
   readonly plannedArrival?: number;
   /** When they stood at the entrance. Missing on the way. */
