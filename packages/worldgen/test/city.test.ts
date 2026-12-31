@@ -18,8 +18,8 @@ const GOLDEN: Readonly<Record<string, string>> = {
   'grid-city city': '50e7df06',
   'old-town town': '7a23b1a4',
   'old-town city': '881a873c',
-  'garden-suburb town': '358309b5',
-  'garden-suburb city': 'e7fe43cc',
+  'garden-suburb town': '09c78183',
+  'garden-suburb city': '4ee63cbd',
 };
 /** The blocks from west to east and from south to north. */
 const BLOCKS: Readonly<Record<string, readonly [number, number]>> = {

@@ -181,9 +181,9 @@ export function createCitizens(): DomainModule {
 
       /** Is the citizen's household short of food, without anybody else getting more? */
       const needsGroceries = (self: number): boolean => {
-        const { members } = familyOf(self);
+        const { members, children } = familyOf(self);
         if (members.some((c) => c !== self && (activityOf(c) === 'shop' || (isComing(c) && goalOf(c) === 'shop')))) return false;
-        return portionsOf(get(self, 'household')) < portions.low * members.length;
+        return portionsOf(get(self, 'household')) < (children.length > 0 ? portions.lowWithChild : portions.low) * members.length;
       };
 
       /** Takes the children to school, fetches them, or takes them home from a closed school, if it is time. */

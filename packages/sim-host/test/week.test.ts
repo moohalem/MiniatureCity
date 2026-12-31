@@ -30,7 +30,7 @@ const RAIN = process.env['RAIN'] === undefined ? [] : [0, 1440].flatMap((day) =>
 
 // The last two are the limits for the most cars on the road at once: the garden suburb has the most, and the old town the fewest.
 type Hour = ReturnType<ReturnType<typeof watchCars>['inHour']>;
-const CITIES = [['grid-city', '89f8edc1', 'b8611371', 750, 950], ['old-town', '8c112dc3', '347a48e5', 300, 700], ['garden-suburb', '8e0e429d', '49e8f6f1', 800, 1500]] as const;
+const CITIES = [['grid-city', 'dc5f7c6e', 'd49bd208', 750, 950], ['old-town', 'cbdcb3e2', '2f38f10e', 300, 700], ['garden-suburb', 'eade7447', 'b60899c5', 800, 1500]] as const;
 it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))('10,000 people live a week in a %s (%s, %s, %d to %d cars, seed %d)', (character, monday, sunday, atLeast, atMost, seed) => {
   const { sim, passes, doors } = startWithCrossings(undefined, undefined, character, seed, 'city');
   const traffic = watchCars(sim, passes);
@@ -254,9 +254,7 @@ it.each(CITIES.flatMap((city) => SEEDS.map((seed) => [...city, seed] as const)))
   for (const share of tooLong) expect(share).toBeLessThanOrEqual(0.06);
   // Phase 5. Criterion 4: punctual on the whole, and late in the jam.
   expect(lines.lateShare('all')).toBeLessThanOrEqual(0.15);
-  // The owner accepted one city below the limit of a single city (PHASE_7_PLAN.md §5.2).
-  const isAccepted = character === 'garden-suburb' && seed === 5;
-  if (character !== 'old-town' && !isAccepted) expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(seed === 1 ? 0.05 : 0.01);
+  if (character !== 'old-town') expect(lines.lateShare('bus', 17)).toBeGreaterThanOrEqual(seed === 1 ? 0.05 : 0.01);
   expect(lines.lateShare('bus', 12)).toBe(0);
   expect(lines.stops.filter(({ line, late }) => late > 0 && world.lineKind(line) === 'train')).toEqual([]);
   // Criterion 6: people use them.

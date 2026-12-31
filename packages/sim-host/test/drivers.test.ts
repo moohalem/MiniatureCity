@@ -8,8 +8,8 @@ import { clock, createTown, loadCore, withStrangers, type City } from './city-su
 import { msOfDay } from './people-support.js';
 import { CITIES_TEXT, citizensOf, load, SLOW, start } from './town-support.js';
 
-const { facilityTypes, dayTemplates } = loadCore().sections;
-const CHARACTERS = [['grid-city', 65], ['old-town', 40], ['garden-suburb', 80]] as const;
+const { activities, facilityTypes, dayTemplates, needs } = loadCore().sections;
+const CHARACTERS = [['grid-city', 65], ['old-town', 40], ['garden-suburb', 83]] as const;
 const peopleOf = (sim: Simulation) => upTo(citizensOf(sim).count()).map((c) => ({ c, ...citizensOf(sim).describe(c) }));
 /** The hours of somebody's job. */
 const shiftOf = (sim: Simulation, c: number) => {
@@ -68,6 +68,9 @@ describe('a parent who is out with the car while the other one has to go to work
         const crossing = at(city, 'journey', 'toNode', driver);
         const isCase = carOf(driver) === 'road' && at(city, 'journey', 'facility', driver) === home && placeOf(other) === home && children.some((c) => placeOf(c) === home);
         if (!isCase || leaves <= city.sim.now || !crossings.has(crossing)) continue;
+        // Whoever gets hungry before the jam is over eats first.
+        const [level, urgent] = [at(city, 'citizen', 'hunger', other), needs.hunger.urgent * 1e7];
+        if (at(city, 'citizen', 'since', other) + (level - urgent) / -activities.relax.hunger < leaves + 15 * MINUTE) continue;
         const left = at(city, 'citizen', 'since', driver);
         const day = Math.floor(left / (24 * HOUR));
         return { driver, other, children, home, leaves, crossing, left, walk: city.mobility.read.walkTime(before(city, driver), home), work: people[other]!.duty!, ends: clock(day, 0) + msOfDay(shiftOf(city.sim, other)!.hours[1]) };
@@ -115,7 +118,6 @@ describe('a parent who is out with the car while the other one has to go to work
   };
 
   it('comes home late from a jam, and the other one leaves only then', () => {
-    // Not so late that the other one gets hungry and eats first.
     const { alone, back, gone, atWork, leaves, onFoot, ends } = jam((found) => found.leaves + 10 * MINUTE);
     expect(alone).toEqual([]);
     expect(back).toBeGreaterThan(Math.max(leaves, onFoot));

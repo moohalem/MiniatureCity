@@ -1,10 +1,10 @@
 {
-  "manifest": { "format": 1, "id": "cities", "version": "0.10.0", "title": "Generated cities" },
+  "manifest": { "format": 1, "id": "cities", "version": "0.11.0", "title": "Generated cities" },
   "sections": {
     "characters": [
       {"id": "grid-city", "pattern": "grid", "block": [100, 100], "fourWay": 90, "apartments": 80, "mainStreet": 60, "cars": 65, "carParks": 18},
       {"id": "old-town", "pattern": "organic", "block": [80, 80], "fourWay": 40, "apartments": 60, "mainStreet": 30, "cars": 40, "carParks": 12},
-      {"id": "garden-suburb", "pattern": "curved", "block": [120, 80], "fourWay": 40, "apartments": 20, "mainStreet": 60, "cars": 80, "carParks": 26}
+      {"id": "garden-suburb", "pattern": "curved", "block": [120, 80], "fourWay": 40, "apartments": 20, "mainStreet": 60, "cars": 83, "carParks": 26}
     ],
     "sizes": [
       {"id": "town", "width": 700, "people": 1000, "lines": []},

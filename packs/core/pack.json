@@ -87,7 +87,7 @@
       "friend": 70,
       "minutes": 90
     },
-    "portions": {"start": 5, "low": 3, "purchase": 20},
+    "portions": {"start": 5, "low": 3, "lowWithChild": 4, "purchase": 20},
     "choice": {"walkMinutes": 10, "budgetPercent": 10},
     "dayTemplates": {
       "getUp": {"adult": "07:30", "student": "07:30", "retiree": "07:00", "child": "07:00"},

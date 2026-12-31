@@ -150,6 +150,11 @@ The city gets the tickets of step 2, and pays the school, the pensions, the chil
 **Why companies?** In the trial, the median shop earned well. But from the second week on, 9 to 25% of the shops, cafés and pools sold too little to pay their costs and wages, mostly the same ones each week. Without help they could not pay their six to twenty workers, and closing them would send people on longer ways.
 The idea is not new: by `ARCHITECTURE.md` §6.7, one business may have several facilities.
 
+**Two repairs of older flaws came with step 1.** *(Added while step 1 was built. The owner decided on 2026-12-31 not to accept the known misses of older criteria again.)*
+
+- **Families with a small child buy groceries when fewer than 4 meals for each person are left,** and not only below 3 like everybody else (`lowWithChild` in the `core` pack). A small child only eats what the family has, and one parent often has to stay with them, so nobody may be free to shop on the last evening. Before, one child in each of four cities had one meal on a Wednesday, and in the small district with seeds 1 to 12, 27 of 160 households got their groceries after 20:00. Now no child has fewer than two meals, and it is 1 of 124.
+- **83 instead of 80 of 100 households in a garden suburb have a car,** chosen by the owner. The criterion asks that at least 1% of the buses are late from 17:00 to 18:00, and garden suburbs 2 and 5 had 0.3 to 0.7%. Now they have 1.3 to 2.8%. With 85, one city had a parking space for only 94.997% of its cars, where 95% is asked.
+
 ### 5.2 Tickets (step 2)
 
 1. **The moment is the one that exists:** `stopAt` in `mobility`, where people get on while there is room. Nothing about waiting, order, seats or refusal changes. **There is no second way to board.**
