@@ -37,7 +37,7 @@ describe('households and purchases', () => {
     expect(postings()).toEqual([
       { time: START, from: 0, to: household(0), amount: 20_000, reason: 'savings' },
       { time: START, from: household(0), to: business(grocery), amount: 6000, reason: 'purchase' },
-      { time: START, from: household(0), to: business(cafe), amount: 1400, reason: 'purchase' },
+      { time: START, from: household(0), to: business(cafe), amount: 1400, reason: 'outing' },
     ]);
     expect(balances()[0]).toBe(-20_000);
     expect(sum(balances())).toBe(0);
@@ -202,10 +202,10 @@ describe('payday', () => {
     expect(sum(balances())).toBe(0);
     const cell = (table: string, column: string, row: number): number => stores.table(table).col(column as never).get(row);
     // Now all of it is the last week: what was sold and bought before, and the bills of today for it. A week later, it is what came since then.
-    const week = (account: number): Record<string, number> => Object.fromEntries(['savings', 'purchase', 'wage', 'costs', 'support', 'car', 'unpaid'].flatMap((column) => (cell('week', column, account) === 0 ? [] : [[column, cell('week', column, account)]])));
+    const week = (account: number): Record<string, number> => Object.fromEntries(['savings', 'purchase', 'outing', 'wage', 'costs', 'support', 'car', 'unpaid'].flatMap((column) => (cell('week', column, account) === 0 ? [] : [[column, cell('week', column, account)]])));
     expect([week(household(1)), week(business(cafe)), week(household(2))]).toEqual([
-      { savings: 500_000, purchase: -146_000, wage: 19_000, car: -2500 },
-      { purchase: 140_000, wage: -19_000, costs: -98_000, support: till - 23_000 },
+      { savings: 500_000, purchase: -6000, outing: -140_000, wage: 19_000, car: -2500 },
+      { outing: 140_000, wage: -19_000, costs: -98_000, support: till - 23_000 },
       { savings: 1000, car: -1000, unpaid: 1500 },
     ]);
     expect([stores.table('posting').count, cell('account', 'unpaid', household(2))]).toEqual([0, 0]);

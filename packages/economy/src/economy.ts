@@ -9,7 +9,7 @@ import type { WorldView } from '@cityscape/world';
 import { z } from 'zod';
 import { economySchema, type EconomyData } from './money.js';
 import { billsOf, payday, POSTING_REASONS, type Home, type PostingReason, type Town, type Workplace } from './payday.js';
-import type { EconomyPorts } from './ports.js';
+import type { EconomyPorts, LastWeek } from './ports.js';
 
 const NAME = 'economy';
 
@@ -24,7 +24,7 @@ const POSTING = defineSchema({ name: 'posting', version: 2, columns: { time: 'f6
 /** One row for each account: what it got (above 0) and paid (below 0) for each reason in the last full week, from payday to payday. Accounts that opened since then have no row yet. */
 const WEEK_SUMS = defineSchema({
   name: 'week',
-  version: 1,
+  version: 2,
   columns: { ...(Object.fromEntries(POSTING_REASONS.map((reason) => [reason, 'f64'])) as Record<PostingReason, 'f64'>), unpaid: 'f64' },
 } as const);
 /** One row for each household: its `HouseholdTerms`. */
@@ -170,11 +170,21 @@ export function createEconomy(): DomainModule {
     return { facility: view.col('facility'), wage: view.col('wage'), citizen: view.col('citizen'), household: view.col('household') };
   };
 
+  const weekOf = (account: number): LastWeek => {
+    const view = weeks.view();
+    return Object.fromEntries([...POSTING_REASONS, 'unpaid' as const].map((column) => [column, account < weeks.count ? view.col(column).get(account) : 0])) as LastWeek;
+  };
+  const forgive = (account: number, amount: number): void => void (accounts.col('unpaid')[account]! += amount);
   const openAccount = (): void => void accounts.alloc();
 
   const read: EconomyPorts['read'] = {
     price,
     balance: (household) => balanceOf(householdAccount(household)),
+    accountOf: (owner) => {
+      const account = owner === 'city' ? cityAccount() : businessAccount(owner.business);
+      return { balance: balanceOf(account), week: weekOf(account) };
+    },
+    lastWeek: (household) => weekOf(householdAccount(household)),
     discretionaryBudget: (household) => {
       const balance = balanceOf(householdAccount(household));
       const home = townNow().homes[household]!;
@@ -227,8 +237,14 @@ export function createEconomy(): DomainModule {
       const business = businessAccount(facility);
       const cents = price(activity);
       if (balanceOf(payer) < cents) return 'insufficientFunds';
-      post(payer, business, cents, 'purchase');
+      post(payer, business, cents, activity === 'shop' ? 'purchase' : 'outing');
       return 'paid';
+    },
+    payFare: (household) => {
+      const payer = householdAccount(household);
+      if (data.fare === 0) return;
+      if (balanceOf(payer) < data.fare) forgive(payer, data.fare);
+      else post(payer, cityAccount(), data.fare, 'fare');
     },
   };
 
@@ -273,7 +289,6 @@ export function createEconomy(): DomainModule {
         // Before payday, a workplace has got money only by selling. It began the week with what it had then.
         const [balance, opening] = [accounts.view().col('balance'), accounts.view().col('opening')];
         const sold = Array.from({ length: firstHousehold() }, (_, account) => balance.get(account) - opening.get(account));
-        const forgive = (account: number, amount: number): void => void (accounts.col('unpaid')[account]! += amount);
         payday(townNow(), data, (account) => sold[account]!, { balance: balanceOf, pay: post, forgive });
         closeWeek();
       });

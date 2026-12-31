@@ -1,6 +1,6 @@
 /** The texts about the city, and about what is selected on the map. */
 import type { Mover } from '@cityscape/presentation';
-import type { CityCitizen, CityMap, CityNow, CityStop } from '@cityscape/sim-host';
+import type { CityCitizen, CityMap, CityMoney, CityNow, CityStop } from '@cityscape/sim-host';
 import { formatClock } from './clock-view.js';
 import { minutesLate, type Selection } from './map.js';
 
@@ -35,9 +35,22 @@ function describeStop(selected: number, map: CityMap, now: CityNow, next: CitySt
   return ['Bus stop, with the next buses by the timetable', ...(rows.length === 0 ? ['The bus ends here'] : rows)].join('\n');
 }
 
-/** `person` is the answer about the selected person; it is missing if there is nobody with that number. `hidden` says why their car is not in the picture, and `next` when the next buses come to the selected stop. */
-export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen, hidden?: Mover['hidden'], next?: CityStop['next']): string {
-  if (selection === undefined) return 'Click on a person, a building, a bus stop, a bus, a train or a car.';
+type Week = CityMoney['week'];
+/** `1,234.50` */
+const amount = (cents: number): string => (cents / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** `Last week: wages 270.00, rent -94.50`, without what is 0. Before the first payday, there is no last week. */
+function describeWeek(week: Week, names: Partial<Record<keyof Week, string>>): string {
+  if (Object.values(week).every((cents) => cents === 0)) return 'Last week: no payday yet';
+  const items = (Object.entries(names) as [keyof Week, string][]).flatMap(([reason, name]) => (week[reason] === 0 ? [] : [`${name} ${amount(week[reason])}`]));
+  return `Last week: ${items.length === 0 ? 'nothing' : items.join(', ')}`;
+}
+const HOUSEHOLD = { wage: 'wages', pension: 'pension', childBenefit: 'child benefit', rent: 'rent', car: 'car', purchase: 'shopping', outing: 'cafés and outings', fare: 'tickets', holiday: 'holiday outside the city', unpaid: 'not paid, and forgiven,' };
+const BUSINESS = { purchase: 'sales', outing: 'sales', funding: 'from the city or from outside', costs: 'running costs', wage: 'wages', surplus: 'left over, for its company', support: 'help from its company' };
+const CITY = { fare: 'tickets', grant: 'grant from outside', funding: 'school', pension: 'pensions', childBenefit: 'child benefit', line: 'buses and trains' };
+
+/** `person` is the answer about the selected person; it is missing if there is nobody with that number. `money` is that of the selected business, or of the city if nothing is selected. `hidden` says why their car is not in the picture, and `next` when the next buses come to the selected stop. */
+export function describeSelection(selection: Selection | undefined, map: CityMap, now: CityNow, person?: CityCitizen, hidden?: Mover['hidden'], next?: CityStop['next'], money?: CityMoney): string {
+  if (selection === undefined) return ['Click on a person, a building, a bus stop, a bus, a train or a car.', ...(money === undefined ? [] : [`The city has ${amount(money.money)} in money`, describeWeek(money.week, CITY)])].join('\n');
   const building = (f: number): string => `building ${f} (${map.facilities[f]!.type})`;
 
   if (selection.kind === 'building') {
@@ -45,7 +58,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     const { type, spaces } = map.facilities[selection.facility]!;
     const owners = (parked ?? []).filter(({ comes }) => comes !== true).map(({ citizen }) => `person ${citizen}`);
     if (spaces !== undefined) return [`Building ${selection.facility}: ${type}`, `Cars: ${cars} in ${spaces} spaces`, ...(owners.length === 0 ? [] : [`Of: ${owners.join(', ')}`])].join('\n');
-    return [`Building ${selection.facility}: ${type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`, ...(waiting > 0 ? [`Waiting outside: ${waiting}`] : [])].join('\n');
+    return [`Building ${selection.facility}: ${type}`, open ? 'Open' : 'Closed', `People inside: ${inside}`, ...(waiting > 0 ? [`Waiting outside: ${waiting}`] : []), ...(money === undefined ? [] : [`Money: ${amount(money.money)}`, describeWeek(money.week, BUSINESS)])].join('\n');
   }
   if (selection.kind === 'stop') return describeStop(selection.stop, map, now, next);
   /** `14:30` */
@@ -60,7 +73,7 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
   }
 
   if (person === undefined) return `There is no person ${selection.citizen}.`;
-  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money, outing, car, line } = person;
+  const { stage, activity, goal, hunger, home, duty, place, waitsAt, portions, money: has, week, outing, car, line } = person;
   const where = waitsAt !== undefined ? `, in front of ${building(waitsAt)}` : place === undefined ? '' : place === home ? ' at home' : ` in ${building(place)}`;
   const heading = goal === undefined ? '' : ` to ${goal}`;
   const inCar = now.cars.find((c) => c.people.includes(selection.citizen));
@@ -74,7 +87,8 @@ export function describeSelection(selection: Selection | undefined, map: CityMap
     `Home: ${building(home)}`,
     `${stage === 'student' || stage === 'child' ? 'School' : 'Work'}: ${duty === undefined ? 'none' : building(duty)}`,
     ...(car === undefined ? [] : [`Car: ${car === 'road' ? 'on the road' : car === home ? 'at home' : `at ${building(car)}`}`]),
-    `Household: ${portions} meals and ${(money / 100).toFixed(2)} in money`,
+    `Household: ${portions} meals and ${amount(has)} in money`,
+    describeWeek(week, HOUSEHOLD),
     `Outing today: ${outing === undefined ? 'none' : `${DOING[outing.activity] ?? outing.activity} in ${building(outing.place)}, from ${time(outing.start)} to ${time(outing.end)}`}`,
   ].join('\n');
 }

@@ -21,6 +21,8 @@ export const economySchema = z
     pension: orNothing,
     childBenefit: orNothing,
     line: orNothing,
+    /** One ticket for a whole journey by bus and train. */
+    fare: orNothing,
     /** What a household pays for its car. */
     car: orNothing,
     /** The running costs of a business in percent of its sales, by facility type. All places of one of these types are one company. */

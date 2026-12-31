@@ -8,7 +8,7 @@ const cents = (max: number): fc.Arbitrary<number> => fc.nat({ max });
 const percent = fc.nat({ max: 100 });
 const data: fc.Arbitrary<EconomyData> = fc.record({
   reserve: cents(5000), prices: fc.constant({}), wages: fc.constant({}), costs: fc.constant({}), cityPays: fc.constant([]),
-  pension: cents(20_000), childBenefit: cents(5000), line: cents(100_000), car: cents(5000), till: cents(50_000), companyReserve: cents(200_000), weeksToKeep: fc.integer({ min: 1, max: 8 }),
+  pension: cents(20_000), childBenefit: cents(5000), line: cents(100_000), fare: cents(500), car: cents(5000), till: cents(50_000), companyReserve: cents(200_000), weeksToKeep: fc.integer({ min: 1, max: 8 }),
 });
 
 const OUTSIDE = 0;

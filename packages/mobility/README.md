@@ -15,7 +15,7 @@ mobility.request.enter(traveller, 'eat');                  // 'admitted' | 'clos
 
 | File | Contents |
 | --- | --- |
-| `ports.ts` | The ports and the messages `journeyArrived` and `boardingDenied`: all that other domains may import, from `@cityscape/mobility/ports` |
+| `ports.ts` | The ports and the messages `journeyArrived`, `boardingDenied` and `boarded`: all that other domains may import, from `@cityscape/mobility/ports` |
 | `route.ts` | `createRoutes(world)`: the shortest route on the pedestrian graph, with remembered distances, and the point at some distance along it |
 | `drive.ts` | The `traffic` data of the `core` pack. `createDrives(world, speed)`: how long cars take on empty streets, and which crossing comes next |
 | `parking.ts` | `createParking(…)`: the car parks near each building, and which of their spaces are free. It is counted from the table `car`, and not saved |
@@ -52,6 +52,8 @@ Things to know:
   Who comes in the same moment or later takes the next one. The vehicle then stands there for some seconds more.
 - **People plan with the timetable**, and take the first vehicle of their line that comes with a seat, also one that is late. Whoever gets off looks again
   from there: they change, or walk if that is sooner now.
+- **A ticket** is for a whole journey. `boarded` says that somebody gets in for the first time on their journey, for each companion too, and `citizens`
+  lets the household pay. `ticket` stays 1 when they change, or set off again from a stop to the same place.
 - **A full bus or train** sends `boardingDenied` to everybody left behind. They keep their place in the queue, or `start`
   anew from the stop. After the last bus they must do so: nobody may wait for something that does not come.
 - **Rain** (`PHASE_6_PLAN.md` §5.4) starts and stops with the command `{ k: 'setRain', raining }`. Half of the people have an umbrella and do not notice it.

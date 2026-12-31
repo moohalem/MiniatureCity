@@ -106,7 +106,7 @@ const placesOf = (city: City): (number | undefined)[] => PARTY.map((c) => city.f
 
 /** What the café got in the minute after `time`. */
 const paidAt = (city: City, cafe: number, time: number): number[] =>
-  city.postings().filter((p) => p.reason === 'purchase' && p.to === cafe + 1 && p.time >= time && p.time <= time + MINUTE).map(({ amount }) => amount);
+  city.postings().filter((p) => p.reason === 'outing' && p.to === cafe + 1 && p.time >= time && p.time <= time + MINUTE).map(({ amount }) => amount);
 
 describe('a family of four in front of a café', () => {
   it('goes in if there is room for exactly four, stays until the end, goes home together, and pays for four; also after a save inside', async () => {

@@ -137,7 +137,7 @@ test('the map shows the district, and the inspector a person and a building', as
   const map = page.locator('#map');
   const inspector = page.locator('#inspector');
   const picture = (): Promise<string> => map.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-  await expect(inspector).toHaveText('Click on a person, a building, a bus stop, a bus, a train or a car.');
+  await expect(inspector).toHaveText(/^Click on a person, a building, a bus stop, a bus, a train or a car\.\nThe city has [\d,.]+ in money\nLast week: no payday yet$/);
   const colours = await map.evaluate((c) => {
     const { width, height } = c as HTMLCanvasElement;
     return new Set(new Uint32Array((c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height).data.buffer)).size;
@@ -161,7 +161,7 @@ test('the map shows the district, and the inspector a person and a building', as
     return { x: 16 + 400 * scale, y: c.clientHeight - 16 - (160 - 24) * scale };
   });
   await map.click({ position: spot });
-  await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0$/);
+  await expect(inspector).toContainText(/^Building \d+: school\nClosed\nPeople inside: 0\nMoney: 0\.00\nLast week: no payday yet$/);
   await expect(page.locator('#person')).toHaveValue('');
 
   // It rains on the whole map as soon as the city goes on, until the button is pressed again.
@@ -345,7 +345,7 @@ test.describe('in 3D', () => {
     // The building is marked, until a click on the land around the city.
     await expect.poll(picture, { timeout: 20_000 }).not.toBe(start);
     await scene.click({ position: { x: 5, y: height / 2 } });
-    await expect(inspector).toHaveText('Click on a person, a building, a bus stop, a bus, a train or a car.');
+    await expect(inspector).toHaveText(/^Click on a person, a building, a bus stop, a bus, a train or a car\.\nThe city has [\d,.]+ in money\nLast week: no payday yet$/);
     // An empty lot is only decoration.
     for (let k = 0; k < 40 && !(await inspector.textContent())!.includes('only decoration'); k++) {
       await scene.click({ position: { x: width * (0.3 + 0.01 * k), y: height * 0.55 } });

@@ -16,12 +16,12 @@ const start = (seed: number, choice?: CityChoice, more: object = {}): Simulation
 };
 
 // District, seed 1, Monday at 17:15. Commit 9768900 saved the first one, and 6c8a54a the last one before the payday of Phase 8.
-it.each([['0.7.0', 'phase-1-monday'], ['0.19.0', 'core-0.19.0-monday']])('refuses a save made with version %s of the core pack, and names both versions', async (version, file) => {
+it.each([['0.7.0', 'phase-1-monday'], ['0.20.0', 'core-0.20.0-monday']])('refuses a save made with version %s of the core pack, and names both versions', async (version, file) => {
   const bytes = new Uint8Array(readFileSync(new URL(`./fixtures/${file}.save`, import.meta.url)));
   const { config, modules, simulation } = loadCity(CORE_TEXT, 1);
   expect(await restoreSimulation(bytes, config, modules(), simulation)).toEqual({
     ok: false,
-    error: { code: 'incompatible', message: `the snapshot was made with version ${version} of the 'core' data pack, and this build has version 0.20.0: people live by other rules now, so older runs cannot go on` },
+    error: { code: 'incompatible', message: `the snapshot was made with version ${version} of the 'core' data pack, and this build has version 0.21.0: people live by other rules now, so older runs cannot go on` },
   });
 });
 
