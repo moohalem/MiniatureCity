@@ -218,7 +218,7 @@ The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first
 | Other goals of Phases 7 and 7.5 | Before the repairs | Final code | State |
 | --- | --- | --- | --- |
 | At most 1 in 100 of the contacts near the camera is left. That is about 30 of 3,014 pairs, in the three cities with seed 1, ten minutes at 08:00 and at 17:00, at 5× | 195 pairs (6.5 in 100) | 118 pairs (3.9 in 100) | **Not met** |
-| No vehicle is more than 120 m from its place because of people. Seeds 1, 3 and 4 of each character, 17:00 to 17:10 | Garden suburb 3: five cars; grid city 3: two cars. The others were not counted before | Garden suburbs 1, 3 and 4: seven cars for 5 to 30 seconds, at most 137 m (two of them in garden suburb 3). Grid cities and old towns: none. In three concerts at 21:00: two cars, one of them 219 m away for 35 seconds. **The Reviewer in other cities:** garden suburb 7 four cars (up to 193 m), garden suburb 8 two (up to 156 m), grid city 7 one (215 m for 5 seconds). Before the repairs, it was four, three and one | **Not met** |
+| No vehicle is more than 120 m from its place because of people. Seeds 1, 3 and 4 of each character, 17:00 to 17:10 | Garden suburb 3: five vehicles; grid city 3: two. The others were not counted before | Garden suburbs 1, 3 and 4: four buses and three cars for 5 to 30 seconds, at most 137 m (two of them in garden suburb 3). Grid cities and old towns: none. In three concerts at 21:00: one bus (126 m) and one car (219 m for 35 seconds). **The Reviewer in other cities:** garden suburb 7 four vehicles (up to 193 m), garden suburb 8 two (up to 156 m), grid city 7 one (215 m for 5 seconds). Before the repairs, it was four, three and one | **Not met** |
 | No contact with fire engines. Four engines in each city with seed 1 | Garden suburb 17 cars; grid city 19 cars, 4 buses and 3 people; old town 4 cars and 1 bus | Garden suburb 9 cars; grid city 19 cars, 2 buses and 4 people; old town 1 car and 1 bus | **Not met** |
 | No contact at the end of a concert. The whole city from 21:00 to 21:10, seed 1, at 1× | Garden suburb 40, grid city 12, old town 8. None on a zebra crossing | 37, 9 and 1. None on a zebra crossing | **Not met** |
 | People are at most 1.5 m to the side and 3 m behind their place | Up to 2.5 m and 8 m in Phase 7 | Three cities, 17:00 to 17:10: nine people are over it for a moment, at most 1.9 m to the side and 9.2 m behind. After a concert: up to 1.9 and 3.2 m | **Not met, rarely** |
@@ -263,13 +263,24 @@ The owner accepted these misses for Phases 7 and 7.5 only. After ChatGPT's first
 
 No test is skipped, and no criterion of a test was lowered.
 
-## 10. What this means for later phases
+## 10. Early validation: four objectives beside the criteria
+
+The owner approved them on 2026-12-31 (§9.1 of the [plan](phase-8/PHASE_8_PLAN.md)). They are not criteria of this phase, replace none, and prove nothing for the release. Another thread builds them. The details are in `phase-8/EARLY_VALIDATION.md`, which is complete with #122.
+
+| # | Objective | State on 2026-12-31 |
+| --- | --- | --- |
+| T1 | 90 days in the three large cities | No invariant is broken, saving on day 45 changes nothing, and every number is inside its limit (#122) |
+| T2 | Counting contacts every night | Built (#122). Its first count agrees with §6 within two pairs for each goal, and misses the same six goals. So this job is red until the goals are met or the owner decides |
+| T3 | A nightly run that can be trusted | Built (#121). None of the 8 red runs of the last 15 was a fault of the simulation |
+| T4 | 15,000 people on the M1 Pro | Built (#121). The run on the M1 Pro is open |
+
+## 11. What this means for later phases
 
 - **Consequences of lateness** can listen to `journeyArrived` or ask `journeyTimes`. `mobility` does not have to change for it.
 - **Stock and lorries** are described in §12 of the plan, for the time after 3.0.
 - **The picture still has little time left,** as after Phase 7.5.
 
-## 11. The owner's rules for all phases
+## 12. The owner's rules for all phases
 
 | Rule | Evidence |
 | --- | --- |
