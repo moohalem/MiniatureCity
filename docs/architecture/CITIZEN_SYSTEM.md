@@ -383,8 +383,12 @@ can choose a concert as their outing. There are no hazard zones, onlookers or in
 ### 11.2 Lateness and obligations
 
 If a journey ETA exceeds an obligation's latest start, the citizen still goes (obligations are not
-dropped lightly); the employer/school records lateness (economy KPI, minor mood effect). If it
-becomes impossible (e.g. no route), the obligation is marked missed and the agenda rebuilt.
+dropped lightly). `mobility` keeps the planned and the actual arrival of every journey
+(`MOBILITY_SYSTEM.md` §4.3), so everybody can see who is late and by how much.
+
+**Consequences come after Phase 8.** Until then nobody reacts to lateness. The design for later: the employer/school
+records it (economy KPI, minor mood effect), and if an obligation becomes impossible (e.g. no route), it is marked missed
+and the agenda rebuilt.
 
 ### 11.3 Awareness (information model)
 

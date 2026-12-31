@@ -45,12 +45,13 @@ const [NONE, WALK, ARRIVED, WAIT, RIDE, ALONG, TO_CAR, DRIVE] = [0, 1, 2, 3, 4, 
  * waiting at the crossing, and is there at `end`, on the last piece with the time for parking. It came to `fromNode`
  * from `cameFrom`.
  *
- * `ticket` is 1 from the first boarding on, also for a companion. It is for the whole journey, so it stays when somebody sets off again from a stop to the same place.
+ * `ticket` is 1 from the first boarding on, also for a companion. `began` is when they set off, `planned` when they thought then that they would arrive, and `arrived` when they did, 0 until then.
+ * All four are for the whole journey, so they stay when somebody sets off again from a stop to the same place. Before the first journey, `planned` is 0.
  */
 const JOURNEY = defineSchema({
   name: 'journey',
-  version: 8,
-  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8', ticket: 'u8' },
+  version: 9,
+  columns: { leg: 'u8', facility: 'u32', fromNode: 'u32', toNode: 'u32', start: 'f64', end: 'f64', board: 'u32', alight: 'u32', line: 'u32', vehicle: 'u32', leader: 'u32', next: 'u32', cameFrom: 'u32', origin: 'u32', done: 'f64', pace: 'u8', ticket: 'u8', began: 'f64', planned: 'f64', arrived: 'f64' },
 } as const);
 
 const [NO_CAR, ON_ROAD, AT] = [0, 1, 2];
@@ -188,8 +189,9 @@ export function createMobility(): DomainModule {
       for (const column of ['facility', 'fromNode', 'toNode', 'start', 'end'] as const) journeys.col(column)[t] = get(traveller, column);
       journeys.col('leg')[t] = ARRIVED;
       journeys.col('next')[t] = 0;
+      journeys.col('arrived')[t] = now();
       if (diary.isOpen()) diary.write(statesOf(t));
-      messages.send('journeyArrived', { traveller: t, facility });
+      messages.send('journeyArrived', { traveller: t, facility, began: get(t, 'began'), plannedArrival: get(t, 'planned'), actualArrival: now() });
     }
   };
 
@@ -491,6 +493,11 @@ export function createMobility(): DomainModule {
     },
     positionOf,
     standsAt,
+    journeyTimes: (traveller) => {
+      const planned = traveller < journeys.count ? get(traveller, 'planned') : 0;
+      const arrived = planned === 0 ? 0 : get(traveller, 'arrived');
+      return planned === 0 ? undefined : { began: get(traveller, 'began'), plannedArrival: planned, ...(arrived === 0 ? {} : { actualArrival: arrived }) };
+    },
     lineOf: (traveller) => {
       const leader = legOf(traveller) === ALONG ? get(traveller, 'leader') : traveller;
       return [WALK, WAIT, RIDE].includes(legOf(leader)) && get(leader, 'alight') > 0 ? get(leader, 'line') : undefined;
@@ -542,6 +549,8 @@ export function createMobility(): DomainModule {
       if (by === 'ride' && ride === undefined) throw new KernelError('state', `traveller ${traveller} cannot take a line to facility ${to}: none comes any more today`);
       const car = by === 'drive' ? carTo(traveller, to) : undefined;
       if (by === 'drive' && car === undefined) throw new KernelError('state', `traveller ${traveller} has no car that could take them to facility ${to}`);
+      // As in `options`.
+      const expected = car !== undefined ? wayByCar(traveller, starts, car, to) : isDownAt(traveller) - now() + (ride?.time ?? expectedWalk(routes.length(starts, ends)));
       const place = whereIs(traveller);
       const origin = place ?? stopPlace(get(traveller, 'line'), get(traveller, 'board'));
 
@@ -564,7 +573,14 @@ export function createMobility(): DomainModule {
         }
         journeys.col('next')[last] = 0;
       }
-      if (!goesOn) for (const t of [traveller, ...companionsOf(traveller)]) journeys.col('ticket')[t] = 0;
+      if (!goesOn) {
+        for (const t of [traveller, ...companionsOf(traveller)]) {
+          journeys.col('ticket')[t] = 0;
+          journeys.col('began')[t] = now();
+          journeys.col('planned')[t] = now() + expected;
+          journeys.col('arrived')[t] = 0;
+        }
+      }
       journeys.col('facility')[traveller] = to;
       if (car === undefined) walkFor(traveller, starts, origin, to, ride);
       else {

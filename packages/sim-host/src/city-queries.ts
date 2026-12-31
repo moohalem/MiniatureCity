@@ -79,6 +79,12 @@ export type CityCitizen = Omit<CitizenState, 'household'> & {
   readonly car?: number | 'road';
   /** The line that they ride on, wait for or walk to. */
   readonly line?: number;
+  /** When they set off, for the journey they are on or the last one. Missing before the first one. */
+  readonly began?: number;
+  /** When they thought they would arrive, for the journey they are on or the last one. Missing before the first one. */
+  readonly plannedArrival?: number;
+  /** When they stood at the entrance. Missing on the way. */
+  readonly actualArrival?: number;
   /** What the household has, in cents. */
   readonly money: number;
   /** What the household got and paid in the last full week, from payday to payday, in cents. */
@@ -202,12 +208,12 @@ export function cityQueries(pack: { readonly sections: { readonly facilityTypes:
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c >= citizens.count()) return `citizen must be a whole number below ${citizens.count()}`;
     const { household, ...state } = citizens.describe(c);
     const facilities = sim.readPorts<FacilitiesPorts['read']>('facilities');
-    const { leaderOf, carOf, carStands, lineOf } = sim.readPorts<MobilityPorts['read']>('mobility');
+    const { leaderOf, carOf, carStands, lineOf, journeyTimes } = sim.readPorts<MobilityPorts['read']>('mobility');
     const { balance, lastWeek } = sim.readPorts<EconomyPorts['read']>('economy');
     const leader = leaderOf(c) ?? c;
     const company = state.family.filter((m) => m === leader || leaderOf(m) === leader);
     const [place, waitsAt, car, line] = [facilities.placeOf(c), facilities.waitsAt(c), carStands(c)?.facility ?? carOf(c), lineOf(c)];
-    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), ...(line === undefined ? {} : { line }), money: balance(household), week: lastWeek(household), company };
+    return { ...state, ...(place === undefined ? {} : { place }), ...(waitsAt === undefined ? {} : { waitsAt }), ...(car === undefined ? {} : { car }), ...(line === undefined ? {} : { line }), ...journeyTimes(c), money: balance(household), week: lastWeek(household), company };
   };
 
   const money = (sim: Simulation, { facility }: QueryArgs): CityMoney | string => {
