@@ -13,7 +13,7 @@ Steps are called "Phase 5 step 1" to "step 4" here. Steps 1 to 3 were the pull r
 | Three bus lines and a train in a city of 10,000 people | Done. Each line starts every ten minutes from the early morning until 22:30 |
 | Buses stand in the traffic and are late | Done. In the grid city, 25% of the bus stops are reached more than three minutes late on Tuesday between 17:00 and 18:00, and none at noon. The latest bus of the week came 15.5 minutes late |
 | People change between lines | Done. 13 to 20% of the journeys by line have a change |
-| Everybody can work anywhere in the city, and people use the lines for it | Done. On working days, 11 to 15% of the ways to work are by line |
+| Everybody can work anywhere in the city, and people use the lines for it | Done. On working days, 11 to 17% of the ways to work are by line |
 | Lines, delays and waiting people on the map, and the line on a person's page | Done. A click on a bus or train shows its trip, its delay and who is in it |
 | Speed for 10,000 people | All limits hold on the M1 Pro. A wake-up takes 0.030 ms there, about a third more than before the lines (§6) |
 
