@@ -33,7 +33,7 @@ The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and m
 - **A stored time does not work here.** Seven nights had three kinds of processors, and one of them ran a day of the city a quarter faster than another.
 - **So the baseline is a commit,** in `bench-results/ci-ubuntu-latest/baseline.json`, with a reason. Each night both versions run in turns on the same machine, and a metric that is more than 10% slower fails.
 - **One comparison alone gives false alarms.** With the same code on both sides, 3 of about 80 values were 10 to 15% slower. So the slower benches run twice more, and only what is too slow each time fails.
-- **It finds a slowdown.** @SLOW@
+- **It finds a slowdown.** A trial made every step of the simulation 20% slower: all three trials failed as they should. On a busy machine a single bench can be missed for a night, so a slowdown just above 10% may take a few nights to show.
 
 Nothing was made smaller or left out: the same tests, sizes and numbers of runs as before, and all limits.
 
