@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 const count = z.int().min(1);
 /** Whole meals. `start` and `low` are per member of the household; `purchase` is what one visit to a shop brings. */
-export const portionsSchema = z.strictObject({ start: z.int().min(0), low: count, purchase: count });
+export const portionsSchema = z.strictObject({ start: z.int().min(0), low: count, lowWithChild: count, purchase: count });
 /** What makes a place less attractive by one point: minutes of walking, or percent of the free budget. */
 export const choiceSchema = z.strictObject({ walkMinutes: count, budgetPercent: count });
 

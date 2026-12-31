@@ -351,6 +351,8 @@ A step of its own, which belongs to `mobility` and not to the economy, keeps the
 
 **The plan is [PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md).** It holds the rules, the limits and all criteria. The plan and the README of the package take the place of an `ECONOMY_SYSTEM.md`.
 
+**It is being built** since 2026-12-31, with the owner's go of that day.
+
 **Not in Phase 8, and not in 3.0** (owner, 2026-12-29): stock, production, freight, prices that change (U6), a labour market. They are in Phase 10+.
 
 **Limits towards Phase 7.5** (owner, 2026-12-29). Fares use the moment of boarding that exists. The economy does not depend on how bus stops look, and costs for building or maintaining them are optional at most.

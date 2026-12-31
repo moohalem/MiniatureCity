@@ -1,6 +1,6 @@
 # Phase 7.5 report: bus stops
 
-**Status:** all three steps are built. **The owner accepted Phase 7.5 with documented deviations on 2026-12-30** (§10). ChatGPT audits the phase after this report is merged. Until the owner gives a new signal, the work stops.
+**Status:** all three steps are built. **The owner accepted Phase 7.5 with documented deviations on 2026-12-30** (§10). ChatGPT's audit of 2026-12-31 accepted it without changes, and the phase is closed.
 
 **In short**
 

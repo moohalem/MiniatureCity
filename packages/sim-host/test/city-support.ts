@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { loadPack, type LoadedPack, type SectionSchemas } from '@cityscape/data';
 import { createCityEvents } from '@cityscape/cityevents';
 import type { DomainModule } from '@cityscape/contracts';
-import { createEconomy, POSTING_REASONS, type EconomyPorts } from '@cityscape/economy';
+import { createEconomy, POSTING_REASONS, type EconomyPorts, type HouseholdTerms } from '@cityscape/economy';
 import { createFacilities, type FacilitiesMessages, type FacilitiesPorts, type FacilityType } from '@cityscape/facilities';
 import { createMobility, type MobilityMessages, type MobilityPorts } from '@cityscape/mobility';
 import { DAY, HOUR, KernelError, MINUTE, unwrap } from '@cityscape/kernel';
@@ -18,7 +18,7 @@ export const pinned = (pack: LoadedPack<SectionSchemas>, startDayOfWeek = 0, see
   unwrap(validateSimConfig({ ...config(seed), startDayOfWeek, dataPacks: [{ id: pack.manifest.id, version: pack.manifest.version, hash: pack.hash }] }));
 
 /** A copy of the core pack after `edit`. */
-export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number> }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number; low: number }; leisure: Record<string, unknown>; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
+export function editedCore(edit: (sections: { facilityTypes: Record<string, unknown>[]; economy: { reserve: number; prices: Record<string, number>; wages: Record<string, number>; costs: Record<string, number>; pension: number }; households: Record<string, unknown>[]; dayTemplates: { work: Record<string, { days: string; hours: string[] }[]> }; portions: { start: number; low: number }; leisure: Record<string, unknown>; bus: Record<string, unknown>; district: { facilities: Record<string, unknown>[] } }) => void): CorePack {
   const pack = JSON.parse(CORE_TEXT) as { sections: Parameters<typeof edit>[0] };
   edit(pack.sections);
   return loadCore(JSON.stringify(pack));
@@ -30,6 +30,15 @@ export function placeIn(pack: CorePack, id: string): number {
   if (i < 0) throw new Error(`no facility '${id}'`);
   return i;
 }
+
+/** The accounts of a city, by number: 0 is the world outside, 1 + f belongs to facility f, then the city, the companies and the households. */
+export function accountsOf({ sections: { economy, facilityTypes, district } }: CorePack, facilityCount = district.facilities.length) {
+  const city = 1 + facilityCount;
+  const companies = facilityTypes.map(({ id }) => id).filter((id) => id in economy.costs);
+  return { business: (facility: number) => 1 + facility, city, company: (type: string) => city + 1 + companies.indexOf(type), household: (h: number) => city + 1 + companies.length + h };
+}
+/** One person without a rent, a pension, children or a car. */
+export const ALONE: HouseholdTerms = { people: 1, retired: 0, children: 0, rent: 0, car: false };
 
 /** Walking times in ms between all facilities with one entrance each, calculated without the domain's code (Floyd and Warshall). */
 export function walkTimes(pack: CorePack): number[][] {
@@ -78,7 +87,7 @@ export function openMinutes(hours: FacilityType['hours'], days = 7): boolean[] {
 
 export interface Posting {
   readonly time: number;
-  /** Account numbers: 0 is the external account, 1 + f belongs to facility f, and households follow. */
+  /** Account numbers, as in `accountsOf`. */
   readonly from: number;
   readonly to: number;
   readonly amount: number;
@@ -104,7 +113,7 @@ export interface City {
   readonly denied: Denied[];
   readonly minutes: number[];
   readonly stores: StoreViews;
-  /** The whole ledger so far. */
+  /** The whole ledger so far. After a restore, only since the last payday before it. */
   postings(): Posting[];
   /** All balances, by account number. */
   balances(): number[];
@@ -169,14 +178,38 @@ function build(pack: CorePack, play: (f: FacilitiesPorts, e: EconomyPorts, m: Mo
     invariants: { everyMinutes: 1, onViolation: 'throw' },
     onMinute: (m: MinuteRecord) => minutes.push(m.hash),
   };
-  const sim = start([...domains, script], opts);
-  const postings = (): Posting[] => {
-    const t = stores.table('posting');
-    const at = (column: string, i: number): number => t.col(column as never).get(i);
-    return Array.from({ length: t.count }, (_, i) => ({
-      time: at('time', i), from: at('from', i), to: at('to', i), amount: at('amount', i), reason: POSTING_REASONS[at('reason', i)]!,
-    }));
+  /** Payday clears its payments and those of the week before it, so each of them is copied as it goes. The last one goes first. */
+  const cleared: Posting[] = [];
+  const going: Posting[] = [];
+  const copying = domains.map((module): DomainModule => module.name !== 'economy' ? module : {
+    ...module,
+    register: (ctx) => {
+      const events: typeof ctx.events = (kinds, handler) =>
+        ctx.events(kinds, (event) => {
+          handler(event);
+          cleared.push(...going.splice(0).reverse());
+        });
+      const createTable: typeof ctx.createTable = (schema) => {
+        const table = ctx.createTable(schema);
+        if (schema.name !== 'posting') return table;
+        const free = table.free.bind(table);
+        table.free = (row) => {
+          going.push(postingAt(table.count - 1));
+          free(row);
+        };
+        return table;
+      };
+      module.register(Object.create(ctx, { events: { value: events }, createTable: { value: createTable } }) as typeof ctx);
+    },
+  });
+  const sim = start([...copying, script], opts);
+  /** Its rows are always the first ones, in the order of time. */
+  const postingAt = (i: number): Posting => {
+    const at = (column: string): number => stores.table('posting').col(column as never).get(i);
+    return { time: at('time'), from: at('from'), to: at('to'), amount: at('amount'), reason: POSTING_REASONS[at('reason')]! };
   };
+  const sinceLastPayday = (): Posting[] => Array.from({ length: stores.table('posting').count }, (_, i) => postingAt(i));
+  const postings = (): Posting[] => [...cleared, ...sinceLastPayday()];
   const balances = (): number[] => {
     const t = stores.table('account');
     return Array.from({ length: t.count }, (_, i) => t.col('balance' as never).get(i));

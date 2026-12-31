@@ -200,24 +200,21 @@ compaction, invariants).
 | Cycle | Mechanism | Stability property |
 | --- | --- | --- |
 | Daily | Agenda rebuild, habits, skims update, ledger compaction into daily summaries, event programme proposals | Agendas regenerate from obligations; no accumulation of stale plans |
-| Weekly | Payroll, school week, weekend patterns, market days, social tie decay/strengthening | Wages = sum of postings; ties bounded (cap 12) |
-| Monthly | Rent, transit passes, business accounting (profit) | Ledger conservation; solvency KPIs |
+| Weekly | Payday with all wages, pensions, rents and other bills, school week, weekend patterns, market days, social tie decay/strengthening | Wages = sum of postings; ties bounded (cap 12) |
 | Seasonal | Weather distributions, daylight, holiday calendar | Outdoor activity shares shift plausibly |
 | Continuous | City events by chance | Every event ends within its time limit and leaves nothing behind (EV-2) |
 
 **Data growth control:** event log `city` level only kept long-term (compact), domain logs in ring
-buffers; journeys freed on arrival (arena free lists); ledger detail kept for 7 days then summarised;
+buffers; journeys freed on arrival (arena free lists); ledger detail kept until the next payday, then summed up for the week;
 autosnapshots rolling; scheduler far-queue buckets recycled.
 
 **Urban activity changes over time:** restaurant popularity follows habits and word of mouth
-(social channel), businesses with low revenue cut hours (data policy) or, post-3.0, close;
-unemployment and vacancies are matched weekly by a simple labour market (economy: vacancy →
-citizens with matching occupation within commute tolerance apply → hire), so employment persists
-while individual jobs change.
+(social channel). In 3.0, everybody keeps their job, and a shop that earns too little gets help from its
+company (ADR-047). Shorter hours, closing businesses and a labour market may come after 3.0.
 
 ### Assertions
 - Zero invariant violations over 90 days; state hash stable when the 90-day run is repeated.
-- Employment rate stays within ±3 points of initial; school attendance ≥ 97% on school days.
+- Everybody who has a job at the start keeps it; school attendance ≥ 97% on school days.
 - Household balances: median grows or is stable; distress rate within band.
 - Business solvency ≥ 95%, where a business is one of the four companies of Phase 8. (Freight on-time ≥ 98% moved to Phase 10+ with the freight, 2026-12-29.)
 - Transit KPIs on undisrupted weekdays stable (on-time ≥ 85%).

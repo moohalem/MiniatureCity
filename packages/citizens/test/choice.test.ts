@@ -9,10 +9,10 @@ const at = (place: number, minutes: number, cost = 0): Candidate => ({ place, wa
 
 describe('the schemas', () => {
   it('refuse numbers that are not whole or below 1; only `start` may be 0', () => {
-    const portions = { start: 0, low: 3, purchase: 20 };
+    const portions = { start: 0, low: 3, lowWithChild: 4, purchase: 20 };
     expect(portionsSchema.parse(portions)).toEqual(portions);
     expect(choiceSchema.parse(weights)).toEqual(weights);
-    for (const [field, wrong] of [['start', -1], ['low', 0], ['purchase', 0], ['purchase', 1.5]]) expect(portionsSchema.safeParse({ ...portions, [field!]: wrong }).success).toBe(false);
+    for (const [field, wrong] of [['start', -1], ['low', 0], ['lowWithChild', 0], ['purchase', 0], ['purchase', 1.5]]) expect(portionsSchema.safeParse({ ...portions, [field!]: wrong }).success).toBe(false);
     for (const [field, wrong] of [['walkMinutes', 0], ['walkMinutes', 0.5], ['budgetPercent', 0]]) expect(choiceSchema.safeParse({ ...weights, [field!]: wrong }).success).toBe(false);
   });
 });

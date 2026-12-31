@@ -1,7 +1,7 @@
 # Phase 8 plan: the economy, and who arrives late
 
 **State:** approved by the owner on 2026-12-29, after the reviews by ChatGPT: first the economy (points 1 to 7 of §10), then step 3, planned and actual arrival (point 8).
-**Nothing is built.** Building still needs three things: Phase 7 is accepted, the plan is checked once more against the finished Phase 7, and the owner gives the go.
+**Being built** since the owner's go of 2026-12-31. Phases 7 and 7.5 are accepted, and the plan was checked against both: nothing in it had to change. Their accepted deviations do not count here.
 
 **In short**
 
@@ -138,7 +138,7 @@ There is no conversion of old saves, and the page still has no button for saving
 
 Every Friday at 12:00, in this order:
 
-1. **The last week is summed up.** The payments since the last payday go into `week`, and their rows become free.
+1. **Each business looks at what it sold** since the last payday. The payments are summed up at the end, after point 6: those of the week and those of this payday go into `week`, and their rows become free. *(Changed while step 1 was built. Before, the summing up came first, and the costs in a row did not belong to the sales in it.)*
 2. **The city pays** pensions and child benefit.
 3. **Businesses pay** their running costs (goods, energy and rent for the shop, as one percentage of the sales) and then the wages. Offices sell to customers outside the city, so the outside pays their wages, as today. The city pays those of the school.
 4. **Companies.** All groceries are one company, and so are the general stores, the cafés and the pools. A shop that earned too little gets the missing money from its company, before it pays its wages. What a shop has too much goes to its company, and what the company has too much goes to its owners outside. §5.6 has the details.
@@ -149,6 +149,11 @@ The city gets the tickets of step 2, and pays the school, the pensions, the chil
 
 **Why companies?** In the trial, the median shop earned well. But from the second week on, 9 to 25% of the shops, cafés and pools sold too little to pay their costs and wages, mostly the same ones each week. Without help they could not pay their six to twenty workers, and closing them would send people on longer ways.
 The idea is not new: by `ARCHITECTURE.md` §6.7, one business may have several facilities.
+
+**Two repairs of older flaws came with step 1.** *(Added while step 1 was built. The owner decided on 2026-12-31 not to accept the known misses of older criteria again.)*
+
+- **Families with a small child buy groceries when fewer than 4 meals for each person are left,** and not only below 3 like everybody else (`lowWithChild` in the `core` pack). A small child only eats what the family has, and one parent often has to stay with them, so nobody may be free to shop on the last evening. Before, one child in each of four cities had one meal on a Wednesday, and in the small district with seeds 1 to 12, 27 of 160 households got their groceries after 20:00. Now no child has fewer than two meals, and it is 1 of 124.
+- **83 instead of 80 of 100 households in a garden suburb have a car,** chosen by the owner. The criterion asks that at least 1% of the buses are late from 17:00 to 18:00, and garden suburbs 2 and 5 had 0.3 to 0.7%. Now they have 1.3 to 2.8%. With 85, one city had a parking space for only 94.997% of its cars, where 95% is asked.
 
 ### 5.2 Tickets (step 2)
 
@@ -323,7 +328,7 @@ The scripts and the results are outside of the repository, with those of §5.5.
 | **Payday (new)** | At most 20 ms on the M1 Pro | **Not yet shown.** In the container, 2 to 9 ms for the rules and 7 to 15 ms for the summary, so up to 24 ms together. Step 1 measures the whole event (below) |
 | **Save after 90 days (new)** | At most 10% larger than after two weeks | Without the summary, about three and a half times as large |
 | Save, load | 1 s, 2 s | |
-| Picture in Safari, level High | The limits of Phase 7, and at most 1 ms slower than the completed Phase 7 | This phase draws nothing new in the city |
+| Picture in Safari, level High | The limits of Phase 7, and at most 1 ms slower than the completed Phase 7 | This phase draws no new kind of thing. The garden suburb has 83 instead of 80 cars for 100 households (§5.1), so step 4 measures it again |
 
 **The measurement of payday.** One time for the whole event, from its start to its end: summing up, freeing the rows, the city, businesses, companies and households. In each of the three cities with 10,000 people, on the paydays of weeks 2 to 5, on the M1 Pro, and the slowest one counts. Step 1 is not merged above 20 ms. Step 2 measures it again, because tickets add payments.
 If it is too slow, the payments are summed up every night instead of once a week, so that payday has only one day to add up. The limit stays.

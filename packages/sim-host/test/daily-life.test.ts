@@ -1,7 +1,7 @@
 /** The citizens' days in the real host: planning, getting up, eating and going to bed (Phase 1 PR 8 and PR 9). */
 import { DAY, HOUR, MINUTE, simTime } from '@cityscape/kernel';
 import { describe, expect, it } from 'vitest';
-import { clock, createDistrict, editedCore, kindOfDay, loadCore, restoreDistrict, type City } from './city-support.js';
+import { accountsOf, clock, createDistrict, editedCore, kindOfDay, loadCore, restoreDistrict, type City } from './city-support.js';
 import { activityOf, cell, dutyOf, follow, goalOf, homeOf, legOf, msOfDay, PEOPLE, stageOf, type Step } from './people-support.js';
 
 /** Generous: coverage instrumentation makes the week several times slower. */
@@ -70,7 +70,7 @@ describe('a week', () => {
   });
 
   it('brings groceries by 20:00 to every household that is short of food at 16:00 (E8)', () => {
-    const firstHousehold = 1 + core.sections.district.facilities.length;
+    const firstHousehold = accountsOf(core).household(0);
     const bought = city.postings().filter(({ reason, amount }) => reason === 'purchase' && amount === core.sections.economy.prices['shop']);
     expect(short.length).toBeGreaterThan(3);
     const late = short.filter(([day, h]) => !bought.some(({ time, from }) => from === firstHousehold + h && time >= clock(day, 16) && time < clock(day, 20)));
@@ -81,7 +81,7 @@ describe('a week', () => {
   });
 
   it('leaves every household with a job between half and twice its savings', () => {
-    const firstHousehold = 1 + core.sections.district.facilities.length;
+    const firstHousehold = accountsOf(core).household(0);
     const households = new Set(PEOPLE.filter((c) => city.economy.read.positionOf(c) !== undefined).map((c) => cell(city, c, 'household')));
     expect(households.size).toBeGreaterThan(20);
     const savings = new Map(city.postings().flatMap(({ reason, to, amount }) => (reason === 'savings' ? [[to, amount] as const] : [])));

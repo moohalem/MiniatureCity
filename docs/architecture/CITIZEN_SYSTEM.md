@@ -341,6 +341,10 @@ book(c|group, f, activity, at: SimTime): Booking | Refusal;   // tables, tickets
 
 ## 10. Household economy (citizen side)
 
+> **3.0 builds something simpler (ADR-047, Phase 8).** Wages, pensions, child benefit, the rent (a share of the income) and a fixed cost for the car are all paid once a week, on payday.
+> A ticket is paid at the first boarding of a journey. There are no monthly bills, taxes, passes or costs for each kilometre, and no debt: what a household cannot pay is forgiven and counted.
+> The table below is the design for what may come after 3.0.
+
 | Flow | Trigger | Posting (economy request) |
 | --- | --- | --- |
 | Wages | Payroll DES (weekly/biweekly per employer) | employer → household account |

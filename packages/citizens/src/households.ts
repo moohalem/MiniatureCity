@@ -20,6 +20,8 @@ const householdKind = z.strictObject({
   members: z.array(z.enum(LIFE_STAGES)).min(1),
   /** What each household owns at the start, in cents. */
   savings: z.int().min(0),
+  /** What the home costs, in percent of the household's income. */
+  rent: z.int().min(0).max(100),
 });
 
 /**

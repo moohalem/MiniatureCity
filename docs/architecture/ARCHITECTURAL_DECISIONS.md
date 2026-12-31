@@ -52,6 +52,8 @@ a new ADR that references it.
 | 043 | City events in 3.0: one small framework, four effects, and three or four events | Accepted (2026-12-26). It makes ADR-018 smaller |
 | 044 | Nobody dies in 3.0, and injuries can only come later | Accepted (2026-12-26) |
 | 045 | Order in the streets: the picture keeps people and vehicles apart, car parks are real, and people wait on the platform | Accepted (2026-12-27). It changes ADR-042 |
+| 046 | Bus stops: one list of places, far-side only, and a shelter where it fits | Accepted (2026-12-29) |
+| 047 | The economy: one payday, companies, and tickets at the moment of boarding | Accepted (2026-12-29). It makes ADR-029 smaller for 3.0 |
 
 The full records of ADR-030, 031 and 033–037, and the Phase 1 amendment of ADR-017, are in
 [PHASE_1_DECISIONS.md](../implementation/phase-1/PHASE_1_DECISIONS.md).
@@ -670,6 +672,7 @@ In five minutes after 17:00, 370 to 560 pairs of a vehicle and a person met insi
 3. **Car parks become real, in all three cities:** about one in five empty lots. Family houses keep their own drive.
    *Built in step 2:* 18% of the empty lots in the grid city, 12% in the old town and 26% in the garden suburb. People walk to their car park, so some leave the car at home, and the jam at 17:00 became too small.
    So the owner decided on 2026-12-28 that more households have a car: 65 of 100 in the grid city (ADR-040: 50) and 80 in the garden suburb (70). The old town keeps its 40.
+   Since step 1 of Phase 8, it is 83 in the garden suburb (the owner, 2026-12-31): with 80, two of six had too few late buses at 17:00.
 4. **People wait for the train on the platform.** On the stairs and on the platform, they can be up to about 40 m from their place in the simulation, which stays below at the crossing.
 5. **Houses beside a station have at most two floors.**
 6. **After a fire alarm, workers go back in on the same day.**
@@ -710,3 +713,24 @@ another crossing chosen by the generator, which repairs only half of the faults;
 
 **Consequences.** Saves from before the first step no longer load. The version of the `cities` pack goes up, so the program names both versions and says why. The generated cities stay the same.
 No new package, dependency or transport system.
+
+## ADR-047 The economy: one payday, companies, and tickets at the moment of boarding
+
+**Status.** Accepted by the owner on 2026-12-29 with the plan of Phase 8, and built from 2026-12-31 on. Changes to these points come back to the owner.
+
+**Context.** Money came from outside to workers, went to shops and stayed there. Retired people had no income. The list of payments grew without end. ADR-029 and `ARCHITECTURE.md` §6.7 describe a much larger economy, with leases, production, dynamic prices and a labour market.
+
+**Decision.** The details are in [PHASE_8_PLAN.md](../implementation/phase-8/PHASE_8_PLAN.md), §5.
+1. **All regular payments happen in one event,** on Friday at 12:00. Then the payments of the week become one row of sums for each account.
+2. **The city is an account of its own.** It gets the tickets, and pays the school, pensions, child benefit and the lines.
+3. **Shops of one type are one company** with an account of its own. It helps its weak shops. The outside helps a company, never a single shop. Unpaid bills are forgiven and counted, and there is no debt.
+4. **Prices are fixed.**
+5. **A ticket is for a whole journey** and is paid when people board. Nobody is refused.
+6. **Money never takes somebody's home, ride or school away.**
+7. **Stock and deliveries come after 3.0.**
+8. **`mobility` keeps the planned and the actual arrival of each journey,** and tells everybody. The planned one never changes, and a journey that is given up has no actual one. It does not know the reason, and nothing reacts to it yet.
+
+**Alternatives.** The economy of `ARCHITECTURE.md` §6.7 in full; bills on different days; every shop on its own; tickets that change who takes the bus.
+
+**Consequences.** `economy` still imports no other domain. Saves from before each of the steps 1 to 3 no longer load, and the program names both versions of the `core` pack. Details of single payments are gone after a week.
+Dynamic prices, production and a labour market can come after 3.0.

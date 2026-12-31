@@ -4,7 +4,7 @@ import type { EconomyPorts } from '@cityscape/economy';
 import { DAY, HOUR, MINUTE, simTime, unwrap } from '@cityscape/kernel';
 import { expect, it } from 'vitest';
 import { restoreSimulation, type Simulation } from '../src/index.js';
-import { clock, CORE_TEXT, createDistrict, editedCore, kindOfDay, loadCore, placeIn } from './city-support.js';
+import { accountsOf, clock, CORE_TEXT, createDistrict, editedCore, kindOfDay, loadCore, placeIn } from './city-support.js';
 import { msOfDay } from './people-support.js';
 import { cells, CITIES_TEXT, citizensOf, facilitiesOf, load, SLOW, start } from './town-support.js';
 
@@ -114,21 +114,23 @@ it.each([
   const pools = new Set(facilitiesOf(sim).placesFor('swim'));
   sim.advanceTo(simTime(clock(3, 20)));
   const household = cells(sim, 'citizen', 'household');
+  const accounts = accountsOf(loadCore(), sim.world!.facilityCount);
   const [time, from, to] = ['time', 'from', 'to'].map((column) => cells(sim, 'posting', column)) as [ReturnType<typeof cells>, ReturnType<typeof cells>, ReturnType<typeof cells>];
   const visits = Array.from({ length: sim.stores.table('posting').count }, (_, i) => ({ time: time.get(i), payer: from.get(i), place: to.get(i) - 1 })).filter((p) => p.time > clock(3, 9) && pools.has(p.place));
   expect(visits.length).toBeGreaterThan(5);
   // The way takes less than 20 minutes.
   const allowed = (p: (typeof plans)[number], at: number): boolean => at < p.end && at < p.start + 50 * MINUTE;
-  expect(visits.filter((v) => !plans.some((p) => p.place === v.place && household.get(p.c) + sim.world!.facilityCount + 1 === v.payer && allowed(p, v.time)))).toEqual([]);
+  expect(visits.filter((v) => !plans.some((p) => p.place === v.place && accounts.household(household.get(p.c)) === v.payer && allowed(p, v.time)))).toEqual([]);
 }, SLOW);
 
 it('a sauna is only data, and people go there (criterion 8)', () => {
-  const core = JSON.parse(CORE_TEXT) as { sections: Record<string, never> & { facilityTypes: object[]; economy: Record<'prices' | 'wages', Record<string, number>>; dayTemplates: { work: Record<string, object[]> }; activities: Record<string, object>; leisure: { activities: string[] } } };
+  const core = JSON.parse(CORE_TEXT) as { sections: Record<string, never> & { facilityTypes: object[]; economy: Record<'prices' | 'wages' | 'costs', Record<string, number>>; dayTemplates: { work: Record<string, object[]> }; activities: Record<string, object>; leisure: { activities: string[] } } };
   const { facilityTypes, economy, dayTemplates, activities, leisure } = core.sections;
   const hours = ['12:00', '22:00'];
   facilityTypes.push({ id: 'sauna', hours: { weekday: hours, weekend: hours }, activities: { sweat: 'visitor', work: 'staff' }, capacity: { staff: 2, visitor: 20, resident: 0, student: 0 } });
   economy.prices['sweat'] = 900;
   economy.wages['sauna'] = 14000;
+  economy.costs['sauna'] = 40;
   dayTemplates.work['sauna'] = [{ days: 'weekday', hours: ['12:15', '22:00'] }, { days: 'weekend', hours: ['12:15', '22:00'] }];
   activities['sweat'] = { hunger: -36 };
   leisure.activities.push('sweat');
@@ -152,7 +154,7 @@ it('people without food go to an open shop, also if twelve closed ones are neare
     // One worker for each. The grocery opens at 07:15, and the others at 10:15.
     edited.dayTemplates.work['general-store'] = [{ days: 'weekend', hours: ['10:15', '18:00'] }];
     edited.dayTemplates.work['grocery'] = [{ days: 'weekend', hours: ['07:15', '21:00'] }];
-    edited.households = [{ id: 'worker', count: 13, members: ['adult'], savings: 100_000 }];
+    edited.households = [{ id: 'worker', count: 13, members: ['adult'], savings: 100_000, rent: 0 }];
     edited.portions.start = 0;
   });
   const city = createDistrict(pack, { audit: 'off' }, 5);

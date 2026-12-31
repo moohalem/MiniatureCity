@@ -80,7 +80,7 @@ const family = (edit: (sections: Parameters<Parameters<typeof editedCore>[0]>[0]
     const places = [['home', 'apartments', 'main-5'], ['office', 'office', 'south-5'], ['school', 'school', 'main-4'], ['shop', 'grocery', 'main-3'], ['cafe', 'cafe', 'main-7']];
     sections.district.facilities = places.map(([id, type, node]) => ({ id, type, footprint: [[0, 0], [10, 0], [10, 10]], entrances: [node] }));
     // The parents choose first, and get the nearest jobs: in the office and in the school.
-    sections.households = [{ id: 'staff', count: 2, members: ['adult'], savings: 100_000 }, { id: 'family', count: 1, members: ['adult', 'adult', 'child', 'student'], savings: 100_000 }];
+    sections.households = [{ id: 'staff', count: 2, members: ['adult'], savings: 100_000, rent: 0 }, { id: 'family', count: 1, members: ['adult', 'adult', 'child', 'student'], savings: 100_000, rent: 0 }];
     for (const type of ['cafe', 'grocery']) sections.dayTemplates.work[type] = [{ days: 'weekend', hours: ['08:15', '21:00'] }];
     Object.assign(sections.leisure, { chance: { weekday: 0, weekend: 100 }, family: 100, activities: ['eat'] });
     capacityOf(sections, 'cafe')['visitor'] = 4;
@@ -165,14 +165,14 @@ describe('nobody is asked who cannot pay', () => {
     return personOf(city)(c).outing?.with;
   };
   it.each([[4, [1, 2, 3]], [3, []]])('a family with money for %i', (people, others) => {
-    const pack = family((sections) => (sections.households[1]!['savings'] = sections.economy.reserve + people * sections.economy.prices['eat']!));
+    const pack = family((sections) => (sections.households[1]!['savings'] = 4 * sections.economy.reserve + people * sections.economy.prices['eat']!));
     expect(planOf(pack, 0)).toEqual(others);
   });
   it.each([[1, [2]], [0, []]])('a friend with money for %i', (people, others) => {
     // 0 and 2 work in the office, and 1 in the café.
     const pack = family((sections) => {
       sections.district.facilities = sections.district.facilities.filter(({ id }) => ['home', 'cafe', 'office'].includes(id as string));
-      const rich = { count: 2, members: ['adult'], savings: 100_000 };
+      const rich = { count: 2, members: ['adult'], savings: 100_000, rent: 0 };
       sections.households = [{ id: 'rich', ...rich }, { id: 'other', ...rich, count: 1, savings: sections.economy.reserve + people * sections.economy.prices['eat']! }];
       sections.leisure['friend'] = 100;
     });
@@ -187,7 +187,7 @@ it('a parent is back before the other one leaves for work, also if both ways are
     for (const node of district.nodes) Object.assign(node, { x: 8 * node.x, y: 8 * node.y });
     district.facilities = district.facilities.filter(({ id }) => id !== 'cafe').map((f) => (f['id'] === 'office' ? { ...f, type: 'park', entrances: ['main-7'] } : f));
     dayTemplates.work['grocery'] = [{ days: 'weekend', hours: ['14:00', '21:00'] }];
-    households.splice(0, 2, { id: 'family', count: 1, members: ['adult', 'adult', 'child'], savings: 100_000 });
+    households.splice(0, 2, { id: 'family', count: 1, members: ['adult', 'adult', 'child'], savings: 100_000, rent: 0 });
     Object.assign(leisure, { family: 0, activities: ['stroll'] });
   });
   const park = placeIn(pack, 'office');
