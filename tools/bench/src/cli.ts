@@ -253,15 +253,15 @@ function cmdAgainst(args: string[], io: Io): number {
   const list = spawnSync(process.execPath, [join(there, 'tools/bench/dist/src/main.js'), 'list'], { encoding: 'utf8' });
   if (list.status !== 0) throw new UsageError(`the bench of ${there} does not run: build it first`);
   const known = new Set(list.stdout.split('\n').map((line) => line.trim().split(' ')[0]));
-  const theirs = mine.filter((name) => known.has(name));
-  if (theirs.length === 0) throw new UsageError('the other checkout has none of these benches');
+  if (!mine.some((name) => known.has(name))) throw new UsageError('the other checkout has none of these benches');
   /** The best of all rounds with these benches, compared. The two checkouts take turns in being first. */
   const measure = (dir: string, names: readonly string[]): { c: Comparison; baseline: BenchFile; current: BenchFile } => {
     const runs = new Map<string, BenchFile[]>([[there, []], [here, []]]);
+    const only = names.filter((n) => known.has(n)).join(',');
     for (let i = 0; i < rounds; i++)
       for (const root of i % 2 === 0 ? [there, here] : [here, there]) {
         io.err(`against: round ${i + 1}/${rounds}, ${root === here ? 'this checkout' : 'the baseline'}\n`);
-        const r = runApart(io, dir, s, ['--expose-gc'], ['--only', names.filter((n) => root === here || known.has(n)).join(',')], root);
+        const r = runApart(io, dir, s, ['--expose-gc'], ['--only', only], root);
         if (r === null || typeof r === 'number') throw new Error(`the bench of ${root} failed (exit ${String(r)})`);
         runs.get(root)!.push(r);
       }

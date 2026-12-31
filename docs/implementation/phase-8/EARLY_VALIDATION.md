@@ -1,6 +1,6 @@
 # Early validation in Phase 8
 
-The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and measure, and prove nothing for the release: Phase 9 proves A9-1 to A9-4 again on its final code.
+The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and measure, and prove nothing for the release: Phase 9 proves A9-1 to A9-4 again on its final code. They come in two pull requests, because T1 and T2 wait for the final repairs: first T3 and T4, then T1 and T2.
 
 | # | Objective | State |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and m
 - **20 other seeds, with 60 parts of 100 million numbers, look as they should:** p is spread evenly from 0 to 1, and no part is outside of the limits.
 - **The limits make this happen.** Three generators are tested, and each is outside of 0.001 to 0.999 in 1 of 500 nights. That is one red night in about 170. Two in 15 nights was bad luck (1 in 280).
 
-**The limits stay as they are.** When a value is outside, the test now looks at the next ten parts of the same numbers, a billion more. If one of them is outside too, it fails. A fault of the generator is in all numbers, and chance does not come back. A test shows that a slightly uneven generator still fails.
+**The limits stay as they are.** When a value is outside, the test now looks at the next ten parts of the same numbers, a billion more. If one of them is outside too, it fails. A fault of the generator is in all numbers, and chance does not come back. A test shows that a slightly uneven generator still fails. The test is a little weaker only for faults so small that it missed them on most nights before, too.
 
 ### The stored baseline: a commit
 
@@ -34,6 +34,7 @@ The four objectives of [PHASE_8_PLAN.md](PHASE_8_PLAN.md) §9.1. They test and m
 - **So the baseline is a commit,** in `bench-results/ci-ubuntu-latest/baseline.json`, with a reason. Each night both versions run in turns on the same machine, and a metric that is more than 10% slower fails.
 - **One comparison alone gives false alarms.** With the same code on both sides, 3 of about 80 values were 10 to 15% slower. So the slower benches run twice more, and only what is too slow each time fails.
 - **It finds a slowdown.** A trial made every step of the simulation 20% slower: all three trials failed as they should. On a busy machine a single bench can be missed for a night, so a slowdown just above 10% may take a few nights to show.
+- **The city with 50,000 people is measured each night, but not compared:** it takes longer than all others together.
 
 Nothing was made smaller or left out: the same tests, sizes and numbers of runs as before, and all limits.
 
