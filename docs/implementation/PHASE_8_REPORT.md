@@ -10,7 +10,7 @@
 - Every journey has a planned and an actual arrival that all parts of the program can read. Nothing reacts to it yet.
 - **All 36 test weeks pass,** also the ten that failed in Phases 7 and 7.5. The owner decided not to accept these misses again.
 - **Not met:** people and vehicles still touch on zebra crossings, where the goal of Phase 7 is none. After the repairs, it is 4 pairs in 12 large cities and half an hour, and 148 before. Five other goals of Phase 7 are missed too, most of them by less than before (§6).
-- **The speed in Safari, final code, 27 scenes in one run of 48 minutes:** 25 are good. The page does not get slower over time, payday takes at most 15 ms (limit 20), and the scene that was 2 ms slower than Phase 7 is as fast now. **Two scenes miss:** one has 21 ms, as Phase 7 has, and in both, single pictures came after 106 to 1,196 ms (limit 100). Their cause is unknown (§4.1).
+- **The speed in Safari, final code, 27 scenes in one run of 48 minutes:** 25 are good. The page does not get slower over time, payday takes at most 15 ms (limit 20), and the scene that was 2 ms slower than Phase 7 is as fast now. The simulation meets all its limits on the M1 Pro (§4.3). **Two scenes miss:** one has 21 ms, as Phase 7 has, and in both, single pictures came after 106 to 1,196 ms (limit 100). Their cause is unknown (§4.1).
 - **Two runs before, with the picture before the repairs of §6:** in a new window, the garden suburb and payday (at most 13 ms, limit 20) keep all limits, one run each, and the grid city does in 8 of 9 scenes. **In the ninth, the picture is 2 ms slower than in Phase 7, and 1 is allowed.** In the second half of a long run, the grid city (the unchanged Phase 7 too) and payday (up to 31 ms) were over the limits. The cause is unknown (§4).
 
 The rules are in §5 of the [plan](phase-8/PHASE_8_PLAN.md). "Large city" is one with 10,000 people. "Container" is a shared cloud machine, whose times only inform. "Seed" is the number that a city is made from.
@@ -56,7 +56,7 @@ Criteria 7 and 8 went out of the plan together with stock and lorries.
 | 9 | The page shows the same sums as the payments of the week | `city-queries.test.ts` adds them up for every person, business and the city | Met |
 | 10 | The same result in Node and Chromium, and after saving and loading, also around a payday and on a journey with a ticket | `citizens.test.ts`, `tickets.test.ts`, `arrival.test.ts`, and the browser tests on GitHub | Met |
 | 11 | All criteria and limits of earlier phases, with six seeds of each large city | All 1,308 tests pass, and **all 36 weeks** (each of the 18 large cities, dry and with rain). Lowest: 2.0% late buses at 17:00 (1% asked), 95.3% of the cars in a space (95% asked) | The weeks: met, after the repairs of §5. **The goals of Phase 7 for contacts are not met** (§6) |
-| 12 | The limits of §7 of the plan | §4 | **Not met in two of 27 scenes** in the last run in Safari: 21 ms in one (20 allowed, and Phase 7 has 21 too), and three single pictures after more than 100 ms in both. All other limits of the picture and of payday are met. **Not measured yet with the final code:** a person's wake-up on the M1 Pro (§4.3) |
+| 12 | The limits of §7 of the plan | §4 | **Not met in two of 27 scenes** in the last run in Safari: 21 ms in one (20 allowed, and Phase 7 has 21 too), and three single pictures after more than 100 ms in both. All other limits of the picture and of payday are met. A person's wake-up on the M1 Pro takes 0.027 to 0.031 ms (0.04 allowed, §4.3) |
 | 13 | An older save is refused with a message that names the pack and both versions | `generated-city.test.ts`, with a real save of the version before in each of the steps 1 to 3 | Met |
 | 14 | One scene with everything at the same stop and crossing | `motion.test.ts`: buses, a broken bus, people who cross and people who get on. Nobody touches a vehicle, and no vehicle stands in another one or on the zebra crossing | Met |
 | 15 | With step 3, everybody does the same as without it | Compared in all three large cities: the same. A week before the repairs of §5, and three days after them | Met |
@@ -149,6 +149,19 @@ The limit is new: the whole event in at most 20 ms on the M1 Pro, in weeks 2 to 
 
 ### 4.3 The simulation
 
+**On the M1 Pro, every limit for 10,000 people is met.** The owner ran `pnpm bench:reference` with the final code (`cd113ba`, which differs from the end of this branch only in documents and this result). "Before" is the run at the end of Phase 7 (`306bcaa`, one day earlier). Each has one run, for grid city, old town and garden suburb:
+
+| 10,000 people, M1 Pro | Limit | Phase 7 | Final code |
+| --- | --- | --- | --- |
+| One wake-up with its decision, 95% of all | 0.04 ms | 0.026, 0.030, 0.027 ms | **0.027, 0.031, 0.028 ms** |
+| Planning a day for one person, 95% | 0.05 ms | 0.015, 0.016, 0.016 ms | 0.015, 0.016, 0.018 ms |
+| One day | 10 s | 1.7, 1.9, 1.9 s | 1.7, 1.9, 1.9 s |
+| Memory after a week | 250 MB | 85, 123, 91 MB | 87, 126, 93 MB |
+| Saving | 1 s | 40, 40, 39 ms | 43, 43, 43 ms |
+| Loading | 2 s | 140, 170, 161 ms | 171, 202, 192 ms |
+
+The file is `bench-results/reference-m1pro/2026-12-31-cd113ba.json`. All 45 limits that count for the phases are met. The 27 for 15,000 people only inform, and three of them are missed (§10, T4). One day of a town with 50,000 people, which has no limit, took 12 minutes, and 10 at the end of Phase 7.
+
 The version before Phase 8 (`6c8a54a`) and the final code ran side by side in the container, before / after, for grid city, old town and garden suburb:
 
 | 10,000 people | Limit on the M1 Pro | Container, before / after |
@@ -160,8 +173,8 @@ The version before Phase 8 (`6c8a54a`) and the final code ran side by side in th
 | Saving | 1 s | 96 / 102, 80 / 83, 74 / 91 ms |
 | Loading | 2 s | 295 / 415, 344 / 413, 321 / 381 ms |
 
-- **A wake-up takes 1 to 3% longer than before.** It is above the limit in this container in both versions, as in every phase, because its processor is about half as fast. The limit counts on the M1 Pro, where Phase 7 had 0.026 to 0.030 ms. So about 0.03 ms is expected there. The benchmark was not run on the M1 Pro in this phase.
-- **Loading takes 19 to 41% longer** and stays far below its limit.
+- **A wake-up takes 1 to 3% longer than before,** in the container and on the M1 Pro. In the container it is above the limit in both versions, as in every phase, because its processor is about half as fast. The limit counts on the M1 Pro, where it is met.
+- **Loading takes 19 to 41% longer** (19 to 22% on the M1 Pro) and stays far below its limit.
 
 **A save stops growing.** With steps 1 to 3 and before the change of the timetable, over 90 days in each large city:
 
@@ -273,7 +286,7 @@ The owner approved them on 2026-12-31 (§9.1 of the [plan](phase-8/PHASE_8_PLAN.
 | T1 | 90 days in the three large cities | No invariant is broken, saving on day 45 changes nothing, and every number is inside its limit (#122) |
 | T2 | Counting contacts every night | Built (#122). Its first count agrees with §6 within two pairs for each goal, and misses the same six goals. So this job is red until the goals are met or the owner decides |
 | T3 | A nightly run that can be trusted | Built (#121). None of the 8 red runs of the last 15 was a fault of the simulation |
-| T4 | 15,000 people on the M1 Pro | Built (#121). The run on the M1 Pro is open |
+| T4 | 15,000 people on the M1 Pro | Built (#121) and run. Grid city and garden suburb meet all nine limits. **The old town misses three of nine:** a wake-up takes 0.353 ms (0.04), planning a day 0.365 ms (0.05), and the start of rain 122 ms (50). A day takes 9.9 s there and about 3 s in the other two. The cause is not looked into in this phase |
 
 ## 11. What this means for later phases
 
