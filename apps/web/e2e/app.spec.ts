@@ -332,7 +332,8 @@ test.describe('in 3D', () => {
       while (before !== now) [before, now] = [now, await picture()];
       return now;
     };
-    await expect.poll(() => coloursIn3d(page), { timeout: 60_000 }).toBeGreaterThan(20);
+    // As long as in the tests above: this picture is larger, and a slow test machine needs about a minute for the first one.
+    await expect.poll(() => coloursIn3d(page), { timeout: 150_000 }).toBeGreaterThan(20);
     const start = await still();
 
     const { width, height } = (await scene.boundingBox())!;
