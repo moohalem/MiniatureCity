@@ -1,0 +1,38 @@
+{
+  "commit": "3a7242f8d7f83f1c3f004fab8b17240808b50d8d",
+  "date": "2026-12-31",
+  "count": {
+    "six windows": {
+      "bus, person moves": 29,
+      "car, person moves": 35,
+      "bus, person waits": 4,
+      "car, person moves in a car park": 23,
+      "car, person comes along": 11,
+      "car, person comes along in a car park": 17,
+      "bus, person comes along": 1
+    },
+    "zebra crossings": {
+      "bus, person moves": 2,
+      "car, person moves": 3
+    },
+    "end of a concert": {
+      "car, person moves": 35,
+      "bus, person moves": 7,
+      "bus, person waits": 5
+    },
+    "fire engines": {
+      "car, the engine drives": 20,
+      "car, the engine stands": 6,
+      "person, the engine drives": 5,
+      "bus, the engine stands": 3
+    },
+    "far because of people": {
+      "bus": 5,
+      "car": 4
+    },
+    "people off their place": {
+      "to the side": 6,
+      "behind": 3
+    }
+  }
+}

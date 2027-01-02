@@ -8,7 +8,9 @@ name: nightly
 
 on:
   schedule:
-    - cron: '0 19 * * *' # 02:00 Asia/Jakarta
+    # 02:00 Asia/Jakarta. The night before Saturday is a line of its own: only that night has the 90 days.
+    - cron: '0 19 * * 0-4,6'
+    - cron: '0 19 * * 5'
   workflow_dispatch:
 
 permissions:
@@ -142,7 +144,7 @@ jobs:
     # GitHub gives a different processor from night to night, so no stored time can be compared. The stored baseline is a
     # commit (bench-results/ci-ubuntu-latest/baseline.json), and both versions run here in turns.
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150 # 70 with the cities of 15,000 people, and more if several benches repeat
     steps:
       - uses: actions/checkout@v7
         with:
@@ -161,3 +163,44 @@ jobs:
           cd ../baseline && pnpm install --frozen-lockfile && pnpm build
       - name: Both in turns, three rounds, the best value of each metric
         run: node tools/bench/dist/src/main.js against ../baseline
+
+  contacts:
+    name: contacts in the picture, against the goals of Phase 7 (PHASE_8_PLAN §9.1, T2)
+    # Red as long as a goal is not met and the owner has not accepted it (tools/contacts/README.md).
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'v3-development' || github.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm contacts
+
+  ninety-days:
+    name: 90 days, ${{ matrix.city }}, 10,000 people (PHASE_8_PLAN §9.1, T1)
+    if: github.event.schedule != '0 19 * * 0-4,6'
+    strategy:
+      fail-fast: false
+      matrix:
+        city: [grid-city, old-town, garden-suburb]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'v3-development' || github.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:ninety-days
+        env:
+          CITIES: ${{ matrix.city }}

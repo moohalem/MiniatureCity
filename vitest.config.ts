@@ -21,13 +21,18 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: testRoots.map((r) => `${r}/*.test.ts`),
-          exclude: ['**/*.property.test.ts', '**/week.test.ts', '**/node_modules/**', '**/dist/**'],
+          exclude: ['**/*.property.test.ts', '**/week.test.ts', '**/ninety-days.test.ts', '**/node_modules/**', '**/dist/**'],
         },
       },
       {
         // On its own, because `pnpm test:coverage` leaves it out: coverage makes it three times slower, and it covers nothing new.
         extends: true,
         test: { name: 'week', include: ['packages/sim-host/test/week.test.ts'] },
+      },
+      {
+        // Half an hour for each city: every Saturday, or by hand.
+        extends: true,
+        test: { name: 'ninety-days', include: ['packages/sim-host/test/ninety-days.test.ts'] },
       },
       {
         extends: true,
@@ -43,7 +48,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts'],
+      include: ['packages/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'tools/checks/src/**/*.ts', 'tools/determinism-diff/src/**/*.ts', 'tools/chrome-determinism/src/**/*.ts', 'tools/bench/src/**/*.ts', 'tools/contacts/src/**/*.ts'],
       // Browser-only parts (worker and page scripts, and the view that needs WebGL) are covered by the Playwright tests.
       exclude: ['**/cli.ts', '**/index.ts', '**/main.ts', 'apps/web/src/worker.ts', 'packages/presentation/src/view.ts', 'apps/web/src/measure.ts', 'tools/chrome-determinism/src/page.ts', 'tools/chrome-determinism/src/worker.ts'],
       reporter: ['text-summary', 'json-summary'],
@@ -69,6 +74,7 @@ export default defineConfig({
         'apps/web/src/**/*.ts': { lines: 90 },
         'tools/chrome-determinism/src/**/*.ts': { lines: 90 },
         'tools/bench/src/**/*.ts': { lines: 90 },
+        'tools/contacts/src/**/*.ts': { lines: 90 },
       },
     },
   },

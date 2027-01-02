@@ -1,0 +1,13 @@
+{
+  "name": "@cityscape/contacts",
+  "private": true,
+  "type": "module",
+  "description": "Counts every night who touches whom in the picture of the large cities, beside the goals of Phase 7 (PHASE_8_PLAN.md §9.1, T2).",
+  "dependencies": {
+    "@cityscape/presentation": "workspace:*",
+    "@cityscape/sim-host": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}
